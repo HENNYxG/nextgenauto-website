@@ -1,0 +1,3337 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  Armchair,
+  ArrowLeft,
+  ArrowRight,
+  BadgeCheck,
+  CalendarCheck,
+  CalendarDays,
+  Car,
+  ChevronDown,
+  Check,
+  CircleCheck,
+  CircleCheckBig,
+  ClipboardList,
+  Clock,
+  Cog,
+  DoorOpen,
+  DollarSign,
+  ExternalLink,
+  FileText,
+  Heart,
+  LayoutDashboard,
+  LogOut,
+  Mail,
+  MapPin,
+  Menu,
+  MessageCircle,
+  Navigation,
+  Package,
+  Pencil,
+  PlaneTakeoff,
+  Settings,
+  ShieldCheck,
+  Snowflake,
+  Sparkles,
+  Star,
+  Search,
+  Trash2,
+  Users,
+  Wifi,
+} from 'lucide-react'
+import { getCountries, getCountryCallingCode, getExampleNumber, isValidPhoneNumber } from 'libphonenumber-js'
+import examples from 'libphonenumber-js/mobile/examples'
+
+const logo = '/assets/next-gen-logo-clean.png'
+const logoMark = '/assets/next-gen-logo-mark.png'
+const logoWordmark = '/assets/next-gen-logo-wordmark.png'
+const hero = '/assets/hero-aruba-DGl7Lcx5.jpg'
+const aboutTeam = '/assets/about-team-CZ2Waz1d.jpg'
+const googleMapsShortUrl = 'https://maps.app.goo.gl/CD1mBsPLgDf1HXNW7'
+const googleMapsUrl = 'https://www.google.com/maps/place/Next+Gen+Car+Rental+Aruba/@12.5213419,-69.9998143,1155m/data=!3m2!1e3!4b1!4m6!3m5!1s0x8e85399119ca114f:0x7e62ccbf3ff011c2!8m2!3d12.5213419!4d-69.9998143!16s%2Fg%2F11xdl_h9nb?entry=tts'
+const googleMapsEmbedUrl = 'https://www.google.com/maps?q=Next%20Gen%20Car%20Rental%20Aruba%2C%20Hooiberg%2026C%2C%20Santa%20Cruz%2C%20Aruba&output=embed'
+const companyEmail = 'office@carsnextgen.com'
+const companyAddress = 'Hooiberg 26C, Santa Cruz, Aruba'
+const companyPhone = '+297 742 8545'
+const companyHours = 'Mon–Sun · 7:00 AM – 9:00 PM · After hours pickup/drop-off available'
+const afterHoursAddon = {
+  id: 'after-hours',
+  name: 'After Hours Pickup/Dropoff',
+  description: 'Unlock pickup or return times outside the standard 8:00 AM to 6:00 PM window.',
+  pricePerDay: 25,
+  icon: 'Clock',
+}
+
+const initialCars = [
+  {
+    id: 'c1',
+    name: 'Compact',
+    category: 'Compact',
+    image: '/assets/fleet-compact.webp',
+    transmission: 'Automatic',
+    seats: 5,
+    doors: 5,
+    airCon: true,
+    similarModels: 'Kia Picanto, Nissan March or similar',
+    pricePerDay: 39,
+    description: 'Fuel-efficient and easy to park. A practical island car for couples, solo travelers, and quick Aruba errands.',
+    status: 'active',
+    featured: true,
+    createdAt: '2026-06-28T18:26:13.692Z',
+  },
+  {
+    id: 'c2',
+    name: 'Mid-Size',
+    category: 'Mid-Size',
+    image: '/assets/fleet-mid-size.webp',
+    transmission: 'Automatic',
+    seats: 5,
+    doors: 5,
+    airCon: true,
+    similarModels: 'Hyundai Accent, Kia Rio or similar',
+    pricePerDay: 55,
+    description: 'A comfortable step up with efficient driving, easy handling, and room for beach bags or day-trip gear.',
+    status: 'active',
+    featured: true,
+    createdAt: '2026-06-28T18:26:13.695Z',
+  },
+  {
+    id: 'c3',
+    name: 'Full-Size',
+    category: 'Full-Size',
+    image: '/assets/fleet-full-size.webp',
+    transmission: 'Automatic',
+    seats: 5,
+    doors: 5,
+    airCon: true,
+    similarModels: 'Hyundai Sonata, Hyundai Elantra or similar',
+    pricePerDay: 69,
+    description: 'More cabin space for longer drives, shopping stops, and comfortable island cruising with family or friends.',
+    status: 'active',
+    featured: true,
+    createdAt: '2026-06-28T18:26:13.698Z',
+  },
+  {
+    id: 'c4',
+    name: 'SUV',
+    category: 'SUV',
+    image: '/assets/fleet-suv.webp',
+    transmission: 'Automatic',
+    seats: 5,
+    doors: 5,
+    airCon: true,
+    similarModels: 'Mazda CX-5, Kia Sportage or similar',
+    pricePerDay: 79,
+    description: 'Higher seating, flexible luggage room, and confident comfort for exploring more of the island.',
+    status: 'active',
+    featured: true,
+    createdAt: '2026-06-28T18:26:13.700Z',
+  },
+  {
+    id: 'c5',
+    name: 'Mini-Van',
+    category: 'Mini-Van',
+    image: '/assets/fleet-mini-van.webp',
+    transmission: 'Automatic',
+    seats: 9,
+    doors: 5,
+    airCon: true,
+    similarModels: 'Kia Carnival or similar',
+    pricePerDay: 119,
+    description: 'Roomy group transport with easy access, generous seating, and space for luggage or family beach gear.',
+    status: 'active',
+    featured: true,
+    createdAt: '2026-06-28T18:26:13.702Z',
+  },
+  {
+    id: 'c6',
+    name: 'Sprinter Van',
+    category: 'Sprinter Van',
+    image: '/assets/fleet-sprinter-van.webp',
+    transmission: 'Automatic',
+    seats: 12,
+    doors: 5,
+    airCon: true,
+    similarModels: 'Hyundai H-1 or similar',
+    pricePerDay: 149,
+    description: 'A 12-seat option for larger groups, wedding parties, and families traveling together around Aruba.',
+    status: 'active',
+    featured: true,
+    createdAt: '2026-06-28T18:26:13.704Z',
+  },
+]
+
+const initialAddons = [
+  afterHoursAddon,
+  { id: 'child-seat', name: 'Child Seat', description: 'Forward-facing child seat for young passengers.', pricePerDay: 5, icon: 'Baby' },
+  { id: 'additional-driver', name: 'Additional Driver', description: 'Add a second authorized driver at no charge.', pricePerDay: 0, icon: 'Users' },
+  { id: 'beach-cooler', name: 'Beach Cooler', description: 'Insulated cooler for beach days.', pricePerDay: 5, icon: 'Snowflake' },
+  { id: 'beach-chairs', name: 'Beach Chairs', description: 'Add beach chairs to your rental.', pricePerDay: 5, icon: 'Armchair', quantity: true },
+  { id: 'beach-package', name: 'Beach Package', description: '2x Beach Chairs & a cooler, delivered with your rental!', pricePerDay: 10, icon: 'Package' },
+]
+
+const initialSettings = {
+  companyName: 'Next Gen Auto',
+  email: companyEmail,
+  phone: companyPhone,
+  whatsapp: companyPhone,
+  address: companyAddress,
+  mapsUrl: googleMapsUrl,
+  hours: companyHours,
+  policies:
+    "Minimum age: 21 years. Valid driver's license held for at least 2 years required. Credit card in driver's name for security deposit. Fuel policy: full-to-full. Free cancellation up to 48 hours before pickup. Late returns charged at hourly rate. Off-road driving is not permitted. All vehicles include Basic Third-Party Liability; optional coverage upgrades are available at pickup.",
+}
+
+const reviewHighlights = [
+  {
+    name: 'Sarah & Mike',
+    location: 'Boston, USA',
+    text: "Smoothest rental we've ever had in the Caribbean. The car was spotless and they delivered it right to our hotel.",
+  },
+  {
+    name: 'Daniela R.',
+    location: 'Toronto, Canada',
+    text: 'Easy pickup, clear pricing, and the car was ready exactly when promised. We would book with Next Gen again.',
+  },
+  {
+    name: 'Marc V.',
+    location: 'Amsterdam, Netherlands',
+    text: 'Five-star service from start to finish. The team made exploring Aruba completely stress-free.',
+  },
+  {
+    name: 'Priya S.',
+    location: 'New York, USA',
+    text: 'Clean car, friendly handoff, and quick replies whenever we had a question. Excellent local rental company.',
+  },
+]
+
+const faqItems = [
+  {
+    question: 'Is my booking confirmed as soon as I submit it?',
+    answer: 'Your request is received right away, then our team reviews vehicle availability and trip details. You will receive the official booking confirmation by email within 24 hours.',
+  },
+  {
+    question: 'Where can I pick up the car?',
+    answer: 'You can choose Aruba Airport shuttle service, hotel or Airbnb drop-off, hotel or Airbnb pick-up to our office, or walk in at the Next Gen Rental Office.',
+  },
+  {
+    question: 'What are the standard pickup and return hours?',
+    answer: 'Standard pickup and return times are available from 8:00 AM to 6:00 PM. Select the After Hours Pickup/Dropoff add-on if your trip needs a time outside that window.',
+  },
+  {
+    question: 'Do I need WhatsApp to book?',
+    answer: 'WhatsApp is the fastest way for us to coordinate arrivals, delivery, and quick questions. If you do not have WhatsApp, you can select that option and provide a regular phone number instead.',
+  },
+  {
+    question: 'What do I need at pickup?',
+    answer: 'Bring a valid driver license, matching ID or passport, and a payment method for the rental balance and security hold. Any additional driver must be listed on the rental agreement.',
+  },
+  {
+    question: 'Is insurance included?',
+    answer: 'Basic Third-Party Liability is included with every booking. Optional coverage upgrades may be available at pickup if you want to reduce your responsibility for damage to the rental vehicle.',
+  },
+  {
+    question: 'Can I drive anywhere in Aruba?',
+    answer: 'The vehicle must stay on public, paved roads and be used according to Aruban traffic laws. Beach driving, sand dunes, off-road driving, racing, towing, and restricted areas are not allowed.',
+  },
+  {
+    question: 'Can I change or cancel my reservation?',
+    answer: 'Contact us as soon as possible by email or WhatsApp. Free cancellation is available up to 48 hours before pickup; changes are subject to vehicle availability.',
+  },
+]
+
+const rentalTerms = [
+  {
+    title: 'Reservations and confirmation',
+    body: 'Online bookings are reservation requests until reviewed by our team. We confirm by email within 24 hours and may offer a similar or upgraded vehicle if the selected class is unavailable.',
+  },
+  {
+    title: 'Driver requirements',
+    body: 'The primary driver must be at least 21 years old, hold a valid driver license, and present matching identification at pickup. Only the renter and additional drivers named on the rental agreement are authorized to drive. If an unnamed driver operates the vehicle, insurance may become invalid and the renter may be responsible for all direct and indirect loss.',
+  },
+  {
+    title: 'Pickup, return, and inspection',
+    body: 'Please review the vehicle condition at pickup and report anything before leaving. The vehicle must be returned on the agreed date, time, and location. Late returns, missed appointments, or after-hours handling may create additional charges.',
+  },
+  {
+    title: 'Vehicle use',
+    body: 'Vehicles may be used only on public, paved roads in Aruba. Off-road driving, beach or sand driving, racing, towing, reckless driving, driving under the influence, and use by unauthorized drivers are not permitted.',
+  },
+  {
+    title: 'Fuel, cleaning, and smoking',
+    body: 'Return the vehicle with the same fuel level received. Excessive sand, stains, smoke odor, or unusual cleaning needs may be charged after return. Smoking is not permitted inside the vehicle.',
+  },
+  {
+    title: 'Tickets, fines, and charges',
+    body: 'The renter is responsible for traffic violations, parking tickets, towing, missing keys, missing accessories, damage, extra cleaning, and other charges that occur during the rental period.',
+  },
+  {
+    title: 'Accidents and incidents',
+    body: 'Contact Next Gen Auto immediately after any accident, damage, theft, vandalism, warning light, or irregularity. For any collision, remain at the scene and obtain a police and/or Forensys report where required. Extra insurance or waiver benefits are valid only when the incident is properly reported.',
+  },
+]
+
+const insuranceTerms = [
+  {
+    title: 'Basic Third-Party Liability',
+    body: 'Basic Third-Party Liability is included with every rental. It is intended to cover damage or injury caused to third parties, subject to policy limits, Aruban law, and the signed rental agreement. It does not cover damage to the rental vehicle itself.',
+  },
+  {
+    title: 'Collision Damage Waiver',
+    body: 'Optional Collision Damage Waiver may be available at pickup. If accepted, renter responsibility for damage to the rental vehicle is US $1,000 for cars, US $1,500 for SUVs and vans, and US $3,000 for jeeps or specialty vehicles if offered. CDW is not unlimited coverage and is valid only with proper police and/or Forensys reporting.',
+  },
+  {
+    title: 'Coverage conditions',
+    body: 'Insurance and waiver benefits require the vehicle to be used lawfully and according to the rental agreement. Coverage may be void if the vehicle is driven by an unlisted driver, used off-road, driven under the influence, used recklessly, or involved in an incident without proper reporting.',
+  },
+  {
+    title: 'CDW exclusions',
+    body: 'Extra insurance or CDW does not cover one-way accidents, driving under the influence of alcohol or drugs, speeding, hitting rocks or stones, parking-lot damage, off-road driving, beach or sand damage, or third-party damage above policy limits. If extra insurance is not accepted, the renter is responsible for the total amount of loss.',
+  },
+  {
+    title: 'Third-party deductible',
+    body: 'Basic Third-Party Liability may carry a US $250 deductible. If damage to the rental vehicle occurs in a collision that is not the renter\'s fault, liability depends on the third party\'s insurance. If the third party is uninsured or cannot be held liable, the renter may be responsible for vehicle damage or the selected insurance deductible.',
+  },
+  {
+    title: 'Common uncovered items',
+    body: 'Glass, tires, wheels, interior damage, keys, personal belongings, optional accessories, water damage, beach or sand damage, and damage from gross negligence may not be covered by liability insurance or CDW.',
+  },
+  {
+    title: 'Credit card or travel coverage',
+    body: 'Some credit cards or travel policies may cover rental vehicle damage in Aruba, but they often do not replace local Third-Party Liability. Bring written proof if you plan to rely on outside coverage, and expect that damage may be charged first while you seek reimbursement from that provider.',
+  },
+  {
+    title: 'Final rental agreement controls',
+    body: 'This page summarizes common rental terms for customer clarity. The signed rental agreement, selected coverage, vehicle class, and pickup documents control the final terms for each reservation.',
+  },
+]
+
+const privacyPolicySections = [
+  {
+    title: 'Who we are',
+    body: 'Next Gen Auto is a car rental business in Aruba. This policy explains how we collect, use, store, and protect personal information when you browse the website, contact us, or submit a booking request.',
+  },
+  {
+    title: 'Information you provide',
+    body: 'We collect the details you submit through forms, including first name, last name, email, phone or WhatsApp number, driver age, pickup and return details, flight details, selected vehicle class, add-ons, and any message you send us.',
+  },
+  {
+    title: 'How we use your information',
+    body: 'We use your information to answer questions, review reservation requests, confirm availability, coordinate pickup and drop-off, provide customer support, prevent fraud or misuse, keep business records, and comply with legal or accounting obligations.',
+  },
+  {
+    title: 'Cookies and local storage',
+    body: 'The site uses necessary local storage for booking flow data, admin access, saved preferences, and remembering your cookie consent choice. These are needed for the website to work properly and cannot be disabled through the banner.',
+  },
+  {
+    title: 'Google Analytics',
+    body: 'If analytics is enabled and you accept non-essential cookies, we may use Google Analytics to understand how visitors use the website, which pages are viewed, device and browser information, approximate location, traffic source, and booking-flow performance. Analytics helps improve the site and marketing decisions.',
+  },
+  {
+    title: 'Meta/Facebook Pixel',
+    body: 'If marketing tracking is enabled and you accept non-essential cookies, we may use the Meta/Facebook Pixel to measure ad performance, understand conversions, and build or improve advertising audiences. Meta may process data according to its own privacy terms.',
+  },
+  {
+    title: 'Legal basis and consent',
+    body: 'For visitors covered by GDPR or similar privacy laws, we rely on your consent for analytics and marketing cookies. We may rely on contract necessity, legitimate interests, or legal obligations for reservation handling, customer support, fraud prevention, records, and compliance.',
+  },
+  {
+    title: 'Sharing information',
+    body: 'We do not sell your personal information. We may share limited information with service providers that help operate the website, email, analytics, advertising, maps, hosting, booking operations, payment handling, professional advice, or legal compliance.',
+  },
+  {
+    title: 'International transfers',
+    body: 'Some service providers may process information outside Aruba or outside your country. When required, we use reasonable safeguards and work with providers that offer appropriate privacy and security commitments.',
+  },
+  {
+    title: 'Retention',
+    body: 'We keep personal information only as long as needed for reservations, customer service, legal compliance, accounting, security, and business records. Cookie consent choices are stored locally in your browser until you clear them or change your preference.',
+  },
+  {
+    title: 'Your rights',
+    body: 'Depending on where you live, you may request access, correction, deletion, restriction, portability, or objection to certain processing. You may also withdraw consent for analytics and marketing cookies at any time.',
+  },
+  {
+    title: 'Contact',
+    body: `For privacy questions or requests, contact us at ${companyEmail}. We may need to verify your identity before completing certain privacy requests.`,
+  },
+]
+
+const renterValueReasons = [
+  {
+    rank: 1,
+    icon: Navigation,
+    title: 'Unlimited mileage',
+    desc: 'Explore beaches, restaurants, and scenic stops without watching the odometer.',
+  },
+  {
+    rank: 2,
+    icon: DollarSign,
+    title: 'No hidden fees',
+    desc: 'Clear pricing before you reserve, with add-ons shown up front.',
+  },
+  {
+    rank: 3,
+    icon: ShieldCheck,
+    title: 'Third-Party Liability included',
+    desc: 'Basic Third-Party Liability is included with every booking.',
+  },
+  {
+    rank: 4,
+    icon: MapPin,
+    title: 'Free pickup options',
+    desc: 'Airport shuttle, hotel, Airbnb, and office options for an easier arrival.',
+  },
+  {
+    rank: 5,
+    icon: Clock,
+    title: '24-hour roadside assistance',
+    desc: 'Support is available if something unexpected happens while you are out exploring.',
+  },
+  {
+    rank: 6,
+    icon: Heart,
+    title: 'Family-owned service',
+    desc: 'Local care, fast replies, and a team that treats your trip personally.',
+  },
+]
+
+const compactRenterValueReasons = renterValueReasons.slice(0, 4)
+
+const categories = ['All', 'Compact', 'Mid-Size', 'Full-Size', 'SUV', 'Mini-Van', 'Sprinter Van']
+const carCategories = ['Compact', 'Mid-Size', 'Full-Size', 'SUV', 'Mini-Van', 'Sprinter Van']
+const fleetDataVersion = 'nextgen-fleet-classes-2026-06-29-v1'
+const addonsDataVersion = 'nextgen-addons-2026-06-29-v3'
+const contactDataVersion = 'nextgen-contact-2026-06-29-v1'
+const siteContentDataVersion = 'nextgen-site-content-2026-06-29-v1'
+const taxRate = 0.07
+const statuses = ['all', 'pending', 'confirmed', 'active', 'completed', 'cancelled']
+const pickupLocationOptions = [
+  'Aruba Airport (AUA) (Shuttle)',
+  'Hotel/Airbnb Drop Off',
+  'Hotel/Airbnb (Pick-Up → Office)',
+  'NextGen Rental Office Walk-In',
+]
+const dropoffLocationOptions = [
+  'Office → Airport Shuttle',
+  'Office → Hotel/Airbnb Shuttle',
+  'Hotel/Airbnb Pick-up',
+]
+const countryNameFormatter = new Intl.DisplayNames(['en'], { type: 'region' })
+const priorityCountries = ['AW', 'US', 'CA', 'NL', 'CO', 'VE', 'GB']
+const countryCallingOptions = getCountries()
+  .map((country) => {
+    const example = getExampleNumber(country, examples)
+    return {
+      country,
+      name: countryNameFormatter.of(country) || country,
+      callingCode: `+${getCountryCallingCode(country)}`,
+      example: example?.formatNational() || '',
+      digits: example?.nationalNumber?.length || 10,
+    }
+  })
+  .sort((a, b) => {
+    const aPriority = priorityCountries.indexOf(a.country)
+    const bPriority = priorityCountries.indexOf(b.country)
+    if (aPriority !== -1 || bPriority !== -1) {
+      return (aPriority === -1 ? 999 : aPriority) - (bPriority === -1 ? 999 : bPriority)
+    }
+    return a.name.localeCompare(b.name)
+  })
+const rentalTimeOptions = buildTimeOptions(8, 18, 30)
+const allDayTimeOptions = buildTimeOptions(0, 23, 30, true)
+const flightTimeOptions = buildTimeOptions(0, 23, 30)
+const adminCredentials = {
+  email: import.meta.env.VITE_ADMIN_EMAIL || 'admin@nextgenauto.aw',
+  password: import.meta.env.VITE_ADMIN_PASSWORD || 'admin123',
+}
+
+function readStorage(key, fallback) {
+  try {
+    const value = localStorage.getItem(key)
+    return value ? JSON.parse(value) : fallback
+  } catch {
+    return fallback
+  }
+}
+
+function useStoredState(key, fallback) {
+  const [value, setValue] = useState(() => readStorage(key, fallback))
+  useEffect(() => {
+    localStorage.setItem(key, JSON.stringify(value))
+  }, [key, value])
+  return [value, setValue]
+}
+
+function todayISO() {
+  return new Date().toISOString().slice(0, 10)
+}
+
+function addDays(date, days) {
+  const next = new Date(date)
+  next.setDate(next.getDate() + days)
+  return next.toISOString().slice(0, 10)
+}
+
+function buildTimeOptions(startHour, endHour, minutesStep, includeFullEndHour = false) {
+  const options = []
+  for (let hour = startHour; hour <= endHour; hour += 1) {
+    for (let minute = 0; minute < 60; minute += minutesStep) {
+      if (!includeFullEndHour && hour === endHour && minute > 0) continue
+      const value = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+      const hour12 = hour % 12 || 12
+      const suffix = hour < 12 ? 'AM' : 'PM'
+      const label = `${hour12}:${String(minute).padStart(2, '0')} ${suffix}`
+      options.push({ value, label })
+    }
+  }
+  return options
+}
+
+function onlyDigits(value) {
+  return value.replace(/\D/g, '')
+}
+
+function countryFlag(country) {
+  return country.replace(/./g, (char) => String.fromCodePoint(127397 + char.charCodeAt(0)))
+}
+
+function countryOption(country) {
+  return countryCallingOptions.find((item) => item.country === country) || countryCallingOptions.find((item) => item.country === 'AW') || countryCallingOptions[0]
+}
+
+function phoneDigitsFor(country) {
+  return countryOption(country)?.digits || 10
+}
+
+function phoneExampleFor(country) {
+  return countryOption(country)?.example || ''
+}
+
+function countryNameFor(country) {
+  return countryOption(country)?.name || country
+}
+
+function fullPhone(code, number) {
+  const digits = onlyDigits(number)
+  return digits ? `${code} ${digits}` : ''
+}
+
+function fullPhoneForCountry(country, number) {
+  return fullPhone(countryOption(country)?.callingCode || '', number)
+}
+
+function isValidNationalPhone(value, country) {
+  const digits = onlyDigits(value)
+  return digits.length > 0 && isValidPhoneNumber(digits, country)
+}
+
+function fieldErrorStyle(error) {
+  return error ? { borderColor: '#ef4444' } : undefined
+}
+
+function addonTotal(addon, days, quantity = 1) {
+  if (!addon) return 0
+  if (addon.id === afterHoursAddon.id) return addon.pricePerDay
+  return addon.pricePerDay * days * Math.max(1, quantity)
+}
+
+function addonPriceLabel(addon, quantity = 1) {
+  if (addon.pricePerDay === 0) return 'FREE'
+  if (addon.quantity) return `$${addon.pricePerDay * Math.max(1, quantity)}/day`
+  return addon.id === afterHoursAddon.id ? `$${addon.pricePerDay}` : `$${addon.pricePerDay}/day`
+}
+
+function addonDisplayName(addon, quantity = 1) {
+  if (!addon) return ''
+  return addon.quantity ? `${addon.name} x${quantity}` : addon.name
+}
+
+function estimatedTax(subtotal) {
+  return Math.round(Number(subtotal || 0) * taxRate * 100) / 100
+}
+
+function totalWithTax(subtotal) {
+  return Math.round((Number(subtotal || 0) + estimatedTax(subtotal)) * 100) / 100
+}
+
+function formatCurrency(value) {
+  const amount = Number(value || 0)
+  return `$${amount.toLocaleString('en-US', {
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`
+}
+
+function formatTime(value) {
+  return [...allDayTimeOptions, ...flightTimeOptions].find((option) => option.value === value)?.label || value || '-'
+}
+
+function validEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+}
+
+function dayCount(start, end) {
+  const s = new Date(start).getTime()
+  const e = new Date(end).getTime()
+  if (Number.isNaN(s) || Number.isNaN(e) || e <= s) return 0
+  return Math.ceil((e - s) / (1000 * 60 * 60 * 24))
+}
+
+function overlaps(start, end, otherStart, otherEnd) {
+  return new Date(start) < new Date(otherEnd) && new Date(otherStart) < new Date(end)
+}
+
+function isCarAvailable(carId, pickup, ret, bookings, blocks, ignoreId) {
+  if (!pickup || !ret) return true
+  const hasBooking = bookings.some(
+    (booking) =>
+      booking.carId === carId &&
+      booking.id !== ignoreId &&
+      ['pending', 'confirmed', 'active'].includes(booking.status) &&
+      overlaps(pickup, ret, booking.pickupDate, booking.returnDate),
+  )
+  const hasBlock = blocks.some((block) => block.carId === carId && overlaps(pickup, ret, block.startDate, block.endDate))
+  return !hasBooking && !hasBlock
+}
+
+function formatDate(date) {
+  return date ? new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '-'
+}
+
+function navigate(to) {
+  window.history.pushState({}, '', to)
+  window.dispatchEvent(new PopStateEvent('popstate'))
+  window.scrollTo(0, 0)
+}
+
+function useLocation() {
+  const [location, setLocation] = useState(() => ({ pathname: window.location.pathname, search: window.location.search }))
+  useEffect(() => {
+    const onPop = () => setLocation({ pathname: window.location.pathname, search: window.location.search })
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+  return location
+}
+
+function classNames(...items) {
+  return items.filter(Boolean).join(' ')
+}
+
+function Button({ className = '', variant = 'default', size = 'default', disabled, children, ...props }) {
+  const variants = {
+    default: 'bg-primary text-primary-foreground shadow hover:bg-primary/90',
+    outline: 'border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground',
+    ghost: 'hover:bg-accent hover:text-accent-foreground',
+    destructive: 'bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90',
+  }
+  const sizes = {
+    default: 'h-9 px-4 py-2',
+    sm: 'h-8 px-3 text-xs',
+    lg: 'h-10 px-8',
+    icon: 'h-9 w-9',
+  }
+  return (
+    <button
+      className={classNames(
+        'inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+        variants[variant],
+        sizes[size],
+        className,
+      )}
+      disabled={disabled}
+      {...props}
+    >
+      {children}
+    </button>
+  )
+}
+
+function Input({ className = '', ...props }) {
+  return (
+    <input
+      className={classNames(
+        'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 md:text-sm',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+function DateInput({ className = '', style, ...props }) {
+  return (
+    <div className="relative">
+      <CalendarDays className="pointer-events-none absolute left-4 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <Input
+        type="date"
+        className={classNames('date-input-with-left-icon w-full', className)}
+        style={{ ...style, paddingLeft: '2.75rem' }}
+        {...props}
+      />
+    </div>
+  )
+}
+
+function Textarea({ className = '', ...props }) {
+  return (
+    <textarea
+      className={classNames(
+        'flex min-h-16 w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 md:text-sm',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+function Label({ className = '', ...props }) {
+  return <label className={classNames('text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70', className)} {...props} />
+}
+
+function Select({ className = '', children, ...props }) {
+  return (
+    <select className={classNames('flex h-9 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring', className)} {...props}>
+      {children}
+    </select>
+  )
+}
+
+function CountryCodePicker({ value, onChange, disabled, error, label = 'Country code' }) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const selected = countryOption(value)
+  const filtered = useMemo(() => {
+    const term = query.trim().toLowerCase()
+    if (!term) return countryCallingOptions
+    return countryCallingOptions.filter((option) => (
+      option.name.toLowerCase().includes(term) ||
+      option.country.toLowerCase().includes(term) ||
+      option.callingCode.includes(term.replace(/\s/g, ''))
+    ))
+  }, [query])
+
+  return (
+    <div
+      className="relative"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      }}
+      style={{ width: 210 }}
+    >
+      <button
+        type="button"
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => {
+          if (!disabled) {
+            setOpen((current) => !current)
+            setQuery('')
+          }
+        }}
+        className="flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-input bg-background px-3 py-2 text-left text-sm shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
+        style={error ? { borderColor: '#ef4444' } : undefined}
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <span style={{ fontSize: 18 }}>{countryFlag(selected.country)}</span>
+          <span className="truncate font-medium">{selected.callingCode}</span>
+        </span>
+        <span className="text-muted-foreground">⌄</span>
+      </button>
+      {open && (
+        <div className="absolute left-0 z-50 mt-2 w-full overflow-hidden rounded-2xl border border-border bg-card shadow-xl" style={{ width: 330, maxWidth: 'calc(100vw - 2rem)' }}>
+          <div className="border-b border-border p-3">
+            <div className="flex items-center gap-2 rounded-xl border border-input bg-background px-3 py-2">
+              <Search className="h-4 w-4 text-muted-foreground" />
+              <input
+                autoFocus
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search country or code"
+                className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+              />
+            </div>
+          </div>
+          <div className="overflow-auto p-2" style={{ maxHeight: 290 }}>
+            {filtered.map((option) => (
+              <button
+                key={option.country}
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  onChange(option.country)
+                  setOpen(false)
+                  setQuery('')
+                }}
+                className={classNames(
+                  'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm hover:bg-accent',
+                  selected.country === option.country && 'bg-accent',
+                )}
+              >
+                <span style={{ fontSize: 18 }}>{countryFlag(option.country)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{option.name}</span>
+                  <span className="block text-xs text-muted-foreground">{option.country}</span>
+                </span>
+                <span className="font-semibold">{option.callingCode}</span>
+              </button>
+            ))}
+            {filtered.length === 0 && <div className="px-3 py-6 text-center text-sm text-muted-foreground">No countries found.</div>}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Modal({ open, onClose, title, children, className = '' }) {
+  if (!open) return null
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={onClose}>
+      <div className={classNames('max-h-[90vh] w-full max-w-lg overflow-auto rounded-3xl border border-border bg-card p-6 shadow-xl', className)} onMouseDown={(event) => event.stopPropagation()}>
+        <div className="mb-4 text-lg font-semibold">{title}</div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function App() {
+  const location = useLocation()
+  const [cars, setCars] = useStoredState('nga.cars', initialCars)
+  const [addons, setAddons] = useStoredState('nga.addons', initialAddons)
+  const [bookings, setBookings] = useStoredState('nga.bookings', [])
+  const [blocks, setBlocks] = useStoredState('nga.blocks', [])
+  const [settings, setSettings] = useStoredState('nga.settings', initialSettings)
+  const [session, setSession] = useStoredState('nga.session', null)
+  const [toasts, setToasts] = useState([])
+
+  useEffect(() => {
+    const nextSettings = { ...settings }
+    let changed = false
+    if (nextSettings.email === 'info@nextgenauto.aw') {
+      nextSettings.email = companyEmail
+      changed = true
+    }
+    if (nextSettings.address === 'L.G. Smith Boulevard 142, Oranjestad, Aruba') {
+      nextSettings.address = companyAddress
+      changed = true
+    }
+    if (!nextSettings.mapsUrl || nextSettings.mapsUrl === googleMapsShortUrl) {
+      nextSettings.mapsUrl = googleMapsUrl
+      changed = true
+    }
+    if (localStorage.getItem('nga.contact.version') !== contactDataVersion) {
+      nextSettings.phone = companyPhone
+      nextSettings.whatsapp = companyPhone
+      localStorage.setItem('nga.contact.version', contactDataVersion)
+      changed = true
+    }
+    if (localStorage.getItem('nga.siteContent.version') !== siteContentDataVersion) {
+      nextSettings.hours = companyHours
+      localStorage.setItem('nga.siteContent.version', siteContentDataVersion)
+      changed = true
+    }
+    if (changed) setSettings(nextSettings)
+  }, [settings, setSettings])
+
+  useEffect(() => {
+    if (localStorage.getItem('nga.fleet.version') !== fleetDataVersion) {
+      setCars(initialCars)
+      localStorage.setItem('nga.fleet.version', fleetDataVersion)
+    }
+  }, [setCars])
+
+  useEffect(() => {
+    if (localStorage.getItem('nga.addons.version') !== addonsDataVersion) {
+      setAddons(initialAddons)
+      localStorage.setItem('nga.addons.version', addonsDataVersion)
+      return
+    }
+    const withoutAfterHours = addons.filter((addon) => addon.id !== afterHoursAddon.id)
+    if (withoutAfterHours.length !== addons.length - 1 || addons[0]?.id !== afterHoursAddon.id) {
+      setAddons([afterHoursAddon, ...withoutAfterHours])
+    }
+  }, [addons, setAddons])
+
+  useEffect(() => {
+    document.title = getTitle(location.pathname)
+  }, [location.pathname])
+
+  function toast(message, type = 'success') {
+    const id = crypto.randomUUID()
+    setToasts((items) => [...items, { id, message, type }])
+    setTimeout(() => setToasts((items) => items.filter((item) => item.id !== id)), 2800)
+  }
+
+  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, session, setSession, toast }
+  const isAdmin = location.pathname.startsWith('/admin')
+
+  return (
+    <>
+      {isAdmin ? <AdminApp location={location} data={data} /> : <PublicShell location={location} data={data} />}
+      {!isAdmin && <CookieConsent />}
+      <section aria-label="Notifications alt+T" tabIndex="-1" aria-live="polite" aria-relevant="additions text" aria-atomic="false" />
+      <div className="fixed right-4 top-4 z-[60] space-y-2">
+        {toasts.map((toast) => (
+          <div key={toast.id} className={classNames('rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-xl', toast.type === 'error' && 'border-red-200 text-red-900')}>
+            {toast.message}
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
+function getTitle(pathname) {
+  if (pathname === '/cars') return 'Our Fleet · Next Gen Auto Aruba'
+  if (pathname.startsWith('/cars/')) return 'Rent · Next Gen Auto Aruba'
+  if (pathname === '/booking') return 'Book a car · Next Gen Auto Aruba'
+  if (pathname === '/booking/confirmed') return 'Booking received · Next Gen Auto'
+  if (pathname === '/about') return 'About Us · Next Gen Auto Aruba'
+  if (pathname === '/contact') return 'Contact · Next Gen Auto Aruba'
+  if (pathname === '/faqs') return 'FAQs · Next Gen Auto Aruba'
+  if (pathname === '/rental-terms') return 'Rental Terms · Next Gen Auto Aruba'
+  if (pathname === '/privacy-policy') return 'Privacy Policy · Next Gen Auto Aruba'
+  if (pathname === '/admin/login') return 'Next Gen Auto · Premium Car Rentals in Aruba'
+  return 'Next Gen Auto · Car Rentals in Aruba'
+}
+
+function PublicShell({ location, data }) {
+  return (
+    <div className="flex min-h-screen flex-col">
+      <Header pathname={location.pathname} />
+      <main className="flex-1">
+        <PublicRoutes location={location} data={data} />
+      </main>
+      <Footer settings={data.settings} />
+    </div>
+  )
+}
+
+function CookieConsent() {
+  const [choice, setChoice] = useState(() => localStorage.getItem('nga.cookieConsent'))
+  if (choice) return null
+
+  function save(nextChoice) {
+    localStorage.setItem('nga.cookieConsent', nextChoice)
+    localStorage.setItem('nga.cookieConsent.updatedAt', new Date().toISOString())
+    setChoice(nextChoice)
+  }
+
+  return (
+    <div className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-4xl rounded-3xl border border-border bg-card p-5 shadow-2xl sm:p-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h2 className="text-lg font-bold">Cookie preferences</h2>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            We use necessary storage to run the site. With your consent, we may also use Google Analytics and the Meta/Facebook Pixel to understand visits, measure bookings, and improve ads.
+          </p>
+          <Link to="/privacy-policy" className="mt-3 inline-flex text-sm font-semibold hover:text-foreground">
+            Read our privacy policy
+          </Link>
+        </div>
+        <div className="flex shrink-0 flex-col gap-2 sm:min-w-44">
+          <Button type="button" className="rounded-full" onClick={() => save('accepted')}>Accept all</Button>
+          <Button type="button" variant="outline" className="rounded-full" onClick={() => save('rejected')}>Reject non-essential</Button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Link({ to, className = '', children, onClick, ...props }) {
+  return (
+    <a
+      href={to}
+      className={className}
+      onClick={(event) => {
+        onClick?.(event)
+        if (event.defaultPrevented) return
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        event.preventDefault()
+        navigate(to)
+      }}
+      {...props}
+    >
+      {children}
+    </a>
+  )
+}
+
+function BrandLogo({ compact = false, className = '' }) {
+  const markStyle = compact
+    ? { width: 38, height: 31, objectFit: 'contain' }
+    : { width: 48, height: 39, objectFit: 'contain' }
+  const wordmarkStyle = compact
+    ? { width: 118, height: 35, objectFit: 'contain' }
+    : { width: 146, height: 43, objectFit: 'contain' }
+  return (
+    <span className={classNames('flex items-center gap-2', className)}>
+      <img src={logoMark} alt="" style={markStyle} />
+      <img src={logoWordmark} alt="Next Gen Auto" style={wordmarkStyle} />
+    </span>
+  )
+}
+
+function Header({ pathname }) {
+  const [open, setOpen] = useState(false)
+  const [aboutOpen, setAboutOpen] = useState(false)
+  const desktopLinks = [
+    ['/', 'Home'],
+    ['/cars', 'Fleet'],
+    ['/contact', 'Contact'],
+  ]
+  const aboutLinks = [
+    ['/about', 'About Us'],
+    ['/faqs', 'FAQs'],
+    ['/rental-terms', 'Rental Terms'],
+  ]
+  const mobileLinks = [
+    ['/', 'Home'],
+    ['/cars', 'Fleet'],
+    ...aboutLinks,
+    ['/contact', 'Contact'],
+  ]
+  const aboutActive = aboutLinks.some(([to]) => pathname.startsWith(to))
+  return (
+    <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-background/85 backdrop-blur-xl">
+      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <Link to="/" aria-label="Next Gen Auto home">
+          <BrandLogo />
+        </Link>
+        <nav className="hidden items-center gap-1 md:flex">
+          {desktopLinks.slice(0, 2).map(([to, label]) => {
+            const active = to === '/' ? pathname === '/' : pathname.startsWith(to)
+            return (
+              <Link
+                key={to}
+                to={to}
+                className={classNames(
+                  'rounded-full px-4 py-2 text-sm font-medium text-foreground/70 transition-colors hover:bg-accent hover:text-foreground',
+                  active && 'rounded-full px-4 py-2 text-sm font-semibold text-foreground bg-accent',
+                )}
+              >
+                {label}
+              </Link>
+            )
+          })}
+          <div
+            className="relative"
+            onMouseEnter={() => setAboutOpen(true)}
+            onMouseLeave={() => setAboutOpen(false)}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setAboutOpen(false)
+            }}
+          >
+            <Link
+              to="/about"
+              onFocus={() => setAboutOpen(true)}
+              className={classNames(
+                'flex items-center gap-1 rounded-full px-4 py-2 text-sm font-medium text-foreground/70 transition-colors hover:bg-accent hover:text-foreground',
+                aboutActive && 'font-semibold text-foreground bg-accent',
+              )}
+            >
+              About <ChevronDown className={classNames('h-3.5 w-3.5 transition-transform', aboutOpen && 'rotate-180')} />
+            </Link>
+            {aboutOpen && (
+              <div className="absolute left-0 top-full z-50 pt-3" style={{ minWidth: '12rem' }}>
+                <div className="rounded-2xl border border-border bg-card p-2 shadow-xl">
+                  {aboutLinks.map(([to, label]) => {
+                    const active = pathname.startsWith(to)
+                    return (
+                      <Link
+                        key={to}
+                        to={to}
+                        onClick={() => setAboutOpen(false)}
+                        onFocus={() => setAboutOpen(true)}
+                        className={classNames(
+                          'block rounded-xl px-3 py-2 text-sm font-medium text-foreground/70 hover:bg-accent hover:text-foreground',
+                          active && 'bg-accent text-foreground',
+                        )}
+                      >
+                        {label}
+                      </Link>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+          {desktopLinks.slice(2).map(([to, label]) => {
+            const active = pathname.startsWith(to)
+            return (
+              <Link
+                key={to}
+                to={to}
+                className={classNames(
+                  'rounded-full px-4 py-2 text-sm font-medium text-foreground/70 transition-colors hover:bg-accent hover:text-foreground',
+                  active && 'rounded-full px-4 py-2 text-sm font-semibold text-foreground bg-accent',
+                )}
+              >
+                {label}
+              </Link>
+            )
+          })}
+        </nav>
+        <div className="flex items-center gap-2">
+          <Link to="/booking" className="hidden sm:block">
+            <Button className="rounded-full font-semibold shadow-sm">Book Now</Button>
+          </Link>
+          <button className="rounded-full p-2 hover:bg-accent md:hidden" aria-label="Toggle menu" onClick={() => setOpen(!open)}>
+            <Menu className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+      {open && (
+        <nav className="border-t border-border bg-background px-4 py-3 md:hidden">
+          {mobileLinks.map(([to, label]) => (
+            <Link key={to} to={to} className="block rounded-xl px-3 py-2 text-sm font-medium hover:bg-accent" onClick={() => setOpen(false)}>
+              {label}
+            </Link>
+          ))}
+          <Link to="/booking" className="mt-2 block" onClick={() => setOpen(false)}>
+            <Button className="w-full rounded-full font-semibold">Book Now</Button>
+          </Link>
+        </nav>
+      )}
+    </header>
+  )
+}
+
+function Footer({ settings }) {
+  return (
+    <footer className="border-t border-border bg-secondary/40">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-4 lg:px-8">
+        <div className="lg:col-span-2">
+          <BrandLogo />
+          <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground">
+            Premium car rentals in Aruba. From compact cars to group vans, pick up at the airport or your hotel and start exploring the One Happy Island.
+          </p>
+        </div>
+        <div className="grid gap-8 sm:grid-cols-2 lg:col-span-1">
+          <div>
+            <h4 className="text-sm font-semibold">Explore</h4>
+            <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
+              <li><Link to="/" className="hover:text-foreground">Home</Link></li>
+              <li><Link to="/cars" className="hover:text-foreground">Our Fleet</Link></li>
+              <li><Link to="/booking" className="hover:text-foreground">Book a Car</Link></li>
+              <li><Link to="/about" className="hover:text-foreground">About Us</Link></li>
+              <li><Link to="/contact" className="hover:text-foreground">Contact</Link></li>
+            </ul>
+          </div>
+          <div>
+            <h4 className="text-sm font-semibold">Learn More</h4>
+            <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
+              <li><Link to="/faqs" className="hover:text-foreground">FAQs</Link></li>
+              <li><Link to="/rental-terms" className="hover:text-foreground">Rental Terms</Link></li>
+              <li><Link to="/privacy-policy" className="hover:text-foreground">Privacy Policy</Link></li>
+              <li><Link to="/admin" className="hover:text-foreground">Admin</Link></li>
+            </ul>
+          </div>
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold">Contact</h4>
+          <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
+            <li className="flex items-start gap-2">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
+              <a href={settings.mapsUrl || googleMapsUrl} target="_blank" rel="noreferrer" className="hover:text-foreground">{settings.address}</a>
+            </li>
+            <li className="flex items-start gap-2">
+              <MessageCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <a href={`https://wa.me/${settings.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="hover:text-foreground">{settings.phone}</a>
+            </li>
+            <li className="flex items-start gap-2">
+              <Mail className="mt-0.5 h-4 w-4 shrink-0" />
+              <a href={`mailto:${settings.email}`} className="hover:text-foreground">{settings.email}</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div className="border-t border-border">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
+          <p>© 2026 Next Gen Auto. All rights reserved.</p>
+          <p>Made in Aruba 🇦🇼</p>
+        </div>
+      </div>
+    </footer>
+  )
+}
+
+function PublicRoutes({ location, data }) {
+  const { pathname } = location
+  if (pathname === '/') return <Home data={data} />
+  if (pathname === '/cars') return <CarsPage data={data} />
+  if (pathname.startsWith('/cars/')) return <CarDetail id={decodeURIComponent(pathname.split('/')[2] || '')} data={data} />
+  if (pathname === '/booking') return <BookingPage location={location} data={data} />
+  if (pathname === '/booking/confirmed') return <BookingConfirmed location={location} data={data} />
+  if (pathname === '/about') return <AboutPage />
+  if (pathname === '/contact') return <ContactPage data={data} />
+  if (pathname === '/faqs') return <FaqPage />
+  if (pathname === '/rental-terms') return <RentalTermsPage />
+  if (pathname === '/privacy-policy') return <PrivacyPolicyPage />
+  return <NotFound />
+}
+
+function Home({ data }) {
+  const featured = data.cars.filter((car) => car.status === 'active' && car.featured)
+  const [pickup, setPickup] = useState(addDays(todayISO(), 1))
+  const [ret, setRet] = useState(addDays(todayISO(), 5))
+  const [location, setLocation] = useState(pickupLocationOptions[0])
+  const [searchQuery, setSearchQuery] = useState(null)
+  const days = dayCount(pickup, ret)
+
+  function searchCars() {
+    if (days < 1) {
+      data.toast('Select valid pickup and return dates.', 'error')
+      return
+    }
+    const nextQuery = `?pickup=${encodeURIComponent(pickup)}&return=${encodeURIComponent(ret)}&location=${encodeURIComponent(location)}`
+    setSearchQuery(nextQuery)
+    setTimeout(() => document.getElementById('home-search-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0)
+  }
+
+  return (
+    <>
+      <section className="relative overflow-hidden">
+        <div className="absolute inset-0 -z-10">
+          <img src={hero} alt="Driving on Aruba coast" width="1920" height="1280" className="h-full w-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-r from-background via-background/85 to-background/30" />
+        </div>
+        <div className="mx-auto max-w-7xl px-4 pb-20 pt-16 sm:px-6 lg:px-8 lg:pb-32 lg:pt-24">
+          <div className="max-w-2xl">
+            <span className="inline-flex items-center gap-2 rounded-full border border-border bg-background/80 px-4 py-1.5 text-xs font-medium backdrop-blur">
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" /> Aruba's modern car rental
+            </span>
+            <h1 className="mt-6 text-5xl font-bold tracking-tight sm:text-6xl lg:text-7xl">
+              Drive the island<br />
+              <span className="bg-gradient-to-r from-primary to-amber-400 bg-clip-text text-transparent">your way.</span>
+            </h1>
+            <p className="mt-6 max-w-xl text-lg text-muted-foreground">
+              From weekend trips to monthly rentals; compact cars to 12-seater vans, our family-owned rental agency makes pickup fast, easy and FREE to help you start discovering Aruba as soon as you land! Message us directly on WhatsApp for special pricing.
+            </p>
+          </div>
+          <div className="mt-10 rounded-3xl border border-border bg-card/95 p-6 shadow-2xl shadow-primary/10 backdrop-blur-xl lg:p-8">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Pick-up location" id="loc">
+                <Select id="loc" value={location} onChange={(event) => setLocation(event.target.value)} className="h-12 w-full rounded-xl">
+                  {pickupLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+                </Select>
+              </Field>
+              <Field label="Pick-up date" id="pickup">
+                <DateInput id="pickup" value={pickup} min={todayISO()} onChange={(event) => setPickup(event.target.value)} className="h-12 rounded-xl" />
+              </Field>
+              <Field label="Return date" id="ret">
+                <DateInput id="ret" value={ret} min={pickup} onChange={(event) => setRet(event.target.value)} className="h-12 rounded-xl" />
+              </Field>
+              <div className="flex items-end">
+                <Button size="lg" className="h-12 w-full rounded-xl text-base font-semibold" onClick={searchCars}>
+                  Search cars <ArrowRight className="ml-1 h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      {searchQuery && (
+        <section id="home-search-results" className="border-b border-border bg-background">
+          <BookingPage
+            key={searchQuery}
+            location={{ pathname: '/booking', search: searchQuery }}
+            data={data}
+            startAtCars
+            embedded
+          />
+        </section>
+      )}
+      <section className="border-y border-border bg-secondary/30">
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
+          {[
+            { icon: ShieldCheck, title: 'Insurance included', desc: 'Basic Third-Party Liability on every booking' },
+            { icon: DollarSign, title: 'Competitive rates', desc: 'Some of the best prices on the island, with no hidden fees' },
+            { icon: PlaneTakeoff, title: 'Aruba-Wide Delivery', desc: 'Easy airport, hotel, Airbnb, and office pickup options' },
+            { icon: BadgeCheck, title: 'Free cancellation', desc: 'Up to 48h before pickup' },
+          ].map((item) => (
+            <FeatureStripItem key={item.title} {...item} />
+          ))}
+        </div>
+      </section>
+      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-wider text-primary-foreground bg-primary inline-block rounded-full px-3 py-1">Popular rentals in Aruba</span>
+            <h2 className="mt-4 text-4xl font-bold tracking-tight sm:text-5xl">Pick your ride</h2>
+            <p className="mt-3 max-w-xl text-muted-foreground">Hand-picked vehicles maintained to the highest standard. All categories available year-round.</p>
+          </div>
+          <Link to="/cars">
+            <Button variant="outline" className="rounded-full">
+              View all cars <ArrowRight className="ml-1 h-4 w-4" />
+            </Button>
+          </Link>
+        </div>
+        <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {featured.map((car) => <CarCard key={car.id} car={car} />)}
+        </div>
+      </section>
+      <RenterValueSection />
+      <GoogleReviewsSection />
+      <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
+        <div className="overflow-hidden rounded-3xl bg-foreground p-10 text-background sm:p-16">
+          <div className="grid gap-10 lg:grid-cols-2 lg:items-center">
+            <div>
+              <div className="flex gap-1 text-primary">{Array.from({ length: 5 }).map((_, index) => <Star key={index} className="h-5 w-5 fill-current" />)}</div>
+              <p className="mt-6 text-2xl font-medium leading-snug sm:text-3xl">"Smoothest rental we've ever had in the Caribbean. The car was spotless and they delivered it right to our hotel."</p>
+              <p className="mt-6 text-sm text-background/70">Sarah & Mike · Boston, USA</p>
+            </div>
+            <div className="lg:text-right">
+              <h3 className="text-3xl font-bold sm:text-4xl">Ready to ride?</h3>
+              <p className="mt-3 text-background/70">Reserve in under two minutes. No deposit required at booking.</p>
+              <Link to="/booking" className="mt-8 inline-block">
+                <Button size="lg" className="h-14 rounded-full px-8 text-base font-semibold">
+                  Book your car <ArrowRight className="ml-1 h-4 w-4" />
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+    </>
+  )
+}
+
+function GoogleReviewsSection() {
+  const [selectedReview, setSelectedReview] = useState(null)
+  const marqueeReviews = [...reviewHighlights, ...reviewHighlights]
+  return (
+    <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
+      <div className="overflow-hidden rounded-3xl border border-border bg-card">
+        <div className="grid gap-8 p-5 sm:p-8 lg:grid-cols-3 lg:items-center lg:p-10">
+          <div className="flex h-full flex-col justify-between gap-6">
+            <div>
+            <span className="inline-flex rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary-foreground">Google reviews</span>
+            <h2 className="mt-4 text-4xl font-bold tracking-tight">305+ happy drivers. 5.0 stars.</h2>
+            <p className="mt-3 text-muted-foreground">Customers consistently rate Next Gen Auto five stars for clean cars, clear pricing, and easy Aruba pickup.</p>
+            </div>
+            <a href={googleMapsUrl} target="_blank" rel="noreferrer" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold hover:text-foreground">
+              View Google listing <ExternalLink className="h-4 w-4" />
+            </a>
+          </div>
+          <div className="min-w-0 lg:col-span-2">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-2xl border border-primary/30 bg-primary/15 p-5">
+                <div className="flex items-center gap-2 text-3xl font-bold">5.0 <Star className="h-6 w-6 fill-current text-primary" /></div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Google rating</div>
+              </div>
+              <div className="rounded-2xl border border-border bg-secondary p-5">
+                <div className="text-3xl font-bold">305+</div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Five-star reviews</div>
+              </div>
+            </div>
+            <div className="reviews-marquee mt-5 overflow-hidden">
+              <div className="reviews-marquee-track flex gap-4">
+                {marqueeReviews.map((review, index) => (
+                  <button
+                    key={`${review.name}-${index}`}
+                    type="button"
+                    onClick={() => setSelectedReview(review)}
+                    className="min-h-44 w-72 max-w-[78vw] shrink-0 rounded-2xl border border-border bg-background p-5 text-left shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl"
+                  >
+                    <div className="flex gap-1 text-primary">{Array.from({ length: 5 }).map((_, starIndex) => <Star key={starIndex} className="h-4 w-4 fill-current" />)}</div>
+                    <p className="mt-4 text-sm font-medium leading-relaxed">"{review.text}"</p>
+                    <p className="mt-4 text-xs text-muted-foreground">{review.name} · {review.location}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <Modal open={!!selectedReview} onClose={() => setSelectedReview(null)} title="Google review">
+        {selectedReview && (
+          <div>
+            <div className="flex gap-1 text-primary">{Array.from({ length: 5 }).map((_, index) => <Star key={index} className="h-5 w-5 fill-current" />)}</div>
+            <p className="mt-4 text-lg font-medium leading-snug">"{selectedReview.text}"</p>
+            <p className="mt-4 text-sm text-muted-foreground">{selectedReview.name} · {selectedReview.location}</p>
+            <a href={googleMapsUrl} target="_blank" rel="noreferrer" className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+              Open on Google Maps <ExternalLink className="h-4 w-4" />
+            </a>
+          </div>
+        )}
+      </Modal>
+    </section>
+  )
+}
+
+function Field({ label, id, children, full, error, hint }) {
+  const generatedId = React.useId()
+  const fieldId = id || generatedId
+  const messageId = `${fieldId}-message`
+  const boundChildren = React.isValidElement(children) ? React.cloneElement(children, {
+    id: children.props.id || fieldId,
+    'aria-invalid': error ? 'true' : undefined,
+    'aria-describedby': error || hint ? messageId : undefined,
+  }) : children
+  return (
+    <div className={classNames('space-y-2', full && 'sm:col-span-2')}>
+      <Label htmlFor={fieldId} className="text-xs font-semibold uppercase tracking-wider text-muted-foreground" style={error ? { color: '#dc2626' } : undefined}>{label}</Label>
+      {boundChildren}
+      {error && <p id={messageId} className="text-sm" style={{ color: '#dc2626' }}>{error}</p>}
+      {!error && hint && <p id={messageId} className="text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  )
+}
+
+function FeatureStripItem({ icon: Icon, title, desc }) {
+  return (
+    <div className="flex items-start gap-4">
+      <div className="rounded-2xl bg-primary/15 p-3"><Icon className="h-5 w-5 text-foreground" /></div>
+      <div>
+        <div className="font-semibold">{title}</div>
+        <div className="text-sm text-muted-foreground">{desc}</div>
+      </div>
+    </div>
+  )
+}
+
+function RenterValueSection() {
+  const primaryBenefits = [
+    renterValueReasons[0],
+    renterValueReasons[1],
+    renterValueReasons[2],
+    {
+      icon: CalendarDays,
+      title: 'Flexible rental lengths',
+      desc: 'Book for a weekend, a full vacation, or a longer monthly stay.',
+    },
+  ]
+  const secondaryBenefits = renterValueReasons.slice(4)
+  return (
+    <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
+      <div className="renter-value-shell">
+        <div className="renter-value-intro">
+          <div>
+            <h2 className="renter-value-title text-4xl font-bold tracking-tight sm:text-5xl">Explore Aruba without the fine print.</h2>
+            <p className="mt-5 max-w-md text-muted-foreground">
+              The rental details travelers ask about first, organized by what usually matters most once you land.
+            </p>
+          </div>
+          <div className="renter-value-stamp">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/20">
+              <Navigation className="h-6 w-6" />
+            </div>
+            <span>Island-ready</span>
+          </div>
+        </div>
+        <div className="renter-value-body">
+          <RenterRouteIllustration />
+          <div className="renter-value-details">
+            <div className="renter-value-included">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h3 className="text-2xl font-bold tracking-tight">Included with your rental</h3>
+                  <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">Clear terms and practical perks before you send a request.</p>
+                </div>
+                <div className="pickup-free-badge">
+                  <div className="text-xs font-bold uppercase tracking-wider">Pickup</div>
+                  <div className="text-2xl font-bold">FREE</div>
+                </div>
+              </div>
+              <div className="mt-8 grid gap-3 sm:grid-cols-2">
+                {primaryBenefits.map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <div key={item.title} className="flex gap-3 rounded-2xl bg-secondary/60 p-4">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-background">
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <div className="font-semibold">{item.title}</div>
+                        <p className="mt-1 text-sm leading-6 text-muted-foreground">{item.desc}</p>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+            <div className="renter-value-support">
+              <h3 className="text-xl font-bold">Backed by real support</h3>
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                {secondaryBenefits.map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <div key={item.title} className="flex gap-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-background">
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <div className="font-semibold">{item.title}</div>
+                        <p className="mt-1 text-sm leading-6 text-muted-foreground">{item.desc}</p>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+              <div className="special-pricing-callout mt-6 rounded-2xl p-5">
+                <div className="flex gap-3">
+                  <div className="special-pricing-icon">
+                    <MessageCircle className="h-5 w-5 shrink-0" />
+                  </div>
+                  <div>
+                    <div className="special-pricing-kicker">Special rate</div>
+                    <div className="font-bold">Special pricing is available.</div>
+                    <p className="mt-1 text-sm leading-6">Weekend and monthly renters can message us directly on WhatsApp.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function RenterRouteIllustration() {
+  return (
+    <div className="renter-route-card mt-8" aria-hidden="true">
+      <div className="renter-route-map">
+        <div className="renter-route-water renter-route-water-a" />
+        <div className="renter-route-water renter-route-water-b" />
+        <div className="renter-route-sand" />
+        <div className="renter-route-road renter-route-road-a" />
+        <div className="renter-route-road renter-route-road-b" />
+        <svg className="renter-route-path" viewBox="0 0 360 420">
+          <path d="M46 336 C92 250 136 306 176 232 C224 142 270 156 318 62" />
+        </svg>
+        <div className="renter-route-pin renter-route-pin-a">
+          <PlaneTakeoff className="h-3.5 w-3.5" />
+          <span>AUA</span>
+        </div>
+        <div className="renter-route-pin renter-route-pin-b">
+          <MapPin className="h-3.5 w-3.5" />
+          <span>Beach stop</span>
+        </div>
+        <img className="renter-route-car" src="/assets/fleet-suv.webp" alt="" />
+      </div>
+      <div className="renter-route-legend">
+        <span>Land</span>
+        <span>Pickup</span>
+        <span>Explore</span>
+      </div>
+    </div>
+  )
+}
+
+function BookingTrustPanel() {
+  return (
+    <section className="mt-6 rounded-3xl border border-border bg-secondary/35 p-5 sm:p-6">
+      <div className="grid gap-5 lg:grid-cols-[0.85fr_1.6fr] lg:items-center">
+        <div>
+          <h3 className="text-xl font-bold">Before you choose dates</h3>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">These are included or clearly shown before your booking request is sent.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {compactRenterValueReasons.map((item) => {
+            const Icon = item.icon
+            return (
+              <div key={item.title} className="flex items-center gap-3 rounded-2xl bg-background px-4 py-3">
+                <Icon className="h-4 w-4 shrink-0" />
+                <div>
+                  <div className="text-sm font-semibold">{item.title}</div>
+                  <div className="text-xs text-muted-foreground">{item.rank === 1 ? 'No mileage limit around Aruba.' : item.rank === 2 ? 'Pricing stays visible.' : item.rank === 3 ? 'Basic liability is included.' : 'Pickup options stay flexible.'}</div>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function CarCard({ car }) {
+  return (
+    <div className="group flex flex-col overflow-hidden rounded-3xl border border-border bg-card transition-all hover:-translate-y-1 hover:shadow-xl">
+      <div className="relative aspect-[4/3] overflow-hidden bg-secondary">
+        <img src={car.image} alt={car.name} loading="lazy" className="h-full w-full object-contain p-4 transition-transform duration-500 group-hover:scale-105" />
+        <span className="absolute left-4 top-4 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">{car.category}</span>
+      </div>
+      <div className="flex flex-1 flex-col p-6">
+        <h3 className="text-xl font-semibold">{car.name}</h3>
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5"><Users className="h-3.5 w-3.5" />{car.seats} seats</span>
+          <span className="flex items-center gap-1.5"><Cog className="h-3.5 w-3.5" />{car.transmission}</span>
+          <span className="flex items-center gap-1.5"><DoorOpen className="h-3.5 w-3.5" />{car.doors} doors</span>
+          <span className="flex items-center gap-1.5"><Car className="h-3.5 w-3.5" />{car.similarModels}</span>
+        </div>
+        <div className="mt-6 flex items-end justify-between">
+          <div className="text-3xl font-bold text-foreground">${car.pricePerDay}<span className="text-sm font-normal text-muted-foreground">/day</span></div>
+          <Link to={`/cars/${car.id}`}><Button variant="outline" className="rounded-full">View</Button></Link>
+        </div>
+        <Link to={`/booking?car=${car.id}`} className="mt-3">
+          <Button className="w-full rounded-full font-semibold">Reserve</Button>
+        </Link>
+      </div>
+    </div>
+  )
+}
+
+function CarsPage({ data }) {
+  const active = data.cars.filter((car) => car.status === 'active')
+  const [category, setCategory] = useState('All')
+  const [search, setSearch] = useState('')
+  const filtered = active.filter((car) => {
+    const matchesCategory = category === 'All' || car.category === category
+    const searchable = `${car.name} ${car.category} ${car.similarModels || ''}`.toLowerCase()
+    return matchesCategory && (!search || searchable.includes(search.toLowerCase()))
+  })
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <div className="max-w-2xl">
+        <h1 className="text-5xl font-bold tracking-tight">Our fleet</h1>
+        <p className="mt-4 text-lg text-muted-foreground">Every car serviced, cleaned and ready. Pick the one that fits your trip.</p>
+      </div>
+      <div className="mt-10 flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap gap-2">
+          {categories.map((item) => (
+            <Button key={item} variant={category === item ? 'default' : 'outline'} onClick={() => setCategory(item)} className="rounded-full" size="sm">{item}</Button>
+          ))}
+        </div>
+        <div className="ml-auto w-full sm:w-64">
+          <Input placeholder="Search cars..." value={search} onChange={(event) => setSearch(event.target.value)} className="rounded-full" />
+        </div>
+      </div>
+      <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{filtered.map((car) => <CarCard key={car.id} car={car} />)}</div>
+      {filtered.length === 0 && <p className="py-20 text-center text-muted-foreground">No cars match your filters.</p>}
+    </div>
+  )
+}
+
+function CarDetail({ id, data }) {
+  const car = data.cars.find((item) => item.id === id)
+  if (!car) {
+    return <CarsPage data={data} />
+  }
+  const details = [
+    { icon: Users, label: `${car.seats} seats` },
+    { icon: Cog, label: car.transmission },
+    { icon: DoorOpen, label: `${car.doors} doors` },
+    { icon: Car, label: car.similarModels },
+  ]
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <Link to="/cars" className="text-sm text-muted-foreground hover:text-foreground">← Back to fleet</Link>
+      <div className="mt-6 grid gap-10 lg:grid-cols-5">
+        <div className="lg:col-span-3">
+          <div className="overflow-hidden rounded-3xl border border-border bg-secondary">
+            <img src={car.image} alt={car.name} className="h-full w-full object-contain p-8" />
+          </div>
+        </div>
+        <div className="lg:col-span-2">
+          <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">{car.category}</span>
+          <h1 className="mt-4 text-4xl font-bold tracking-tight">{car.name}</h1>
+          <p className="mt-4 text-muted-foreground">{car.description}</p>
+          <div className="mt-8 grid grid-cols-2 gap-4">
+            {details.map((detail) => (
+              <div key={detail.label} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4">
+                <div className="rounded-xl bg-primary/15 p-2"><detail.icon className="h-4 w-4" /></div>
+                <span className="text-sm font-medium">{detail.label}</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-8 rounded-3xl border-2 border-primary bg-accent/30 p-6">
+            <div className="text-sm text-muted-foreground">From</div>
+            <div className="mt-1 text-4xl font-bold">${car.pricePerDay}<span className="text-base font-normal text-muted-foreground"> /day</span></div>
+            <Link to={`/booking?car=${car.id}`} className="mt-5 block">
+              <Button size="lg" className="w-full rounded-full text-base font-semibold">Reserve this car <ArrowRight className="ml-1 h-4 w-4" /></Button>
+            </Link>
+          </div>
+          <div className="mt-8">
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Available add-ons</h3>
+            <ul className="mt-3 space-y-2">
+              {data.addons.map((addon) => (
+                <li key={addon.id} className="flex items-center gap-2 text-sm">
+                  <Check className="h-4 w-4 text-primary-foreground bg-primary rounded-full p-0.5" />
+                  <span className="font-medium">{addon.name}</span>
+                  <span className="text-muted-foreground">· {addonPriceLabel(addon)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function BookingPage({ location, data, startAtCars = false, embedded = false }) {
+  const params = new URLSearchParams(location.search)
+  const activeCars = data.cars.filter((car) => car.status === 'active')
+  const bookingAddons = [...data.addons].sort((a, b) => (a.id === afterHoursAddon.id ? -1 : b.id === afterHoursAddon.id ? 1 : 0))
+  const initialStep = startAtCars ? 2 : 1
+  const [step, setStep] = useState(initialStep)
+  const [maxStepReached, setMaxStepReached] = useState(initialStep)
+  const [pickup, setPickup] = useState(params.get('pickup') || addDays(todayISO(), 1))
+  const [ret, setRet] = useState(params.get('return') || addDays(todayISO(), 5))
+  const [pickupLocation, setPickupLocation] = useState(params.get('location') || pickupLocationOptions[0])
+  const [carId, setCarId] = useState(params.get('car') || null)
+  const [selectedAddons, setSelectedAddons] = useState([])
+  const [addonQuantities, setAddonQuantities] = useState({})
+  const [customer, setCustomer] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    whatsappCountry: 'AW',
+    whatsappPhone: '',
+    noWhatsapp: false,
+    phoneCountry: 'AW',
+    phone: '',
+    driverAge: '',
+  })
+  const [customerErrors, setCustomerErrors] = useState({})
+  const [trip, setTrip] = useState({
+    pickupDate: params.get('pickup') || addDays(todayISO(), 1),
+    pickupTime: '08:00',
+    afterHoursPickup: false,
+    returnDate: params.get('return') || addDays(todayISO(), 5),
+    returnTime: '18:00',
+    afterHoursDropoff: false,
+    pickupLocation: params.get('location') || pickupLocationOptions[0],
+    returnLocation: dropoffLocationOptions[0],
+    flightArrivalDate: params.get('pickup') || addDays(todayISO(), 1),
+    flightArrivalTime: '',
+    flightNumber: '',
+    airline: '',
+  })
+  const [submitting, setSubmitting] = useState(false)
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const days = dayCount(pickup, ret)
+  const selectedCar = activeCars.find((car) => car.id === carId)
+  const addonPrice = selectedAddons.reduce((total, id) => total + addonTotal(data.addons.find((addon) => addon.id === id), days, addonQuantities[id] || 1), 0)
+  const total = (selectedCar ? selectedCar.pricePerDay : 0) * days + addonPrice
+  const tax = estimatedTax(total)
+  const grandTotal = totalWithTax(total)
+  const available = activeCars.filter((car) => isCarAvailable(car.id, pickup, ret, data.bookings, data.blocks))
+  const whatsappCountry = customer.whatsappCountry || 'AW'
+  const phoneCountry = customer.phoneCountry || 'AW'
+  const whatsappDigits = phoneDigitsFor(whatsappCountry)
+  const phoneDigits = phoneDigitsFor(phoneCountry)
+  const whatsappExample = phoneExampleFor(whatsappCountry)
+  const phoneExample = phoneExampleFor(phoneCountry)
+  const pickupTimeOptions = trip.afterHoursPickup ? allDayTimeOptions : rentalTimeOptions
+  const returnTimeOptions = trip.afterHoursDropoff ? allDayTimeOptions : rentalTimeOptions
+  const stepContentRef = useRef(null)
+
+  useEffect(() => {
+    window.requestAnimationFrame(() => {
+      stepContentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }, [step])
+
+  function goToStep(nextStep) {
+    setStep(nextStep)
+    setMaxStepReached((current) => Math.max(current, nextStep))
+  }
+
+  function setCustomerField(patch, clearKeys = Object.keys(patch)) {
+    setCustomer((current) => ({ ...current, ...patch }))
+    setCustomerErrors((current) => {
+      const next = { ...current }
+      clearKeys.forEach((key) => delete next[key])
+      return next
+    })
+  }
+
+  function setAddonChecked(id, checked) {
+    const addon = data.addons.find((item) => item.id === id)
+    setSelectedAddons((items) => {
+      const withoutAddon = items.filter((item) => item !== id)
+      return checked ? [...withoutAddon, id] : withoutAddon
+    })
+    setAddonQuantities((items) => {
+      const next = { ...items }
+      if (checked && addon?.quantity) next[id] = next[id] || 1
+      if (!checked) delete next[id]
+      return next
+    })
+    if (id === afterHoursAddon.id) {
+      setTrip((current) => ({
+        ...current,
+        afterHoursPickup: checked,
+        afterHoursDropoff: checked,
+      }))
+    }
+  }
+
+  function setAddonQuantity(id, quantity) {
+    const nextQuantity = Math.max(1, Number(quantity) || 1)
+    setAddonQuantities((items) => ({ ...items, [id]: nextQuantity }))
+  }
+
+  function setAfterHoursChoice(kind, checked) {
+    const flag = kind === 'pickup' ? 'afterHoursPickup' : 'afterHoursDropoff'
+    const nextPickup = kind === 'pickup' ? checked : trip.afterHoursPickup
+    const nextDropoff = kind === 'dropoff' ? checked : trip.afterHoursDropoff
+
+    setTrip((current) => ({
+      ...current,
+      [flag]: checked,
+    }))
+    setAddonQuantities((items) => {
+      if (checked || nextPickup || nextDropoff) return items
+      const next = { ...items }
+      delete next[afterHoursAddon.id]
+      return next
+    })
+    setSelectedAddons((items) => {
+      const withoutAfterHours = items.filter((item) => item !== afterHoursAddon.id)
+      return nextPickup || nextDropoff ? [afterHoursAddon.id, ...withoutAfterHours] : withoutAfterHours
+    })
+  }
+
+  function continueFromDates() {
+    if (days < 1) {
+      data.toast('Select valid pickup and return dates.', 'error')
+      return
+    }
+    setTrip((current) => ({
+      ...current,
+      pickupDate: pickup,
+      returnDate: ret,
+      pickupLocation,
+      returnLocation: dropoffLocationOptions[0],
+      flightArrivalDate: pickup,
+    }))
+    goToStep(2)
+  }
+
+  function validateCustomerDetails() {
+    const errors = {}
+    if (!customer.firstName.trim()) errors.firstName = 'First name is required.'
+    if (!customer.lastName.trim()) errors.lastName = 'Last name is required.'
+    if (!customer.email.trim()) {
+      errors.email = 'Email is required.'
+    } else if (!validEmail(customer.email)) {
+      errors.email = 'Enter a valid email address.'
+    }
+    if (!customer.driverAge) {
+      errors.driverAge = 'Driver age is required.'
+    } else if (Number(customer.driverAge) < 21) {
+      errors.driverAge = 'Driver must be at least 21 years old.'
+    } else if (Number(customer.driverAge) > 99) {
+      errors.driverAge = 'Enter a valid driver age.'
+    }
+    if (!customer.noWhatsapp) {
+      if (!onlyDigits(customer.whatsappPhone)) {
+        errors.whatsappPhone = 'WhatsApp phone is required.'
+      } else if (!isValidNationalPhone(customer.whatsappPhone, whatsappCountry)) {
+        errors.whatsappPhone = `Enter a valid WhatsApp number for ${countryNameFor(whatsappCountry)}${whatsappExample ? `, for example ${whatsappExample}` : ''}.`
+      }
+    }
+    if (customer.noWhatsapp) {
+      if (!onlyDigits(customer.phone)) {
+        errors.phone = 'Phone number is required when WhatsApp is not available.'
+      } else if (!isValidNationalPhone(customer.phone, phoneCountry)) {
+        errors.phone = `Enter a valid phone number for ${countryNameFor(phoneCountry)}${phoneExample ? `, for example ${phoneExample}` : ''}.`
+      }
+    }
+    setCustomerErrors(errors)
+    if (Object.keys(errors).length > 0) {
+      data.toast('Please fix the highlighted fields.', 'error')
+      return false
+    }
+    return true
+  }
+
+  function continueFromCustomer() {
+    if (validateCustomerDetails()) goToStep(5)
+  }
+
+  function validateTripDetails() {
+    if (!trip.pickupDate || !trip.pickupTime || !trip.returnDate || !trip.returnTime || !trip.pickupLocation || !trip.returnLocation) {
+      data.toast('Pickup and return details are required.', 'error')
+      return false
+    }
+    if (dayCount(trip.pickupDate, trip.returnDate) < 1) {
+      data.toast('Return date must be after pickup date.', 'error')
+      return false
+    }
+    return true
+  }
+
+  function reviewBooking() {
+    if (!selectedCar) return
+    if (!validateCustomerDetails() || !validateTripDetails()) return
+    setReviewOpen(true)
+  }
+
+  async function confirmBooking() {
+    if (!selectedCar) return
+    if (!validateCustomerDetails() || !validateTripDetails()) return
+    setReviewOpen(false)
+    setSubmitting(true)
+    const booking = {
+      id: crypto.randomUUID().slice(0, 12),
+      carId: selectedCar.id,
+      pickupDate: trip.pickupDate,
+      pickupTime: trip.pickupTime,
+      returnDate: trip.returnDate,
+      returnTime: trip.returnTime,
+      pickupLocation: trip.pickupLocation,
+      returnLocation: trip.returnLocation,
+      addons: selectedAddons,
+      addonQuantities,
+      afterHoursPickup: trip.afterHoursPickup,
+      afterHoursDropoff: trip.afterHoursDropoff,
+      customerName: `${customer.firstName} ${customer.lastName}`,
+      customerFirstName: customer.firstName,
+      customerLastName: customer.lastName,
+      customerEmail: customer.email,
+      customerWhatsapp: customer.noWhatsapp ? undefined : fullPhoneForCountry(whatsappCountry, customer.whatsappPhone),
+      customerPhone: customer.noWhatsapp ? fullPhoneForCountry(phoneCountry, customer.phone) : undefined,
+      driverAge: customer.driverAge || undefined,
+      flightArrivalDate: trip.flightArrivalDate || undefined,
+      flightArrivalTime: trip.flightArrivalTime || undefined,
+      flightNumber: trip.flightNumber || undefined,
+      airline: trip.airline || undefined,
+      subtotalPrice: total,
+      estimatedTax: tax,
+      totalPrice: grandTotal,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    }
+    setTimeout(() => {
+      data.setBookings((bookings) => [booking, ...bookings])
+      data.toast('Booking received. Final confirmation will be emailed within 24 hours.')
+      setSubmitting(false)
+      navigate(`/booking/confirmed?id=${booking.id}`)
+    }, 400)
+  }
+
+  return (
+    <div className={classNames('mx-auto max-w-5xl px-4 sm:px-6 lg:px-8', embedded ? 'py-16' : 'py-12')}>
+      <StepIndicator step={step} maxStepReached={maxStepReached} onStepClick={setStep} />
+      <div ref={stepContentRef} className="scroll-mt-28">
+      {step === 1 && (
+        <>
+          <section className="rounded-3xl border border-border bg-card p-8">
+            <h2 className="text-2xl font-bold">When and where?</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Tell us your dates so we can show you what's available.</p>
+              <div className="mt-6 grid gap-4 sm:grid-cols-3">
+              <Field label="Pick-up location">
+                <Select value={pickupLocation} onChange={(event) => setPickupLocation(event.target.value)} className="h-11 w-full rounded-xl">
+                  {pickupLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+                </Select>
+              </Field>
+              <Field label="Pick-up date"><DateInput value={pickup} min={todayISO()} onChange={(event) => setPickup(event.target.value)} className="h-11 rounded-xl" /></Field>
+              <Field label="Return date"><DateInput value={ret} min={pickup} onChange={(event) => setRet(event.target.value)} className="h-11 rounded-xl" /></Field>
+            </div>
+            <div className="mt-8 flex items-center justify-between">
+              <div className="text-sm text-muted-foreground">{days > 0 ? `${days} day${days > 1 ? 's' : ''}` : 'Select valid dates'}</div>
+              <Button size="lg" className="rounded-full" disabled={days < 1} onClick={continueFromDates}>Continue <ArrowRight className="ml-1 h-4 w-4" /></Button>
+            </div>
+          </section>
+          <BookingTrustPanel />
+        </>
+      )}
+      {step === 2 && (
+        <section>
+          <h2 className="text-2xl font-bold">Pick a car</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{available.length} of {activeCars.length} cars available for your dates.</p>
+          <div className="mt-6 grid gap-4 lg:grid-cols-2">
+            {available.map((car) => (
+              <button key={car.id} aria-label={`Select ${car.name}: ${car.similarModels}`} onClick={() => setCarId(car.id)} className={classNames('flex gap-4 rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border')}>
+                <img src={car.image} alt={car.name} className="h-28 w-40 shrink-0 rounded-2xl bg-secondary object-contain p-2" />
+                <div className="flex-1">
+                  <div className="text-lg font-bold">{car.name}</div>
+                  <div className="mt-1 flex items-start gap-1.5 text-xs font-semibold uppercase text-muted-foreground">
+                    <Car className="mt-0.5 h-3 w-3 shrink-0" />
+                    <span>{car.similarModels}</span>
+                  </div>
+                  <div className="mt-1 flex gap-3 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1"><Users className="h-3 w-3" />{car.seats}</span>
+                    <span className="flex items-center gap-1"><Cog className="h-3 w-3" />{car.transmission}</span>
+                  </div>
+                  <div className="mt-2 text-xl font-bold">${car.pricePerDay}<span className="text-xs font-normal text-muted-foreground">/day</span></div>
+                </div>
+              </button>
+            ))}
+            {available.length === 0 && <p className="col-span-full py-12 text-center text-muted-foreground">No cars available for the selected dates.</p>}
+          </div>
+          <BookingNav onBack={() => setStep(1)} onNext={() => goToStep(3)} nextDisabled={!carId} />
+        </section>
+      )}
+      {step === 3 && (
+        <section>
+          <h2 className="text-2xl font-bold">Add-ons</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Optional extras for your reservation.</p>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            {bookingAddons.map((addon) => {
+              const checked = selectedAddons.includes(addon.id)
+              const quantity = addonQuantities[addon.id] || 1
+              return (
+                <label key={addon.id} className={classNames('flex cursor-pointer items-start gap-3 rounded-2xl border-2 bg-card p-5 transition-all', checked ? 'border-primary ring-2 ring-primary/30' : 'border-border')}>
+                  <input type="checkbox" checked={checked} onChange={(event) => setAddonChecked(addon.id, event.target.checked)} className="mt-1 h-4 w-4 accent-primary" />
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between">
+                      <div className="font-semibold">{addon.name}</div>
+                      <div className="text-sm font-semibold">{addonPriceLabel(addon, quantity)}</div>
+                    </div>
+                    <div className="mt-1 text-sm text-muted-foreground">{addon.description}</div>
+                    {checked && addon.quantity && (
+                      <div className="mt-4 flex items-center justify-between rounded-xl bg-secondary px-3 py-2">
+                        <span className="text-sm font-medium">Quantity</span>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="h-8 w-8 rounded-full"
+                            onClick={(event) => {
+                              event.preventDefault()
+                              event.stopPropagation()
+                              setAddonQuantity(addon.id, quantity - 1)
+                            }}
+                            disabled={quantity <= 1}
+                          >-</Button>
+                          <span className="w-8 text-center text-sm font-semibold">{quantity}</span>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="h-8 w-8 rounded-full"
+                            onClick={(event) => {
+                              event.preventDefault()
+                              event.stopPropagation()
+                              setAddonQuantity(addon.id, quantity + 1)
+                            }}
+                          >+</Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </label>
+              )
+            })}
+          </div>
+          <BookingNav onBack={() => setStep(2)} onNext={() => goToStep(4)} />
+        </section>
+      )}
+      {step === 4 && selectedCar && (
+        <section>
+          <div className="grid gap-8 lg:grid-cols-3">
+          <div className="space-y-6 lg:col-span-2">
+            <div className="rounded-3xl border border-border bg-card p-8">
+              <h2 className="text-2xl font-bold">Customer details</h2>
+              {Object.keys(customerErrors).length > 0 && (
+                <div className="mt-4 rounded-2xl border p-4 text-sm" style={{ borderColor: '#fecaca', backgroundColor: '#fef2f2', color: '#991b1b' }}>
+                  <div className="font-semibold">Please fix the highlighted fields.</div>
+                  <div className="mt-1">Required fields and invalid contact details are marked below.</div>
+                </div>
+              )}
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <Field label="First name *" error={customerErrors.firstName}>
+                  <Input value={customer.firstName} onChange={(event) => setCustomerField({ firstName: event.target.value })} maxLength="80" style={fieldErrorStyle(customerErrors.firstName)} />
+                </Field>
+                <Field label="Last name *" error={customerErrors.lastName}>
+                  <Input value={customer.lastName} onChange={(event) => setCustomerField({ lastName: event.target.value })} maxLength="80" style={fieldErrorStyle(customerErrors.lastName)} />
+                </Field>
+                <Field label="Email *" error={customerErrors.email}>
+                  <Input type="email" value={customer.email} onChange={(event) => setCustomerField({ email: event.target.value })} maxLength="255" style={fieldErrorStyle(customerErrors.email)} />
+                </Field>
+                <Field label="Driver age *" error={customerErrors.driverAge} hint="Primary driver must be at least 21.">
+                  <Input type="number" min="21" max="99" value={customer.driverAge} onChange={(event) => setCustomerField({ driverAge: event.target.value })} style={fieldErrorStyle(customerErrors.driverAge)} />
+                </Field>
+                <Field label="WhatsApp phone *" full error={customerErrors.whatsappPhone} hint={`${countryNameFor(whatsappCountry)} example: ${whatsappExample || `${whatsappDigits} digit number`}`}>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <CountryCodePicker
+                      value={whatsappCountry}
+                      disabled={customer.noWhatsapp}
+                      error={customerErrors.whatsappPhone}
+                      label="WhatsApp country code"
+                      onChange={(country) => setCustomerField({
+                        whatsappCountry: country,
+                        whatsappPhone: onlyDigits(customer.whatsappPhone).slice(0, phoneDigitsFor(country)),
+                      }, ['whatsappPhone'])}
+                    />
+                    <Input
+                      aria-label="WhatsApp phone number"
+                      inputMode="tel"
+                      disabled={customer.noWhatsapp}
+                      value={customer.whatsappPhone}
+                      onChange={(event) => setCustomerField({ whatsappPhone: onlyDigits(event.target.value).slice(0, whatsappDigits) })}
+                      className="h-11 rounded-xl"
+                      placeholder={whatsappExample ? `Example: ${whatsappExample}` : `${whatsappDigits} digit number`}
+                      style={fieldErrorStyle(customerErrors.whatsappPhone)}
+                    />
+                  </div>
+                </Field>
+                <div className="sm:col-span-2">
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      checked={customer.noWhatsapp}
+                      onChange={(event) => setCustomerField({ noWhatsapp: event.target.checked }, ['whatsappPhone', 'phone'])}
+                      className="h-4 w-4 accent-primary"
+                    />
+                    I don't have WhatsApp
+                  </label>
+                </div>
+                <Field label={customer.noWhatsapp ? 'Phone number *' : 'Phone number'} full error={customerErrors.phone} hint={customer.noWhatsapp ? `${countryNameFor(phoneCountry)} example: ${phoneExample || `${phoneDigits} digit number`}` : 'Only required if you do not have WhatsApp.'}>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <CountryCodePicker
+                      value={phoneCountry}
+                      disabled={!customer.noWhatsapp}
+                      error={customerErrors.phone}
+                      label="Phone country code"
+                      onChange={(country) => setCustomerField({
+                        phoneCountry: country,
+                        phone: onlyDigits(customer.phone).slice(0, phoneDigitsFor(country)),
+                      }, ['phone'])}
+                    />
+                    <Input
+                      aria-label="Phone number"
+                      inputMode="tel"
+                      disabled={!customer.noWhatsapp}
+                      value={customer.phone}
+                      onChange={(event) => setCustomerField({ phone: onlyDigits(event.target.value).slice(0, phoneDigits) })}
+                      className="h-11 rounded-xl"
+                      placeholder={phoneExample ? `Example: ${phoneExample}` : `${phoneDigits} digit number`}
+                      style={fieldErrorStyle(customerErrors.phone)}
+                    />
+                  </div>
+                </Field>
+              </div>
+            </div>
+            <div className="rounded-3xl border border-border bg-card p-8">
+              <h3 className="text-lg font-bold">Reservation policies</h3>
+              <p className="mt-3 whitespace-pre-line text-sm text-muted-foreground">{data.settings.policies}</p>
+              <Link to="/rental-terms" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold hover:text-foreground">
+                View full rental terms <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+          <BookingSummary selectedCar={selectedCar} data={data} days={days} total={total} selectedAddons={selectedAddons} addonQuantities={addonQuantities} pickup={pickup} ret={ret} pickupLocation={pickupLocation} />
+          </div>
+          <BookingNav onBack={() => setStep(3)} onNext={continueFromCustomer} />
+        </section>
+      )}
+      {step === 5 && selectedCar && (
+        <section>
+          <div className="grid gap-8 lg:grid-cols-3">
+            <div className="space-y-6 lg:col-span-2">
+              <div className="rounded-3xl border border-border bg-card p-8">
+                <h2 className="text-2xl font-bold">Trip details</h2>
+                <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                  <Field label="Pickup date *"><DateInput value={trip.pickupDate} min={todayISO()} onChange={(event) => { setTrip({ ...trip, pickupDate: event.target.value, flightArrivalDate: trip.flightArrivalDate || event.target.value }); setPickup(event.target.value) }} className="h-11 rounded-xl" /></Field>
+                  <Field label="Pickup time *">
+                    <div>
+                      <Select aria-label="Pickup time *" value={trip.pickupTime} onChange={(event) => setTrip({ ...trip, pickupTime: event.target.value })} className="h-11 w-full rounded-xl">
+                        {pickupTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                      </Select>
+                      <label className="mt-3 flex items-center gap-2 text-sm font-medium text-foreground">
+                        <input
+                          type="checkbox"
+                          checked={trip.afterHoursPickup}
+                          onChange={(event) => setAfterHoursChoice('pickup', event.target.checked)}
+                          className="h-4 w-4 accent-primary"
+                        />
+                        After Hours Pick Up
+                      </label>
+                    </div>
+                  </Field>
+                  <Field label="Return date *"><DateInput value={trip.returnDate} min={trip.pickupDate} onChange={(event) => { setTrip({ ...trip, returnDate: event.target.value }); setRet(event.target.value) }} className="h-11 rounded-xl" /></Field>
+                  <Field label="Return time *">
+                    <div>
+                      <Select aria-label="Return time *" value={trip.returnTime} onChange={(event) => setTrip({ ...trip, returnTime: event.target.value })} className="h-11 w-full rounded-xl">
+                        {returnTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                      </Select>
+                      <label className="mt-3 flex items-center gap-2 text-sm font-medium text-foreground">
+                        <input
+                          type="checkbox"
+                          checked={trip.afterHoursDropoff}
+                          onChange={(event) => setAfterHoursChoice('dropoff', event.target.checked)}
+                          className="h-4 w-4 accent-primary"
+                        />
+                        After Hours Drop Off
+                      </label>
+                    </div>
+                  </Field>
+                  <Field label="Pickup location *">
+                    <Select value={trip.pickupLocation} onChange={(event) => { setTrip({ ...trip, pickupLocation: event.target.value }); setPickupLocation(event.target.value) }} className="h-11 w-full rounded-xl">
+                      {pickupLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+                    </Select>
+                  </Field>
+                  <Field label="Drop-off location *">
+                    <Select value={trip.returnLocation} onChange={(event) => setTrip({ ...trip, returnLocation: event.target.value })} className="h-11 w-full rounded-xl">
+                      {dropoffLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+                    </Select>
+                  </Field>
+                  <Field label="Flight arrival date"><DateInput value={trip.flightArrivalDate} onChange={(event) => setTrip({ ...trip, flightArrivalDate: event.target.value })} className="h-11 rounded-xl" /></Field>
+                  <Field label="Flight arrival time">
+                    <Select value={trip.flightArrivalTime} onChange={(event) => setTrip({ ...trip, flightArrivalTime: event.target.value })} className="h-11 w-full rounded-xl">
+                      <option value="">Select time</option>
+                      {flightTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </Select>
+                  </Field>
+                  <Field label="Flight number"><Input value={trip.flightNumber} onChange={(event) => setTrip({ ...trip, flightNumber: event.target.value.toUpperCase() })} maxLength="20" className="h-11 rounded-xl" /></Field>
+                  <Field label="Airline"><Input value={trip.airline} onChange={(event) => setTrip({ ...trip, airline: event.target.value })} maxLength="80" className="h-11 rounded-xl" /></Field>
+                </div>
+                <p className="mt-4 text-sm text-muted-foreground">
+                  {trip.afterHoursPickup || trip.afterHoursDropoff ? 'After Hours Pickup/Dropoff is selected, so the checked time windows can use any available time.' : 'Standard pickup and return times are available from 8:00 AM to 6:00 PM.'}
+                </p>
+              </div>
+            </div>
+            <BookingSummary selectedCar={selectedCar} data={data} days={days} total={total} selectedAddons={selectedAddons} addonQuantities={addonQuantities} pickup={trip.pickupDate} ret={trip.returnDate} pickupLocation={trip.pickupLocation} showTaxes />
+          </div>
+          <BookingNav onBack={() => setStep(4)} onNext={reviewBooking} nextLabel={submitting ? 'Confirming...' : 'Confirm booking'} nextDisabled={submitting} icon={Check} />
+        </section>
+      )}
+      </div>
+      <Modal open={reviewOpen} onClose={() => setReviewOpen(false)} title="Review booking">
+        <div className="space-y-5">
+          <div>
+            <h3 className="text-2xl font-bold">Are you sure you want to complete this booking?</h3>
+            <p className="mt-2 text-sm text-muted-foreground">
+              This will send your reservation request to Next Gen Auto. Your booking will remain pending until our team confirms it.
+            </p>
+          </div>
+          <div className="rounded-2xl bg-secondary/50 p-4 text-sm">
+            <SummaryRow k="Vehicle" v={selectedCar?.name || '-'} />
+            <SummaryRow k="Pickup" v={`${formatDate(trip.pickupDate)} · ${formatTime(trip.pickupTime)}`} />
+            <SummaryRow k="Return" v={`${formatDate(trip.returnDate)} · ${formatTime(trip.returnTime)}`} />
+            <SummaryRow k="Subtotal" v={formatCurrency(total)} />
+            <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(tax)} />
+            <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
+              <span className="font-semibold">Estimated total</span>
+              <span className="text-xl font-bold">{formatCurrency(grandTotal)}</span>
+            </div>
+          </div>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" className="rounded-full" onClick={() => setReviewOpen(false)}>Review details</Button>
+            <Button type="button" className="rounded-full font-semibold" disabled={submitting} onClick={confirmBooking}>
+              {submitting ? 'Sending...' : 'Complete booking'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  )
+}
+
+function BookingSummary({ selectedCar, data, days, total, selectedAddons, addonQuantities = {}, pickup, ret, pickupLocation, showTaxes = false }) {
+  const tax = estimatedTax(total)
+  const finalTotal = showTaxes ? totalWithTax(total) : total
+  return (
+    <aside className="lg:sticky lg:top-24 lg:h-fit">
+      <div className="rounded-3xl border border-border bg-card p-6">
+        <h3 className="text-lg font-bold">Summary</h3>
+        <div className="mt-4 flex items-center gap-3">
+          <img src={selectedCar.image} alt={selectedCar.name} className="h-20 w-20 shrink-0 rounded-xl bg-secondary object-contain p-2" />
+          <div className="min-w-0">
+            <div className="font-semibold">{selectedCar.name}</div>
+            <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{selectedCar.similarModels}</div>
+          </div>
+        </div>
+        <dl className="mt-4 space-y-2 text-sm">
+          <SummaryRow k="Pickup" v={pickup} />
+          <SummaryRow k="Return" v={ret} />
+          <SummaryRow k="Location" v={pickupLocation} />
+          <SummaryRow k="Duration" v={`${days} days`} />
+        </dl>
+        <div className="mt-5 space-y-2 border-t border-border pt-5 text-sm">
+          <SummaryRow k={`Car ($${selectedCar.pricePerDay}/day x ${days} day${days === 1 ? '' : 's'})`} v={formatCurrency(selectedCar.pricePerDay * days)} />
+          {selectedAddons.map((id) => {
+            const addon = data.addons.find((item) => item.id === id)
+            if (!addon) return null
+            const quantity = addonQuantities[id] || 1
+            const label = addon.id === afterHoursAddon.id ? addon.name : `${addonDisplayName(addon, quantity)} (${days}d)`
+            return <SummaryRow key={id} k={label} v={formatCurrency(addonTotal(addon, days, quantity))} />
+          })}
+          {showTaxes && (
+            <>
+              <SummaryRow k="Subtotal" v={formatCurrency(total)} />
+              <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(tax)} />
+            </>
+          )}
+        </div>
+        <div className="mt-5 flex items-center justify-between border-t border-border pt-5">
+          <span className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{showTaxes ? 'Estimated total' : 'Total'}</span>
+          <span className="text-3xl font-bold">{formatCurrency(finalTotal)}</span>
+        </div>
+      </div>
+    </aside>
+  )
+}
+
+function StepIndicator({ step, maxStepReached, onStepClick }) {
+  const labels = ['Dates', 'Pick a car', 'Add-ons', 'Customer details', 'Trip details']
+  return (
+    <ol className="mb-10 flex items-center gap-2 overflow-x-auto pb-1">
+      {labels.map((label, index) => {
+        const current = index + 1
+        const active = current === step
+        const done = current < maxStepReached
+        const unlocked = current <= maxStepReached
+        const marker = (
+          <span className={classNames('flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold', active ? 'bg-primary text-primary-foreground' : done ? 'bg-foreground text-background' : 'bg-secondary text-muted-foreground')}>
+            {done ? <Check className="h-4 w-4" /> : current}
+          </span>
+        )
+        const content = (
+          <>
+            {marker}
+            <span className={classNames('text-sm font-medium', active ? 'text-foreground' : unlocked ? 'text-foreground/70' : 'text-muted-foreground')}>{label}</span>
+          </>
+        )
+        return (
+          <li key={label} className="flex min-w-fit flex-1 items-center gap-2">
+            {unlocked ? (
+              <button
+                type="button"
+                onClick={() => onStepClick(current)}
+                aria-current={active ? 'step' : undefined}
+                className="flex items-center gap-2 rounded-full text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {content}
+              </button>
+            ) : (
+              <span className="flex items-center gap-2" aria-disabled="true">{content}</span>
+            )}
+            {index < labels.length - 1 && <span className="ml-2 hidden h-px flex-1 bg-border sm:block" />}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function BookingNav({ onBack, onNext, nextDisabled, nextLabel = 'Continue', icon: Icon = ArrowRight }) {
+  return (
+    <div className="mt-8 flex items-center justify-between">
+      <Button variant="outline" className="rounded-full" onClick={onBack}><ArrowLeft className="mr-1 h-4 w-4" /> Back</Button>
+      <Button size="lg" className="rounded-full" disabled={nextDisabled} onClick={onNext}>{nextLabel} <Icon className="ml-1 h-4 w-4" /></Button>
+    </div>
+  )
+}
+
+function SummaryRow({ k, v }) {
+  return (
+    <div className="flex justify-between">
+      <dt className="text-muted-foreground">{k}</dt>
+      <dd className="font-medium">{v}</dd>
+    </div>
+  )
+}
+
+function BookingConfirmed({ location, data }) {
+  const id = new URLSearchParams(location.search).get('id')
+  const booking = data.bookings.find((item) => item.id === id)
+  const car = booking ? data.cars.find((item) => item.id === booking.carId) : null
+  if (!booking) {
+    return <BookingPage location={{ pathname: '/booking', search: '' }} data={data} />
+  }
+  const days = dayCount(booking.pickupDate, booking.returnDate)
+  const selectedAddons = booking.addons || []
+  const addonQuantities = booking.addonQuantities || {}
+  const carTotal = car ? car.pricePerDay * days : 0
+  const addonTotalPrice = selectedAddons.reduce((total, addonId) => {
+    const addon = data.addons.find((item) => item.id === addonId)
+    return total + addonTotal(addon, days, addonQuantities[addonId] || 1)
+  }, 0)
+  const subtotal = booking.subtotalPrice ?? carTotal + addonTotalPrice
+  const tax = booking.estimatedTax ?? estimatedTax(subtotal)
+  const grandTotal = booking.totalPrice && booking.estimatedTax !== undefined ? booking.totalPrice : totalWithTax(subtotal)
+  const reservationNumber = booking.id.toUpperCase()
+  const contactNumber = booking.customerWhatsapp || booking.customerPhone || '-'
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-3xl text-center">
+        <div className="mx-auto inline-flex rounded-full bg-primary/20 p-4"><CircleCheck className="h-12 w-12 text-foreground" /></div>
+        <p className="mt-6 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Reservation #{reservationNumber}</p>
+        <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">Booking received</h1>
+        <p className="mt-4 text-muted-foreground sm:text-lg">
+          We've sent a booking received email to <span className="font-medium text-foreground">{booking.customerEmail}</span>. Our team will review your request and send your official booking confirmation within 24 hours.
+        </p>
+        <div className="mt-5 flex justify-center">
+          <span className="inline-flex rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Pending confirmation</span>
+        </div>
+      </div>
+
+      <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-stretch">
+        <div className="space-y-6">
+          <section className="rounded-3xl border border-border bg-card p-6">
+            <h2 className="text-xl font-bold">Reservation details</h2>
+            <div className="mt-5 grid gap-5 sm:grid-cols-5">
+              {car && <img src={car.image} alt={car.name} className="h-44 w-full rounded-2xl bg-secondary object-contain p-3 sm:col-span-2" />}
+              <div className="sm:col-span-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <h2 className="text-2xl font-bold">{car?.name || 'Selected vehicle'}</h2>
+                  <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-muted-foreground">Pending confirmation</span>
+                </div>
+                {car && (
+                  <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+                    <span className="rounded-full bg-secondary px-3 py-1">{car.category}</span>
+                    <span className="rounded-full bg-secondary px-3 py-1">{car.seats} seats</span>
+                    <span className="rounded-full bg-secondary px-3 py-1">{car.transmission}</span>
+                    <span className="rounded-full bg-secondary px-3 py-1">{car.similarModels}</span>
+                  </div>
+                )}
+                <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
+                  <Detail label="Pickup date" value={formatDate(booking.pickupDate)} />
+                  <Detail label="Pickup time" value={formatTime(booking.pickupTime)} />
+                  <Detail label="Return date" value={formatDate(booking.returnDate)} />
+                  <Detail label="Return time" value={formatTime(booking.returnTime)} />
+                  <Detail label="Pickup location" value={booking.pickupLocation} />
+                  <Detail label="Return location" value={booking.returnLocation || booking.pickupLocation} />
+                  <Detail label="Duration" value={`${days} day${days === 1 ? '' : 's'}`} />
+                  <Detail label="Status" value="Pending confirmation" strong />
+                </dl>
+              </div>
+            </div>
+            <div className="mt-6 border-t border-border pt-6">
+              <h3 className="text-lg font-bold">Flight details</h3>
+              <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+                <Detail label="Arrival date" value={formatDate(booking.flightArrivalDate)} />
+                <Detail label="Arrival time" value={formatTime(booking.flightArrivalTime)} />
+                <Detail label="Flight number" value={booking.flightNumber || 'Not provided'} />
+                <Detail label="Airline" value={booking.airline || 'Not provided'} />
+              </dl>
+            </div>
+          </section>
+
+          <section className="rounded-3xl border border-border bg-card p-6">
+            <h2 className="text-xl font-bold">Customer details</h2>
+            <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
+              <Detail label="Name" value={booking.customerName} />
+              <Detail label="Email" value={booking.customerEmail} />
+              <Detail label={booking.customerWhatsapp ? 'WhatsApp' : 'Phone'} value={contactNumber} />
+              <Detail label="Driver age" value={booking.driverAge || 'Not provided'} />
+            </dl>
+          </section>
+        </div>
+
+        <aside className="rounded-3xl border border-border bg-card p-6 lg:flex lg:h-full lg:flex-col">
+          <div>
+            <h2 className="text-xl font-bold">Price breakdown</h2>
+            <dl className="mt-5 space-y-3 text-sm">
+              <SummaryRow k={`Car rental (${days} day${days === 1 ? '' : 's'})`} v={formatCurrency(carTotal)} />
+              {selectedAddons.map((addonId) => {
+                const addon = data.addons.find((item) => item.id === addonId)
+                if (!addon) return null
+                const quantity = addonQuantities[addon.id] || 1
+                const label = addon.id === afterHoursAddon.id ? addon.name : `${addonDisplayName(addon, quantity)} (${days} day${days === 1 ? '' : 's'})`
+                return <SummaryRow key={addon.id} k={label} v={formatCurrency(addonTotal(addon, days, quantity))} />
+              })}
+              {selectedAddons.length === 0 && <SummaryRow k="Add-ons" v="$0" />}
+              <SummaryRow k="Subtotal" v={formatCurrency(subtotal)} />
+              <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(tax)} />
+            </dl>
+          </div>
+          <div className="mt-6 border-t border-border pt-6 lg:mt-auto">
+            <div className="flex items-start justify-between gap-4">
+              <span className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Estimated total</span>
+              <span className="text-3xl font-bold">{formatCurrency(grandTotal)}</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div className="mt-8 flex justify-end">
+        <Link to="/" className="w-full sm:w-auto">
+          <Button size="lg" className="w-full rounded-full px-10 text-base font-semibold sm:w-auto">
+            Continue <ArrowRight className="ml-1 h-4 w-4" />
+          </Button>
+        </Link>
+      </div>
+    </div>
+  )
+}
+
+function Detail({ label, value, strong }) {
+  return (
+    <div>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className={classNames(strong ? 'font-bold' : 'font-medium')}>{value}</dd>
+    </div>
+  )
+}
+
+function AboutPage() {
+  return (
+    <>
+      <section className="mx-auto max-w-7xl px-4 pt-16 sm:px-6 lg:px-8">
+        <div className="max-w-3xl">
+          <span className="text-xs font-semibold uppercase tracking-wider text-foreground bg-primary inline-block rounded-full px-3 py-1">About us</span>
+          <h1 className="mt-6 text-5xl font-bold tracking-tight sm:text-6xl">Bon bini to Next Gen Auto.</h1>
+          <p className="mt-6 text-lg text-muted-foreground">
+            We are a family-owned car rental company in Aruba, built around friendly service, clean vehicles, and fair rental options for visitors who want to enjoy the island without stress.
+          </p>
+        </div>
+      </section>
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="overflow-hidden rounded-3xl">
+          <img src={aboutTeam} alt="Next Gen Auto team handing keys" width="1280" height="960" loading="lazy" className="h-[480px] w-full object-cover" />
+        </div>
+      </section>
+      <section className="mx-auto max-w-7xl px-4 pb-24 sm:px-6 lg:px-8">
+        <div className="grid gap-10 lg:grid-cols-2">
+          <div>
+            <h2 className="text-3xl font-bold tracking-tight">Family-owned, island-ready.</h2>
+            <p className="mt-4 text-muted-foreground">
+              Whether you are visiting Aruba for a few days, planning a longer stay, or need a last-minute rental, our goal is to make the process simple. We help you choose the right vehicle, arrange a convenient pickup, and get you on the road with confidence.
+            </p>
+            <p className="mt-4 text-muted-foreground">
+              Next Gen Auto focuses on quality over quantity. Every rental should feel personal, dependable, and worth what you spend, from your first message to the moment you return the keys.
+            </p>
+          </div>
+          <div className="space-y-4">
+            <div className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/15">
+                  <Navigation className="h-4 w-4" />
+                </div>
+                <h3 className="text-2xl font-bold tracking-tight">Renter benefits</h3>
+              </div>
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                {[
+                  { icon: Navigation, title: 'Unlimited mileage', desc: 'Explore the island without watching the odometer.' },
+                  { icon: DollarSign, title: 'No hidden fees', desc: 'Clear pricing before you reserve.' },
+                  { icon: ShieldCheck, title: 'Liability included', desc: 'Basic Third-Party Liability on every booking.' },
+                  { icon: CalendarDays, title: 'Flexible rentals', desc: 'Weekend trips, vacations, and monthly stays.' },
+                ].map((item) => (
+                  <div key={item.title} className="flex gap-3 rounded-2xl bg-secondary/60 p-4">
+                    <item.icon className="mt-1 h-4 w-4 shrink-0" />
+                    <div>
+                      <div className="font-semibold">{item.title}</div>
+                      <div className="mt-1 text-sm leading-6 text-muted-foreground">{item.desc}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="rounded-3xl border border-border bg-secondary/35 p-6 sm:p-8">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-background">
+                  <Heart className="h-4 w-4" />
+                </div>
+                <h3 className="text-2xl font-bold tracking-tight">Our rental standard</h3>
+              </div>
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                {[
+                  { icon: Heart, title: 'Family owned', desc: 'Direct care from a local Aruba team.' },
+                  { icon: Sparkles, title: 'Prepared cars', desc: 'Clean, reliable vehicles before every pickup.' },
+                  { icon: MapPin, title: 'Flexible pickup', desc: 'Airport, hotel, Airbnb, or office options.' },
+                  { icon: MessageCircle, title: 'Easy to reach', desc: 'Message us on WhatsApp for trip help.' },
+                ].map((item) => (
+                  <div key={item.title} className="flex gap-3 rounded-2xl bg-background p-4">
+                    <item.icon className="mt-1 h-4 w-4 shrink-0" />
+                    <div>
+                      <div className="font-semibold">{item.title}</div>
+                      <div className="mt-1 text-sm leading-6 text-muted-foreground">{item.desc}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </>
+  )
+}
+
+function ContactPage({ data }) {
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
+  const [message, setMessage] = useState('')
+  const [sending, setSending] = useState(false)
+  function submit(event) {
+    event.preventDefault()
+    if (!firstName || !lastName || !phone || !email || !message) {
+      data.toast('Please fill in all fields.', 'error')
+      return
+    }
+    setSending(true)
+    setTimeout(() => {
+      setSending(false)
+      setFirstName('')
+      setLastName('')
+      setPhone('')
+      setEmail('')
+      setMessage('')
+      data.toast("Message sent! We'll get back to you shortly.")
+    }, 600)
+  }
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <div className="max-w-2xl">
+        <span className="text-xs font-semibold uppercase tracking-wider bg-primary inline-block rounded-full px-3 py-1">Contact</span>
+        <h1 className="mt-6 text-5xl font-bold tracking-tight">Get in touch</h1>
+        <p className="mt-4 text-lg text-muted-foreground">Questions about a booking, special requests, or just want to chat about your trip? We're here.</p>
+      </div>
+      <div className="mt-12 grid items-start gap-10 lg:grid-cols-2">
+        <form onSubmit={submit} className="space-y-5 rounded-3xl border border-border bg-card p-8">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="First name" id="first-name"><Input id="first-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength="80" /></Field>
+            <Field label="Last name" id="last-name"><Input id="last-name" value={lastName} onChange={(event) => setLastName(event.target.value)} maxLength="80" /></Field>
+          </div>
+          <Field label="Phone number" id="phone"><Input id="phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} maxLength="40" /></Field>
+          <Field label="Email" id="email"><Input id="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength="255" /></Field>
+          <Field label="Message" id="message"><Textarea id="message" rows="6" value={message} onChange={(event) => setMessage(event.target.value)} maxLength="1000" /></Field>
+          <Button type="submit" disabled={sending} className="w-full rounded-full text-base font-semibold" size="lg">{sending ? 'Sending...' : 'Send message'}</Button>
+        </form>
+        <div className="space-y-4">
+          {[
+            { icon: MapPin, label: 'Visit us', value: data.settings.address, href: data.settings.mapsUrl || googleMapsUrl, external: true },
+            { icon: MessageCircle, label: 'WhatsApp', value: data.settings.whatsapp || data.settings.phone, href: `https://wa.me/${(data.settings.whatsapp || data.settings.phone).replace(/\D/g, '')}`, external: true },
+            { icon: Mail, label: 'Email', value: data.settings.email, href: `mailto:${data.settings.email}` },
+            { icon: Clock, label: 'Hours', value: data.settings.hours },
+          ].map((item) => (
+            <div key={item.label} className="flex items-start gap-4 rounded-2xl border border-border bg-card p-5">
+              <div className="rounded-xl bg-primary/15 p-2.5"><item.icon className="h-5 w-5" /></div>
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{item.label}</div>
+                {item.href ? (
+                  <a href={item.href} target={item.external ? '_blank' : undefined} rel={item.external ? 'noreferrer' : undefined} className="mt-1 inline-block font-medium hover:text-foreground">{item.value}</a>
+                ) : (
+                  <div className="mt-1 font-medium">{item.value}</div>
+                )}
+              </div>
+            </div>
+          ))}
+          <div className="overflow-hidden rounded-3xl border border-border bg-card">
+            <iframe
+              title="Directions to Next Gen Auto"
+              src={googleMapsEmbedUrl}
+              className="aspect-video w-full"
+              style={{ border: 0, minHeight: 320 }}
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+            />
+            <div className="flex items-center justify-between gap-3 p-5">
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Directions</div>
+                <div className="mt-1 font-medium">{data.settings.address}</div>
+              </div>
+              <a href={data.settings.mapsUrl || googleMapsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+                Open map <ExternalLink className="h-4 w-4" />
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function FaqPage() {
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <div className="max-w-3xl">
+        <span className="inline-block rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary-foreground">FAQs</span>
+        <h1 className="mt-6 text-5xl font-bold tracking-tight sm:text-6xl">Good to know before you drive.</h1>
+        <p className="mt-5 text-lg text-muted-foreground">
+          Quick answers about reservations, pickup options, insurance, and driving your rental around Aruba.
+        </p>
+      </div>
+
+      <section className="mt-12 grid gap-4 lg:grid-cols-2">
+        {faqItems.map((item) => (
+          <article key={item.question} className="rounded-3xl border border-border bg-card p-6">
+            <h2 className="text-lg font-bold">{item.question}</h2>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.answer}</p>
+          </article>
+        ))}
+      </section>
+
+      <section className="mt-12 rounded-3xl border border-border bg-secondary/40 p-6 sm:p-8">
+        <div className="max-w-2xl">
+          <h2 className="text-xl font-bold">Still have a question?</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Send us your trip dates and pickup plan. We will help you choose the right vehicle.</p>
+          <Link to="/contact" className="mt-5 inline-flex">
+            <Button className="rounded-full font-semibold">Contact us <ArrowRight className="ml-1 h-4 w-4" /></Button>
+          </Link>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function RentalTermsPage() {
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <div className="max-w-3xl">
+        <span className="inline-block rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary-foreground">Rental terms</span>
+        <h1 className="mt-6 text-5xl font-bold tracking-tight sm:text-6xl">Clear terms for renting in Aruba.</h1>
+        <p className="mt-5 text-lg text-muted-foreground">
+          These summaries explain the main rental responsibilities and insurance basics before pickup. Your signed rental agreement and selected coverage control the final terms.
+        </p>
+      </div>
+
+      <section className="mt-12 grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+        <div>
+          <div className="flex items-center gap-3">
+            <div className="inline-flex rounded-2xl bg-primary/15 p-3"><FileText className="h-6 w-6" /></div>
+            <h2 className="text-3xl font-bold tracking-tight">Terms & Conditions</h2>
+          </div>
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">The practical rules for bookings, pickup, vehicle use, returns, and renter responsibility.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {rentalTerms.map((item) => (
+            <article key={item.title} className="rounded-3xl border border-border bg-card p-6">
+              <h3 className="text-lg font-bold">{item.title}</h3>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.body}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-24 grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+        <div>
+          <div className="flex items-center gap-3">
+            <div className="inline-flex rounded-2xl bg-primary/15 p-3"><ShieldCheck className="h-6 w-6" /></div>
+            <h2 className="text-3xl font-bold tracking-tight">Insurance</h2>
+          </div>
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">How basic liability, optional waivers, and common exclusions normally work for local rentals.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {insuranceTerms.map((item) => (
+            <article key={item.title} className="rounded-3xl border border-border bg-card p-6">
+              <h3 className="text-lg font-bold">{item.title}</h3>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.body}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-12 flex flex-col gap-5 rounded-3xl border border-border bg-foreground p-6 text-background sm:flex-row sm:items-center">
+        <div>
+          <h2 className="text-xl font-bold">Ready to book?</h2>
+          <p className="mt-1 text-sm text-background/70">Choose your dates, vehicle class, and pickup location in a few steps.</p>
+        </div>
+        <Link to="/booking" className="w-full sm:w-auto" style={{ marginLeft: 'auto' }}>
+          <Button className="w-full rounded-full font-semibold sm:w-auto">Book now <ArrowRight className="ml-1 h-4 w-4" /></Button>
+        </Link>
+      </section>
+    </div>
+  )
+}
+
+function PrivacyPolicyPage() {
+  const [choice, setChoice] = useState(() => localStorage.getItem('nga.cookieConsent') || 'not set')
+
+  function saveChoice(nextChoice) {
+    localStorage.setItem('nga.cookieConsent', nextChoice)
+    localStorage.setItem('nga.cookieConsent.updatedAt', new Date().toISOString())
+    setChoice(nextChoice)
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <div className="max-w-3xl">
+        <span className="inline-block rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary-foreground">Privacy policy</span>
+        <h1 className="mt-6 text-5xl font-bold tracking-tight sm:text-6xl">How we handle your information.</h1>
+        <p className="mt-5 text-lg text-muted-foreground">
+          This policy explains what Next Gen Auto may collect through this website, how we use it, and how cookie consent works for analytics and advertising tools.
+        </p>
+        <p className="mt-3 text-sm text-muted-foreground">Last updated: June 29, 2026</p>
+      </div>
+
+      <section className="mt-12 rounded-3xl border border-border bg-card p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-xl font-bold">Cookie consent</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Current non-essential cookie preference: <span className="font-semibold text-foreground">{choice}</span></p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button type="button" className="rounded-full" onClick={() => saveChoice('accepted')}>Accept analytics & marketing</Button>
+            <Button type="button" variant="outline" className="rounded-full" onClick={() => saveChoice('rejected')}>Reject non-essential</Button>
+          </div>
+        </div>
+      </section>
+
+      <section className="mt-8 grid gap-4 lg:grid-cols-2">
+        {privacyPolicySections.map((section) => (
+          <article key={section.title} className="rounded-3xl border border-border bg-card p-6">
+            <h2 className="text-lg font-bold">{section.title}</h2>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">{section.body}</p>
+          </article>
+        ))}
+      </section>
+
+      <section className="mt-12 rounded-3xl border border-border bg-secondary/40 p-6">
+        <h2 className="text-xl font-bold">Important note</h2>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          This website currently stores your cookie preference locally. Analytics or marketing scripts should only be connected to this consent choice before launch.
+        </p>
+      </section>
+    </div>
+  )
+}
+
+function NotFound() {
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-32 text-center">
+      <h1 className="text-3xl font-bold">Page not found</h1>
+      <Link to="/" className="mt-6 inline-block"><Button className="rounded-full">Home</Button></Link>
+    </div>
+  )
+}
+
+function AdminApp({ location, data }) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  if (location.pathname === '/admin/login') return <AdminLogin data={data} />
+  if (!data.session) return <AdminLogin data={data} />
+  const nav = [
+    { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, exact: true },
+    { to: '/admin/bookings', label: 'Bookings', icon: ClipboardList },
+    { to: '/admin/calendar', label: 'Calendar', icon: CalendarDays },
+    { to: '/admin/cars', label: 'Cars', icon: Car },
+    { to: '/admin/addons', label: 'Add-ons', icon: Package },
+    { to: '/admin/policies', label: 'Policies', icon: FileText },
+    { to: '/admin/settings', label: 'Settings', icon: Settings },
+  ]
+  function signOut() {
+    setMobileMenuOpen(false)
+    data.setSession(null)
+    navigate('/admin/login')
+  }
+  function adminNavClass(active) {
+    return active
+      ? 'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold bg-foreground text-background'
+      : 'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground'
+  }
+  return (
+    <div className="flex min-h-screen bg-secondary/40">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border bg-sidebar p-4 md:flex">
+        <Link to="/" className="px-2 py-3"><BrandLogo compact /></Link>
+        <nav className="mt-6 flex-1 space-y-1">
+          {nav.map((item) => {
+            const active = item.exact ? location.pathname === item.to : location.pathname.startsWith(item.to)
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={adminNavClass(active)}
+              >
+                <item.icon className="h-4 w-4" />{item.label}
+              </Link>
+            )
+          })}
+        </nav>
+        <div className="mt-4 space-y-2 border-t border-border pt-4">
+          <Link to="/" className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground"><ExternalLink className="h-3.5 w-3.5" /> View site</Link>
+          <button onClick={signOut} className="flex w-full items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground"><LogOut className="h-3.5 w-3.5" /> Sign out · {data.session.email}</button>
+        </div>
+      </aside>
+      <div className="flex-1 overflow-x-hidden">
+        <header className="flex items-center justify-between border-b border-border bg-background px-6 py-4 md:hidden">
+          <BrandLogo compact />
+          <button
+            className="rounded-full p-2 hover:bg-accent"
+            aria-label="Toggle admin menu"
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen((open) => !open)}
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+        </header>
+        {mobileMenuOpen && (
+          <div className="border-b border-border bg-sidebar p-4 shadow-sm md:hidden">
+            <nav className="space-y-1">
+              {nav.map((item) => {
+                const active = item.exact ? location.pathname === item.to : location.pathname.startsWith(item.to)
+                return (
+                  <Link key={item.to} to={item.to} className={adminNavClass(active)} onClick={() => setMobileMenuOpen(false)}>
+                    <item.icon className="h-4 w-4" />{item.label}
+                  </Link>
+                )
+              })}
+            </nav>
+            <div className="mt-4 space-y-2 border-t border-border pt-4">
+              <Link to="/" className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground" onClick={() => setMobileMenuOpen(false)}>
+                <ExternalLink className="h-3.5 w-3.5" /> View site
+              </Link>
+              <button onClick={signOut} className="flex w-full items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground">
+                <LogOut className="h-3.5 w-3.5" /> Sign out · {data.session.email}
+              </button>
+            </div>
+          </div>
+        )}
+        <main className="p-6 lg:p-10"><AdminRoutes location={location} data={data} /></main>
+      </div>
+    </div>
+  )
+}
+
+function AdminLogin({ data }) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [loading, setLoading] = useState(false)
+  function submit(event) {
+    event.preventDefault()
+    setLoading(true)
+    setTimeout(() => {
+      if (email === adminCredentials.email && password === adminCredentials.password) {
+        data.setSession({ email })
+        data.toast('Welcome back!')
+        navigate('/admin')
+      } else {
+        data.toast('Invalid credentials.', 'error')
+      }
+      setLoading(false)
+    }, 350)
+  }
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-secondary/40 px-4">
+      <div className="w-full max-w-md rounded-3xl border border-border bg-card p-8 shadow-xl">
+        <div className="flex justify-center"><BrandLogo /></div>
+        <h1 className="mt-6 text-center text-2xl font-bold">Admin sign in</h1>
+        <p className="mt-1 text-center text-sm text-muted-foreground">Manage cars, bookings and settings.</p>
+        <form onSubmit={submit} className="mt-8 space-y-4">
+          <Field label="Email" id="e"><Input id="e" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></Field>
+          <Field label="Password" id="p"><Input id="p" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required /></Field>
+          <Button type="submit" className="w-full rounded-full text-base font-semibold" size="lg" disabled={loading}>{loading ? 'Signing in...' : 'Sign in'}</Button>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+function AdminRoutes({ location, data }) {
+  if (location.pathname === '/admin' || location.pathname === '/admin/') return <AdminDashboard data={data} />
+  if (location.pathname === '/admin/bookings') return <AdminBookings data={data} />
+  if (location.pathname === '/admin/calendar') return <AdminCalendar data={data} />
+  if (location.pathname === '/admin/cars') return <AdminCars data={data} />
+  if (location.pathname === '/admin/addons') return <AdminAddons data={data} />
+  if (location.pathname === '/admin/policies') return <AdminPolicies data={data} />
+  if (location.pathname === '/admin/settings') return <AdminSettings data={data} />
+  return <AdminDashboard data={data} />
+}
+
+function StatusBadge({ status }) {
+  const styles = {
+    pending: 'bg-amber-100 text-amber-900',
+    confirmed: 'bg-blue-100 text-blue-900',
+    active: 'bg-green-100 text-green-900',
+    completed: 'bg-secondary text-foreground',
+    cancelled: 'bg-red-100 text-red-900',
+  }
+  return <span className={classNames('inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize', styles[status] || 'bg-secondary')}>{status}</span>
+}
+
+function AdminDashboard({ data }) {
+  const pending = data.bookings.filter((booking) => booking.status === 'pending').length
+  const active = data.bookings.filter((booking) => booking.status === 'active').length
+  const pickups = data.bookings.filter((booking) => booking.pickupDate === todayISO() && booking.status !== 'cancelled').length
+  const revenue = data.bookings.filter((booking) => booking.status !== 'cancelled').reduce((total, booking) => total + booking.totalPrice, 0)
+  const utilization = data.cars.length === 0 ? 0 : Math.round((active / data.cars.length) * 100)
+  const recent = [...data.bookings].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5)
+  return (
+    <div className="space-y-8">
+      <div><h1 className="text-3xl font-bold tracking-tight">Dashboard</h1><p className="mt-1 text-muted-foreground">An overview of today's operations.</p></div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <Stat label="Pending bookings" value={pending} icon={Clock} />
+        <Stat label="Active rentals" value={active} icon={CircleCheckBig} />
+        <Stat label="Pickups today" value={pickups} icon={CalendarCheck} />
+        <Stat label="Revenue total" value={`$${revenue}`} icon={DollarSign} />
+        <Stat label="Fleet utilization" value={`${utilization}%`} icon={Car} />
+      </div>
+      <div className="rounded-3xl border border-border bg-card">
+        <div className="border-b border-border p-6"><h2 className="text-lg font-bold">Recent bookings</h2></div>
+        {recent.length === 0 ? <p className="p-12 text-center text-muted-foreground">No bookings yet. Try the public booking flow to see them appear here.</p> : (
+          <Table>
+            <thead className="bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground"><tr>{['ID', 'Customer', 'Car', 'Dates', 'Total', 'Status'].map((h) => <th key={h} className="px-6 py-3 text-left">{h}</th>)}</tr></thead>
+            <tbody className="divide-y divide-border">{recent.map((booking) => {
+              const car = data.cars.find((item) => item.id === booking.carId)
+              return (
+                <tr key={booking.id}>
+                  <td className="px-6 py-4 font-mono text-xs">#{booking.id.slice(0, 8).toUpperCase()}</td>
+                  <td className="px-6 py-4">{booking.customerName}</td>
+                  <td className="px-6 py-4">{car?.name || '-'}</td>
+                  <td className="px-6 py-4 text-muted-foreground">{formatDate(booking.pickupDate)} → {formatDate(booking.returnDate)}</td>
+                  <td className="px-6 py-4 font-semibold">${booking.totalPrice}</td>
+                  <td className="px-6 py-4"><StatusBadge status={booking.status} /></td>
+                </tr>
+              )
+            })}</tbody>
+          </Table>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Stat({ label, value, icon: Icon }) {
+  return (
+    <div className="rounded-2xl border border-border bg-card p-5">
+      <div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</span><Icon className="h-4 w-4 text-muted-foreground" /></div>
+      <div className="mt-3 text-3xl font-bold">{value}</div>
+    </div>
+  )
+}
+
+function Table({ children }) {
+  return <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm">{children}</table></div>
+}
+
+function AdminBookings({ data }) {
+  const [filter, setFilter] = useState('all')
+  const [selectedId, setSelectedId] = useState(null)
+  const [reason, setReason] = useState('')
+  const rows = data.bookings.filter((booking) => filter === 'all' || booking.status === filter).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const selected = data.bookings.find((booking) => booking.id === selectedId)
+  const car = selected ? data.cars.find((item) => item.id === selected.carId) : null
+  function updateStatus(id, status, cancelledReason) {
+    data.setBookings((bookings) => bookings.map((booking) => booking.id === id ? { ...booking, status, cancelledReason } : booking))
+    data.toast(`Booking ${status}.`)
+  }
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h1 className="text-3xl font-bold tracking-tight">Bookings</h1><p className="mt-1 text-muted-foreground">View, confirm, and manage all reservations.</p></div>
+        <div className="flex items-center gap-2"><Select value={filter} onChange={(event) => setFilter(event.target.value)} className="w-40">{statuses.map((status) => <option key={status} value={status} className="capitalize">{status}</option>)}</Select></div>
+      </div>
+      <div className="overflow-hidden rounded-3xl border border-border bg-card">
+        {rows.length === 0 ? <p className="p-12 text-center text-muted-foreground">No bookings yet.</p> : (
+          <Table>
+            <thead className="bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground"><tr>{['ID', 'Customer', 'Car', 'Pickup', 'Return', 'Total', 'Status'].map((h) => <th key={h} className="px-6 py-3 text-left">{h}</th>)}</tr></thead>
+            <tbody className="divide-y divide-border">{rows.map((booking) => {
+              const rowCar = data.cars.find((item) => item.id === booking.carId)
+              return (
+                <tr key={booking.id} className="cursor-pointer hover:bg-secondary/30" onClick={() => setSelectedId(booking.id)}>
+                  <td className="px-6 py-4 font-mono text-xs">#{booking.id.slice(0, 8).toUpperCase()}</td>
+                  <td className="px-6 py-4 font-medium">{booking.customerName}</td>
+                  <td className="px-6 py-4">{rowCar?.name || '-'}</td>
+                  <td className="px-6 py-4 text-muted-foreground">{formatDate(booking.pickupDate)}</td>
+                  <td className="px-6 py-4 text-muted-foreground">{formatDate(booking.returnDate)}</td>
+                  <td className="px-6 py-4 font-semibold">${booking.totalPrice}</td>
+                  <td className="px-6 py-4"><StatusBadge status={booking.status} /></td>
+                </tr>
+              )
+            })}</tbody>
+          </Table>
+        )}
+      </div>
+      <Modal open={!!selected} onClose={() => { setSelectedId(null); setReason('') }} title={selected ? `Booking #${selected.id.slice(0, 8).toUpperCase()}` : ''} className="max-w-2xl">
+        {selected && car && (
+          <div className="space-y-5">
+            <div className="flex items-center gap-4 rounded-2xl bg-secondary/50 p-4">
+              <img src={car.image} alt={car.name} className="h-20 w-28 rounded-xl object-cover" />
+              <div><div className="text-xs uppercase text-muted-foreground">{car.category}</div><div className="text-lg font-bold">{car.name}</div><div className="text-sm text-muted-foreground">{dayCount(selected.pickupDate, selected.returnDate)} days · ${selected.totalPrice}</div></div>
+              <div className="ml-auto"><StatusBadge status={selected.status} /></div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 text-sm">
+              <Info label="Customer" value={selected.customerName} />
+              <Info label="Email" value={selected.customerEmail} />
+              {selected.customerWhatsapp && <Info label="WhatsApp" value={selected.customerWhatsapp} />}
+              {selected.customerPhone && <Info label="Phone" value={selected.customerPhone} />}
+              {selected.driverAge && <Info label="Driver age" value={selected.driverAge} />}
+              {selected.customerLicense && <Info label="License" value={selected.customerLicense} />}
+              <Info label="Pickup" value={`${formatDate(selected.pickupDate)}${selected.pickupTime ? ` · ${selected.pickupTime}` : ''} · ${selected.pickupLocation}`} />
+              <Info label="Drop-off" value={`${formatDate(selected.returnDate)}${selected.returnTime ? ` · ${selected.returnTime}` : ''}${selected.returnLocation ? ` · ${selected.returnLocation}` : ''}`} />
+              {selected.flightArrivalDate && <Info label="Flight arrival" value={`${formatDate(selected.flightArrivalDate)}${selected.flightArrivalTime ? ` · ${selected.flightArrivalTime}` : ''}`} />}
+              {selected.flightNumber && <Info label="Flight" value={selected.flightNumber} />}
+              {selected.airline && <Info label="Airline" value={selected.airline} />}
+              {selected.addons.length > 0 && <Info label="Add-ons" value={selected.addons.map((id) => addonDisplayName(data.addons.find((addon) => addon.id === id), selected.addonQuantities?.[id] || 1)).filter(Boolean).join(', ')} />}
+              {selected.notes && <Info label="Notes" value={selected.notes} full />}
+              {selected.cancelledReason && <Info label="Cancel reason" value={selected.cancelledReason} full />}
+            </div>
+            {!['cancelled', 'completed'].includes(selected.status) && (
+              <div className="border-t border-border pt-4">
+                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Cancel reason (if cancelling)</Label>
+                <Textarea rows="2" value={reason} onChange={(event) => setReason(event.target.value)} className="mt-2" placeholder="Optional reason..." />
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+              {selected.status === 'pending' && <Button onClick={() => { updateStatus(selected.id, 'confirmed'); setSelectedId(null) }}>Confirm</Button>}
+              {selected.status === 'confirmed' && <Button onClick={() => { updateStatus(selected.id, 'active'); setSelectedId(null) }}>Mark picked up</Button>}
+              {selected.status === 'active' && <Button onClick={() => { updateStatus(selected.id, 'completed'); setSelectedId(null) }}>Mark returned</Button>}
+              {['pending', 'confirmed', 'active'].includes(selected.status) && <Button variant="destructive" onClick={() => { updateStatus(selected.id, 'cancelled', reason); setSelectedId(null); setReason('') }}>Cancel booking</Button>}
+              <Button variant="outline" className="ml-auto" onClick={() => setSelectedId(null)}>Close</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  )
+}
+
+function Info({ label, value, full }) {
+  return <div className={full ? 'sm:col-span-2' : ''}><div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</div><div className="mt-1 font-medium">{value}</div></div>
+}
+
+function AdminCalendar({ data }) {
+  const liveCars = data.cars.filter((car) => car.status !== 'retired')
+  const [carId, setCarId] = useState(liveCars[0]?.id || '')
+  const [year, setYear] = useState(new Date().getFullYear())
+  const [month, setMonth] = useState(new Date().getMonth())
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState({ startDate: '', endDate: '', reason: '' })
+  const selectedCar = liveCars.find((car) => car.id === carId)
+  const days = useMemo(() => {
+    const first = new Date(year, month, 1)
+    const last = new Date(year, month + 1, 0)
+    const cells = Array.from({ length: first.getDay() }, () => null)
+    for (let day = 1; day <= last.getDate(); day += 1) cells.push(new Date(year, month, day))
+    return cells
+  }, [year, month])
+  function stateFor(date) {
+    const start = date.toISOString().slice(0, 10)
+    const end = new Date(year, month, date.getDate() + 1).toISOString().slice(0, 10)
+    const booking = data.bookings.find((item) => item.carId === carId && ['pending', 'confirmed', 'active'].includes(item.status) && overlaps(start, end, item.pickupDate, item.returnDate))
+    if (booking) return { kind: 'booked', booking }
+    const block = data.blocks.find((item) => item.carId === carId && overlaps(start, end, item.startDate, item.endDate))
+    if (block) return { kind: 'blocked', block }
+    return { kind: 'free' }
+  }
+  function move(delta) {
+    const next = month + delta
+    if (next < 0) { setMonth(11); setYear(year - 1) }
+    else if (next > 11) { setMonth(0); setYear(year + 1) }
+    else setMonth(next)
+  }
+  function addBlock() {
+    if (!carId || !form.startDate || !form.endDate) {
+      data.toast('Fill in the dates.', 'error')
+      return
+    }
+    data.setBlocks((blocks) => [...blocks, { id: crypto.randomUUID().slice(0, 10), carId, ...form }])
+    data.toast('Block added.')
+    setOpen(false)
+    setForm({ startDate: '', endDate: '', reason: '' })
+  }
+  const carBlocks = data.blocks.filter((block) => block.carId === carId)
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h1 className="text-3xl font-bold tracking-tight">Availability calendar</h1><p className="mt-1 text-muted-foreground">See bookings and block dates for maintenance.</p></div>
+        <Button className="rounded-full" disabled={!carId} onClick={() => setOpen(true)}><Trash2 className="mr-1 h-4 w-4" /> Block dates</Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 rounded-3xl border border-border bg-card p-4">
+        <Select value={carId} onChange={(event) => setCarId(event.target.value)} className="w-64">{liveCars.map((car) => <option key={car.id} value={car.id}>{car.name}</option>)}</Select>
+        <div className="ml-auto flex items-center gap-2">
+          <Button variant="outline" size="icon" onClick={() => move(-1)}>‹</Button>
+          <div className="min-w-40 text-center font-semibold">{new Date(year, month).toLocaleString('en-US', { month: 'long', year: 'numeric' })}</div>
+          <Button variant="outline" size="icon" onClick={() => move(1)}>›</Button>
+          <Button variant="ghost" size="sm" onClick={() => { setYear(new Date().getFullYear()); setMonth(new Date().getMonth()) }}>Today</Button>
+        </div>
+      </div>
+      <div className="rounded-3xl border border-border bg-card p-4">
+        <div className="grid grid-cols-7 gap-2">
+          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div key={day} className="py-2 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground">{day}</div>)}
+          {days.map((date, index) => {
+            if (!date) return <div key={index} />
+            const state = stateFor(date)
+            return (
+              <div key={index} className={classNames('min-h-20 rounded-xl border p-2 text-sm', state.kind === 'booked' ? 'bg-blue-100 border-blue-300 text-blue-900' : state.kind === 'blocked' ? 'bg-red-100 border-red-300 text-red-900' : 'bg-secondary/30 border-border')} title={state.kind === 'booked' ? state.booking.customerName : state.kind === 'blocked' ? state.block.reason : ''}>
+                <div className="font-semibold">{date.getDate()}</div>
+                {state.kind === 'booked' && <div className="mt-1 truncate text-[10px] font-medium">{state.booking.customerName}</div>}
+                {state.kind === 'blocked' && <div className="mt-1 truncate text-[10px] font-medium">Blocked</div>}
+              </div>
+            )
+          })}
+        </div>
+        <div className="mt-4 flex flex-wrap gap-4 text-xs text-muted-foreground">
+          <Legend color="bg-blue-200" label="Booked" />
+          <Legend color="bg-red-200" label="Blocked / maintenance" />
+          <Legend color="bg-secondary" label="Available" />
+        </div>
+      </div>
+      {carBlocks.length > 0 && (
+        <div className="rounded-3xl border border-border bg-card p-6">
+          <h3 className="font-bold">Blocked periods for {selectedCar?.name}</h3>
+          <ul className="mt-3 divide-y divide-border">
+            {carBlocks.map((block) => (
+              <li key={block.id} className="flex items-center justify-between py-3 text-sm">
+                <div>{block.startDate} → {block.endDate} <span className="ml-2 text-muted-foreground">{block.reason}</span></div>
+                <Button variant="ghost" size="sm" onClick={() => data.setBlocks((blocks) => blocks.filter((item) => item.id !== block.id))}><Trash2 className="h-3 w-3" /></Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <Modal open={open} onClose={() => setOpen(false)} title={`Block dates for ${selectedCar?.name || ''}`}>
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Start"><DateInput value={form.startDate} onChange={(event) => setForm({ ...form, startDate: event.target.value })} /></Field>
+            <Field label="End"><DateInput value={form.endDate} onChange={(event) => setForm({ ...form, endDate: event.target.value })} /></Field>
+          </div>
+          <Field label="Reason"><Input value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} placeholder="Maintenance, internal use..." /></Field>
+        </div>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button onClick={addBlock}>Add block</Button>
+        </div>
+      </Modal>
+    </div>
+  )
+}
+
+function Legend({ color, label }) {
+  return <div className="flex items-center gap-2"><span className={classNames('h-3 w-3 rounded', color)} />{label}</div>
+}
+
+function AdminCars({ data }) {
+  const empty = () => ({ name: '', category: 'Compact', image: '', transmission: 'Automatic', seats: 5, doors: 5, airCon: true, similarModels: '', pricePerDay: 0, description: '', status: 'active', featured: false })
+  const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const [form, setForm] = useState(empty())
+  function add() { setEditing(null); setForm(empty()); setOpen(true) }
+  function edit(car) { setEditing(car); setForm({ ...car }); setOpen(true) }
+  function save() {
+    if (!form.name || form.pricePerDay <= 0) {
+      data.toast('Name and price required.', 'error')
+      return
+    }
+    if (editing) data.setCars((cars) => cars.map((car) => car.id === editing.id ? { ...form, id: editing.id, createdAt: editing.createdAt } : car))
+    else data.setCars((cars) => [...cars, { ...form, id: `c${Date.now()}`, createdAt: new Date().toISOString() }])
+    data.toast(editing ? 'Car updated.' : 'Car added.')
+    setOpen(false)
+  }
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div><h1 className="text-3xl font-bold tracking-tight">Cars</h1><p className="mt-1 text-muted-foreground">Manage your fleet, photos and pricing.</p></div>
+        <Button onClick={add} className="rounded-full"><Trash2 className="mr-1 h-4 w-4" /> Add car</Button>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {data.cars.map((car) => (
+          <div key={car.id} className="overflow-hidden rounded-2xl border border-border bg-card">
+            {car.image && <img src={car.image} alt={car.name} className="h-40 w-full bg-secondary object-contain p-3" />}
+            <div className="p-5">
+              <div className="flex items-center justify-between">
+                <div><div className="text-xs font-semibold uppercase text-muted-foreground">{car.category}</div><div className="font-bold">{car.name}</div></div>
+                <div className="text-right"><div className="font-bold">${car.pricePerDay}/d</div><div className="text-xs text-muted-foreground capitalize">{car.status}</div></div>
+              </div>
+              <div className="mt-4 flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => edit(car)}><Pencil className="h-3 w-3" /></Button>
+                <Button variant="outline" size="sm" onClick={() => { if (confirm('Delete this car?')) data.setCars((cars) => cars.filter((item) => item.id !== car.id)) }}><Trash2 className="h-3 w-3" /></Button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'Edit car' : 'Add car'} className="max-w-2xl">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Name"><Input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
+          <Field label="Category"><Select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}>{carCategories.map((category) => <option key={category}>{category}</option>)}</Select></Field>
+          <Field label="Image URL" full><Input value={form.image} onChange={(event) => setForm({ ...form, image: event.target.value })} placeholder="https://..." /></Field>
+          <Field label="Similar models" full><Input value={form.similarModels || ''} onChange={(event) => setForm({ ...form, similarModels: event.target.value })} placeholder="Kia Picanto, Nissan March or similar" /></Field>
+          <Field label="Transmission"><Select value={form.transmission} onChange={(event) => setForm({ ...form, transmission: event.target.value })}><option>Automatic</option><option>Manual</option></Select></Field>
+          <Field label="Status"><Select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option value="active">Active</option><option value="maintenance">Maintenance</option><option value="retired">Retired</option></Select></Field>
+          <Field label="Seats"><Input type="number" value={form.seats} onChange={(event) => setForm({ ...form, seats: +event.target.value })} /></Field>
+          <Field label="Doors"><Input type="number" value={form.doors} onChange={(event) => setForm({ ...form, doors: +event.target.value })} /></Field>
+          <Field label="Price per day (USD)"><Input type="number" value={form.pricePerDay} onChange={(event) => setForm({ ...form, pricePerDay: +event.target.value })} /></Field>
+          <div className="flex items-center gap-4 sm:col-span-2">
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.airCon} onChange={(event) => setForm({ ...form, airCon: event.target.checked })} /> Air conditioning</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!form.featured} onChange={(event) => setForm({ ...form, featured: event.target.checked })} /> Featured on homepage</label>
+          </div>
+          <Field label="Description" full><Textarea rows="3" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
+        </div>
+        <div className="mt-4 flex justify-end gap-2"><Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={save}>{editing ? 'Save changes' : 'Add car'}</Button></div>
+      </Modal>
+    </div>
+  )
+}
+
+function AdminAddons({ data }) {
+  const blank = { name: '', description: '', pricePerDay: 0, icon: 'Package' }
+  const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const [form, setForm] = useState(blank)
+  function save() {
+    if (!form.name) return data.toast('Name required.', 'error')
+    if (editing) data.setAddons((addons) => addons.map((addon) => addon.id === editing.id ? { ...form, id: editing.id } : addon))
+    else data.setAddons((addons) => [...addons, { ...form, id: `a${Date.now()}` }])
+    data.toast('Saved.')
+    setOpen(false)
+  }
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div><h1 className="text-3xl font-bold tracking-tight">Add-ons</h1><p className="mt-1 text-muted-foreground">Extras customers can add at booking (per day).</p></div>
+        <Button onClick={() => { setEditing(null); setForm(blank); setOpen(true) }} className="rounded-full"><Trash2 className="mr-1 h-4 w-4" /> Add add-on</Button>
+      </div>
+      <div className="overflow-hidden rounded-3xl border border-border bg-card">
+        <Table>
+          <thead className="bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground"><tr><th className="px-6 py-3 text-left">Name</th><th className="px-6 py-3 text-left">Description</th><th className="px-6 py-3 text-left">Price/day</th><th className="px-6 py-3" /></tr></thead>
+          <tbody className="divide-y divide-border">
+            {data.addons.map((addon) => (
+              <tr key={addon.id}>
+                <td className="px-6 py-4 font-semibold">{addon.name}</td>
+                <td className="px-6 py-4 text-muted-foreground">{addon.description}</td>
+                <td className="px-6 py-4 font-semibold">{addonPriceLabel(addon)}</td>
+                <td className="px-6 py-4 text-right">
+                  <Button variant="ghost" size="sm" onClick={() => { setEditing(addon); setForm(addon); setOpen(true) }}><Pencil className="h-3 w-3" /></Button>
+                  <Button variant="ghost" size="sm" onClick={() => { if (confirm('Delete this add-on?')) data.setAddons((addons) => addons.filter((item) => item.id !== addon.id)) }}><Trash2 className="h-3 w-3" /></Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      </div>
+      <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'Edit add-on' : 'New add-on'}>
+        <div className="space-y-3">
+          <Field label="Name"><Input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
+          <Field label="Description"><Textarea rows="2" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
+          <Field label="Price per day (USD)"><Input type="number" value={form.pricePerDay} onChange={(event) => setForm({ ...form, pricePerDay: +event.target.value })} /></Field>
+        </div>
+        <div className="mt-4 flex justify-end gap-2"><Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={save}>Save</Button></div>
+      </Modal>
+    </div>
+  )
+}
+
+function AdminSettings({ data }) {
+  const [form, setForm] = useState(data.settings)
+  useEffect(() => setForm(data.settings), [data.settings])
+  function save() {
+    data.setSettings(form)
+    data.toast('Settings saved.')
+  }
+  return (
+    <div className="space-y-6">
+      <div><h1 className="text-3xl font-bold tracking-tight">Settings</h1><p className="mt-1 text-muted-foreground">Company info shown across the public site.</p></div>
+      <div className="grid gap-4 rounded-3xl border border-border bg-card p-8 sm:grid-cols-2">
+        <Field label="Company name"><Input value={form.companyName} onChange={(event) => setForm({ ...form, companyName: event.target.value })} /></Field>
+        <Field label="Email"><Input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></Field>
+        <Field label="Phone"><Input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></Field>
+        <Field label="WhatsApp"><Input value={form.whatsapp} onChange={(event) => setForm({ ...form, whatsapp: event.target.value })} /></Field>
+        <Field label="Address" full><Input value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></Field>
+        <Field label="Google Maps listing" full><Input value={form.mapsUrl || ''} onChange={(event) => setForm({ ...form, mapsUrl: event.target.value })} /></Field>
+        <Field label="Hours" full><Input value={form.hours} onChange={(event) => setForm({ ...form, hours: event.target.value })} /></Field>
+        <div className="sm:col-span-2 flex flex-wrap gap-2 pt-2"><Button onClick={save} className="rounded-full">Save settings</Button></div>
+      </div>
+    </div>
+  )
+}
+
+function AdminPolicies({ data }) {
+  const [policies, setPolicies] = useState(data.settings.policies)
+  function save() {
+    data.setSettings({ ...data.settings, policies })
+    data.toast('Policies saved.')
+  }
+  return (
+    <div className="space-y-6">
+      <div><h1 className="text-3xl font-bold tracking-tight">Reservation policies</h1><p className="mt-1 text-muted-foreground">Shown to customers at booking and on policy pages.</p></div>
+      <div className="space-y-3 rounded-3xl border border-border bg-card p-8">
+        <Label>Policies</Label>
+        <Textarea rows="18" value={policies} onChange={(event) => setPolicies(event.target.value)} className="font-mono text-sm leading-relaxed" />
+        <Button onClick={save} className="rounded-full">Save</Button>
+      </div>
+    </div>
+  )
+}
+
+createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+)
