@@ -13,7 +13,6 @@ import {
   ChevronDown,
   Check,
   CircleCheck,
-  CircleCheckBig,
   ClipboardList,
   Clock,
   Cog,
@@ -33,7 +32,9 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
+  PlaneLanding,
   PlaneTakeoff,
+  Plus,
   Settings,
   ShieldCheck,
   Snowflake,
@@ -411,7 +412,7 @@ const addonsDataVersion = 'nextgen-addons-2026-06-29-v3'
 const contactDataVersion = 'nextgen-contact-2026-06-29-v1'
 const siteContentDataVersion = 'nextgen-site-content-2026-06-29-v1'
 const taxRate = 0.07
-const statuses = ['pending', 'confirmed', 'active', 'completed', 'rejected', 'cancelled', 'all']
+const statuses = ['all', 'pending', 'confirmed', 'active', 'completed', 'rejected', 'cancelled']
 const statusLabels = {
   all: 'All',
   pending: 'Requests',
@@ -423,7 +424,7 @@ const statusLabels = {
 }
 const statusBadgeLabels = {
   ...statusLabels,
-  pending: 'Needs review',
+  pending: 'New',
 }
 const rejectionCategories = ['Vehicle unavailable', 'Dates unavailable', 'Driver requirement', 'Duplicate request', 'Other']
 const pickupLocationOptions = [
@@ -691,7 +692,7 @@ function Button({ className = '', variant = 'default', size = 'default', disable
   return (
     <button
       className={classNames(
-        'inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+        'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
         variants[variant],
         sizes[size],
         className,
@@ -1534,7 +1535,7 @@ function Home({ data }) {
             <p className="mt-3 max-w-xl text-muted-foreground">Hand-picked vehicles maintained to the highest standard. All categories available year-round.</p>
           </div>
           <Link to="/cars">
-            <Button variant="outline" className="rounded-full">
+            <Button variant="outline" className="pill-button rounded-full">
               View all cars <ArrowRight className="ml-1 h-4 w-4" />
             </Button>
           </Link>
@@ -1819,10 +1820,10 @@ function CarCard({ car }) {
         </div>
         <div className="mt-6 flex items-end justify-between">
           <div className="text-3xl font-bold text-foreground">${car.pricePerDay}<span className="text-sm font-normal text-muted-foreground">/day</span></div>
-          <Link to={carPath(car.id)}><Button variant="outline" className="rounded-full">View</Button></Link>
+          <Link to={carPath(car.id)}><Button variant="outline" className="pill-button rounded-full">View</Button></Link>
         </div>
         <Link to={`/booking?car=${car.id}`} className="mt-3">
-          <Button className="w-full rounded-full font-semibold">Reserve</Button>
+          <Button className="pill-button w-full rounded-full font-semibold">Reserve</Button>
         </Link>
       </div>
     </div>
@@ -2323,8 +2324,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       )}
       {step === 4 && selectedCar && (
         <section>
-          <div className="grid gap-8 lg:grid-cols-3">
-          <div className="space-y-6 lg:col-span-2">
+          <div className="booking-checkout-grid grid gap-8 lg:grid-cols-3">
+          <div className="space-y-6">
             <div className="rounded-3xl border border-border bg-card p-8">
               <h2 className="text-2xl font-bold">Customer details</h2>
               {Object.keys(customerErrors).length > 0 && (
@@ -2422,8 +2423,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       )}
       {step === 5 && selectedCar && (
         <section>
-          <div className="grid gap-8 lg:grid-cols-3">
-            <div className="space-y-6 lg:col-span-2">
+          <div className="booking-checkout-grid grid gap-8 lg:grid-cols-3">
+            <div className="space-y-6">
               <div className="rounded-3xl border border-border bg-card p-8">
                 <h2 className="text-2xl font-bold">Trip details</h2>
                 <div className="booking-trip-details-grid mt-6 grid gap-4 sm:grid-cols-2">
@@ -2473,7 +2474,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   </Field>
                   <Field label="Flight arrival date"><DateInput value={trip.flightArrivalDate} onChange={(event) => setTrip({ ...trip, flightArrivalDate: event.target.value })} className="h-11 rounded-xl" /></Field>
                   <Field label="Flight arrival time">
-                    <Select icon={PlaneTakeoff} value={trip.flightArrivalTime} onChange={(event) => setTrip({ ...trip, flightArrivalTime: event.target.value })} className="h-11 w-full rounded-xl">
+                    <Select icon={PlaneLanding} value={trip.flightArrivalTime} onChange={(event) => setTrip({ ...trip, flightArrivalTime: event.target.value })} className="h-11 w-full rounded-xl">
                       <option value="">Select time</option>
                       {flightTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                     </Select>
@@ -2512,10 +2513,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             </div>
           </div>
           <div className="booking-review-actions">
-            <Button type="button" variant="outline" className="booking-review-back justify-start rounded-full" onClick={() => setReviewOpen(false)}>
+            <Button type="button" variant="outline" className="booking-review-back pill-button justify-start rounded-full" onClick={() => setReviewOpen(false)}>
               <ArrowLeft className="h-4 w-4" /> Review details
             </Button>
-            <Button type="button" className="booking-review-complete rounded-full font-semibold" disabled={submitting || confirmingAnimation} onClick={confirmBooking}>
+            <Button type="button" className="booking-review-complete pill-button rounded-full font-semibold" disabled={submitting || confirmingAnimation} onClick={confirmBooking}>
               <span>{submitting || confirmingAnimation ? 'Confirming...' : 'Complete booking'}</span>
               <Check className={classNames('h-4 w-4', confirmingAnimation && 'animate-confirm-check')} />
             </Button>
@@ -2655,7 +2656,7 @@ function BookingConfirmed({ location, data }) {
   const reservationNumber = booking.id.toUpperCase()
   const contactNumber = booking.customerWhatsapp || booking.customerPhone || '-'
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
+    <div className="booking-confirmed-page mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-3xl text-center">
         <div className="mx-auto inline-flex rounded-full bg-primary/20 p-4"><CircleCheck className="h-12 w-12 text-foreground" /></div>
         <p className="mt-6 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Reservation #{reservationNumber}</p>
@@ -2668,13 +2669,13 @@ function BookingConfirmed({ location, data }) {
         </div>
       </div>
 
-      <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-stretch">
+      <div className="booking-confirmed-grid mt-10 grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(340px,2fr)] lg:items-stretch">
         <div className="space-y-6">
           <section className="rounded-3xl border border-border bg-card p-6">
             <h2 className="text-xl font-bold">Reservation details</h2>
-            <div className="mt-7 grid gap-8 md:grid-cols-[350px_minmax(0,1fr)] md:items-start">
+            <div className="booking-confirmed-reservation-layout mt-7 grid gap-8 md:items-start">
               {car && (
-                <div className="mx-auto w-full overflow-hidden rounded-2xl bg-secondary p-4 md:mx-0" style={{ maxWidth: 350 }}>
+                <div className="booking-confirmed-car-image mx-auto w-full overflow-hidden rounded-2xl bg-secondary p-4 md:mx-0" style={{ maxWidth: 350 }}>
                   <img src={car.image} alt={car.name} className="aspect-[4/3] h-auto w-full object-contain" />
                 </div>
               )}
@@ -2752,8 +2753,8 @@ function BookingConfirmed({ location, data }) {
       </div>
 
       <div className="mt-8 flex justify-end">
-        <Link to="/" className="w-full sm:w-auto">
-          <Button size="lg" className="w-full rounded-full px-10 text-base font-semibold sm:w-auto">
+        <Link to="/" className="booking-confirmed-continue w-full sm:w-auto">
+          <Button size="lg" className="pill-button w-full rounded-full px-10 text-base font-semibold sm:w-auto">
             Continue <ArrowRight className="ml-1 h-4 w-4" />
           </Button>
         </Link>
@@ -3140,8 +3141,8 @@ function AdminApp({ location, data }) {
       'admin-nav-item group relative flex items-center rounded-xl py-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
       collapsed ? 'justify-center px-2' : 'gap-3 px-3',
       active
-        ? 'is-active bg-sidebar-accent text-sidebar-foreground shadow-sm'
-        : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground',
+        ? 'is-active bg-foreground text-background shadow-sm'
+        : 'text-sidebar-foreground/70 hover:bg-foreground/10 hover:text-sidebar-foreground',
       collapsed && 'is-collapsed',
     )
   }
@@ -3311,35 +3312,25 @@ function AdminRoutes({ location, data }) {
 }
 
 function StatusBadge({ status }) {
-  const styles = {
-    pending: 'bg-amber-100 text-amber-900',
-    confirmed: 'bg-blue-100 text-blue-900',
-    active: 'bg-green-100 text-green-900',
-    completed: 'bg-secondary text-foreground',
-    rejected: 'bg-rose-100 text-rose-900',
-    cancelled: 'bg-red-100 text-red-900',
-  }
   const label = statusBadgeLabels[status] || statusLabels[status] || status
-  return <span aria-label={`Status: ${label}`} className={classNames('inline-flex rounded-full px-2.5 py-1 text-xs font-semibold', styles[status] || 'bg-secondary')}>{label}</span>
+  return <span aria-label={`Status: ${label}`} className={classNames('admin-status-badge', `admin-status-badge--${status}`)}>{label}</span>
 }
 
 function AdminDashboard({ data }) {
   const adminBookings = data.bookings.filter((booking) => booking?.id)
   const pending = adminBookings.filter((booking) => booking.status === 'pending').length
-  const active = adminBookings.filter((booking) => booking.status === 'active').length
+  const upcoming = adminBookings.filter((booking) => ['pending', 'confirmed'].includes(booking.status) && booking.pickupDate >= todayISO()).length
   const pickups = adminBookings.filter((booking) => booking.pickupDate === todayISO() && booking.status !== 'cancelled').length
   const revenue = adminBookings.filter((booking) => booking.status !== 'cancelled').reduce((total, booking) => total + booking.totalPrice, 0)
-  const utilization = data.cars.length === 0 ? 0 : Math.round((active / data.cars.length) * 100)
   const recent = [...adminBookings].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5)
   return (
-    <div className="space-y-8">
+    <div className="admin-page admin-dashboard-page space-y-8">
       <div><h1 className="text-3xl font-bold tracking-tight">Dashboard</h1><p className="mt-1 text-muted-foreground">An overview of today's operations.</p></div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="admin-stat-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Pending bookings" value={pending} icon={Clock} />
-        <Stat label="Active rentals" value={active} icon={CircleCheckBig} />
+        <Stat label="Upcoming bookings" value={upcoming} icon={CalendarDays} />
         <Stat label="Pickups today" value={pickups} icon={CalendarCheck} />
-        <Stat label="Revenue total" value={`$${revenue}`} icon={DollarSign} />
-        <Stat label="Fleet utilization" value={`${utilization}%`} icon={Car} />
+        <Stat label="Revenue total" value={formatCurrency(revenue)} icon={DollarSign} />
       </div>
       <div className="rounded-3xl border border-border bg-card">
         <div className="border-b border-border p-6"><h2 className="text-lg font-bold">Recent bookings</h2></div>
@@ -3454,7 +3445,7 @@ function AdminBookings({ data }) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="admin-page admin-bookings-page space-y-6">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0"><h1 className="text-3xl font-bold tracking-tight">Bookings</h1><p className="mt-1 text-muted-foreground">View, confirm, and manage all reservations.</p></div>
         <div className="inline-flex w-fit rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground">{data.bookingsLoaded ? 'Synced with booking backend' : 'Using local booking cache'}</div>
@@ -3475,7 +3466,7 @@ function AdminBookings({ data }) {
           </button>
         ))}
       </div>
-      <div className="overflow-hidden rounded-3xl border border-border bg-card">
+      <div className="admin-bookings-card overflow-hidden rounded-3xl border border-border bg-card">
         {rows.length === 0 ? <p className="p-12 text-center text-muted-foreground">No bookings yet.</p> : (
           <Table className="admin-bookings-table">
             <thead className="bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground"><tr>{['ID', 'Customer', 'Car', 'Pickup', 'Return', 'Total', 'Status'].map((h) => <th key={h} className="px-6 py-3 text-left">{h}</th>)}</tr></thead>
@@ -3589,10 +3580,10 @@ function AdminBookings({ data }) {
               </div>
             )}
             <div className="admin-modal-actions grid gap-2 border-t border-border pt-4 sm:flex sm:flex-wrap">
-              {selected.status === 'confirmed' && <Button disabled={savingStatus} onClick={() => updateStatus(selected.id, 'active')}>Mark picked up</Button>}
-              {selected.status === 'active' && <Button disabled={savingStatus} onClick={() => updateStatus(selected.id, 'completed')}>Mark returned</Button>}
-              {['confirmed', 'active'].includes(selected.status) && <Button disabled={savingStatus} variant="destructive" onClick={cancelBooking}>Cancel booking</Button>}
-              <Button variant="outline" className="sm:ml-auto" onClick={closeSelected}>Close</Button>
+              {selected.status === 'confirmed' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'active')}>Mark picked up</Button>}
+              {selected.status === 'active' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'completed')}>Mark returned</Button>}
+              {['confirmed', 'active'].includes(selected.status) && <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={cancelBooking}>Cancel booking</Button>}
+              <Button variant="outline" className="rounded-full sm:ml-auto" onClick={closeSelected}>Close</Button>
             </div>
           </div>
         )}
@@ -3649,7 +3640,7 @@ function Info({ label, value, full }) {
 }
 
 function AdminCalendar({ data }) {
-  const liveCars = data.cars.filter((car) => car.status !== 'retired')
+  const liveCars = data.cars.filter((car) => car.status === 'active')
   const [carId, setCarId] = useState(liveCars[0]?.id || '')
   const [year, setYear] = useState(new Date().getFullYear())
   const [month, setMonth] = useState(new Date().getMonth())
@@ -3690,14 +3681,14 @@ function AdminCalendar({ data }) {
   }
   const carBlocks = data.blocks.filter((block) => block.carId === carId)
   return (
-    <div className="space-y-6">
+    <div className="admin-page admin-calendar-page space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h1 className="text-3xl font-bold tracking-tight">Availability calendar</h1><p className="mt-1 text-muted-foreground">See bookings and block dates for maintenance.</p></div>
-        <Button className="rounded-full" disabled={!carId} onClick={() => setOpen(true)}><Trash2 className="mr-1 h-4 w-4" /> Block dates</Button>
+        <Button className="rounded-full" disabled={!carId} onClick={() => setOpen(true)}><Plus className="mr-1 h-4 w-4" /> Block dates</Button>
       </div>
-      <div className="flex flex-wrap items-center gap-3 rounded-3xl border border-border bg-card p-4">
-        <Select value={carId} onChange={(event) => setCarId(event.target.value)} className="w-64">{liveCars.map((car) => <option key={car.id} value={car.id}>{car.name}</option>)}</Select>
-        <div className="ml-auto flex items-center gap-2">
+      <div className="admin-calendar-toolbar flex flex-wrap items-center gap-3 rounded-3xl border border-border bg-card p-4">
+        <Select value={carId} onChange={(event) => setCarId(event.target.value)} className="admin-calendar-car-select">{liveCars.map((car) => <option key={car.id} value={car.id}>{car.name}</option>)}</Select>
+        <div className="admin-calendar-month-controls ml-auto flex items-center gap-2">
           <Button variant="outline" size="icon" onClick={() => move(-1)}>‹</Button>
           <div className="min-w-40 text-center font-semibold">{new Date(year, month).toLocaleString('en-US', { month: 'long', year: 'numeric' })}</div>
           <Button variant="outline" size="icon" onClick={() => move(1)}>›</Button>
@@ -3747,8 +3738,8 @@ function AdminCalendar({ data }) {
           <Field label="Reason"><Input value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} placeholder="Maintenance, internal use..." /></Field>
         </div>
         <div className="mt-4 flex justify-end gap-2">
-          <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-          <Button onClick={addBlock}>Add block</Button>
+          <Button variant="outline" className="rounded-full" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button className="rounded-full" onClick={addBlock}>Add block</Button>
         </div>
       </Modal>
     </div>
@@ -3777,36 +3768,36 @@ function AdminCars({ data }) {
     setOpen(false)
   }
   return (
-    <div className="space-y-6">
+    <div className="admin-page admin-cars-page space-y-6">
       <div className="flex items-center justify-between">
         <div><h1 className="text-3xl font-bold tracking-tight">Cars</h1><p className="mt-1 text-muted-foreground">Manage your fleet, photos and pricing.</p></div>
-        <Button onClick={add} className="rounded-full"><Trash2 className="mr-1 h-4 w-4" /> Add car</Button>
+        <Button onClick={add} className="rounded-full"><Plus className="mr-1 h-4 w-4" /> Add car</Button>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {data.cars.map((car) => (
-          <div key={car.id} className="overflow-hidden rounded-2xl border border-border bg-card">
-            {car.image && <img src={car.image} alt={car.name} className="h-40 w-full bg-secondary object-contain p-3" />}
+          <div key={car.id} className="admin-car-card overflow-hidden rounded-2xl border border-border bg-card">
+            {car.image && <div className="admin-car-media bg-secondary"><img src={car.image} alt={car.name} className="admin-car-image" /></div>}
             <div className="p-5">
               <div className="flex items-center justify-between">
                 <div><div className="text-xs font-semibold uppercase text-muted-foreground">{car.category}</div><div className="font-bold">{car.name}</div></div>
                 <div className="text-right"><div className="font-bold">${car.pricePerDay}/d</div><div className="text-xs text-muted-foreground capitalize">{car.status}</div></div>
               </div>
-              <div className="mt-4 flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => edit(car)}><Pencil className="h-3 w-3" /></Button>
-                <Button variant="outline" size="sm" onClick={() => { if (confirm('Delete this car?')) data.setCars((cars) => cars.filter((item) => item.id !== car.id)) }}><Trash2 className="h-3 w-3" /></Button>
+              <div className="admin-car-actions mt-4 flex gap-2">
+                <Button className="admin-icon-button" variant="outline" size="icon" aria-label={`Edit ${car.name}`} onClick={() => edit(car)}><Pencil className="h-3 w-3" /></Button>
+                <Button className="admin-icon-button" variant="outline" size="icon" aria-label={`Delete ${car.name}`} onClick={() => { if (confirm('Delete this car?')) data.setCars((cars) => cars.filter((item) => item.id !== car.id)) }}><Trash2 className="h-3 w-3" /></Button>
               </div>
             </div>
           </div>
         ))}
       </div>
       <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'Edit car' : 'Add car'} className="max-w-2xl">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="admin-car-form grid gap-4 sm:grid-cols-2">
           <Field label="Name"><Input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
-          <Field label="Category"><Select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}>{carCategories.map((category) => <option key={category}>{category}</option>)}</Select></Field>
+          <Field label="Category"><Select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} className="admin-form-select">{carCategories.map((category) => <option key={category}>{category}</option>)}</Select></Field>
           <Field label="Image URL" full><Input value={form.image} onChange={(event) => setForm({ ...form, image: event.target.value })} placeholder="https://..." /></Field>
           <Field label="Similar models" full><Input value={form.similarModels || ''} onChange={(event) => setForm({ ...form, similarModels: event.target.value })} placeholder="Kia Picanto, Nissan March or similar" /></Field>
-          <Field label="Transmission"><Select value={form.transmission} onChange={(event) => setForm({ ...form, transmission: event.target.value })}><option>Automatic</option><option>Manual</option></Select></Field>
-          <Field label="Status"><Select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option value="active">Active</option><option value="maintenance">Maintenance</option><option value="retired">Retired</option></Select></Field>
+          <Field label="Transmission"><Select value={form.transmission} onChange={(event) => setForm({ ...form, transmission: event.target.value })} className="admin-form-select"><option>Automatic</option><option>Manual</option></Select></Field>
+          <Field label="Status"><Select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })} className="admin-form-select"><option value="active">Active</option><option value="disabled">Disabled</option></Select></Field>
           <Field label="Seats"><Input type="number" value={form.seats} onChange={(event) => setForm({ ...form, seats: +event.target.value })} /></Field>
           <Field label="Doors"><Input type="number" value={form.doors} onChange={(event) => setForm({ ...form, doors: +event.target.value })} /></Field>
           <Field label="Price per day (USD)"><Input type="number" value={form.pricePerDay} onChange={(event) => setForm({ ...form, pricePerDay: +event.target.value })} /></Field>
@@ -3816,7 +3807,7 @@ function AdminCars({ data }) {
           </div>
           <Field label="Description" full><Textarea rows="3" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
         </div>
-        <div className="mt-4 flex justify-end gap-2"><Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={save}>{editing ? 'Save changes' : 'Add car'}</Button></div>
+        <div className="admin-car-form-actions mt-4 flex justify-end gap-2"><Button variant="outline" className="rounded-full" onClick={() => setOpen(false)}>Cancel</Button><Button className="rounded-full" onClick={save}>{editing ? 'Save changes' : 'Add car'}</Button></div>
       </Modal>
     </div>
   )
@@ -3835,10 +3826,10 @@ function AdminAddons({ data }) {
     setOpen(false)
   }
   return (
-    <div className="space-y-6">
+    <div className="admin-page admin-addons-page space-y-6">
       <div className="flex items-center justify-between">
         <div><h1 className="text-3xl font-bold tracking-tight">Add-ons</h1><p className="mt-1 text-muted-foreground">Extras customers can add at booking (per day).</p></div>
-        <Button onClick={() => { setEditing(null); setForm(blank); setOpen(true) }} className="rounded-full"><Trash2 className="mr-1 h-4 w-4" /> Add add-on</Button>
+        <Button onClick={() => { setEditing(null); setForm(blank); setOpen(true) }} className="rounded-full"><Plus className="mr-1 h-4 w-4" /> Add add-on</Button>
       </div>
       <div className="overflow-hidden rounded-3xl border border-border bg-card">
         <Table>
@@ -3849,9 +3840,9 @@ function AdminAddons({ data }) {
                 <td className="px-6 py-4 font-semibold">{addon.name}</td>
                 <td className="px-6 py-4 text-muted-foreground">{addon.description}</td>
                 <td className="px-6 py-4 font-semibold">{addonPriceLabel(addon)}</td>
-                <td className="px-6 py-4 text-right">
-                  <Button variant="ghost" size="sm" onClick={() => { setEditing(addon); setForm(addon); setOpen(true) }}><Pencil className="h-3 w-3" /></Button>
-                  <Button variant="ghost" size="sm" onClick={() => { if (confirm('Delete this add-on?')) data.setAddons((addons) => addons.filter((item) => item.id !== addon.id)) }}><Trash2 className="h-3 w-3" /></Button>
+                <td className="admin-addon-actions px-6 py-4 text-right">
+                  <Button className="admin-icon-button" variant="ghost" size="icon" aria-label={`Edit ${addon.name}`} onClick={() => { setEditing(addon); setForm(addon); setOpen(true) }}><Pencil className="h-3 w-3" /></Button>
+                  <Button className="admin-icon-button" variant="ghost" size="icon" aria-label={`Delete ${addon.name}`} onClick={() => { if (confirm('Delete this add-on?')) data.setAddons((addons) => addons.filter((item) => item.id !== addon.id)) }}><Trash2 className="h-3 w-3" /></Button>
                 </td>
               </tr>
             ))}
@@ -3864,7 +3855,7 @@ function AdminAddons({ data }) {
           <Field label="Description"><Textarea rows="2" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
           <Field label="Price per day (USD)"><Input type="number" value={form.pricePerDay} onChange={(event) => setForm({ ...form, pricePerDay: +event.target.value })} /></Field>
         </div>
-        <div className="mt-4 flex justify-end gap-2"><Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={save}>Save</Button></div>
+        <div className="admin-addons-form-actions mt-4 flex justify-end gap-2"><Button variant="outline" className="rounded-full" onClick={() => setOpen(false)}>Cancel</Button><Button className="rounded-full" onClick={save}>Save</Button></div>
       </Modal>
     </div>
   )

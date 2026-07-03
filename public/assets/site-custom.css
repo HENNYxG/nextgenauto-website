@@ -117,6 +117,13 @@
   padding: 0.75rem;
 }
 
+.admin-page {
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+  text-align: left;
+}
+
 .admin-nav-item.is-active::before {
   content: "";
   position: absolute;
@@ -137,8 +144,18 @@
   width: min(22rem, calc(100vw - 0.75rem));
 }
 
+.admin-stat-grid {
+  grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
+}
+
 .admin-bookings-table {
   display: none;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+.admin-bookings-table table {
+  min-width: 64rem;
 }
 
 .admin-bookings-cards {
@@ -148,11 +165,60 @@
 .admin-status-filters {
   min-height: 3.75rem;
   scrollbar-width: thin;
-  mask-image: linear-gradient(90deg, black 0, black calc(100% - 2.5rem), transparent);
+  padding-bottom: 0.65rem;
+  scroll-padding-inline: 0.5rem;
 }
 
 .admin-status-filter {
   min-height: 2.75rem;
+}
+
+.admin-status-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.admin-status-badge--pending {
+  background: #dcfce7;
+  color: #14532d;
+}
+
+.admin-status-badge--confirmed {
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+.admin-status-badge--active {
+  background: #ccfbf1;
+  color: #134e4a;
+}
+
+.admin-status-badge--completed {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+
+.admin-status-badge--rejected {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.admin-status-badge--cancelled {
+  background: #fecaca;
+  color: #7f1d1d;
+}
+
+.admin-icon-button {
+  border-radius: 0.75rem;
+}
+
+.admin-icon-button:hover {
+  border-radius: 0.9rem;
 }
 
 .admin-contact-link {
@@ -175,6 +241,58 @@
   padding: 1.5rem;
 }
 
+.modal-panel.admin-booking-modal {
+  width: min(80vw, 72rem);
+  max-width: calc(100vw - 2rem);
+  max-height: 84dvh;
+}
+
+.admin-calendar-toolbar > .select-shell {
+  flex: 1 1 18rem;
+  max-width: 26rem;
+}
+
+.admin-calendar-car-select,
+.admin-form-select {
+  min-height: 2.75rem;
+}
+
+.admin-car-form .select-trigger {
+  min-height: 2.75rem;
+  padding-block: 0.55rem;
+}
+
+.admin-car-form .select-popover {
+  border-radius: 1rem;
+}
+
+.admin-car-form .select-option {
+  min-height: 2.5rem;
+  border-radius: 0.75rem;
+}
+
+.admin-car-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.admin-car-media {
+  display: grid;
+  aspect-ratio: 16 / 10;
+  width: 100%;
+  place-items: center;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  padding: 0.85rem;
+}
+
+.admin-car-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 @media (min-width: 1024px) {
   .admin-bookings-table {
     display: block;
@@ -190,6 +308,21 @@
 }
 
 @media (max-width: 640px) {
+  .modal-panel.admin-booking-modal {
+    width: calc(100vw - 1rem);
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .admin-calendar-toolbar > .select-shell {
+    max-width: none;
+  }
+
+  .admin-calendar-month-controls {
+    width: 100%;
+    margin-left: 0;
+    justify-content: space-between;
+  }
+
   .modal-panel {
     max-height: calc(100dvh - 1rem);
     padding: 1rem;
@@ -253,6 +386,18 @@
   gap: 1rem;
 }
 
+.pill-button {
+  border-radius: 999px !important;
+}
+
+.booking-checkout-grid {
+  align-items: start;
+}
+
+.booking-confirmed-car-image {
+  max-width: 350px;
+}
+
 .booking-stepper {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -277,7 +422,7 @@
   padding: 0.25rem 0.35rem;
   color: var(--muted-foreground);
   text-align: center;
-  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
 }
 
 .booking-step-button:hover {
@@ -347,19 +492,19 @@
 }
 
 .car-select-card.is-just-selected {
-  animation: car-choice-pop 520ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: car-choice-glow 480ms ease-out;
 }
 
-@keyframes car-choice-pop {
+@keyframes car-choice-glow {
   0% {
-    transform: scale(0.985);
+    box-shadow: 0 0 0 0 rgba(255, 212, 59, 0);
   }
-  45% {
-    transform: scale(1.018);
-    box-shadow: 0 18px 34px rgba(15, 23, 42, 0.12), 0 0 0 4px rgba(255, 212, 59, 0.24);
+  45%,
+  70% {
+    box-shadow: 0 0 0 3px rgba(255, 212, 59, 0.28);
   }
   100% {
-    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 212, 59, 0);
   }
 }
 
@@ -407,11 +552,11 @@
 
 .booking-summary-card .summary-row dt {
   color: var(--muted-foreground);
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  line-height: 1.25;
-  text-transform: uppercase;
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.35;
+  text-transform: none;
 }
 
 .booking-summary-card .summary-row dd {
@@ -419,7 +564,7 @@
   overflow-wrap: anywhere;
   color: var(--foreground);
   font-size: 0.92rem;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.35;
   text-align: right;
 }
@@ -447,25 +592,64 @@
 .booking-review-back,
 .booking-review-complete {
   min-height: 2.9rem;
+  border-radius: 999px !important;
 }
 
 .booking-review-complete {
-  justify-content: space-between;
-  gap: 0.9rem;
+  justify-content: center;
+  gap: 0.45rem;
   min-width: 12.25rem;
 }
 
-@media (min-width: 768px) {
+.booking-review-complete svg {
+  stroke-width: 3;
+}
+
+@media (min-width: 900px) {
   .booking-dates-grid {
-    grid-template-columns: minmax(22rem, 1fr) minmax(12.25rem, 0.48fr);
+    grid-template-columns: minmax(18rem, 1.18fr) minmax(11rem, 0.91fr) minmax(11rem, 0.91fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .booking-checkout-grid {
+    grid-template-columns: minmax(0, 1.72fr) minmax(21rem, 0.95fr) !important;
   }
 
-  .booking-return-date-field {
-    grid-column: 2;
+  .booking-confirmed-grid {
+    grid-template-columns: minmax(0, 3fr) minmax(340px, 2fr) !important;
+  }
+
+  .booking-confirmed-reservation-layout {
+    grid-template-columns: minmax(0, 350px) minmax(0, 1fr);
+  }
+
+  .booking-confirmed-car-image {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+
+  .booking-confirmed-continue {
+    width: auto !important;
   }
 
   .booking-trip-details-grid .booking-trip-location-field {
     grid-column: span 2;
+  }
+}
+
+@media (max-width: 1023px) {
+  .booking-step-button,
+  .booking-step-static {
+    flex-direction: column;
+    gap: 0.35rem;
+    min-height: 4rem;
+    padding-block: 0.35rem;
+  }
+
+  .booking-step-label {
+    max-width: 100%;
+    text-align: center;
   }
 }
 
@@ -477,7 +661,7 @@
 
   .booking-step-button,
   .booking-step-static {
-    min-height: 2.35rem;
+    min-height: 3.6rem;
     gap: 0.25rem;
     padding-inline: 0.15rem;
   }
