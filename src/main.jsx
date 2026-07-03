@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { adminLogin, adminLogout, createBookingRequest, fetchAdminSession, fetchBookingRequests, updateBookingRequestStatus } from './lib/bookingApi.js'
+import { applySeo, carIdFromRoute, carPath } from './seo.js'
 import {
   Armchair,
   ArrowLeft,
@@ -977,7 +978,7 @@ function App() {
   }, [addons, setAddons])
 
   useEffect(() => {
-    document.title = getTitle(location.pathname)
+    applySeo(location.pathname)
   }, [location.pathname])
 
   useEffect(() => {
@@ -1051,20 +1052,6 @@ function App() {
       </div>
     </>
   )
-}
-
-function getTitle(pathname) {
-  if (pathname === '/cars') return 'Our Fleet · Next Gen Auto Aruba'
-  if (pathname.startsWith('/cars/')) return 'Rent · Next Gen Auto Aruba'
-  if (pathname === '/booking') return 'Book a car · Next Gen Auto Aruba'
-  if (pathname === '/booking/confirmed') return 'Booking received · Next Gen Auto'
-  if (pathname === '/about') return 'About Us · Next Gen Auto Aruba'
-  if (pathname === '/contact') return 'Contact · Next Gen Auto Aruba'
-  if (pathname === '/faqs') return 'FAQs · Next Gen Auto Aruba'
-  if (pathname === '/rental-terms') return 'Rental Terms · Next Gen Auto Aruba'
-  if (pathname === '/privacy-policy') return 'Privacy Policy · Next Gen Auto Aruba'
-  if (pathname === '/admin/login') return 'Next Gen Auto · Premium Car Rentals in Aruba'
-  return 'Next Gen Auto · Car Rentals in Aruba'
 }
 
 function PublicShell({ location, data }) {
@@ -1296,7 +1283,6 @@ function Footer({ settings }) {
               <li><Link to="/faqs" className="hover:text-foreground">FAQs</Link></li>
               <li><Link to="/rental-terms" className="hover:text-foreground">Rental Terms</Link></li>
               <li><Link to="/privacy-policy" className="hover:text-foreground">Privacy Policy</Link></li>
-              <li><Link to="/admin" className="hover:text-foreground">Admin</Link></li>
             </ul>
           </div>
         </div>
@@ -1332,7 +1318,7 @@ function PublicRoutes({ location, data }) {
   const { pathname } = location
   if (pathname === '/') return <Home data={data} />
   if (pathname === '/cars') return <CarsPage data={data} />
-  if (pathname.startsWith('/cars/')) return <CarDetail id={decodeURIComponent(pathname.split('/')[2] || '')} data={data} />
+  if (pathname.startsWith('/cars/')) return <CarDetail id={carIdFromRoute(decodeURIComponent(pathname.split('/')[2] || ''))} data={data} />
   if (pathname === '/booking') return <BookingPage location={location} data={data} />
   if (pathname === '/booking/confirmed') return <BookingConfirmed location={location} data={data} />
   if (pathname === '/about') return <AboutPage />
@@ -1719,7 +1705,7 @@ function CarCard({ car }) {
         </div>
         <div className="mt-6 flex items-end justify-between">
           <div className="text-3xl font-bold text-foreground">${car.pricePerDay}<span className="text-sm font-normal text-muted-foreground">/day</span></div>
-          <Link to={`/cars/${car.id}`}><Button variant="outline" className="rounded-full">View</Button></Link>
+          <Link to={carPath(car.id)}><Button variant="outline" className="rounded-full">View</Button></Link>
         </div>
         <Link to={`/booking?car=${car.id}`} className="mt-3">
           <Button className="w-full rounded-full font-semibold">Reserve</Button>

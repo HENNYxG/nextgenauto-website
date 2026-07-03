@@ -39,6 +39,7 @@ function json(request, env, body, status = 200, extraHeaders = {}) {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
+      'X-Robots-Tag': 'noindex, nofollow',
       ...corsHeaders(request, env),
       ...extraHeaders,
     },
@@ -112,10 +113,125 @@ async function handleApi(request, env) {
   }
 }
 
+const canonicalHost = 'carsnextgen.com'
+const carSlugById = {
+  c1: 'compact-car-rental-aruba',
+  c2: 'mid-size-car-rental-aruba',
+  c3: 'full-size-car-rental-aruba',
+  c4: 'suv-rental-aruba',
+  c5: 'mini-van-rental-aruba',
+  c6: 'sprinter-van-rental-aruba',
+}
+const publicPaths = new Set([
+  '/',
+  '/cars',
+  '/booking',
+  '/booking/confirmed',
+  '/about',
+  '/contact',
+  '/faqs',
+  '/rental-terms',
+  '/privacy-policy',
+  ...Object.values(carSlugById).map((slug) => `/cars/${slug}`),
+])
+const noindexPaths = ['/admin', '/booking/confirmed']
+
+function isDocumentRequest(request) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return false
+  const accept = request.headers.get('accept') || ''
+  return accept.includes('text/html') || accept.includes('*/*')
+}
+
+function normalizedPath(pathname) {
+  if (pathname === '/') return '/'
+  return pathname.replace(/\/+$/, '')
+}
+
+function shouldNoindex(pathname) {
+  const path = normalizedPath(pathname)
+  return noindexPaths.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
+}
+
+function canonicalRedirectUrl(request) {
+  const url = new URL(request.url)
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null
+
+  let changed = false
+  if (url.hostname !== canonicalHost) {
+    url.hostname = canonicalHost
+    url.protocol = 'https:'
+    changed = true
+  }
+
+  if (url.pathname === '/index.html') {
+    url.pathname = '/'
+    changed = true
+  }
+
+  const path = normalizedPath(url.pathname)
+  if (url.pathname !== path && url.pathname !== '/') {
+    url.pathname = path
+    changed = true
+  }
+
+  const legacyCarMatch = path.match(/^\/cars\/(c[1-6])$/)
+  if (legacyCarMatch) {
+    url.pathname = `/cars/${carSlugById[legacyCarMatch[1]]}`
+    changed = true
+  }
+
+  return changed ? url.toString() : null
+}
+
+function staticHeaders(pathname) {
+  const headers = {
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+  }
+  if (pathname === '/robots.txt' || pathname === '/sitemap.xml' || pathname === '/llms.txt') {
+    headers['Cache-Control'] = 'public, max-age=3600'
+  }
+  return headers
+}
+
+function withHeaders(response, headers, status = response.status) {
+  const nextHeaders = new Headers(response.headers)
+  Object.entries(headers).forEach(([key, value]) => nextHeaders.set(key, value))
+  return new Response(response.body, {
+    status,
+    statusText: response.statusText,
+    headers: nextHeaders,
+  })
+}
+
+async function serve404(request, env) {
+  const notFoundUrl = new URL('/404.html', request.url)
+  const response = await env.ASSETS.fetch(new Request(notFoundUrl, request))
+  return withHeaders(response, {
+    'X-Robots-Tag': 'noindex, nofollow',
+    'Cache-Control': 'public, max-age=300',
+  }, 404)
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
+    const redirectUrl = canonicalRedirectUrl(request)
+    if (redirectUrl) return Response.redirect(redirectUrl, 301)
+
     if (url.pathname.startsWith('/api/')) return handleApi(request, env)
-    return env.ASSETS.fetch(request)
+
+    const path = normalizedPath(url.pathname)
+
+    if (isDocumentRequest(request) && !publicPaths.has(path) && !path.startsWith('/admin')) {
+      return serve404(request, env)
+    }
+
+    const response = await env.ASSETS.fetch(request)
+    const headers = staticHeaders(path)
+    if (shouldNoindex(path)) {
+      headers['X-Robots-Tag'] = 'noindex, nofollow'
+    }
+    return withHeaders(response, headers)
   },
 }
