@@ -8,6 +8,7 @@ import {
 } from '../server/emailTemplates.mjs'
 import { createEmailer } from '../server/emailer.mjs'
 import { createAdminToken, getAdminSession, verifyAdminToken } from '../server/adminAuth.mjs'
+import worker from '../worker/index.mjs'
 
 const sampleBooking = {
   id: 'abc123',
@@ -261,4 +262,32 @@ test('admin session token verifies and rejects tampering', async () => {
 
   assert.deepEqual(await getAdminSession(request, env), { email: env.ADMIN_EMAIL })
   assert.equal(await verifyAdminToken(`${token.slice(0, -2)}xx`, env), null)
+})
+
+test('worker CORS allows same-origin credentials and blocks unlisted origins', async () => {
+  const allowed = await worker.fetch(new Request('https://carsnextgen.com/api/bookings', {
+    method: 'OPTIONS',
+    headers: { origin: 'https://carsnextgen.com' },
+  }), { ALLOWED_ORIGINS: 'https://www.carsnextgen.com' })
+  const blocked = await worker.fetch(new Request('https://carsnextgen.com/api/bookings', {
+    method: 'OPTIONS',
+    headers: { origin: 'https://example.com' },
+  }), { ALLOWED_ORIGINS: 'https://www.carsnextgen.com' })
+
+  assert.equal(allowed.status, 204)
+  assert.equal(allowed.headers.get('access-control-allow-origin'), 'https://carsnextgen.com')
+  assert.equal(allowed.headers.get('access-control-allow-credentials'), 'true')
+  assert.equal(blocked.headers.get('access-control-allow-origin'), null)
+  assert.equal(blocked.headers.get('access-control-allow-credentials'), null)
+})
+
+test('worker hides internal server errors from public API responses', async () => {
+  const response = await worker.fetch(new Request('https://carsnextgen.com/api/bookings'), {
+    ENVIRONMENT: 'production',
+    ALLOWED_ORIGINS: 'https://carsnextgen.com',
+  })
+  const body = await response.json()
+
+  assert.equal(response.status, 503)
+  assert.deepEqual(body, { error: 'Unexpected server error.' })
 })
