@@ -30,6 +30,8 @@ import {
   MessageCircle,
   Navigation,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
   Pencil,
   PlaneTakeoff,
   Settings,
@@ -414,10 +416,14 @@ const statusLabels = {
   all: 'All',
   pending: 'Requests',
   confirmed: 'Confirmed',
-  active: 'In rental',
+  active: 'Active',
   completed: 'Completed',
   rejected: 'Rejected',
   cancelled: 'Cancelled',
+}
+const statusBadgeLabels = {
+  ...statusLabels,
+  pending: 'Needs review',
 }
 const rejectionCategories = ['Vehicle unavailable', 'Dates unavailable', 'Driver requirement', 'Duplicate request', 'Other']
 const pickupLocationOptions = [
@@ -989,12 +995,30 @@ function CountryCodePicker({ value, onChange, disabled, error, label = 'Country 
 }
 
 function Modal({ open, onClose, title, children, className = '' }) {
+  const titleId = React.useId()
+  const panelRef = useRef(null)
+  useEffect(() => {
+    if (!open) return undefined
+    requestAnimationFrame(() => {
+      if (panelRef.current) panelRef.current.scrollTop = 0
+    })
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') onClose()
+    }
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open, onClose])
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={onClose}>
-      <div className={classNames('max-h-[90vh] w-full max-w-lg overflow-auto rounded-3xl border border-border bg-card p-6 shadow-xl', className)} onMouseDown={(event) => event.stopPropagation()}>
-        <div className="mb-6 flex items-start justify-between gap-4">
-          <div className="text-lg font-semibold leading-none">{title}</div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby={titleId} onMouseDown={onClose}>
+      <div ref={panelRef} className={classNames('modal-panel max-h-[90vh] w-full max-w-lg overflow-auto rounded-3xl border border-border bg-card p-6 shadow-xl', className)} onMouseDown={(event) => event.stopPropagation()}>
+        <div className="modal-header mb-6 flex items-start justify-between gap-4">
+          <div id={titleId} className="text-lg font-semibold leading-none">{title}</div>
           <button type="button" aria-label="Close" className="-mr-1 -mt-1 rounded-full p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground" onClick={onClose}>
             <X className="h-4 w-4" />
           </button>
@@ -1204,7 +1228,7 @@ function Link({ to, className = '', children, onClick, ...props }) {
   )
 }
 
-function BrandLogo({ compact = false, className = '' }) {
+function BrandLogo({ compact = false, tight = false, markOnly = false, className = '' }) {
   const markStyle = compact
     ? { width: 'auto', height: 38, objectFit: 'contain' }
     : { width: 'auto', height: 59, objectFit: 'contain' }
@@ -1212,9 +1236,9 @@ function BrandLogo({ compact = false, className = '' }) {
     ? { width: 132, height: 39, objectFit: 'contain' }
     : { width: 146, height: 43, objectFit: 'contain' }
   return (
-    <span className={classNames('inline-flex items-center gap-1.5', className)}>
+    <span className={classNames('inline-flex items-center', tight ? 'gap-0.5' : 'gap-1.5', className)}>
       <img src={logoMark} alt="" style={markStyle} />
-      <img src={logoWordmark} alt="Next Gen Auto" style={wordmarkStyle} />
+      {!markOnly && <img src={logoWordmark} alt="Next Gen Auto" style={wordmarkStyle} />}
     </span>
   )
 }
@@ -3058,6 +3082,18 @@ function NotFound() {
 
 function AdminApp({ location, data }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      const stored = localStorage.getItem('nga.admin.sidebarCollapsed')
+      if (stored !== null) return stored === 'true'
+      return window.matchMedia('(max-width: 1023px)').matches
+    } catch {
+      return false
+    }
+  })
+  useEffect(() => {
+    setMobileMenuOpen(false)
+  }, [location.pathname])
   if (location.pathname === '/admin/login') return <AdminLogin data={data} />
   if (!data.session) return <AdminLogin data={data} />
   const nav = [
@@ -3075,60 +3111,119 @@ function AdminApp({ location, data }) {
     data.setSession(null)
     navigate('/admin/login')
   }
-  function adminNavClass(active) {
-    return active
-      ? 'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold bg-foreground text-background'
-      : 'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground'
+  function toggleSidebar() {
+    setSidebarCollapsed((current) => {
+      const next = !current
+      try {
+        localStorage.setItem('nga.admin.sidebarCollapsed', String(next))
+      } catch {}
+      return next
+    })
+  }
+  function adminNavClass(active, collapsed = false) {
+    return classNames(
+      'admin-nav-item group relative flex items-center rounded-xl py-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+      collapsed ? 'justify-center px-2' : 'gap-3 px-3',
+      active
+        ? 'is-active bg-sidebar-accent text-sidebar-foreground shadow-sm'
+        : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground',
+      collapsed && 'is-collapsed',
+    )
+  }
+  function navLabelClass(collapsed) {
+    return collapsed ? 'sr-only' : 'truncate'
   }
   return (
     <div className="flex min-h-screen bg-secondary/40">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border bg-sidebar p-4 md:flex">
-        <Link to="/" className="px-2 py-3"><BrandLogo compact /></Link>
-        <nav className="mt-6 flex-1 space-y-1">
+      <aside className={classNames('admin-sidebar sticky top-0 hidden h-screen shrink-0 flex-col border-r border-border bg-sidebar md:flex', sidebarCollapsed && 'is-collapsed')}>
+        <div className={classNames('flex items-center', sidebarCollapsed ? 'justify-center' : 'justify-between gap-3')}>
+          <Link to="/admin" aria-label="Next Gen Auto admin dashboard" className={classNames('rounded-2xl py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', sidebarCollapsed ? 'px-0' : 'px-2')}>
+            <BrandLogo compact tight markOnly={sidebarCollapsed} />
+          </Link>
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              aria-label="Collapse sidebar"
+              onClick={toggleSidebar}
+              className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <PanelLeftClose className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+        {sidebarCollapsed && (
+          <button
+            type="button"
+            aria-label="Expand sidebar"
+            onClick={toggleSidebar}
+            className="mx-auto mt-3 rounded-full p-2 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <PanelLeftOpen className="h-4 w-4" />
+          </button>
+        )}
+        <nav className="mt-6 flex-1 space-y-1" aria-label="Admin">
           {nav.map((item) => {
             const active = item.exact ? location.pathname === item.to : location.pathname.startsWith(item.to)
             return (
               <Link
                 key={item.to}
                 to={item.to}
-                className={adminNavClass(active)}
+                title={sidebarCollapsed ? item.label : undefined}
+                aria-current={active ? 'page' : undefined}
+                className={adminNavClass(active, sidebarCollapsed)}
               >
-                <item.icon className="h-4 w-4" />{item.label}
+                <item.icon className="h-4 w-4 shrink-0" />
+                <span className={classNames('admin-sidebar-label', navLabelClass(sidebarCollapsed))}>{item.label}</span>
               </Link>
             )
           })}
         </nav>
         <div className="mt-4 space-y-2 border-t border-border pt-4">
-          <Link to="/" className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground"><ExternalLink className="h-3.5 w-3.5" /> View site</Link>
-          <button onClick={signOut} className="flex w-full items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground"><LogOut className="h-3.5 w-3.5" /> Sign out · {data.session.email}</button>
+          <Link to="/" title={sidebarCollapsed ? 'View site' : undefined} className={classNames('flex items-center rounded-xl py-2 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', sidebarCollapsed ? 'justify-center px-2' : 'gap-2 px-3')}>
+            <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+            <span className={classNames('admin-sidebar-label', navLabelClass(sidebarCollapsed))}>View site</span>
+          </Link>
+          <button type="button" onClick={signOut} title={sidebarCollapsed ? `Sign out ${data.session.email}` : undefined} className={classNames('flex w-full items-center rounded-xl py-2 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', sidebarCollapsed ? 'justify-center px-2' : 'gap-2 px-3 text-left')}>
+            <LogOut className="h-3.5 w-3.5 shrink-0" />
+            <span className={classNames('admin-sidebar-label', navLabelClass(sidebarCollapsed))}>Sign out · {data.session.email}</span>
+          </button>
         </div>
       </aside>
-      <div className="relative flex-1 overflow-x-hidden">
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-background px-6 py-4 md:hidden">
-          <BrandLogo compact />
+      <div className="relative min-w-0 flex-1 overflow-x-hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-background px-4 py-3 sm:px-6 md:hidden">
+          <BrandLogo compact tight />
           <button
             className="rounded-full p-2 hover:bg-accent"
             aria-label="Toggle admin menu"
             aria-expanded={mobileMenuOpen}
+            aria-controls="admin-mobile-menu"
             onClick={() => setMobileMenuOpen((open) => !open)}
           >
             <Menu className="h-5 w-5" />
           </button>
         </header>
         {mobileMenuOpen && (
-          <div className="absolute inset-x-0 top-[73px] z-40 px-4 md:hidden">
-            <div className="rounded-3xl border border-border bg-sidebar p-4 shadow-2xl shadow-foreground/10 animate-mobile-menu">
-              <nav className="space-y-1">
+          <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Admin menu" id="admin-mobile-menu">
+            <button type="button" aria-label="Close admin menu" className="absolute inset-0 bg-foreground/35" onClick={() => setMobileMenuOpen(false)} />
+            <div className="admin-mobile-drawer absolute inset-y-0 left-0 flex flex-col border-r border-border bg-sidebar p-4 shadow-2xl shadow-foreground/20 animate-admin-drawer">
+              <div className="flex items-center justify-between gap-3">
+                <BrandLogo compact tight />
+                <button type="button" aria-label="Close admin menu" className="rounded-full p-2 text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setMobileMenuOpen(false)}>
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <nav className="mt-6 space-y-1" aria-label="Admin mobile">
                 {nav.map((item) => {
                   const active = item.exact ? location.pathname === item.to : location.pathname.startsWith(item.to)
                   return (
-                    <Link key={item.to} to={item.to} className={adminNavClass(active)} onClick={() => setMobileMenuOpen(false)}>
-                      <item.icon className="h-4 w-4" />{item.label}
+                    <Link key={item.to} to={item.to} aria-current={active ? 'page' : undefined} className={adminNavClass(active)} onClick={() => setMobileMenuOpen(false)}>
+                      <item.icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
                     </Link>
                   )
                 })}
               </nav>
-              <div className="mt-4 space-y-2 border-t border-border pt-4">
+              <div className="mt-auto space-y-2 border-t border-border pt-4">
                 <Link to="/" className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground" onClick={() => setMobileMenuOpen(false)}>
                   <ExternalLink className="h-3.5 w-3.5" /> View site
                 </Link>
@@ -3139,7 +3234,7 @@ function AdminApp({ location, data }) {
             </div>
           </div>
         )}
-        <main className="p-6 lg:p-10"><AdminRoutes location={location} data={data} /></main>
+        <main className="min-w-0 p-4 sm:p-6 lg:p-8 xl:p-10"><AdminRoutes location={location} data={data} /></main>
       </div>
     </div>
   )
@@ -3149,8 +3244,10 @@ function AdminLogin({ data }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
+  const [formError, setFormError] = useState('')
   async function submit(event) {
     event.preventDefault()
+    setFormError('')
     setLoading(true)
     try {
       const session = await adminLogin({ email, password })
@@ -3159,7 +3256,9 @@ function AdminLogin({ data }) {
       data.toast('Welcome back!')
       navigate('/admin')
     } catch (error) {
-      data.toast(error.message || 'Invalid credentials.', 'error')
+      const message = error.message || 'Invalid credentials.'
+      setFormError(message)
+      data.toast(message, 'error')
     } finally {
       setLoading(false)
     }
@@ -3167,13 +3266,18 @@ function AdminLogin({ data }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-secondary/40 px-4">
       <div className="w-full max-w-md rounded-3xl border border-border bg-card p-8 shadow-xl">
-        <div className="flex justify-center"><BrandLogo /></div>
-        <h1 className="mt-6 text-center text-2xl font-bold">Admin sign in</h1>
+        <div className="flex justify-center"><BrandLogo compact tight /></div>
+        <h1 className="mt-4 text-center text-2xl font-bold">Admin sign in</h1>
         <p className="mt-1 text-center text-sm text-muted-foreground">Manage cars, bookings and settings.</p>
-        <form onSubmit={submit} className="mt-8 space-y-4">
+        <form onSubmit={submit} className="mt-6 space-y-4" aria-describedby={formError ? 'admin-login-error' : undefined}>
+          {formError && (
+            <div id="admin-login-error" role="alert" className="rounded-2xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">
+              {formError}
+            </div>
+          )}
           <Field label="Email" id="e"><Input id="e" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></Field>
           <Field label="Password" id="p"><Input id="p" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required /></Field>
-          <Button type="submit" className="w-full rounded-full text-base font-semibold" size="lg" disabled={loading}>{loading ? 'Signing in...' : 'Sign in'}</Button>
+          <Button type="submit" className="w-full rounded-full text-base font-semibold" size="lg" disabled={loading} aria-busy={loading}>{loading ? 'Signing in...' : 'Sign in'}</Button>
         </form>
       </div>
     </div>
@@ -3200,7 +3304,8 @@ function StatusBadge({ status }) {
     rejected: 'bg-rose-100 text-rose-900',
     cancelled: 'bg-red-100 text-red-900',
   }
-  return <span className={classNames('inline-flex rounded-full px-2.5 py-1 text-xs font-semibold', styles[status] || 'bg-secondary')}>{statusLabels[status] || status}</span>
+  const label = statusBadgeLabels[status] || statusLabels[status] || status
+  return <span aria-label={`Status: ${label}`} className={classNames('inline-flex rounded-full px-2.5 py-1 text-xs font-semibold', styles[status] || 'bg-secondary')}>{label}</span>
 }
 
 function AdminDashboard({ data }) {
@@ -3255,8 +3360,8 @@ function Stat({ label, value, icon: Icon }) {
   )
 }
 
-function Table({ children }) {
-  return <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm">{children}</table></div>
+function Table({ children, className = '' }) {
+  return <div className={classNames('overflow-x-auto', className)}><table className="w-full min-w-[760px] text-sm">{children}</table></div>
 }
 
 function AdminBookings({ data }) {
@@ -3324,21 +3429,29 @@ function AdminBookings({ data }) {
     if (!selected) return
     updateStatus(selected.id, 'cancelled', { cancelledReason: reason.trim() })
   }
+  function openBooking(id) {
+    setSelectedId(id)
+  }
+  function openBookingFromKeyboard(event, id) {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    openBooking(id)
+  }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-3xl font-bold tracking-tight">Bookings</h1><p className="mt-1 text-muted-foreground">View, confirm, and manage all reservations.</p></div>
-        <div className="text-sm text-muted-foreground">{data.bookingsLoaded ? 'Synced with booking backend' : 'Using local booking cache'}</div>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0"><h1 className="text-3xl font-bold tracking-tight">Bookings</h1><p className="mt-1 text-muted-foreground">View, confirm, and manage all reservations.</p></div>
+        <div className="inline-flex w-fit rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground">{data.bookingsLoaded ? 'Synced with booking backend' : 'Using local booking cache'}</div>
       </div>
-      <div className="flex gap-2 overflow-x-auto rounded-2xl border border-border bg-card p-2">
+      <div className="admin-status-filters flex gap-2 overflow-x-auto rounded-2xl border border-border bg-card p-2" aria-label="Booking status filters">
         {statuses.map((status) => (
           <button
             key={status}
             type="button"
             onClick={() => setFilter(status)}
             className={classNames(
-              'flex min-w-fit items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors',
+              'admin-status-filter flex min-w-fit items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               filter === status ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
             )}
           >
@@ -3349,17 +3462,25 @@ function AdminBookings({ data }) {
       </div>
       <div className="overflow-hidden rounded-3xl border border-border bg-card">
         {rows.length === 0 ? <p className="p-12 text-center text-muted-foreground">No bookings yet.</p> : (
-          <Table>
+          <Table className="admin-bookings-table">
             <thead className="bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground"><tr>{['ID', 'Customer', 'Car', 'Pickup', 'Return', 'Total', 'Status'].map((h) => <th key={h} className="px-6 py-3 text-left">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-border">{rows.map((booking) => {
               const rowCar = data.cars.find((item) => item.id === booking.carId)
               return (
-                <tr key={booking.id} className={classNames('cursor-pointer hover:bg-secondary/30', booking.status === 'pending' && 'border-l-4 border-amber-400')} onClick={() => setSelectedId(booking.id)}>
+                <tr
+                  key={booking.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Open booking ${booking.id.slice(0, 8).toUpperCase()} for ${booking.customerName}`}
+                  className={classNames('cursor-pointer outline-none transition-colors hover:bg-secondary/30 focus-visible:bg-secondary/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring', booking.status === 'pending' && 'border-l-4 border-amber-400')}
+                  onClick={() => openBooking(booking.id)}
+                  onKeyDown={(event) => openBookingFromKeyboard(event, booking.id)}
+                >
                   <td className="px-6 py-4 font-mono text-xs">#{booking.id.slice(0, 8).toUpperCase()}</td>
-                  <td className="px-6 py-4 font-medium">{booking.customerName}</td>
-                  <td className="px-6 py-4">{rowCar?.name || '-'}</td>
-                  <td className="px-6 py-4 text-muted-foreground">{formatDate(booking.pickupDate)}</td>
-                  <td className="px-6 py-4 text-muted-foreground">{formatDate(booking.returnDate)}</td>
+                  <td className="max-w-48 px-6 py-4 font-medium"><span className="block truncate">{booking.customerName}</span></td>
+                  <td className="max-w-44 px-6 py-4"><span className="block truncate">{rowCar?.name || '-'}</span></td>
+                  <td className="px-6 py-4 text-muted-foreground">{formatDate(booking.pickupDate)}{booking.pickupTime ? `, ${formatTime(booking.pickupTime)}` : ''}</td>
+                  <td className="px-6 py-4 text-muted-foreground">{formatDate(booking.returnDate)}{booking.returnTime ? `, ${formatTime(booking.returnTime)}` : ''}</td>
                   <td className="px-6 py-4 font-semibold">${booking.totalPrice}</td>
                   <td className="px-6 py-4"><StatusBadge status={booking.status} /></td>
                 </tr>
@@ -3367,25 +3488,37 @@ function AdminBookings({ data }) {
             })}</tbody>
           </Table>
         )}
+        {rows.length > 0 && (
+          <div className="admin-bookings-cards grid gap-3 p-3">
+            {rows.map((booking) => {
+              const rowCar = data.cars.find((item) => item.id === booking.carId)
+              return <AdminBookingCard key={booking.id} booking={booking} car={rowCar} onOpen={() => openBooking(booking.id)} />
+            })}
+          </div>
+        )}
       </div>
-      <Modal open={!!selected} onClose={closeSelected} title={selected ? `Booking #${selected.id.slice(0, 8).toUpperCase()}` : ''} className="max-w-4xl">
+      <Modal open={!!selected} onClose={closeSelected} title={selected ? `Booking #${selected.id.slice(0, 8).toUpperCase()}` : ''} className="admin-booking-modal max-w-4xl">
         {selected && car && (
           <div className="space-y-5">
-            <div className="flex items-center gap-4 rounded-2xl bg-secondary/50 p-4">
-              <img src={car.image} alt={car.name} className="h-20 w-28 rounded-xl object-cover" />
-              <div><div className="text-xs uppercase text-muted-foreground">{car.category}</div><div className="text-lg font-bold">{car.name}</div><div className="text-sm text-muted-foreground">{dayCount(selected.pickupDate, selected.returnDate)} days · ${selected.totalPrice}</div></div>
-              <div className="ml-auto"><StatusBadge status={selected.status} /></div>
+            <div className="grid gap-4 rounded-2xl bg-secondary/50 p-4 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:items-center">
+              <img src={car.image} alt={car.name} className="h-20 w-28 rounded-xl bg-background object-contain p-2" />
+              <div className="min-w-0">
+                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{car.category}</div>
+                <div className="mt-1 truncate text-lg font-bold">{car.name}</div>
+                <div className="mt-1 text-sm text-muted-foreground">{dayCount(selected.pickupDate, selected.returnDate)} days, {formatCurrency(selected.totalPrice)}</div>
+              </div>
+              <div className="sm:justify-self-end"><StatusBadge status={selected.status} /></div>
             </div>
             {selected.status === 'pending' && (
               <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
+                  <div className="min-w-0">
                     <div className="font-bold">New request awaiting review</div>
                     <div className="mt-1">Accepting sends the confirmation email. Rejecting requires a customer-facing reason.</div>
                   </div>
-                  <div className="flex gap-2">
-                    <Button disabled={savingStatus} onClick={() => setDecisionMode(decisionMode === 'accept' ? null : 'accept')}>Accept request</Button>
-                    <Button disabled={savingStatus} variant="destructive" onClick={() => setDecisionMode(decisionMode === 'reject' ? null : 'reject')}>Reject request</Button>
+                  <div className="grid w-full gap-2 sm:w-auto sm:grid-cols-2">
+                    <Button className="rounded-full" disabled={savingStatus} onClick={() => setDecisionMode(decisionMode === 'accept' ? null : 'accept')}>Accept request</Button>
+                    <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={() => setDecisionMode(decisionMode === 'reject' ? null : 'reject')}>Reject request</Button>
                   </div>
                 </div>
                 {decisionMode === 'accept' && (
@@ -3414,11 +3547,11 @@ function AdminBookings({ data }) {
                 )}
               </div>
             )}
-            <div className="grid gap-3 sm:grid-cols-2 text-sm">
+            <div className="grid gap-3 text-sm sm:grid-cols-2">
               <Info label="Customer" value={selected.customerName} />
-              <Info label="Email" value={selected.customerEmail} />
-              {selected.customerWhatsapp && <Info label="WhatsApp" value={selected.customerWhatsapp} />}
-              {selected.customerPhone && <Info label="Phone" value={selected.customerPhone} />}
+              <Info label="Email" value={<a className="admin-contact-link" href={`mailto:${selected.customerEmail}`}>{selected.customerEmail}</a>} />
+              {selected.customerWhatsapp && <Info label="WhatsApp" value={<a className="admin-contact-link" href={`https://wa.me/${onlyDigits(selected.customerWhatsapp)}`} target="_blank" rel="noreferrer">{selected.customerWhatsapp}</a>} />}
+              {selected.customerPhone && <Info label="Phone" value={<a className="admin-contact-link" href={`tel:${onlyDigits(selected.customerPhone)}`}>{selected.customerPhone}</a>} />}
               {selected.driverAge && <Info label="Driver age" value={selected.driverAge} />}
               {selected.customerLicense && <Info label="License" value={selected.customerLicense} />}
               <Info label="Pickup" value={`${formatDate(selected.pickupDate)}${selected.pickupTime ? ` · ${selected.pickupTime}` : ''} · ${selected.pickupLocation}`} />
@@ -3440,11 +3573,11 @@ function AdminBookings({ data }) {
                 <Textarea rows="2" value={reason} onChange={(event) => setReason(event.target.value)} className="mt-2" placeholder="Optional reason..." />
               </div>
             )}
-            <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+            <div className="admin-modal-actions grid gap-2 border-t border-border pt-4 sm:flex sm:flex-wrap">
               {selected.status === 'confirmed' && <Button disabled={savingStatus} onClick={() => updateStatus(selected.id, 'active')}>Mark picked up</Button>}
               {selected.status === 'active' && <Button disabled={savingStatus} onClick={() => updateStatus(selected.id, 'completed')}>Mark returned</Button>}
               {['confirmed', 'active'].includes(selected.status) && <Button disabled={savingStatus} variant="destructive" onClick={cancelBooking}>Cancel booking</Button>}
-              <Button variant="outline" className="ml-auto" onClick={closeSelected}>Close</Button>
+              <Button variant="outline" className="sm:ml-auto" onClick={closeSelected}>Close</Button>
             </div>
           </div>
         )}
@@ -3453,8 +3586,51 @@ function AdminBookings({ data }) {
   )
 }
 
+function AdminBookingCard({ booking, car, onOpen }) {
+  const pickup = `${formatDate(booking.pickupDate)}${booking.pickupTime ? `, ${formatTime(booking.pickupTime)}` : ''}`
+  const ret = `${formatDate(booking.returnDate)}${booking.returnTime ? `, ${formatTime(booking.returnTime)}` : ''}`
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={classNames(
+        'w-full rounded-2xl border border-border bg-background p-4 text-left shadow-sm transition-colors hover:border-primary/50 hover:bg-secondary/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        booking.status === 'pending' && 'border-l-4 border-l-amber-400',
+      )}
+    >
+      <div className="flex min-w-0 items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="font-mono text-xs font-semibold text-muted-foreground">#{booking.id.slice(0, 8).toUpperCase()}</div>
+          <div className="mt-1 truncate text-base font-bold">{booking.customerName}</div>
+          <div className="mt-1 truncate text-sm text-muted-foreground">{car?.name || 'Selected vehicle'} · {pickup}</div>
+        </div>
+        <StatusBadge status={booking.status} />
+      </div>
+      <div className="mt-4 grid gap-2 text-sm sm:grid-cols-3">
+        <CompactInfo label="Return" value={ret} />
+        <CompactInfo label="Total" value={formatCurrency(booking.totalPrice)} />
+        <CompactInfo label="Location" value={booking.pickupLocation} />
+      </div>
+    </button>
+  )
+}
+
+function CompactInfo({ label, value }) {
+  return (
+    <div className="min-w-0">
+      <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="mt-1 truncate font-medium leading-snug">{value}</div>
+    </div>
+  )
+}
+
 function Info({ label, value, full }) {
-  return <div className={full ? 'sm:col-span-2' : ''}><div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</div><div className="mt-1 font-medium">{value}</div></div>
+  return (
+    <div className={classNames('min-w-0 rounded-2xl bg-secondary/45 px-3 py-2.5', full && 'sm:col-span-2')}>
+      <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="mt-1 break-words font-medium leading-snug">{value}</div>
+    </div>
+  )
 }
 
 function AdminCalendar({ data }) {
