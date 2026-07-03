@@ -1632,7 +1632,7 @@ function GoogleReviewsSection() {
   )
 }
 
-function Field({ label, id, children, full, error, hint }) {
+function Field({ label, id, children, full, error, hint, className = '' }) {
   const generatedId = React.useId()
   const fieldId = id || generatedId
   const messageId = `${fieldId}-message`
@@ -1642,7 +1642,7 @@ function Field({ label, id, children, full, error, hint }) {
     'aria-describedby': error || hint ? messageId : undefined,
   }) : children
   return (
-    <div className={classNames('space-y-2', full && 'sm:col-span-2')}>
+    <div className={classNames('space-y-2', full && 'sm:col-span-2', className)}>
       <Label htmlFor={fieldId} className="text-xs font-semibold uppercase tracking-wider text-muted-foreground" style={error ? { color: '#dc2626' } : undefined}>{label}</Label>
       {boundChildren}
       {error && <p id={messageId} className="text-sm" style={{ color: '#dc2626' }}>{error}</p>}
@@ -1959,6 +1959,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const [submitting, setSubmitting] = useState(false)
   const [reviewOpen, setReviewOpen] = useState(false)
   const [confirmingAnimation, setConfirmingAnimation] = useState(false)
+  const [carSelectionPulse, setCarSelectionPulse] = useState('')
   const bookingShellRef = useRef(null)
   const days = dayCount(pickup, ret)
   const selectedCar = activeCars.find((car) => car.id === carId)
@@ -1989,6 +1990,17 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   function goToStep(nextStep) {
     setStep(nextStep)
     setMaxStepReached((current) => Math.max(current, nextStep))
+  }
+
+  function chooseCar(nextId) {
+    setCarId(nextId)
+    setCarSelectionPulse('')
+    window.requestAnimationFrame(() => {
+      setCarSelectionPulse(nextId)
+      window.setTimeout(() => {
+        setCarSelectionPulse((current) => (current === nextId ? '' : current))
+      }, 520)
+    })
   }
 
   function setCustomerField(patch, clearKeys = Object.keys(patch)) {
@@ -2199,7 +2211,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   return (
-    <div ref={bookingShellRef} className={classNames('mx-auto max-w-5xl px-4 sm:px-6 lg:px-8', embedded ? 'py-16' : 'py-12')}>
+    <div ref={bookingShellRef} className={classNames('booking-flow mx-auto max-w-5xl px-4 sm:px-6 lg:px-8', embedded ? 'py-16' : 'py-12')}>
       <StepIndicator step={step} maxStepReached={maxStepReached} onStepClick={setStep} />
       <div>
       {step === 1 && (
@@ -2207,14 +2219,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           <section className="rounded-3xl border border-border bg-card p-8">
             <h2 className="text-2xl font-bold">When and where?</h2>
             <p className="mt-1 text-sm text-muted-foreground">Tell us your dates so we can show you what's available.</p>
-              <div className="mt-6 grid gap-4 md:grid-cols-3">
-              <Field label="Pick-up location">
+              <div className="booking-dates-grid mt-6">
+              <Field label="Pick-up location" className="booking-location-field">
                 <Select icon={MapPin} value={pickupLocation} onChange={(event) => setPickupLocation(event.target.value)} className="h-11 w-full rounded-xl">
                   {pickupLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
                 </Select>
               </Field>
-              <Field label="Pick-up date"><DateInput value={pickup} min={todayISO()} onChange={(event) => setPickup(event.target.value)} className="h-11 rounded-xl" /></Field>
-              <Field label="Return date"><DateInput value={ret} min={pickup} onChange={(event) => setRet(event.target.value)} className="h-11 rounded-xl" /></Field>
+              <Field label="Pick-up date" className="booking-pickup-date-field"><DateInput value={pickup} min={todayISO()} onChange={(event) => setPickup(event.target.value)} className="h-11 rounded-xl" /></Field>
+              <Field label="Return date" className="booking-return-date-field"><DateInput value={ret} min={pickup} onChange={(event) => setRet(event.target.value)} className="h-11 rounded-xl" /></Field>
             </div>
             <div className="mt-8 flex items-center justify-between">
               <div className="text-sm text-muted-foreground">{days > 0 ? `${days} day${days > 1 ? 's' : ''}` : 'Select valid dates'}</div>
@@ -2230,7 +2242,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           <p className="mt-1 text-sm text-muted-foreground">{available.length} of {activeCars.length} cars available for your dates.</p>
           <div className="mt-6 grid gap-4 lg:grid-cols-2">
             {available.map((car) => (
-              <button key={car.id} aria-label={`Select ${car.name}: ${car.similarModels}`} onClick={() => setCarId(car.id)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border')}>
+              <button key={car.id} aria-label={`Select ${car.name}: ${car.similarModels}`} onClick={() => chooseCar(car.id)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border', carSelectionPulse === car.id && 'is-just-selected')}>
                 <div className="car-select-image w-full overflow-hidden rounded-2xl bg-secondary p-2">
                   <img src={car.image} alt={car.name} className="h-full w-full object-contain" />
                 </div>
@@ -2414,7 +2426,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <div className="space-y-6 lg:col-span-2">
               <div className="rounded-3xl border border-border bg-card p-8">
                 <h2 className="text-2xl font-bold">Trip details</h2>
-                <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <div className="booking-trip-details-grid mt-6 grid gap-4 sm:grid-cols-2">
                   <Field label="Pickup date *"><DateInput value={trip.pickupDate} min={todayISO()} onChange={(event) => { setTrip({ ...trip, pickupDate: event.target.value, flightArrivalDate: trip.flightArrivalDate || event.target.value }); setPickup(event.target.value) }} className="h-11 rounded-xl" /></Field>
                   <Field label="Pickup time *">
                     <div>
@@ -2449,12 +2461,12 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       </label>
                     </div>
                   </Field>
-                  <Field label="Pickup location *">
+                  <Field label="Pickup location *" className="booking-trip-location-field">
                     <Select icon={MapPin} value={trip.pickupLocation} onChange={(event) => { setTrip({ ...trip, pickupLocation: event.target.value }); setPickupLocation(event.target.value) }} className="h-11 w-full rounded-xl">
                       {pickupLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
                     </Select>
                   </Field>
-                  <Field label="Drop-off location *">
+                  <Field label="Drop-off location *" className="booking-trip-location-field">
                     <Select icon={MapPin} value={trip.returnLocation} onChange={(event) => setTrip({ ...trip, returnLocation: event.target.value })} className="h-11 w-full rounded-xl">
                       {dropoffLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
                     </Select>
@@ -2481,14 +2493,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       )}
       </div>
       <Modal open={reviewOpen} onClose={() => setReviewOpen(false)} title="Review booking">
-        <div className="space-y-6">
+        <div className="booking-review-modal space-y-6">
           <div>
             <h3 className="text-2xl font-bold">Are you sure you want to complete this booking?</h3>
-            <p className="mt-4 text-sm leading-6 text-muted-foreground">
+            <p className="mt-5 text-sm leading-6 text-muted-foreground">
               This will send your reservation request to Next Gen Auto. Your booking will remain pending until our team confirms it.
             </p>
           </div>
-          <div className="rounded-2xl bg-secondary/50 p-4 text-sm">
+          <div className="booking-review-card rounded-2xl bg-secondary/50 p-4 text-sm">
             <SummaryRow k="Vehicle" v={selectedCar?.name || '-'} />
             <SummaryRow k="Pickup" v={`${formatDate(trip.pickupDate)} · ${formatTime(trip.pickupTime)}`} />
             <SummaryRow k="Return" v={`${formatDate(trip.returnDate)} · ${formatTime(trip.returnTime)}`} />
@@ -2499,13 +2511,13 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               <span className="text-xl font-bold">{formatCurrency(grandTotal)}</span>
             </div>
           </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center" style={{ justifyContent: 'space-between' }}>
-            <Button type="button" variant="outline" className="justify-start rounded-full" onClick={() => setReviewOpen(false)}>
+          <div className="booking-review-actions">
+            <Button type="button" variant="outline" className="booking-review-back justify-start rounded-full" onClick={() => setReviewOpen(false)}>
               <ArrowLeft className="h-4 w-4" /> Review details
             </Button>
-            <Button type="button" className="rounded-full font-semibold" disabled={submitting || confirmingAnimation} onClick={confirmBooking}>
+            <Button type="button" className="booking-review-complete rounded-full font-semibold" disabled={submitting || confirmingAnimation} onClick={confirmBooking}>
+              <span>{submitting || confirmingAnimation ? 'Confirming...' : 'Complete booking'}</span>
               <Check className={classNames('h-4 w-4', confirmingAnimation && 'animate-confirm-check')} />
-              {submitting || confirmingAnimation ? 'Confirming...' : 'Complete booking'}
             </Button>
           </div>
         </div>
@@ -2518,23 +2530,23 @@ function BookingSummary({ selectedCar, data, days, total, selectedAddons, addonQ
   const tax = estimatedTax(total)
   const finalTotal = showTaxes ? totalWithTax(total) : total
   return (
-    <aside className="lg:sticky lg:top-24 lg:h-fit">
-      <div className="rounded-3xl border border-border bg-card p-6">
-        <h3 className="text-lg font-bold">Summary</h3>
-        <div className="mt-4 flex items-center gap-3">
+    <aside className="booking-summary-shell lg:sticky lg:top-24 lg:h-fit">
+      <div className="booking-summary-card rounded-3xl border border-border bg-card p-6">
+        <h3 className="booking-summary-title text-lg font-bold">Summary</h3>
+        <div className="booking-summary-vehicle mt-4 flex items-center gap-3">
           <img src={selectedCar.image} alt={selectedCar.name} className="h-20 w-20 shrink-0 rounded-xl bg-secondary object-contain p-2" />
           <div className="min-w-0">
             <div className="font-semibold">{selectedCar.name}</div>
             <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{selectedCar.similarModels}</div>
           </div>
         </div>
-        <dl className="mt-4 space-y-2 text-sm">
+        <dl className="booking-trip-list mt-4 text-sm">
           <SummaryRow k="Pickup" v={pickup} />
           <SummaryRow k="Return" v={ret} />
           <SummaryRow k="Location" v={pickupLocation} />
           <SummaryRow k="Duration" v={`${days} days`} />
         </dl>
-        <div className="mt-5 divide-y divide-border border-t border-border pt-3 text-sm">
+        <div className="booking-price-list mt-5 text-sm">
           <SummaryRow k={`Car ($${selectedCar.pricePerDay}/day x ${days} day${days === 1 ? '' : 's'})`} v={formatCurrency(selectedCar.pricePerDay * days)} />
           {selectedAddons.map((id) => {
             const addon = data.addons.find((item) => item.id === id)
@@ -2550,7 +2562,7 @@ function BookingSummary({ selectedCar, data, days, total, selectedAddons, addonQ
             </>
           )}
         </div>
-        <div className="mt-5 flex items-center justify-between gap-4 border-t border-border pt-5">
+        <div className="booking-summary-total mt-5 flex items-center justify-between gap-4 border-t border-border pt-5">
           <span className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{showTaxes ? 'Estimated total' : 'Total'}</span>
           <span className="text-3xl font-bold">{formatCurrency(finalTotal)}</span>
         </div>
@@ -2561,39 +2573,42 @@ function BookingSummary({ selectedCar, data, days, total, selectedAddons, addonQ
 
 function StepIndicator({ step, maxStepReached, onStepClick }) {
   const labels = ['Dates', 'Pick a car', 'Add-ons', 'Customer details', 'Trip details']
+  const shortLabels = ['Dates', 'Car', 'Extras', 'Info', 'Trip']
   return (
-    <ol className="mb-10 grid grid-cols-5 gap-2 sm:flex sm:items-center sm:overflow-x-auto sm:pb-1">
+    <ol className="booking-stepper">
       {labels.map((label, index) => {
         const current = index + 1
         const active = current === step
         const done = current < maxStepReached
         const unlocked = current <= maxStepReached
         const marker = (
-          <span className={classNames('flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold', active ? 'bg-primary text-primary-foreground' : done ? 'bg-foreground text-background' : 'bg-secondary text-muted-foreground')}>
+          <span className={classNames('booking-step-marker', active ? 'is-active' : done ? 'is-done' : 'is-locked')}>
             {done ? <Check className="h-4 w-4" /> : current}
           </span>
         )
         const content = (
           <>
             {marker}
-            <span className={classNames('max-w-16 text-[11px] font-medium leading-tight sm:max-w-none sm:text-sm', active ? 'text-foreground' : unlocked ? 'text-foreground/70' : 'text-muted-foreground')}>{label}</span>
+            <span className={classNames('booking-step-label', active ? 'is-active' : unlocked ? 'is-unlocked' : 'is-locked')}>
+              <span className="booking-step-label-full">{label}</span>
+              <span className="booking-step-label-short">{shortLabels[index]}</span>
+            </span>
           </>
         )
         return (
-          <li key={label} className="flex min-w-0 flex-1 items-center justify-center gap-2 sm:min-w-fit sm:justify-start">
+          <li key={label} className={classNames('booking-step-item', active && 'is-active')}>
             {unlocked ? (
               <button
                 type="button"
                 onClick={() => onStepClick(current)}
                 aria-current={active ? 'step' : undefined}
-                className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1 text-center transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:rounded-full sm:px-0 sm:text-left"
+                className="booking-step-button"
               >
                 {content}
               </button>
             ) : (
-              <span className="flex min-w-0 flex-col items-center justify-center gap-1 text-center sm:flex-row sm:text-left" aria-disabled="true">{content}</span>
+              <span className="booking-step-static" aria-disabled="true">{content}</span>
             )}
-            {index < labels.length - 1 && <span className="ml-2 hidden h-px flex-1 bg-border sm:block" />}
           </li>
         )
       })}
@@ -2612,7 +2627,7 @@ function BookingNav({ onBack, onNext, nextDisabled, nextLabel = 'Continue', icon
 
 function SummaryRow({ k, v }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(7rem,auto)] items-start gap-4 py-1.5">
+    <div className="summary-row grid grid-cols-[minmax(0,1fr)_minmax(7rem,auto)] items-start gap-4 py-1.5">
       <dt className="min-w-0 text-muted-foreground">{k}</dt>
       <dd className="min-w-0 justify-self-end text-right font-medium leading-snug">{v}</dd>
     </div>
