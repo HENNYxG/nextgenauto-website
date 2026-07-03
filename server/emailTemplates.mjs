@@ -23,8 +23,19 @@ function compact(value) {
   return String(value ?? '').replace(/\s+/g, ' ').trim()
 }
 
+function cleanText(value, { max = 180 } = {}) {
+  const text = compact(String(value ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' '))
+  if (!max || text.length <= max) return text
+  return `${text.slice(0, Math.max(0, max - 3)).trimEnd()}...`
+}
+
+function textLine(value) {
+  return cleanText(value, { max: 1000 })
+}
+
 function formatCurrency(value) {
-  const amount = Number(value || 0)
+  const amount = Number(value ?? 0)
+  if (!Number.isFinite(amount)) return '-'
   return `$${amount.toLocaleString('en-US', {
     minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
     maximumFractionDigits: 2,
@@ -33,7 +44,9 @@ function formatCurrency(value) {
 
 function formatDate(value) {
   if (!value) return '-'
-  return new Date(`${value}T00:00:00`).toLocaleDateString('en-US', {
+  const date = new Date(`${value}T00:00:00`)
+  if (Number.isNaN(date.getTime())) return '-'
+  return date.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -43,7 +56,7 @@ function formatDate(value) {
 function formatTime(value) {
   if (!value) return '-'
   const [hour, minute] = String(value).split(':').map(Number)
-  if (Number.isNaN(hour) || Number.isNaN(minute)) return value
+  if (!Number.isInteger(hour) || !Number.isInteger(minute) || hour < 0 || hour > 23 || minute < 0 || minute > 59) return '-'
   const suffix = hour < 12 ? 'AM' : 'PM'
   return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${suffix}`
 }
@@ -75,20 +88,20 @@ function addonLines(booking) {
 
 function bookingDetails(booking) {
   const rows = [
-    ['Vehicle', booking.vehicleName || booking.carName || 'Selected vehicle'],
+    ['Vehicle', cleanText(booking.vehicleName || booking.carName || 'Selected vehicle')],
     ['Pickup', `${formatDate(booking.pickupDate)} at ${formatTime(booking.pickupTime)}`],
-    ['Pickup location', booking.pickupLocation],
+    ['Pickup location', cleanText(booking.pickupLocation)],
     ['Return', `${formatDate(booking.returnDate)} at ${formatTime(booking.returnTime)}`],
-    ['Return location', booking.returnLocation || booking.pickupLocation],
-    ['Customer', booking.customerName],
-    ['Email', booking.customerEmail],
+    ['Return location', cleanText(booking.returnLocation || booking.pickupLocation)],
+    ['Customer', cleanText(booking.customerName, { max: 120 })],
+    ['Email', cleanText(booking.customerEmail, { max: 254 })],
   ]
-  if (booking.customerWhatsapp || booking.customerPhone) rows.push(['Phone / WhatsApp', booking.customerWhatsapp || booking.customerPhone])
-  if (booking.driverAge) rows.push(['Driver age', booking.driverAge])
+  if (booking.customerWhatsapp || booking.customerPhone) rows.push(['Phone / WhatsApp', cleanText(booking.customerWhatsapp || booking.customerPhone, { max: 80 })])
+  if (booking.driverAge) rows.push(['Driver age', cleanText(booking.driverAge, { max: 20 })])
   if (booking.flightArrivalDate) rows.push(['Flight arrival', `${formatDate(booking.flightArrivalDate)} at ${formatTime(booking.flightArrivalTime)}`])
-  if (booking.flightNumber) rows.push(['Flight number', booking.flightNumber])
-  if (booking.airline) rows.push(['Airline', booking.airline])
-  if (booking.notes) rows.push(['Notes', booking.notes])
+  if (booking.flightNumber) rows.push(['Flight number', cleanText(booking.flightNumber, { max: 40 })])
+  if (booking.airline) rows.push(['Airline', cleanText(booking.airline, { max: 80 })])
+  if (booking.notes) rows.push(['Notes', cleanText(booking.notes, { max: 500 })])
   return rows
 }
 
@@ -115,6 +128,20 @@ function rowsTable(rows, { strongLast = false } = {}) {
           </tr>`
       }).join('')}
     </table>`
+}
+
+function sectionTitle(label) {
+  return `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:18px;">
+      <tr>
+        <td style="padding:0 0 8px;color:#0f172a;font-size:15px;font-weight:700;line-height:1.4;">${escapeHtml(label)}</td>
+      </tr>
+    </table>`
+}
+
+function detailsAndPricing(booking) {
+  return `${sectionTitle('Booking details')}${rowsTable(bookingDetails(booking))}
+    ${sectionTitle('Pricing breakdown')}${rowsTable(priceLines(booking), { strongLast: true })}`
 }
 
 function actionBox({ tone = 'blue', title, body }) {
@@ -154,7 +181,7 @@ function layout({ preheader, title, intro, greeting, booking, settings, children
     </style>
   </head>
   <body style="margin:0;background:#f4f7fb;color:#0f172a;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;text-size-adjust:100%;">
-    <div style="display:none;max-height:0;overflow:hidden;color:transparent;opacity:0;">${escapeHtml(preheader)}&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</div>
+    <div style="display:none!important;visibility:hidden;mso-hide:all;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;color:transparent;">${escapeHtml(preheader)}&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</div>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f7fb;padding:24px 10px;">
       <tr>
         <td align="center">
@@ -216,7 +243,7 @@ function textBlock({ title, intro, greeting, booking, settings, extraLines = [] 
     site.whatsapp || site.phone || site.email,
     site.email,
   ]
-  return `${lines.join('\n')}\n`
+  return `${lines.map((line) => (line === '' ? '' : textLine(line))).join('\n')}\n`
 }
 
 function createEmail({ subject, preheader, title, intro, greeting, booking, settings, children, footerNote, extraTextLines }) {
@@ -239,7 +266,7 @@ export function renderBookingReceivedCustomerEmail(booking, settings) {
     greeting,
     booking,
     settings,
-    children: `${rowsTable(bookingDetails(booking))}${rowsTable(priceLines(booking), { strongLast: true })}
+    children: `${detailsAndPricing(booking)}
       ${actionBox({
         title: 'Pending confirmation',
         body: 'This is not the final confirmation yet. Our team is reviewing the vehicle, dates, and pickup details now.',
@@ -258,7 +285,7 @@ export function renderBookingReceivedTeamEmail(booking, settings) {
     greeting: `${booking.customerName || 'A customer'} submitted a request for ${booking.vehicleName || booking.carName || 'a vehicle'}.`,
     booking,
     settings,
-    children: `${rowsTable(bookingDetails(booking))}${rowsTable(priceLines(booking), { strongLast: true })}`,
+    children: detailsAndPricing(booking),
     extraTextLines: ['', `Team action: review this request in ${site.companyName} admin.`],
   })
 }
@@ -274,7 +301,7 @@ export function renderBookingConfirmedEmail(booking, settings) {
     greeting: name ? `Hi ${name}, your reservation is confirmed.` : 'Hi, your reservation is confirmed.',
     booking,
     settings,
-    children: `${rowsTable(bookingDetails(booking))}${rowsTable(priceLines(booking), { strongLast: true })}
+    children: `${detailsAndPricing(booking)}
       ${actionBox({
         tone: 'green',
         title: 'What to bring',
@@ -296,7 +323,7 @@ export function renderBookingRejectedEmail(booking, settings) {
     greeting: name ? `Hi ${name}, we are sorry we could not accept this request.` : 'Hi, we are sorry we could not accept this request.',
     booking,
     settings,
-    children: `${rowsTable(bookingDetails(booking))}
+    children: `${detailsAndPricing(booking)}
       ${actionBox({
         tone: 'red',
         title: 'Reason',

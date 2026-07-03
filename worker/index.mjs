@@ -11,23 +11,35 @@ import {
 } from '../server/adminAuth.mjs'
 import { toAvailabilityBooking } from '../server/publicBookings.mjs'
 
-function corsHeaders(request) {
+function configuredOrigins(env) {
+  return String(env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+}
+
+function corsHeaders(request, env = {}) {
   const origin = request.headers.get('origin')
+  const allowed = configuredOrigins(env)
+  const requestHost = new URL(request.url).origin
+  const originAllowed = origin && (origin === requestHost || allowed.includes(origin))
   return {
-    'Access-Control-Allow-Origin': origin || '*',
-    'Access-Control-Allow-Credentials': 'true',
+    ...(originAllowed ? {
+      'Access-Control-Allow-Origin': origin,
+      'Access-Control-Allow-Credentials': 'true',
+    } : {}),
     'Access-Control-Allow-Methods': 'GET,POST,PATCH,OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type,Authorization',
     'Vary': 'Origin',
   }
 }
 
-function json(request, body, status = 200, extraHeaders = {}) {
+function json(request, env, body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      ...corsHeaders(request),
+      ...corsHeaders(request, env),
       ...extraHeaders,
     },
   })
@@ -48,7 +60,7 @@ async function readJson(request) {
 }
 
 async function handleApi(request, env) {
-  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(request) })
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(request, env) })
 
   const url = new URL(request.url)
   const bookingMatch = url.pathname.match(/^\/api\/bookings\/([^/]+)$/)
@@ -57,36 +69,36 @@ async function handleApi(request, env) {
     if (url.pathname === '/api/admin/login' && request.method === 'POST') {
       const session = await authenticateAdminCredentials(await readJson(request), env)
       const token = await createAdminToken(session.email, env)
-      return json(request, { session }, 200, { 'Set-Cookie': createAdminCookie(token, request) })
+      return json(request, env, { session }, 200, { 'Set-Cookie': createAdminCookie(token, request) })
     }
 
     if (url.pathname === '/api/admin/logout' && request.method === 'POST') {
-      return json(request, { ok: true }, 200, { 'Set-Cookie': clearAdminCookie(request) })
+      return json(request, env, { ok: true }, 200, { 'Set-Cookie': clearAdminCookie(request) })
     }
 
     if (url.pathname === '/api/admin/session' && request.method === 'GET') {
       const session = await getAdminSession(request, env)
-      return session ? json(request, { session }) : json(request, { session: null }, 401)
+      return session ? json(request, env, { session }) : json(request, env, { session: null }, 401)
     }
 
     if (url.pathname === '/api/bookings') {
       if (request.method === 'GET') {
         const bookings = await service(env).listBookings()
         const session = await getAdminSession(request, env)
-        return json(request, { bookings: session ? bookings : bookings.map(toAvailabilityBooking) })
+        return json(request, env, { bookings: session ? bookings : bookings.map(toAvailabilityBooking) })
       }
-      if (request.method === 'POST') return json(request, { booking: await service(env).createBookingRequest(await readJson(request)) }, 201)
+      if (request.method === 'POST') return json(request, env, { booking: await service(env).createBookingRequest(await readJson(request)) }, 201)
     }
 
     if (bookingMatch) {
       const id = decodeURIComponent(bookingMatch[1])
       if (request.method === 'PATCH') {
         await requireAdminSession(request, env)
-        return json(request, { booking: await service(env).updateBookingStatus(id, await readJson(request)) })
+        return json(request, env, { booking: await service(env).updateBookingStatus(id, await readJson(request)) })
       }
     }
 
-    return json(request, { error: 'Not found' }, 404)
+    return json(request, env, { error: 'Not found' }, 404)
   } catch (error) {
     const status = error.statusCode || 500
     console.error(JSON.stringify({
@@ -95,7 +107,8 @@ async function handleApi(request, env) {
       status,
       path: url.pathname,
     }))
-    return json(request, { error: error.message || 'Unexpected server error.' }, status)
+    const message = status >= 500 ? 'Unexpected server error.' : (error.message || 'Request failed.')
+    return json(request, env, { error: message }, status)
   }
 }
 

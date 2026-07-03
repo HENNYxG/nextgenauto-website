@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createBookingService } from '../server/bookingService.mjs'
-import { renderBookingRejectedEmail } from '../server/emailTemplates.mjs'
+import {
+  renderBookingConfirmedEmail,
+  renderBookingReceivedCustomerEmail,
+  renderBookingRejectedEmail,
+} from '../server/emailTemplates.mjs'
+import { createEmailer } from '../server/emailer.mjs'
 import { createAdminToken, getAdminSession, verifyAdminToken } from '../server/adminAuth.mjs'
 
 const sampleBooking = {
@@ -137,6 +142,110 @@ test('rejection email escapes admin-provided reason', () => {
 
   assert.doesNotMatch(email.html, /<script>/)
   assert.match(email.html, /&lt;script&gt;alert\(&quot;x&quot;\)&lt;\/script&gt;/)
+})
+
+test('customer email includes dynamic name, details, 24-hour copy, and pricing breakdown', () => {
+  const email = renderBookingReceivedCustomerEmail(sampleBooking, { companyName: 'Next Gen Auto' })
+
+  assert.match(email.subject, /Booking request received #ABC123 - Next Gen Auto/)
+  assert.match(email.html, /Hi Jane, we received your booking request/)
+  assert.match(email.html, /within 24 hours/)
+  assert.match(email.html, /Booking details/)
+  assert.match(email.html, /Pricing breakdown/)
+  assert.match(email.html, /Compact/)
+  assert.match(email.html, /After Hours Pickup\/Dropoff/)
+  assert.match(email.html, /\$193\.67/)
+  assert.match(email.text, /Pricing:/)
+})
+
+test('confirmed and rejected emails keep pricing and customer-facing decision content', () => {
+  const confirmed = renderBookingConfirmedEmail(sampleBooking)
+  const rejected = renderBookingRejectedEmail({
+    ...sampleBooking,
+    rejectionReason: 'The compact class is already booked for your selected dates.',
+  })
+
+  assert.match(confirmed.html, /Booking confirmed/)
+  assert.match(confirmed.html, /What to bring/)
+  assert.match(confirmed.html, /Pricing breakdown/)
+  assert.match(rejected.html, /Booking request update/)
+  assert.match(rejected.html, /Reason/)
+  assert.match(rejected.html, /compact class is already booked/)
+  assert.match(rejected.html, /Pricing breakdown/)
+})
+
+test('email template normalizes control characters and invalid display values', () => {
+  const email = renderBookingReceivedCustomerEmail({
+    ...sampleBooking,
+    pickupDate: 'not-a-date',
+    pickupTime: '25:99',
+    totalPrice: Number.NaN,
+    notes: 'First line\nSecond line<script>',
+  })
+
+  assert.match(email.html, />-</)
+  assert.match(email.html, /First line Second line&lt;script&gt;/)
+  assert.doesNotMatch(email.text, /First line\nSecond line/)
+})
+
+test('production emailer requires real Resend configuration', () => {
+  const emailer = createEmailer({
+    ENVIRONMENT: 'production',
+    RESEND_FROM: 'Next Gen Auto <office@carsnextgen.com>',
+    RESEND_REPLY_TO: 'office@carsnextgen.com',
+    BOOKING_TEAM_EMAIL: 'office@carsnextgen.com',
+  })
+
+  assert.throws(() => emailer.assertReady(), /RESEND_API_KEY/)
+})
+
+test('resend sender validates recipients and uses idempotency key', async (t) => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push({ url, options })
+    return new Response(JSON.stringify({ id: 'email_123' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  })
+  const emailer = createEmailer({
+    ENVIRONMENT: 'production',
+    RESEND_API_KEY: 're_test',
+    RESEND_FROM: 'Next Gen Auto <office@carsnextgen.com>',
+    RESEND_REPLY_TO: 'office@carsnextgen.com',
+    BOOKING_TEAM_EMAIL: 'office@carsnextgen.com',
+  })
+
+  await emailer.sendBookingConfirmed({
+    booking: sampleBooking,
+    confirmationEmail: renderBookingConfirmedEmail(sampleBooking),
+  })
+
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].options.headers['Idempotency-Key'], 'booking-confirmed/abc123')
+  await assert.rejects(
+    emailer.sendBookingConfirmed({
+      booking: { ...sampleBooking, customerEmail: 'not an email' },
+      confirmationEmail: renderBookingConfirmedEmail(sampleBooking),
+    }),
+    /recipient list/i,
+  )
+})
+
+test('invalid email override does not fall through to real customer recipient', async () => {
+  const emailer = createEmailer({
+    ENVIRONMENT: 'production',
+    RESEND_API_KEY: 're_test',
+    RESEND_FROM: 'Next Gen Auto <office@carsnextgen.com>',
+    RESEND_REPLY_TO: 'office@carsnextgen.com',
+    BOOKING_TEAM_EMAIL: 'office@carsnextgen.com',
+    EMAIL_TO_OVERRIDE: 'not an email',
+  })
+
+  await assert.rejects(
+    emailer.sendBookingConfirmed({
+      booking: sampleBooking,
+      confirmationEmail: renderBookingConfirmedEmail(sampleBooking),
+    }),
+    /recipient list/i,
+  )
 })
 
 test('admin session token verifies and rejects tampering', async () => {

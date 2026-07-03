@@ -1,9 +1,45 @@
-function recipients(value) {
-  if (Array.isArray(value)) return value.filter(Boolean)
-  return String(value || '')
+const emailPattern = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/
+const transientStatusCodes = new Set([408, 409, 425, 429, 500, 502, 503, 504])
+
+function compact(value) {
+  return String(value ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+function extractEmail(value) {
+  const text = compact(value)
+  const match = text.match(/<([^<>]+)>$/)
+  return match ? match[1].trim() : text
+}
+
+function isValidEmail(value) {
+  return emailPattern.test(extractEmail(value))
+}
+
+function recipients(value, { allowDisplayName = false } = {}) {
+  const items = Array.isArray(value)
+    ? value
+    : String(value || '')
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean)
+  const seen = new Set()
+  return items.flatMap((item) => {
+    const address = allowDisplayName ? extractEmail(item) : item
+    const key = address.toLowerCase()
+    if (!isValidEmail(address) || seen.has(key)) return []
+    seen.add(key)
+    return [item]
+  })
+}
+
+function invalidRecipients(value, { allowDisplayName = false } = {}) {
+  const items = Array.isArray(value)
+    ? value
+    : String(value || '')
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean)
+  return items.filter((item) => !isValidEmail(allowDisplayName ? extractEmail(item) : item))
 }
 
 function envSettings(env = process.env) {
@@ -21,14 +57,51 @@ export function createSettingsFromEnv(env = process.env) {
 }
 
 export function createEmailer(env = process.env) {
-  const dryRun = env.RESEND_DRY_RUN === 'true' || env.EMAIL_DELIVERY_MODE === 'log' || !env.RESEND_API_KEY
+  const environment = String(env.ENVIRONMENT || env.NODE_ENV || env.CF_ENV || '').toLowerCase()
+  const production = environment === 'production' || environment === 'prod'
+  const explicitDryRun = env.RESEND_DRY_RUN === 'true' || env.EMAIL_DELIVERY_MODE === 'log'
+  const dryRun = !production && (explicitDryRun || !env.RESEND_API_KEY)
   const from = env.RESEND_FROM || `Next Gen Auto <office@carsnextgen.com>`
   const replyTo = env.RESEND_REPLY_TO || env.COMPANY_EMAIL || 'office@carsnextgen.com'
   const teamTo = recipients(env.BOOKING_TEAM_EMAIL || env.COMPANY_EMAIL || 'office@carsnextgen.com')
+  const hasOverrideTo = compact(env.EMAIL_TO_OVERRIDE) !== ''
   const overrideTo = recipients(env.EMAIL_TO_OVERRIDE)
+  const timeoutMs = Number(env.EMAIL_TIMEOUT_MS || 8000)
 
-  async function sendEmail({ to, subject, html, text, tags = [] }) {
-    const finalTo = overrideTo.length > 0 ? overrideTo : recipients(to)
+  function configurationError(message) {
+    return Object.assign(new Error(message), { statusCode: 503, configurationError: true })
+  }
+
+  function assertReady() {
+    if (dryRun) return
+    if (explicitDryRun && production) throw configurationError('Email dry-run is disabled in production.')
+    if (!env.RESEND_API_KEY) throw configurationError('RESEND_API_KEY is not configured.')
+    if (!isValidEmail(from)) throw configurationError('RESEND_FROM must use a verified email address.')
+    if (!isValidEmail(replyTo)) throw configurationError('RESEND_REPLY_TO must be a valid email address.')
+    if (teamTo.length === 0) throw configurationError('BOOKING_TEAM_EMAIL must include at least one valid recipient.')
+  }
+
+  async function wait(ms) {
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  }
+
+  async function fetchWithTimeout(url, options) {
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 8000)
+    try {
+      return await fetch(url, { ...options, signal: controller.signal })
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+
+  async function sendEmail({ to, subject, html, text, tags = [], idempotencyKey }) {
+    assertReady()
+    const finalTo = hasOverrideTo ? overrideTo : recipients(to)
+    const invalidTo = hasOverrideTo ? invalidRecipients(env.EMAIL_TO_OVERRIDE) : invalidRecipients(to)
+    if (invalidTo.length > 0 || finalTo.length === 0) {
+      throw Object.assign(new Error('Email recipient list is empty or invalid.'), { statusCode: 400, details: { invalidRecipients: invalidTo } })
+    }
     const payload = {
       from,
       to: finalTo,
@@ -42,19 +115,36 @@ export function createEmailer(env = process.env) {
       console.log('[email dry-run]', JSON.stringify({ to: finalTo, subject }, null, 2))
       return { skipped: true, reason: env.RESEND_API_KEY ? 'dry-run' : 'missing RESEND_API_KEY', to: finalTo, subject }
     }
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    })
-    const body = await response.json().catch(() => ({}))
-    if (!response.ok) {
-      throw Object.assign(new Error(body?.message || 'Resend email failed.'), { statusCode: response.status, details: body })
+    const headers = {
+      Authorization: `Bearer ${env.RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
     }
-    return body
+    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
+
+    let lastError = null
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const response = await fetchWithTimeout('https://api.resend.com/emails', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload),
+        })
+        const body = await response.json().catch(() => ({}))
+        if (response.ok) return body
+        const error = Object.assign(new Error(body?.message || 'Resend email failed.'), { statusCode: response.status, details: body })
+        if (!transientStatusCodes.has(response.status) || attempt === 2) throw error
+        lastError = error
+      } catch (error) {
+        lastError = error
+        if (error?.statusCode && !transientStatusCodes.has(error.statusCode)) throw error
+        if (attempt === 2) throw Object.assign(new Error(error?.name === 'AbortError' ? 'Resend email timed out.' : (error?.message || 'Resend email failed.')), {
+          statusCode: error?.statusCode || 502,
+          details: error?.details || null,
+        })
+      }
+      await wait(300 * (attempt + 1))
+    }
+    throw lastError || Object.assign(new Error('Resend email failed.'), { statusCode: 502 })
   }
 
   async function settle(label, task) {
@@ -69,7 +159,9 @@ export function createEmailer(env = process.env) {
   }
 
   return {
+    assertReady,
     async sendBookingReceived({ booking, customerEmail, teamEmail }) {
+      assertReady()
       const [customerResult, teamResult] = await Promise.allSettled([
         sendEmail({
           to: booking.customerEmail,
@@ -77,6 +169,7 @@ export function createEmailer(env = process.env) {
           html: customerEmail.html,
           text: customerEmail.text,
           tags: [{ name: 'category', value: 'booking_received_customer' }],
+          idempotencyKey: `booking-received-customer/${booking.id}`,
         }),
         sendEmail({
           to: teamTo,
@@ -84,6 +177,7 @@ export function createEmailer(env = process.env) {
           html: teamEmail.html,
           text: teamEmail.text,
           tags: [{ name: 'category', value: 'booking_received_team' }],
+          idempotencyKey: `booking-received-team/${booking.id}`,
         }),
       ])
       const customer = await settle('Customer booking received', customerResult)
@@ -97,6 +191,7 @@ export function createEmailer(env = process.env) {
         html: confirmationEmail.html,
         text: confirmationEmail.text,
         tags: [{ name: 'category', value: 'booking_confirmed' }],
+        idempotencyKey: `booking-confirmed/${booking.id}`,
       })
     },
     async sendBookingRejected({ booking, rejectionEmail }) {
@@ -106,6 +201,7 @@ export function createEmailer(env = process.env) {
         html: rejectionEmail.html,
         text: rejectionEmail.text,
         tags: [{ name: 'category', value: 'booking_rejected' }],
+        idempotencyKey: `booking-rejected/${booking.id}`,
       })
     },
   }

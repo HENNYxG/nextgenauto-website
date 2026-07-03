@@ -21,6 +21,7 @@ export function createBookingService({ store, emailer, settings = {}, now = () =
     if (!input || typeof input !== 'object') throw Object.assign(new Error('Booking payload is required.'), { statusCode: 400 })
     const missing = ['carId', 'pickupDate', 'returnDate', 'customerName', 'customerEmail'].filter((key) => !required(input[key]))
     if (missing.length > 0) throw Object.assign(new Error(`Missing required booking fields: ${missing.join(', ')}`), { statusCode: 400 })
+    emailer.assertReady?.()
 
     const id = normalizeId(input.id) || uuid().replaceAll('-', '').slice(0, 12)
     const createdAt = input.createdAt || now().toISOString()
@@ -64,6 +65,7 @@ export function createBookingService({ store, emailer, settings = {}, now = () =
     if (nextStatus === 'rejected' && !required(payload.rejectionReason)) {
       throw Object.assign(new Error('A rejection reason is required.'), { statusCode: 400 })
     }
+    if (nextStatus === 'confirmed' || nextStatus === 'rejected') emailer.assertReady?.()
 
     const at = now().toISOString()
     const patch = {
@@ -112,4 +114,3 @@ export function createBookingService({ store, emailer, settings = {}, now = () =
 
   return { createBookingRequest, listBookings, updateBookingStatus }
 }
-
