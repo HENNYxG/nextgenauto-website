@@ -5,7 +5,10 @@ import { handleAdminLogin, handleAdminLogout, handleAdminSession, handleBookingI
 const port = Number(process.env.PORT || 5173)
 const host = process.env.HOST || '127.0.0.1'
 const vite = await createViteServer({
-  server: { middlewareMode: true },
+  server: {
+    middlewareMode: true,
+    hmr: { port: Number(process.env.HMR_PORT || 24679) },
+  },
   appType: 'spa',
 })
 

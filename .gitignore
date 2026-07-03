@@ -6,3 +6,4 @@ work/
 .vercel
 .wrangler/
 .dev.vars
+data/

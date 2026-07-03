@@ -998,6 +998,7 @@ function App() {
   useEffect(() => {
     let cancelled = false
     if (isAdmin && !session) {
+      setBookings([])
       setBookingsLoaded(false)
       return undefined
     }
@@ -3060,6 +3061,7 @@ function AdminLogin({ data }) {
     setLoading(true)
     try {
       const session = await adminLogin({ email, password })
+      data.setBookings([])
       data.setSession(session)
       data.toast('Welcome back!')
       navigate('/admin')
@@ -3109,12 +3111,13 @@ function StatusBadge({ status }) {
 }
 
 function AdminDashboard({ data }) {
-  const pending = data.bookings.filter((booking) => booking.status === 'pending').length
-  const active = data.bookings.filter((booking) => booking.status === 'active').length
-  const pickups = data.bookings.filter((booking) => booking.pickupDate === todayISO() && booking.status !== 'cancelled').length
-  const revenue = data.bookings.filter((booking) => booking.status !== 'cancelled').reduce((total, booking) => total + booking.totalPrice, 0)
+  const adminBookings = data.bookings.filter((booking) => booking?.id)
+  const pending = adminBookings.filter((booking) => booking.status === 'pending').length
+  const active = adminBookings.filter((booking) => booking.status === 'active').length
+  const pickups = adminBookings.filter((booking) => booking.pickupDate === todayISO() && booking.status !== 'cancelled').length
+  const revenue = adminBookings.filter((booking) => booking.status !== 'cancelled').reduce((total, booking) => total + booking.totalPrice, 0)
   const utilization = data.cars.length === 0 ? 0 : Math.round((active / data.cars.length) * 100)
-  const recent = [...data.bookings].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5)
+  const recent = [...adminBookings].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5)
   return (
     <div className="space-y-8">
       <div><h1 className="text-3xl font-bold tracking-tight">Dashboard</h1><p className="mt-1 text-muted-foreground">An overview of today's operations.</p></div>
@@ -3171,11 +3174,12 @@ function AdminBookings({ data }) {
   const [internalNote, setInternalNote] = useState('')
   const [decisionMode, setDecisionMode] = useState(null)
   const [savingStatus, setSavingStatus] = useState(false)
-  const rows = data.bookings.filter((booking) => filter === 'all' || booking.status === filter).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-  const selected = data.bookings.find((booking) => booking.id === selectedId)
+  const adminBookings = data.bookings.filter((booking) => booking?.id)
+  const rows = adminBookings.filter((booking) => filter === 'all' || booking.status === filter).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const selected = adminBookings.find((booking) => booking.id === selectedId)
   const car = selected ? data.cars.find((item) => item.id === selected.carId) : null
   const counts = statuses.reduce((acc, status) => {
-    acc[status] = status === 'all' ? data.bookings.length : data.bookings.filter((booking) => booking.status === status).length
+    acc[status] = status === 'all' ? adminBookings.length : adminBookings.filter((booking) => booking.status === status).length
     return acc
   }, {})
 
