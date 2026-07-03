@@ -472,13 +472,13 @@ function useStoredState(key, fallback) {
 }
 
 function todayISO() {
-  return new Date().toISOString().slice(0, 10)
+  return dateValue(new Date())
 }
 
 function addDays(date, days) {
-  const next = new Date(date)
+  const next = parseDateValue(date) || new Date(date)
   next.setDate(next.getDate() + days)
-  return next.toISOString().slice(0, 10)
+  return dateValue(next)
 }
 
 function buildTimeOptions(startHour, endHour, minutesStep, includeFullEndHour = false) {
@@ -580,14 +580,15 @@ function validEmail(value) {
 }
 
 function dayCount(start, end) {
-  const s = new Date(start).getTime()
-  const e = new Date(end).getTime()
+  const s = (parseDateValue(start) || new Date(start)).getTime()
+  const e = (parseDateValue(end) || new Date(end)).getTime()
   if (Number.isNaN(s) || Number.isNaN(e) || e <= s) return 0
   return Math.ceil((e - s) / (1000 * 60 * 60 * 24))
 }
 
 function overlaps(start, end, otherStart, otherEnd) {
-  return new Date(start) < new Date(otherEnd) && new Date(otherStart) < new Date(end)
+  return (parseDateValue(start) || new Date(start)) < (parseDateValue(otherEnd) || new Date(otherEnd)) &&
+    (parseDateValue(otherStart) || new Date(otherStart)) < (parseDateValue(end) || new Date(end))
 }
 
 function isCarAvailable(carId, pickup, ret, bookings, blocks, ignoreId) {
@@ -604,7 +605,10 @@ function isCarAvailable(carId, pickup, ret, bookings, blocks, ignoreId) {
 }
 
 function formatDate(date) {
-  return date ? new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '-'
+  const parsedDate = parseDateValue(date) || (date ? new Date(date) : null)
+  return parsedDate && !Number.isNaN(parsedDate.getTime())
+    ? parsedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    : '-'
 }
 
 function parseDateValue(value) {
