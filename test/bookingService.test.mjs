@@ -8,6 +8,7 @@ import {
 } from '../server/emailTemplates.mjs'
 import { createEmailer } from '../server/emailer.mjs'
 import { createAdminToken, getAdminSession, verifyAdminToken } from '../server/adminAuth.mjs'
+import { bookingToRow, rowToBooking } from '../server/bookingRows.mjs'
 import worker from '../worker/index.mjs'
 
 const sampleBooking = {
@@ -230,6 +231,40 @@ test('resend sender validates recipients and uses idempotency key', async (t) =>
   )
 })
 
+test('booking row round trip preserves decision metadata and rich payload details', () => {
+  const booking = {
+    ...sampleBooking,
+    status: 'confirmed',
+    acceptedAt: '2026-07-03T13:49:01.456Z',
+    acceptedBy: 'office@carsnextgen.com',
+    acceptanceNote: 'Approved after manual review.',
+    emailState: {
+      receivedCustomer: { id: 'email_received_customer' },
+      receivedTeam: { id: 'email_received_team' },
+      confirmation: { id: 'email_confirmation' },
+    },
+    events: [
+      { type: 'request_received', at: '2026-07-03T12:00:00.000Z' },
+      { type: 'status_confirmed', at: '2026-07-03T13:49:01.456Z', by: 'office@carsnextgen.com' },
+    ],
+    createdAt: '2026-07-03T12:00:00.000Z',
+    updatedAt: '2026-07-03T13:49:01.456Z',
+  }
+  const row = bookingToRow(booking)
+  const restored = rowToBooking({
+    ...row,
+    raw_payload: JSON.stringify(row.raw_payload),
+    email_state: JSON.stringify(row.email_state),
+  })
+
+  assert.equal(restored.status, 'confirmed')
+  assert.equal(restored.acceptedBy, 'office@carsnextgen.com')
+  assert.equal(restored.acceptanceNote, 'Approved after manual review.')
+  assert.equal(restored.emailState.confirmation.id, 'email_confirmation')
+  assert.equal(restored.addonDetails[0].label, 'After Hours Pickup/Dropoff')
+  assert.deepEqual(restored.events.at(-1), { type: 'status_confirmed', at: '2026-07-03T13:49:01.456Z', by: 'office@carsnextgen.com' })
+})
+
 test('invalid email override does not fall through to real customer recipient', async () => {
   const emailer = createEmailer({
     ENVIRONMENT: 'production',
@@ -282,6 +317,9 @@ test('worker CORS allows same-origin credentials and blocks unlisted origins', a
 })
 
 test('worker hides internal server errors from public API responses', async () => {
+  const originalError = console.error
+  console.error = () => {}
+  try {
   const response = await worker.fetch(new Request('https://carsnextgen.com/api/bookings'), {
     ENVIRONMENT: 'production',
     ALLOWED_ORIGINS: 'https://carsnextgen.com',
@@ -290,4 +328,7 @@ test('worker hides internal server errors from public API responses', async () =
 
   assert.equal(response.status, 503)
   assert.deepEqual(body, { error: 'Unexpected server error.' })
+  } finally {
+    console.error = originalError
+  }
 })
