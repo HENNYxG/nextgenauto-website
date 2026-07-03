@@ -1,0 +1,40 @@
+import http from 'node:http'
+import { createServer as createViteServer } from 'vite'
+import { handleAdminLogin, handleAdminLogout, handleAdminSession, handleBookingItem, handleBookingsCollection } from './httpHandler.mjs'
+
+const port = Number(process.env.PORT || 5173)
+const host = process.env.HOST || '127.0.0.1'
+const vite = await createViteServer({
+  server: { middlewareMode: true },
+  appType: 'spa',
+})
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host || `${host}:${port}`}`)
+  if (url.pathname === '/api/bookings') {
+    await handleBookingsCollection(req, res)
+    return
+  }
+  if (url.pathname === '/api/admin/login') {
+    await handleAdminLogin(req, res)
+    return
+  }
+  if (url.pathname === '/api/admin/logout') {
+    await handleAdminLogout(req, res)
+    return
+  }
+  if (url.pathname === '/api/admin/session') {
+    await handleAdminSession(req, res)
+    return
+  }
+  const bookingMatch = url.pathname.match(/^\/api\/bookings\/([^/]+)$/)
+  if (bookingMatch) {
+    await handleBookingItem(req, res, decodeURIComponent(bookingMatch[1]))
+    return
+  }
+  vite.middlewares(req, res)
+})
+
+server.listen(port, host, () => {
+  console.log(`Next Gen Auto dev server running at http://${host}:${port}`)
+})

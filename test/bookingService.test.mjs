@@ -1,0 +1,155 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createBookingService } from '../server/bookingService.mjs'
+import { renderBookingRejectedEmail } from '../server/emailTemplates.mjs'
+import { createAdminToken, getAdminSession, verifyAdminToken } from '../server/adminAuth.mjs'
+
+const sampleBooking = {
+  id: 'abc123',
+  carId: 'c1',
+  vehicleName: 'Compact',
+  pickupDate: '2026-08-10',
+  pickupTime: '08:00',
+  returnDate: '2026-08-14',
+  returnTime: '18:00',
+  pickupLocation: 'Aruba Airport (AUA) (Shuttle)',
+  returnLocation: 'Office → Airport Shuttle',
+  customerName: 'Jane Traveler',
+  customerEmail: 'jane@example.com',
+  customerWhatsapp: '+1 5551234567',
+  subtotalPrice: 181,
+  estimatedTax: 12.67,
+  totalPrice: 193.67,
+  carTotal: 156,
+  addonTotalPrice: 25,
+  addonDetails: [{ id: 'after-hours', label: 'After Hours Pickup/Dropoff', total: 25 }],
+}
+
+function memoryStore() {
+  const bookings = new Map()
+  return {
+    async create(booking) {
+      if (bookings.has(booking.id)) throw new Error('duplicate')
+      bookings.set(booking.id, structuredClone(booking))
+      return structuredClone(booking)
+    },
+    async get(id) {
+      const booking = bookings.get(id)
+      return booking ? structuredClone(booking) : null
+    },
+    async update(id, patch) {
+      const booking = bookings.get(id)
+      if (!booking) return null
+      const updated = { ...booking, ...structuredClone(patch) }
+      bookings.set(id, updated)
+      return structuredClone(updated)
+    },
+    async list() {
+      return [...bookings.values()].map((booking) => structuredClone(booking))
+    },
+  }
+}
+
+function recordingEmailer(sent) {
+  return {
+    async sendBookingReceived(payload) {
+      sent.push({ type: 'received', payload })
+      return { customer: { skipped: true }, team: { skipped: true } }
+    },
+    async sendBookingConfirmed(payload) {
+      sent.push({ type: 'confirmed', payload })
+      return { skipped: true }
+    },
+    async sendBookingRejected(payload) {
+      sent.push({ type: 'rejected', payload })
+      return { skipped: true }
+    },
+  }
+}
+
+test('creating a booking persists pending request and queues customer/team received emails', async () => {
+  const sent = []
+  const service = createBookingService({
+    store: memoryStore(),
+    emailer: recordingEmailer(sent),
+    now: () => new Date('2026-07-03T12:00:00.000Z'),
+  })
+
+  const booking = await service.createBookingRequest(sampleBooking)
+
+  assert.equal(booking.status, 'pending')
+  assert.equal(booking.createdAt, '2026-07-03T12:00:00.000Z')
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].type, 'received')
+  assert.match(sent[0].payload.customerEmail.html, /Booking request received/)
+  assert.match(sent[0].payload.customerEmail.text, /Booking request received/)
+  assert.match(sent[0].payload.teamEmail.html, /New booking request/)
+})
+
+test('confirming a booking stores acceptance metadata and sends confirmation email', async () => {
+  const sent = []
+  const service = createBookingService({
+    store: memoryStore(),
+    emailer: recordingEmailer(sent),
+    now: () => new Date('2026-07-03T12:00:00.000Z'),
+  })
+  await service.createBookingRequest(sampleBooking)
+
+  const confirmed = await service.updateBookingStatus('abc123', { status: 'confirmed', actor: 'office@carsnextgen.com' })
+
+  assert.equal(confirmed.status, 'confirmed')
+  assert.equal(confirmed.acceptedBy, 'office@carsnextgen.com')
+  assert.equal(sent.at(-1).type, 'confirmed')
+  assert.match(sent.at(-1).payload.confirmationEmail.html, /Booking confirmed/)
+})
+
+test('rejecting a booking requires and stores a customer-facing reason', async () => {
+  const sent = []
+  const service = createBookingService({
+    store: memoryStore(),
+    emailer: recordingEmailer(sent),
+    now: () => new Date('2026-07-03T12:00:00.000Z'),
+  })
+  await service.createBookingRequest(sampleBooking)
+
+  await assert.rejects(
+    service.updateBookingStatus('abc123', { status: 'rejected' }),
+    /rejection reason is required/i,
+  )
+  const rejected = await service.updateBookingStatus('abc123', {
+    status: 'rejected',
+    rejectionCategory: 'Vehicle unavailable',
+    rejectionReason: 'The compact class is already booked for your selected dates.',
+  })
+
+  assert.equal(rejected.status, 'rejected')
+  assert.equal(rejected.rejectionCategory, 'Vehicle unavailable')
+  assert.equal(sent.at(-1).type, 'rejected')
+  assert.match(sent.at(-1).payload.rejectionEmail.html, /compact class is already booked/)
+  assert.match(sent.at(-1).payload.rejectionEmail.text, /compact class is already booked/)
+})
+
+test('rejection email escapes admin-provided reason', () => {
+  const email = renderBookingRejectedEmail({
+    ...sampleBooking,
+    rejectionReason: '<script>alert("x")</script>',
+  })
+
+  assert.doesNotMatch(email.html, /<script>/)
+  assert.match(email.html, /&lt;script&gt;alert\(&quot;x&quot;\)&lt;\/script&gt;/)
+})
+
+test('admin session token verifies and rejects tampering', async () => {
+  const env = {
+    ADMIN_EMAIL: 'office@carsnextgen.com',
+    ADMIN_PASSWORD: 'secret-password',
+    ADMIN_SESSION_SECRET: 'test-session-secret',
+  }
+  const token = await createAdminToken(env.ADMIN_EMAIL, env, Date.parse('2026-07-03T12:00:00.000Z'))
+  const request = {
+    headers: new Headers({ cookie: `nga_admin=${encodeURIComponent(token)}` }),
+  }
+
+  assert.deepEqual(await getAdminSession(request, env), { email: env.ADMIN_EMAIL })
+  assert.equal(await verifyAdminToken(`${token.slice(0, -2)}xx`, env), null)
+})

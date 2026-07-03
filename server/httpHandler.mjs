@@ -1,0 +1,131 @@
+import { createBookingService } from './bookingService.mjs'
+import { createEmailer, createSettingsFromEnv } from './emailer.mjs'
+import { createBookingStore } from './storage.mjs'
+import {
+  authenticateAdminCredentials,
+  clearAdminCookie,
+  createAdminCookie,
+  createAdminToken,
+  getAdminSession,
+  requireAdminSession,
+} from './adminAuth.mjs'
+import { toAvailabilityBooking } from './publicBookings.mjs'
+
+function service() {
+  return createBookingService({
+    store: createBookingStore(process.env),
+    emailer: createEmailer(process.env),
+    settings: createSettingsFromEnv(process.env),
+  })
+}
+
+function sendJson(res, statusCode, payload, extraHeaders = {}) {
+  res.statusCode = statusCode
+  res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  for (const [key, value] of Object.entries(extraHeaders)) res.setHeader(key, value)
+  res.end(JSON.stringify(payload))
+}
+
+async function readJson(req) {
+  if (req.body && typeof req.body === 'object') return req.body
+  const chunks = []
+  for await (const chunk of req) chunks.push(chunk)
+  const raw = Buffer.concat(chunks).toString('utf8')
+  return raw ? JSON.parse(raw) : {}
+}
+
+function handleError(res, error) {
+  const statusCode = error.statusCode || 500
+  console.error(error)
+  sendJson(res, statusCode, { error: error.message || 'Something went wrong.' })
+}
+
+function toAuthRequest(req) {
+  const url = new URL(req.url, `http://${req.headers.host || '127.0.0.1:5173'}`)
+  return {
+    url: url.href,
+    headers: {
+      get(name) {
+        return req.headers[name.toLowerCase()] || ''
+      },
+    },
+  }
+}
+
+export async function handleAdminLogin(req, res) {
+  try {
+    if (req.method !== 'POST') {
+      res.setHeader('Allow', 'POST')
+      sendJson(res, 405, { error: 'Method not allowed.' })
+      return
+    }
+    const authRequest = toAuthRequest(req)
+    const session = await authenticateAdminCredentials(await readJson(req), process.env)
+    const token = await createAdminToken(session.email, process.env)
+    sendJson(res, 200, { session }, { 'Set-Cookie': createAdminCookie(token, authRequest) })
+  } catch (error) {
+    handleError(res, error)
+  }
+}
+
+export async function handleAdminLogout(req, res) {
+  try {
+    if (req.method !== 'POST') {
+      res.setHeader('Allow', 'POST')
+      sendJson(res, 405, { error: 'Method not allowed.' })
+      return
+    }
+    sendJson(res, 200, { ok: true }, { 'Set-Cookie': clearAdminCookie(toAuthRequest(req)) })
+  } catch (error) {
+    handleError(res, error)
+  }
+}
+
+export async function handleAdminSession(req, res) {
+  try {
+    if (req.method !== 'GET') {
+      res.setHeader('Allow', 'GET')
+      sendJson(res, 405, { error: 'Method not allowed.' })
+      return
+    }
+    const session = await getAdminSession(toAuthRequest(req), process.env)
+    sendJson(res, session ? 200 : 401, { session: session || null })
+  } catch (error) {
+    handleError(res, error)
+  }
+}
+
+export async function handleBookingsCollection(req, res) {
+  try {
+    if (req.method === 'GET') {
+      const bookings = await service().listBookings()
+      const session = await getAdminSession(toAuthRequest(req), process.env)
+      sendJson(res, 200, { bookings: session ? bookings : bookings.map(toAvailabilityBooking) })
+      return
+    }
+    if (req.method === 'POST') {
+      const booking = await service().createBookingRequest(await readJson(req))
+      sendJson(res, 201, { booking })
+      return
+    }
+    res.setHeader('Allow', 'GET, POST')
+    sendJson(res, 405, { error: 'Method not allowed.' })
+  } catch (error) {
+    handleError(res, error)
+  }
+}
+
+export async function handleBookingItem(req, res, id) {
+  try {
+    if (req.method === 'PATCH') {
+      await requireAdminSession(toAuthRequest(req), process.env)
+      const booking = await service().updateBookingStatus(id, await readJson(req))
+      sendJson(res, 200, { booking })
+      return
+    }
+    res.setHeader('Allow', 'PATCH')
+    sendJson(res, 405, { error: 'Method not allowed.' })
+  } catch (error) {
+    handleError(res, error)
+  }
+}

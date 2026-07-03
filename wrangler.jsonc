@@ -1,0 +1,36 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "nextgenauto-website",
+  "account_id": "3b44cf721cb343a32959ad32e5d70a83",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2026-07-03",
+  "compatibility_flags": ["nodejs_compat_v2"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
+  "vars": {
+    "COMPANY_NAME": "Next Gen Auto",
+    "COMPANY_EMAIL": "office@carsnextgen.com",
+    "COMPANY_PHONE": "+297 742 8545",
+    "COMPANY_WHATSAPP": "+297 742 8545",
+    "COMPANY_ADDRESS": "Hooiberg 26C, Santa Cruz, Aruba",
+    "BOOKING_TEAM_EMAIL": "office@carsnextgen.com",
+    "RESEND_FROM": "Next Gen Auto <office@carsnextgen.com>",
+    "RESEND_REPLY_TO": "office@carsnextgen.com",
+    "ADMIN_EMAIL": "office@carsnextgen.com"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "nextgenauto-bookings",
+      "database_id": "a8376e97-be83-4f98-87f0-e977b1c5b143",
+      "migrations_dir": "./migrations"
+    }
+  ]
+}

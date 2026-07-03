@@ -1,0 +1,115 @@
+import {
+  renderBookingConfirmedEmail,
+  renderBookingReceivedCustomerEmail,
+  renderBookingReceivedTeamEmail,
+  renderBookingRejectedEmail,
+} from './emailTemplates.mjs'
+
+const allowedStatuses = new Set(['pending', 'confirmed', 'active', 'completed', 'cancelled', 'rejected'])
+
+function normalizeId(id) {
+  return String(id || '').trim()
+}
+
+function required(value) {
+  return value !== undefined && value !== null && String(value).trim() !== ''
+}
+
+export function createBookingService({ store, emailer, settings = {}, now = () => new Date(), uuid = () => crypto.randomUUID() }) {
+  async function createBookingRequest(payload) {
+    const input = payload?.booking || payload
+    if (!input || typeof input !== 'object') throw Object.assign(new Error('Booking payload is required.'), { statusCode: 400 })
+    const missing = ['carId', 'pickupDate', 'returnDate', 'customerName', 'customerEmail'].filter((key) => !required(input[key]))
+    if (missing.length > 0) throw Object.assign(new Error(`Missing required booking fields: ${missing.join(', ')}`), { statusCode: 400 })
+
+    const id = normalizeId(input.id) || uuid().replaceAll('-', '').slice(0, 12)
+    const createdAt = input.createdAt || now().toISOString()
+    const booking = {
+      ...input,
+      id,
+      status: 'pending',
+      createdAt,
+      updatedAt: createdAt,
+      source: input.source || 'website',
+      events: [
+        ...(Array.isArray(input.events) ? input.events : []),
+        { type: 'request_received', at: createdAt },
+      ],
+    }
+
+    await store.create(booking)
+    const customerEmail = renderBookingReceivedCustomerEmail(booking, settings)
+    const teamEmail = renderBookingReceivedTeamEmail(booking, settings)
+    const emailResults = await emailer.sendBookingReceived({ booking, customerEmail, teamEmail, settings })
+    const emailState = {
+      receivedCustomer: emailResults?.customer || null,
+      receivedTeam: emailResults?.team || null,
+    }
+    const saved = await store.update(id, {
+      emailState,
+      events: [...booking.events, { type: 'request_received_emails_queued', at: now().toISOString() }],
+    })
+    return saved
+  }
+
+  async function listBookings() {
+    return store.list()
+  }
+
+  async function updateBookingStatus(id, payload = {}) {
+    const nextStatus = payload.status
+    if (!allowedStatuses.has(nextStatus)) throw Object.assign(new Error('Invalid booking status.'), { statusCode: 400 })
+    const current = await store.get(id)
+    if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    if (nextStatus === 'rejected' && !required(payload.rejectionReason)) {
+      throw Object.assign(new Error('A rejection reason is required.'), { statusCode: 400 })
+    }
+
+    const at = now().toISOString()
+    const patch = {
+      status: nextStatus,
+      updatedAt: at,
+      events: [
+        ...(Array.isArray(current.events) ? current.events : []),
+        { type: `status_${nextStatus}`, at, by: payload.actor || 'admin' },
+      ],
+    }
+    if (nextStatus === 'confirmed') {
+      patch.acceptedAt = at
+      patch.acceptedBy = payload.actor || 'admin'
+      if (payload.internalNote) patch.acceptanceNote = payload.internalNote
+    }
+    if (nextStatus === 'rejected') {
+      patch.rejectedAt = at
+      patch.rejectedBy = payload.actor || 'admin'
+      patch.rejectionCategory = payload.rejectionCategory || 'Other'
+      patch.rejectionReason = payload.rejectionReason
+      if (payload.internalNote) patch.internalNote = payload.internalNote
+    }
+    if (nextStatus === 'cancelled') {
+      patch.cancelledReason = payload.cancelledReason || payload.rejectionReason || ''
+    }
+
+    let updated = await store.update(id, patch)
+    if (nextStatus === 'confirmed') {
+      const confirmationEmail = renderBookingConfirmedEmail(updated, settings)
+      const result = await emailer.sendBookingConfirmed({ booking: updated, confirmationEmail, settings })
+      updated = await store.update(id, {
+        emailState: { ...(updated.emailState || {}), confirmation: result || null },
+        confirmationEmailSentAt: now().toISOString(),
+      })
+    }
+    if (nextStatus === 'rejected') {
+      const rejectionEmail = renderBookingRejectedEmail(updated, settings)
+      const result = await emailer.sendBookingRejected({ booking: updated, rejectionEmail, settings })
+      updated = await store.update(id, {
+        emailState: { ...(updated.emailState || {}), rejection: result || null },
+        rejectionEmailSentAt: now().toISOString(),
+      })
+    }
+    return updated
+  }
+
+  return { createBookingRequest, listBookings, updateBookingStatus }
+}
+

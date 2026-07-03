@@ -1,0 +1,56 @@
+async function parseResponse(response) {
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    throw new Error(body.error || 'Request failed.')
+  }
+  return body
+}
+
+export async function fetchBookingRequests() {
+  const response = await fetch('/api/bookings', { credentials: 'include' })
+  const body = await parseResponse(response)
+  return body.bookings || []
+}
+
+export async function createBookingRequest(booking) {
+  const response = await fetch('/api/bookings', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ booking }),
+  })
+  const body = await parseResponse(response)
+  return body.booking
+}
+
+export async function updateBookingRequestStatus(id, payload) {
+  const response = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const body = await parseResponse(response)
+  return body.booking
+}
+
+export async function adminLogin(credentials) {
+  const response = await fetch('/api/admin/login', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(credentials),
+  })
+  const body = await parseResponse(response)
+  return body.session
+}
+
+export async function adminLogout() {
+  await fetch('/api/admin/logout', { method: 'POST', credentials: 'include' }).catch(() => {})
+}
+
+export async function fetchAdminSession() {
+  const response = await fetch('/api/admin/session', { credentials: 'include' })
+  const body = await parseResponse(response)
+  return body.session
+}

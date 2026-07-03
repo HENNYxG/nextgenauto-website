@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { adminLogin, adminLogout, createBookingRequest, fetchAdminSession, fetchBookingRequests, updateBookingRequestStatus } from './lib/bookingApi.js'
 import {
   Armchair,
   ArrowLeft,
@@ -406,7 +407,17 @@ const addonsDataVersion = 'nextgen-addons-2026-06-29-v3'
 const contactDataVersion = 'nextgen-contact-2026-06-29-v1'
 const siteContentDataVersion = 'nextgen-site-content-2026-06-29-v1'
 const taxRate = 0.07
-const statuses = ['all', 'pending', 'confirmed', 'active', 'completed', 'cancelled']
+const statuses = ['pending', 'confirmed', 'active', 'completed', 'rejected', 'cancelled', 'all']
+const statusLabels = {
+  all: 'All',
+  pending: 'Requests',
+  confirmed: 'Confirmed',
+  active: 'In rental',
+  completed: 'Completed',
+  rejected: 'Rejected',
+  cancelled: 'Cancelled',
+}
+const rejectionCategories = ['Vehicle unavailable', 'Dates unavailable', 'Driver requirement', 'Duplicate request', 'Other']
 const pickupLocationOptions = [
   'Aruba Airport (AUA) (Shuttle)',
   'Hotel/Airbnb Drop Off',
@@ -442,11 +453,6 @@ const countryCallingOptions = getCountries()
 const rentalTimeOptions = buildTimeOptions(8, 18, 30)
 const allDayTimeOptions = buildTimeOptions(0, 23, 30, true)
 const flightTimeOptions = buildTimeOptions(0, 23, 30)
-const adminCredentials = {
-  email: import.meta.env.VITE_ADMIN_EMAIL || 'admin@nextgenauto.aw',
-  password: import.meta.env.VITE_ADMIN_PASSWORD || 'admin123',
-}
-
 function readStorage(key, fallback) {
   try {
     const value = localStorage.getItem(key)
@@ -600,6 +606,33 @@ function formatDate(date) {
   return date ? new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '-'
 }
 
+function parseDateValue(value) {
+  if (!value) return null
+  const [year, month, day] = value.split('-').map(Number)
+  if (!year || !month || !day) return null
+  return new Date(year, month - 1, day)
+}
+
+function dateValue(date) {
+  const year = date.getFullYear()
+  const month = `${date.getMonth() + 1}`.padStart(2, '0')
+  const day = `${date.getDate()}`.padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function addMonths(date, amount) {
+  return new Date(date.getFullYear(), date.getMonth() + amount, 1)
+}
+
+function monthName(date) {
+  return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+}
+
+function formatDateValue(value) {
+  const date = parseDateValue(value)
+  return date ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''
+}
+
 function navigate(to) {
   window.history.pushState({}, '', to)
   window.dispatchEvent(new PopStateEvent('popstate'))
@@ -661,16 +694,98 @@ function Input({ className = '', ...props }) {
   )
 }
 
-function DateInput({ className = '', style, ...props }) {
+function DateInput({ className = '', style, value, onChange, min, max, id, disabled, ...props }) {
+  const [open, setOpen] = useState(false)
+  const selectedDate = parseDateValue(value)
+  const [viewDate, setViewDate] = useState(selectedDate || parseDateValue(min) || new Date())
+  const rootRef = useRef(null)
+  const firstOfMonth = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1)
+  const startOffset = firstOfMonth.getDay()
+  const daysInView = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0).getDate()
+  const cells = Array.from({ length: startOffset + daysInView }, (_, index) => (
+    index < startOffset ? null : new Date(viewDate.getFullYear(), viewDate.getMonth(), index - startOffset + 1)
+  ))
+
+  useEffect(() => {
+    if (!open) return undefined
+    setViewDate(parseDateValue(value) || parseDateValue(min) || new Date())
+    const closeOnOutside = (event) => {
+      if (!rootRef.current?.contains(event.target)) setOpen(false)
+    }
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', closeOnOutside)
+    document.addEventListener('touchstart', closeOnOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutside)
+      document.removeEventListener('touchstart', closeOnOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [open, value, min])
+
+  function selectDate(nextDate) {
+    const nextValue = dateValue(nextDate)
+    onChange?.({ target: { value: nextValue } })
+    setOpen(false)
+  }
+
+  function isDisabled(nextValue) {
+    return (min && nextValue < min) || (max && nextValue > max)
+  }
+
   return (
-    <div className="relative">
-      <CalendarDays className="pointer-events-none absolute left-4 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-      <Input
-        type="date"
-        className={classNames('date-input-with-left-icon w-full', className)}
-        style={{ ...style, paddingLeft: '2.75rem' }}
+    <div ref={rootRef} className="date-picker-root">
+      <button
+        id={id}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className={classNames('date-picker-trigger', className)}
+        style={style}
+        disabled={disabled}
+        onClick={() => setOpen((current) => !current)}
         {...props}
-      />
+      >
+        <CalendarDays className="h-4 w-4 text-muted-foreground" />
+        <span>{selectedDate ? formatDateValue(value) : 'Select date'}</span>
+      </button>
+      {open && (
+        <div className="date-picker-popover" role="dialog" aria-label="Choose date">
+          <div className="date-picker-header">
+            <button type="button" aria-label="Previous month" onClick={() => setViewDate((current) => addMonths(current, -1))}>
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+            <div>{monthName(viewDate)}</div>
+            <button type="button" aria-label="Next month" onClick={() => setViewDate((current) => addMonths(current, 1))}>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="date-picker-weekdays">
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <span key={day}>{day}</span>)}
+          </div>
+          <div className="date-picker-grid">
+            {cells.map((cell, index) => {
+              if (!cell) return <span key={`blank-${index}`} />
+              const nextValue = dateValue(cell)
+              const selected = nextValue === value
+              const today = nextValue === todayISO()
+              return (
+                <button
+                  key={nextValue}
+                  type="button"
+                  disabled={isDisabled(nextValue)}
+                  className={classNames(selected && 'is-selected', today && 'is-today')}
+                  onClick={() => selectDate(cell)}
+                >
+                  {cell.getDate()}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -693,9 +808,12 @@ function Label({ className = '', ...props }) {
 
 function Select({ className = '', children, ...props }) {
   return (
-    <select className={classNames('flex h-9 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring', className)} {...props}>
-      {children}
-    </select>
+    <div className="select-shell">
+      <select className={classNames('flex h-9 w-full appearance-none rounded-md border border-input bg-background py-2 pl-3 pr-11 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring', className)} {...props}>
+        {children}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+    </div>
   )
 }
 
@@ -807,6 +925,8 @@ function App() {
   const [settings, setSettings] = useStoredState('nga.settings', initialSettings)
   const [session, setSession] = useStoredState('nga.session', null)
   const [toasts, setToasts] = useState([])
+  const [bookingsLoaded, setBookingsLoaded] = useState(false)
+  const isAdmin = location.pathname.startsWith('/admin')
 
   useEffect(() => {
     const nextSettings = { ...settings }
@@ -860,14 +980,61 @@ function App() {
     document.title = getTitle(location.pathname)
   }, [location.pathname])
 
+  useEffect(() => {
+    let cancelled = false
+    if (!isAdmin) return undefined
+    fetchAdminSession()
+      .then((remoteSession) => {
+        if (!cancelled && remoteSession) setSession(remoteSession)
+      })
+      .catch(() => {
+        if (!cancelled) setSession(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isAdmin, setSession])
+
+  useEffect(() => {
+    let cancelled = false
+    if (isAdmin && !session) {
+      setBookingsLoaded(false)
+      return undefined
+    }
+    fetchBookingRequests()
+      .then((remoteBookings) => {
+        if (cancelled) return
+        setBookings(remoteBookings)
+        setBookingsLoaded(true)
+      })
+      .catch((error) => {
+        console.warn('Booking backend unavailable:', error)
+        if (!cancelled) setBookingsLoaded(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isAdmin, session, setBookings])
+
   function toast(message, type = 'success') {
     const id = crypto.randomUUID()
     setToasts((items) => [...items, { id, message, type }])
     setTimeout(() => setToasts((items) => items.filter((item) => item.id !== id)), 2800)
   }
 
-  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, session, setSession, toast }
-  const isAdmin = location.pathname.startsWith('/admin')
+  async function saveBookingRequest(booking) {
+    const saved = await createBookingRequest(booking)
+    setBookings((items) => [saved, ...items.filter((item) => item.id !== saved.id)])
+    return saved
+  }
+
+  async function updateBookingStatus(id, payload) {
+    const saved = await updateBookingRequestStatus(id, payload)
+    setBookings((items) => items.map((item) => item.id === id ? saved : item))
+    return saved
+  }
+
+  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, session, setSession, toast, saveBookingRequest, updateBookingStatus, bookingsLoaded }
 
   return (
     <>
@@ -1396,17 +1563,18 @@ function FeatureStripItem({ icon: Icon, title, desc }) {
 }
 
 function RenterValueSection() {
-  const primaryBenefits = [
+  const valueBenefits = [
     renterValueReasons[0],
     renterValueReasons[1],
-    renterValueReasons[2],
+    { ...renterValueReasons[2], title: 'Liability included' },
     {
       icon: CalendarDays,
-      title: 'Flexible rental lengths',
+      title: 'Flexible lengths',
       desc: 'Book for a weekend, a full vacation, or a longer monthly stay.',
     },
+    { ...renterValueReasons[4], title: '24h roadside help' },
+    renterValueReasons[5],
   ]
-  const secondaryBenefits = renterValueReasons.slice(4)
   return (
     <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
       <div className="renter-value-shell">
@@ -1425,64 +1593,44 @@ function RenterValueSection() {
           </div>
         </div>
         <div className="renter-value-body">
-          <RenterRouteIllustration />
-          <div className="renter-value-details">
-            <div className="renter-value-included">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <h3 className="text-2xl font-bold tracking-tight">Included with your rental</h3>
-                  <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">Clear terms and practical perks before you send a request.</p>
-                </div>
-                <div className="pickup-free-badge">
-                  <div className="text-xs font-bold uppercase tracking-wider">Pickup</div>
-                  <div className="text-2xl font-bold">FREE</div>
-                </div>
-              </div>
-              <div className="mt-8 grid gap-3 sm:grid-cols-2">
-                {primaryBenefits.map((item) => {
-                  const Icon = item.icon
-                  return (
-                    <div key={item.title} className="flex gap-3 rounded-2xl bg-secondary/60 p-4">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-background">
-                        <Icon className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <div className="font-semibold">{item.title}</div>
-                        <p className="mt-1 text-sm leading-6 text-muted-foreground">{item.desc}</p>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
+          <div className="renter-pickup-banner">
+            <div>
+              <h3>Free pickup, anywhere on the island.</h3>
+              <p>Airport shuttle, hotel, Airbnb, or our office. Included every time.</p>
             </div>
-            <div className="renter-value-support">
-              <h3 className="text-xl font-bold">Backed by real support</h3>
-              <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                {secondaryBenefits.map((item) => {
-                  const Icon = item.icon
-                  return (
-                    <div key={item.title} className="flex gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-background">
-                        <Icon className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <div className="font-semibold">{item.title}</div>
-                        <p className="mt-1 text-sm leading-6 text-muted-foreground">{item.desc}</p>
-                      </div>
+            <div className="pickup-free-badge pickup-free-badge-dark">
+              <div className="text-xs font-bold uppercase tracking-wider">Pickup</div>
+              <div className="text-2xl font-bold">FREE</div>
+            </div>
+          </div>
+          <div className="renter-value-layout">
+            <div className="renter-benefit-grid">
+              {valueBenefits.map((item) => {
+                const Icon = item.icon
+                return (
+                  <article key={item.title} className="renter-benefit-card">
+                    <div className="renter-benefit-icon">
+                      <Icon className="h-6 w-6" />
                     </div>
-                  )
-                })}
-              </div>
-              <div className="special-pricing-callout mt-6 rounded-2xl p-5">
-                <div className="flex gap-3">
-                  <div className="special-pricing-icon">
-                    <MessageCircle className="h-5 w-5 shrink-0" />
-                  </div>
+                    <h3>{item.title}</h3>
+                    <p>{item.desc}</p>
+                  </article>
+                )
+              })}
+            </div>
+            <div className="renter-value-side">
+              <RenterRouteIllustration />
+              <div className="special-pricing-callout rounded-2xl p-5">
+                <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
                   <div>
                     <div className="special-pricing-kicker">Special rate</div>
-                    <div className="font-bold">Special pricing is available.</div>
+                    <div className="text-xl font-bold">Special pricing is available.</div>
                     <p className="mt-1 text-sm leading-6">Weekend and monthly renters can message us directly on WhatsApp.</p>
                   </div>
+                  <a href={`https://wa.me/${companyPhone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="special-pricing-button">
+                    <MessageCircle className="h-5 w-5" />
+                    Message us
+                  </a>
                 </div>
               </div>
             </div>
@@ -1495,16 +1643,19 @@ function RenterValueSection() {
 
 function RenterRouteIllustration() {
   return (
-    <div className="renter-route-card mt-8" aria-hidden="true">
+    <div className="renter-route-card" aria-hidden="true">
       <div className="renter-route-map">
         <div className="renter-route-water renter-route-water-a" />
         <div className="renter-route-water renter-route-water-b" />
         <div className="renter-route-sand" />
         <div className="renter-route-road renter-route-road-a" />
         <div className="renter-route-road renter-route-road-b" />
-        <svg className="renter-route-path" viewBox="0 0 360 420">
-          <path d="M46 336 C92 250 136 306 176 232 C224 142 270 156 318 62" />
+        <svg className="renter-route-path" viewBox="0 0 360 360">
+          <path d="M58 270 C94 232 118 226 151 195 C194 151 241 120 305 58" />
         </svg>
+        <div className="renter-route-car-marker">
+          <Car className="h-6 w-6" />
+        </div>
         <div className="renter-route-pin renter-route-pin-a">
           <PlaneTakeoff className="h-3.5 w-3.5" />
           <span>AUA</span>
@@ -1513,7 +1664,6 @@ function RenterRouteIllustration() {
           <MapPin className="h-3.5 w-3.5" />
           <span>Beach stop</span>
         </div>
-        <img className="renter-route-car" src="/assets/fleet-suv.webp" alt="" />
       </div>
       <div className="renter-route-legend">
         <span>Land</span>
@@ -1707,6 +1857,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   })
   const [submitting, setSubmitting] = useState(false)
   const [reviewOpen, setReviewOpen] = useState(false)
+  const bookingShellRef = useRef(null)
   const days = dayCount(pickup, ret)
   const selectedCar = activeCars.find((car) => car.id === carId)
   const addonPrice = selectedAddons.reduce((total, id) => total + addonTotal(data.addons.find((addon) => addon.id === id), days, addonQuantities[id] || 1), 0)
@@ -1722,11 +1873,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const phoneExample = phoneExampleFor(phoneCountry)
   const pickupTimeOptions = trip.afterHoursPickup ? allDayTimeOptions : rentalTimeOptions
   const returnTimeOptions = trip.afterHoursDropoff ? allDayTimeOptions : rentalTimeOptions
-  const stepContentRef = useRef(null)
-
   useEffect(() => {
     window.requestAnimationFrame(() => {
-      stepContentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      const target = bookingShellRef.current
+      if (!target) return
+      const offset = window.innerWidth < 768 ? 88 : 96
+      const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY - offset)
+      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      window.scrollTo({ top, left: 0, behavior: reduceMotion ? 'auto' : 'smooth' })
     })
   }, [step])
 
@@ -1872,9 +2026,29 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     if (!validateCustomerDetails() || !validateTripDetails()) return
     setReviewOpen(false)
     setSubmitting(true)
+    const addonDetails = selectedAddons.map((id) => {
+      const addon = data.addons.find((item) => item.id === id)
+      if (!addon) return null
+      const quantity = addonQuantities[id] || 1
+      return {
+        id: addon.id,
+        name: addon.name,
+        label: addon.id === afterHoursAddon.id ? addon.name : `${addonDisplayName(addon, quantity)} (${days} day${days === 1 ? '' : 's'})`,
+        quantity,
+        pricePerDay: addon.pricePerDay,
+        total: addonTotal(addon, days, quantity),
+      }
+    }).filter(Boolean)
+    const carTotal = selectedCar.pricePerDay * days
+    const addonTotalPrice = addonDetails.reduce((sum, addon) => sum + addon.total, 0)
     const booking = {
       id: crypto.randomUUID().slice(0, 12),
       carId: selectedCar.id,
+      vehicleName: selectedCar.name,
+      vehicleCategory: selectedCar.category,
+      vehicleImage: selectedCar.image,
+      vehicleSimilarModels: selectedCar.similarModels,
+      vehiclePricePerDay: selectedCar.pricePerDay,
       pickupDate: trip.pickupDate,
       pickupTime: trip.pickupTime,
       returnDate: trip.returnDate,
@@ -1896,30 +2070,37 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       flightArrivalTime: trip.flightArrivalTime || undefined,
       flightNumber: trip.flightNumber || undefined,
       airline: trip.airline || undefined,
+      days,
+      carTotal,
+      addonTotalPrice,
+      addonDetails,
       subtotalPrice: total,
       estimatedTax: tax,
       totalPrice: grandTotal,
       status: 'pending',
       createdAt: new Date().toISOString(),
     }
-    setTimeout(() => {
-      data.setBookings((bookings) => [booking, ...bookings])
+    try {
+      const saved = await data.saveBookingRequest(booking)
       data.toast('Booking received. Final confirmation will be emailed within 24 hours.')
+      navigate(`/booking/confirmed?id=${saved.id}`)
+    } catch (error) {
+      data.toast(error.message || 'We could not send the booking request. Please try again.', 'error')
+    } finally {
       setSubmitting(false)
-      navigate(`/booking/confirmed?id=${booking.id}`)
-    }, 400)
+    }
   }
 
   return (
-    <div className={classNames('mx-auto max-w-5xl px-4 sm:px-6 lg:px-8', embedded ? 'py-16' : 'py-12')}>
+    <div ref={bookingShellRef} className={classNames('mx-auto max-w-5xl px-4 sm:px-6 lg:px-8', embedded ? 'py-16' : 'py-12')}>
       <StepIndicator step={step} maxStepReached={maxStepReached} onStepClick={setStep} />
-      <div ref={stepContentRef} className="scroll-mt-28">
+      <div>
       {step === 1 && (
         <>
           <section className="rounded-3xl border border-border bg-card p-8">
             <h2 className="text-2xl font-bold">When and where?</h2>
             <p className="mt-1 text-sm text-muted-foreground">Tell us your dates so we can show you what's available.</p>
-              <div className="mt-6 grid gap-4 sm:grid-cols-3">
+              <div className="mt-6 grid gap-4 md:grid-cols-3">
               <Field label="Pick-up location">
                 <Select value={pickupLocation} onChange={(event) => setPickupLocation(event.target.value)} className="h-11 w-full rounded-xl">
                   {pickupLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
@@ -2796,8 +2977,9 @@ function AdminApp({ location, data }) {
     { to: '/admin/policies', label: 'Policies', icon: FileText },
     { to: '/admin/settings', label: 'Settings', icon: Settings },
   ]
-  function signOut() {
+  async function signOut() {
     setMobileMenuOpen(false)
+    await adminLogout()
     data.setSession(null)
     navigate('/admin/login')
   }
@@ -2873,19 +3055,19 @@ function AdminLogin({ data }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault()
     setLoading(true)
-    setTimeout(() => {
-      if (email === adminCredentials.email && password === adminCredentials.password) {
-        data.setSession({ email })
-        data.toast('Welcome back!')
-        navigate('/admin')
-      } else {
-        data.toast('Invalid credentials.', 'error')
-      }
+    try {
+      const session = await adminLogin({ email, password })
+      data.setSession(session)
+      data.toast('Welcome back!')
+      navigate('/admin')
+    } catch (error) {
+      data.toast(error.message || 'Invalid credentials.', 'error')
+    } finally {
       setLoading(false)
-    }, 350)
+    }
   }
   return (
     <div className="flex min-h-screen items-center justify-center bg-secondary/40 px-4">
@@ -2920,9 +3102,10 @@ function StatusBadge({ status }) {
     confirmed: 'bg-blue-100 text-blue-900',
     active: 'bg-green-100 text-green-900',
     completed: 'bg-secondary text-foreground',
+    rejected: 'bg-rose-100 text-rose-900',
     cancelled: 'bg-red-100 text-red-900',
   }
-  return <span className={classNames('inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize', styles[status] || 'bg-secondary')}>{status}</span>
+  return <span className={classNames('inline-flex rounded-full px-2.5 py-1 text-xs font-semibold', styles[status] || 'bg-secondary')}>{statusLabels[status] || status}</span>
 }
 
 function AdminDashboard({ data }) {
@@ -2981,21 +3164,91 @@ function Table({ children }) {
 }
 
 function AdminBookings({ data }) {
-  const [filter, setFilter] = useState('all')
+  const [filter, setFilter] = useState('pending')
   const [selectedId, setSelectedId] = useState(null)
   const [reason, setReason] = useState('')
+  const [rejectionCategory, setRejectionCategory] = useState(rejectionCategories[0])
+  const [internalNote, setInternalNote] = useState('')
+  const [decisionMode, setDecisionMode] = useState(null)
+  const [savingStatus, setSavingStatus] = useState(false)
   const rows = data.bookings.filter((booking) => filter === 'all' || booking.status === filter).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const selected = data.bookings.find((booking) => booking.id === selectedId)
   const car = selected ? data.cars.find((item) => item.id === selected.carId) : null
-  function updateStatus(id, status, cancelledReason) {
-    data.setBookings((bookings) => bookings.map((booking) => booking.id === id ? { ...booking, status, cancelledReason } : booking))
-    data.toast(`Booking ${status}.`)
+  const counts = statuses.reduce((acc, status) => {
+    acc[status] = status === 'all' ? data.bookings.length : data.bookings.filter((booking) => booking.status === status).length
+    return acc
+  }, {})
+
+  function closeSelected() {
+    setSelectedId(null)
+    setReason('')
+    setInternalNote('')
+    setDecisionMode(null)
+    setRejectionCategory(rejectionCategories[0])
   }
+
+  async function updateStatus(id, status, payload = {}) {
+    setSavingStatus(true)
+    try {
+      await data.updateBookingStatus(id, { status, actor: data.session?.email, ...payload })
+      data.toast(status === 'confirmed' ? 'Booking accepted and confirmation email sent.' : `Booking ${status}.`)
+      closeSelected()
+    } catch (error) {
+      data.toast(error.message || 'Unable to update booking.', 'error')
+    } finally {
+      setSavingStatus(false)
+    }
+  }
+
+  function acceptRequest() {
+    if (!selected) return
+    const available = isCarAvailable(selected.carId, selected.pickupDate, selected.returnDate, data.bookings, data.blocks, selected.id)
+    if (!available) {
+      data.toast('This vehicle is no longer available for those dates.', 'error')
+      return
+    }
+    updateStatus(selected.id, 'confirmed', { internalNote })
+  }
+
+  function rejectRequest() {
+    if (!selected) return
+    if (!reason.trim()) {
+      data.toast('Add a customer-facing rejection reason first.', 'error')
+      return
+    }
+    updateStatus(selected.id, 'rejected', {
+      rejectionCategory,
+      rejectionReason: reason.trim(),
+      internalNote,
+    })
+  }
+
+  function cancelBooking() {
+    if (!selected) return
+    updateStatus(selected.id, 'cancelled', { cancelledReason: reason.trim() })
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h1 className="text-3xl font-bold tracking-tight">Bookings</h1><p className="mt-1 text-muted-foreground">View, confirm, and manage all reservations.</p></div>
-        <div className="flex items-center gap-2"><Select value={filter} onChange={(event) => setFilter(event.target.value)} className="w-40">{statuses.map((status) => <option key={status} value={status} className="capitalize">{status}</option>)}</Select></div>
+        <div className="text-sm text-muted-foreground">{data.bookingsLoaded ? 'Synced with booking backend' : 'Using local booking cache'}</div>
+      </div>
+      <div className="flex gap-2 overflow-x-auto rounded-2xl border border-border bg-card p-2">
+        {statuses.map((status) => (
+          <button
+            key={status}
+            type="button"
+            onClick={() => setFilter(status)}
+            className={classNames(
+              'flex min-w-fit items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors',
+              filter === status ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+            )}
+          >
+            {statusLabels[status] || status}
+            <span className={classNames('rounded-full px-2 py-0.5 text-xs', filter === status ? 'bg-background/20 text-background' : 'bg-secondary text-muted-foreground')}>{counts[status] || 0}</span>
+          </button>
+        ))}
       </div>
       <div className="overflow-hidden rounded-3xl border border-border bg-card">
         {rows.length === 0 ? <p className="p-12 text-center text-muted-foreground">No bookings yet.</p> : (
@@ -3004,7 +3257,7 @@ function AdminBookings({ data }) {
             <tbody className="divide-y divide-border">{rows.map((booking) => {
               const rowCar = data.cars.find((item) => item.id === booking.carId)
               return (
-                <tr key={booking.id} className="cursor-pointer hover:bg-secondary/30" onClick={() => setSelectedId(booking.id)}>
+                <tr key={booking.id} className={classNames('cursor-pointer hover:bg-secondary/30', booking.status === 'pending' && 'border-l-4 border-amber-400')} onClick={() => setSelectedId(booking.id)}>
                   <td className="px-6 py-4 font-mono text-xs">#{booking.id.slice(0, 8).toUpperCase()}</td>
                   <td className="px-6 py-4 font-medium">{booking.customerName}</td>
                   <td className="px-6 py-4">{rowCar?.name || '-'}</td>
@@ -3018,7 +3271,7 @@ function AdminBookings({ data }) {
           </Table>
         )}
       </div>
-      <Modal open={!!selected} onClose={() => { setSelectedId(null); setReason('') }} title={selected ? `Booking #${selected.id.slice(0, 8).toUpperCase()}` : ''} className="max-w-2xl">
+      <Modal open={!!selected} onClose={closeSelected} title={selected ? `Booking #${selected.id.slice(0, 8).toUpperCase()}` : ''} className="max-w-4xl">
         {selected && car && (
           <div className="space-y-5">
             <div className="flex items-center gap-4 rounded-2xl bg-secondary/50 p-4">
@@ -3026,6 +3279,44 @@ function AdminBookings({ data }) {
               <div><div className="text-xs uppercase text-muted-foreground">{car.category}</div><div className="text-lg font-bold">{car.name}</div><div className="text-sm text-muted-foreground">{dayCount(selected.pickupDate, selected.returnDate)} days · ${selected.totalPrice}</div></div>
               <div className="ml-auto"><StatusBadge status={selected.status} /></div>
             </div>
+            {selected.status === 'pending' && (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="font-bold">New request awaiting review</div>
+                    <div className="mt-1">Accepting sends the confirmation email. Rejecting requires a customer-facing reason.</div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button disabled={savingStatus} onClick={() => setDecisionMode(decisionMode === 'accept' ? null : 'accept')}>Accept request</Button>
+                    <Button disabled={savingStatus} variant="destructive" onClick={() => setDecisionMode(decisionMode === 'reject' ? null : 'reject')}>Reject request</Button>
+                  </div>
+                </div>
+                {decisionMode === 'accept' && (
+                  <div className="mt-4 border-t border-amber-200 pt-4">
+                    <Label className="text-xs font-semibold uppercase tracking-wider">Internal note</Label>
+                    <Textarea rows="2" value={internalNote} onChange={(event) => setInternalNote(event.target.value)} className="mt-2 bg-white" placeholder="Optional note for the team." />
+                    <Button className="mt-3 rounded-full" disabled={savingStatus} onClick={acceptRequest}>{savingStatus ? 'Sending...' : 'Confirm and email customer'}</Button>
+                  </div>
+                )}
+                {decisionMode === 'reject' && (
+                  <div className="mt-4 grid gap-3 border-t border-amber-200 pt-4 sm:grid-cols-2">
+                    <Field label="Reason category">
+                      <Select value={rejectionCategory} onChange={(event) => setRejectionCategory(event.target.value)} className="w-full bg-white">
+                        {rejectionCategories.map((category) => <option key={category} value={category}>{category}</option>)}
+                      </Select>
+                    </Field>
+                    <Field label="Internal note">
+                      <Input value={internalNote} onChange={(event) => setInternalNote(event.target.value)} className="bg-white" placeholder="Optional team note" />
+                    </Field>
+                    <div className="sm:col-span-2">
+                      <Label className="text-xs font-semibold uppercase tracking-wider">Customer-facing reason *</Label>
+                      <Textarea rows="3" value={reason} onChange={(event) => setReason(event.target.value)} className="mt-2 bg-white" placeholder="Explain why this request could not be accepted." />
+                      <Button className="mt-3 rounded-full" variant="destructive" disabled={savingStatus || !reason.trim()} onClick={rejectRequest}>{savingStatus ? 'Sending...' : 'Reject and email customer'}</Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             <div className="grid gap-3 sm:grid-cols-2 text-sm">
               <Info label="Customer" value={selected.customerName} />
               <Info label="Email" value={selected.customerEmail} />
@@ -3038,22 +3329,25 @@ function AdminBookings({ data }) {
               {selected.flightArrivalDate && <Info label="Flight arrival" value={`${formatDate(selected.flightArrivalDate)}${selected.flightArrivalTime ? ` · ${selected.flightArrivalTime}` : ''}`} />}
               {selected.flightNumber && <Info label="Flight" value={selected.flightNumber} />}
               {selected.airline && <Info label="Airline" value={selected.airline} />}
-              {selected.addons.length > 0 && <Info label="Add-ons" value={selected.addons.map((id) => addonDisplayName(data.addons.find((addon) => addon.id === id), selected.addonQuantities?.[id] || 1)).filter(Boolean).join(', ')} />}
+              {(selected.addons || []).length > 0 && <Info label="Add-ons" value={(selected.addons || []).map((id) => addonDisplayName(data.addons.find((addon) => addon.id === id), selected.addonQuantities?.[id] || 1)).filter(Boolean).join(', ')} />}
+              <Info label="Subtotal" value={formatCurrency(selected.subtotalPrice)} />
+              <Info label="Estimated taxes" value={formatCurrency(selected.estimatedTax)} />
+              <Info label="Estimated total" value={formatCurrency(selected.totalPrice)} />
               {selected.notes && <Info label="Notes" value={selected.notes} full />}
               {selected.cancelledReason && <Info label="Cancel reason" value={selected.cancelledReason} full />}
+              {selected.rejectionReason && <Info label="Rejection reason" value={selected.rejectionReason} full />}
             </div>
-            {!['cancelled', 'completed'].includes(selected.status) && (
+            {['confirmed', 'active'].includes(selected.status) && (
               <div className="border-t border-border pt-4">
-                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Cancel reason (if cancelling)</Label>
+                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Cancel reason</Label>
                 <Textarea rows="2" value={reason} onChange={(event) => setReason(event.target.value)} className="mt-2" placeholder="Optional reason..." />
               </div>
             )}
             <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-              {selected.status === 'pending' && <Button onClick={() => { updateStatus(selected.id, 'confirmed'); setSelectedId(null) }}>Confirm</Button>}
-              {selected.status === 'confirmed' && <Button onClick={() => { updateStatus(selected.id, 'active'); setSelectedId(null) }}>Mark picked up</Button>}
-              {selected.status === 'active' && <Button onClick={() => { updateStatus(selected.id, 'completed'); setSelectedId(null) }}>Mark returned</Button>}
-              {['pending', 'confirmed', 'active'].includes(selected.status) && <Button variant="destructive" onClick={() => { updateStatus(selected.id, 'cancelled', reason); setSelectedId(null); setReason('') }}>Cancel booking</Button>}
-              <Button variant="outline" className="ml-auto" onClick={() => setSelectedId(null)}>Close</Button>
+              {selected.status === 'confirmed' && <Button disabled={savingStatus} onClick={() => updateStatus(selected.id, 'active')}>Mark picked up</Button>}
+              {selected.status === 'active' && <Button disabled={savingStatus} onClick={() => updateStatus(selected.id, 'completed')}>Mark returned</Button>}
+              {['confirmed', 'active'].includes(selected.status) && <Button disabled={savingStatus} variant="destructive" onClick={cancelBooking}>Cancel booking</Button>}
+              <Button variant="outline" className="ml-auto" onClick={closeSelected}>Close</Button>
             </div>
           </div>
         )}
