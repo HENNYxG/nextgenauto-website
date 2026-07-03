@@ -41,8 +41,9 @@ import {
   Trash2,
   Users,
   Wifi,
+  X,
 } from 'lucide-react'
-import { getCountries, getCountryCallingCode, getExampleNumber, isValidPhoneNumber } from 'libphonenumber-js'
+import { AsYouType, getCountries, getCountryCallingCode, getExampleNumber, isValidPhoneNumber } from 'libphonenumber-js'
 import examples from 'libphonenumber-js/mobile/examples'
 
 const logo = '/assets/next-gen-logo-clean.png'
@@ -516,6 +517,16 @@ function phoneExampleFor(country) {
   return countryOption(country)?.example || ''
 }
 
+function formatNationalPhone(country, value) {
+  const digits = onlyDigits(value)
+  if (!digits) return ''
+  try {
+    return new AsYouType(country).input(digits)
+  } catch {
+    return digits
+  }
+}
+
 function countryNameFor(country) {
   return countryOption(country)?.name || country
 }
@@ -811,10 +822,15 @@ function Label({ className = '', ...props }) {
   return <label className={classNames('text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70', className)} {...props} />
 }
 
-function Select({ className = '', children, ...props }) {
+function Select({ className = '', children, icon: Icon, style, ...props }) {
   return (
     <div className="select-shell">
-      <select className={classNames('flex h-9 w-full appearance-none rounded-md border border-input bg-background py-2 pl-3 pr-11 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring', className)} {...props}>
+      {Icon && <Icon className="pointer-events-none absolute left-4 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground" />}
+      <select
+        className={classNames('flex h-9 w-full appearance-none rounded-md border border-input bg-background py-2 pr-11 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring', className)}
+        style={{ paddingLeft: Icon ? '2.65rem' : '1rem', ...style }}
+        {...props}
+      >
         {children}
       </select>
       <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -914,7 +930,12 @@ function Modal({ open, onClose, title, children, className = '' }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={onClose}>
       <div className={classNames('max-h-[90vh] w-full max-w-lg overflow-auto rounded-3xl border border-border bg-card p-6 shadow-xl', className)} onMouseDown={(event) => event.stopPropagation()}>
-        <div className="mb-4 text-lg font-semibold">{title}</div>
+        <div className="mb-6 flex items-start justify-between gap-4">
+          <div className="text-lg font-semibold leading-none">{title}</div>
+          <button type="button" aria-label="Close" className="-mr-1 -mt-1 rounded-full p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground" onClick={onClose}>
+            <X className="h-4 w-4" />
+          </button>
+        </div>
         {children}
       </div>
     </div>
@@ -1122,13 +1143,13 @@ function Link({ to, className = '', children, onClick, ...props }) {
 
 function BrandLogo({ compact = false, className = '' }) {
   const markStyle = compact
-    ? { width: 38, height: 31, objectFit: 'contain' }
-    : { width: 48, height: 39, objectFit: 'contain' }
+    ? { width: 'auto', height: 38, objectFit: 'contain' }
+    : { width: 'auto', height: 59, objectFit: 'contain' }
   const wordmarkStyle = compact
-    ? { width: 118, height: 35, objectFit: 'contain' }
+    ? { width: 132, height: 39, objectFit: 'contain' }
     : { width: 146, height: 43, objectFit: 'contain' }
   return (
-    <span className={classNames('flex items-center gap-2', className)}>
+    <span className={classNames('inline-flex items-center gap-1.5', className)}>
       <img src={logoMark} alt="" style={markStyle} />
       <img src={logoWordmark} alt="Next Gen Auto" style={wordmarkStyle} />
     </span>
@@ -1237,7 +1258,7 @@ function Header({ pathname }) {
         </nav>
         <div className="flex items-center gap-2">
           <Link to="/booking" className="hidden sm:block">
-            <Button className="rounded-full font-semibold shadow-sm">Book Now</Button>
+            <Button size="lg" className="h-11 rounded-full px-7 text-base font-semibold shadow-sm">Book Now</Button>
           </Link>
           <button className="rounded-full p-2 hover:bg-accent md:hidden" aria-label="Toggle menu" onClick={() => setOpen(!open)}>
             <Menu className="h-5 w-5" />
@@ -1245,16 +1266,18 @@ function Header({ pathname }) {
         </div>
       </div>
       {open && (
-        <nav className="border-t border-border bg-background px-4 py-3 md:hidden">
-          {mobileLinks.map(([to, label]) => (
-            <Link key={to} to={to} className="block rounded-xl px-3 py-2 text-sm font-medium hover:bg-accent" onClick={() => setOpen(false)}>
-              {label}
+        <div className="absolute inset-x-0 top-full z-50 px-4 pt-3 md:hidden">
+          <nav className="origin-top rounded-3xl border border-border bg-background p-3 shadow-2xl shadow-foreground/10 animate-mobile-menu">
+            {mobileLinks.map(([to, label]) => (
+              <Link key={to} to={to} className="block rounded-xl px-3 py-2 text-sm font-medium hover:bg-accent" onClick={() => setOpen(false)}>
+                {label}
+              </Link>
+            ))}
+            <Link to="/booking" className="mt-2 block" onClick={() => setOpen(false)}>
+              <Button className="w-full rounded-full font-semibold">Book Now</Button>
             </Link>
-          ))}
-          <Link to="/booking" className="mt-2 block" onClick={() => setOpen(false)}>
-            <Button className="w-full rounded-full font-semibold">Book Now</Button>
-          </Link>
-        </nav>
+          </nav>
+        </div>
       )}
     </header>
   )
@@ -1265,7 +1288,7 @@ function Footer({ settings }) {
     <footer className="border-t border-border bg-secondary/40">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-4 lg:px-8">
         <div className="lg:col-span-2">
-          <BrandLogo />
+          <BrandLogo compact />
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground">
             Premium car rentals in Aruba. From compact cars to group vans, pick up at the airport or your hotel and start exploring the One Happy Island.
           </p>
@@ -1374,7 +1397,7 @@ function Home({ data }) {
           <div className="mt-10 rounded-3xl border border-border bg-card/95 p-6 shadow-2xl shadow-primary/10 backdrop-blur-xl lg:p-8">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Field label="Pick-up location" id="loc">
-                <Select id="loc" value={location} onChange={(event) => setLocation(event.target.value)} className="h-12 w-full rounded-xl">
+                <Select id="loc" icon={MapPin} value={location} onChange={(event) => setLocation(event.target.value)} className="h-12 w-full rounded-xl">
                   {pickupLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
                 </Select>
               </Field>
@@ -1612,7 +1635,7 @@ function RenterValueSection() {
             <div className="renter-value-side">
               <RenterRouteIllustration />
               <div className="special-pricing-callout rounded-2xl p-5">
-                <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+                <div className="flex min-h-36 flex-col gap-5 sm:items-start">
                   <div>
                     <div className="special-pricing-kicker">Special rate</div>
                     <div className="text-xl font-bold">Special pricing is available.</div>
@@ -1848,6 +1871,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   })
   const [submitting, setSubmitting] = useState(false)
   const [reviewOpen, setReviewOpen] = useState(false)
+  const [confirmingAnimation, setConfirmingAnimation] = useState(false)
   const bookingShellRef = useRef(null)
   const days = dayCount(pickup, ret)
   const selectedCar = activeCars.find((car) => car.id === carId)
@@ -2015,6 +2039,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   async function confirmBooking() {
     if (!selectedCar) return
     if (!validateCustomerDetails() || !validateTripDetails()) return
+    setConfirmingAnimation(true)
+    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      await new Promise((resolve) => setTimeout(resolve, 520))
+    }
     setReviewOpen(false)
     setSubmitting(true)
     const addonDetails = selectedAddons.map((id) => {
@@ -2079,6 +2107,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       data.toast(error.message || 'We could not send the booking request. Please try again.', 'error')
     } finally {
       setSubmitting(false)
+      setConfirmingAnimation(false)
     }
   }
 
@@ -2093,7 +2122,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <p className="mt-1 text-sm text-muted-foreground">Tell us your dates so we can show you what's available.</p>
               <div className="mt-6 grid gap-4 md:grid-cols-3">
               <Field label="Pick-up location">
-                <Select value={pickupLocation} onChange={(event) => setPickupLocation(event.target.value)} className="h-11 w-full rounded-xl">
+                <Select icon={MapPin} value={pickupLocation} onChange={(event) => setPickupLocation(event.target.value)} className="h-11 w-full rounded-xl">
                   {pickupLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
                 </Select>
               </Field>
@@ -2114,8 +2143,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           <p className="mt-1 text-sm text-muted-foreground">{available.length} of {activeCars.length} cars available for your dates.</p>
           <div className="mt-6 grid gap-4 lg:grid-cols-2">
             {available.map((car) => (
-              <button key={car.id} aria-label={`Select ${car.name}: ${car.similarModels}`} onClick={() => setCarId(car.id)} className={classNames('flex gap-4 rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border')}>
-                <img src={car.image} alt={car.name} className="h-28 w-40 shrink-0 rounded-2xl bg-secondary object-contain p-2" />
+              <button key={car.id} aria-label={`Select ${car.name}: ${car.similarModels}`} onClick={() => setCarId(car.id)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border')}>
+                <div className="car-select-image w-full overflow-hidden rounded-2xl bg-secondary p-2">
+                  <img src={car.image} alt={car.name} className="h-full w-full object-contain" />
+                </div>
                 <div className="flex-1">
                   <div className="text-lg font-bold">{car.name}</div>
                   <div className="mt-1 flex items-start gap-1.5 text-xs font-semibold uppercase text-muted-foreground">
@@ -2232,7 +2263,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       aria-label="WhatsApp phone number"
                       inputMode="tel"
                       disabled={customer.noWhatsapp}
-                      value={customer.whatsappPhone}
+                      value={formatNationalPhone(whatsappCountry, customer.whatsappPhone)}
                       onChange={(event) => setCustomerField({ whatsappPhone: onlyDigits(event.target.value).slice(0, whatsappDigits) })}
                       className="h-11 rounded-xl"
                       placeholder={whatsappExample ? `Example: ${whatsappExample}` : `${whatsappDigits} digit number`}
@@ -2267,7 +2298,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       aria-label="Phone number"
                       inputMode="tel"
                       disabled={!customer.noWhatsapp}
-                      value={customer.phone}
+                      value={formatNationalPhone(phoneCountry, customer.phone)}
                       onChange={(event) => setCustomerField({ phone: onlyDigits(event.target.value).slice(0, phoneDigits) })}
                       className="h-11 rounded-xl"
                       placeholder={phoneExample ? `Example: ${phoneExample}` : `${phoneDigits} digit number`}
@@ -2300,7 +2331,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   <Field label="Pickup date *"><DateInput value={trip.pickupDate} min={todayISO()} onChange={(event) => { setTrip({ ...trip, pickupDate: event.target.value, flightArrivalDate: trip.flightArrivalDate || event.target.value }); setPickup(event.target.value) }} className="h-11 rounded-xl" /></Field>
                   <Field label="Pickup time *">
                     <div>
-                      <Select aria-label="Pickup time *" value={trip.pickupTime} onChange={(event) => setTrip({ ...trip, pickupTime: event.target.value })} className="h-11 w-full rounded-xl">
+                      <Select icon={Clock} aria-label="Pickup time *" value={trip.pickupTime} onChange={(event) => setTrip({ ...trip, pickupTime: event.target.value })} className="h-11 w-full rounded-xl">
                         {pickupTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </Select>
                       <label className="mt-3 flex items-center gap-2 text-sm font-medium text-foreground">
@@ -2317,7 +2348,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   <Field label="Return date *"><DateInput value={trip.returnDate} min={trip.pickupDate} onChange={(event) => { setTrip({ ...trip, returnDate: event.target.value }); setRet(event.target.value) }} className="h-11 rounded-xl" /></Field>
                   <Field label="Return time *">
                     <div>
-                      <Select aria-label="Return time *" value={trip.returnTime} onChange={(event) => setTrip({ ...trip, returnTime: event.target.value })} className="h-11 w-full rounded-xl">
+                      <Select icon={Clock} aria-label="Return time *" value={trip.returnTime} onChange={(event) => setTrip({ ...trip, returnTime: event.target.value })} className="h-11 w-full rounded-xl">
                         {returnTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </Select>
                       <label className="mt-3 flex items-center gap-2 text-sm font-medium text-foreground">
@@ -2332,18 +2363,18 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     </div>
                   </Field>
                   <Field label="Pickup location *">
-                    <Select value={trip.pickupLocation} onChange={(event) => { setTrip({ ...trip, pickupLocation: event.target.value }); setPickupLocation(event.target.value) }} className="h-11 w-full rounded-xl">
+                    <Select icon={MapPin} value={trip.pickupLocation} onChange={(event) => { setTrip({ ...trip, pickupLocation: event.target.value }); setPickupLocation(event.target.value) }} className="h-11 w-full rounded-xl">
                       {pickupLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
                     </Select>
                   </Field>
                   <Field label="Drop-off location *">
-                    <Select value={trip.returnLocation} onChange={(event) => setTrip({ ...trip, returnLocation: event.target.value })} className="h-11 w-full rounded-xl">
+                    <Select icon={MapPin} value={trip.returnLocation} onChange={(event) => setTrip({ ...trip, returnLocation: event.target.value })} className="h-11 w-full rounded-xl">
                       {dropoffLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
                     </Select>
                   </Field>
                   <Field label="Flight arrival date"><DateInput value={trip.flightArrivalDate} onChange={(event) => setTrip({ ...trip, flightArrivalDate: event.target.value })} className="h-11 rounded-xl" /></Field>
                   <Field label="Flight arrival time">
-                    <Select value={trip.flightArrivalTime} onChange={(event) => setTrip({ ...trip, flightArrivalTime: event.target.value })} className="h-11 w-full rounded-xl">
+                    <Select icon={PlaneTakeoff} value={trip.flightArrivalTime} onChange={(event) => setTrip({ ...trip, flightArrivalTime: event.target.value })} className="h-11 w-full rounded-xl">
                       <option value="">Select time</option>
                       {flightTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                     </Select>
@@ -2363,10 +2394,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       )}
       </div>
       <Modal open={reviewOpen} onClose={() => setReviewOpen(false)} title="Review booking">
-        <div className="space-y-5">
+        <div className="space-y-6">
           <div>
             <h3 className="text-2xl font-bold">Are you sure you want to complete this booking?</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-4 text-sm leading-6 text-muted-foreground">
               This will send your reservation request to Next Gen Auto. Your booking will remain pending until our team confirms it.
             </p>
           </div>
@@ -2381,10 +2412,13 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               <span className="text-xl font-bold">{formatCurrency(grandTotal)}</span>
             </div>
           </div>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button type="button" variant="outline" className="rounded-full" onClick={() => setReviewOpen(false)}>Review details</Button>
-            <Button type="button" className="rounded-full font-semibold" disabled={submitting} onClick={confirmBooking}>
-              {submitting ? 'Sending...' : 'Complete booking'}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center" style={{ justifyContent: 'space-between' }}>
+            <Button type="button" variant="outline" className="justify-start rounded-full" onClick={() => setReviewOpen(false)}>
+              <ArrowLeft className="h-4 w-4" /> Review details
+            </Button>
+            <Button type="button" className="rounded-full font-semibold" disabled={submitting || confirmingAnimation} onClick={confirmBooking}>
+              <Check className={classNames('h-4 w-4', confirmingAnimation && 'animate-confirm-check')} />
+              {submitting || confirmingAnimation ? 'Confirming...' : 'Complete booking'}
             </Button>
           </div>
         </div>
@@ -2413,7 +2447,7 @@ function BookingSummary({ selectedCar, data, days, total, selectedAddons, addonQ
           <SummaryRow k="Location" v={pickupLocation} />
           <SummaryRow k="Duration" v={`${days} days`} />
         </dl>
-        <div className="mt-5 space-y-2 border-t border-border pt-5 text-sm">
+        <div className="mt-5 divide-y divide-border border-t border-border pt-3 text-sm">
           <SummaryRow k={`Car ($${selectedCar.pricePerDay}/day x ${days} day${days === 1 ? '' : 's'})`} v={formatCurrency(selectedCar.pricePerDay * days)} />
           {selectedAddons.map((id) => {
             const addon = data.addons.find((item) => item.id === id)
@@ -2429,7 +2463,7 @@ function BookingSummary({ selectedCar, data, days, total, selectedAddons, addonQ
             </>
           )}
         </div>
-        <div className="mt-5 flex items-center justify-between border-t border-border pt-5">
+        <div className="mt-5 flex items-center justify-between gap-4 border-t border-border pt-5">
           <span className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{showTaxes ? 'Estimated total' : 'Total'}</span>
           <span className="text-3xl font-bold">{formatCurrency(finalTotal)}</span>
         </div>
@@ -2441,7 +2475,7 @@ function BookingSummary({ selectedCar, data, days, total, selectedAddons, addonQ
 function StepIndicator({ step, maxStepReached, onStepClick }) {
   const labels = ['Dates', 'Pick a car', 'Add-ons', 'Customer details', 'Trip details']
   return (
-    <ol className="mb-10 flex items-center gap-2 overflow-x-auto pb-1">
+    <ol className="mb-10 grid grid-cols-5 gap-2 sm:flex sm:items-center sm:overflow-x-auto sm:pb-1">
       {labels.map((label, index) => {
         const current = index + 1
         const active = current === step
@@ -2455,22 +2489,22 @@ function StepIndicator({ step, maxStepReached, onStepClick }) {
         const content = (
           <>
             {marker}
-            <span className={classNames('text-sm font-medium', active ? 'text-foreground' : unlocked ? 'text-foreground/70' : 'text-muted-foreground')}>{label}</span>
+            <span className={classNames('max-w-16 text-[11px] font-medium leading-tight sm:max-w-none sm:text-sm', active ? 'text-foreground' : unlocked ? 'text-foreground/70' : 'text-muted-foreground')}>{label}</span>
           </>
         )
         return (
-          <li key={label} className="flex min-w-fit flex-1 items-center gap-2">
+          <li key={label} className="flex min-w-0 flex-1 items-center justify-center gap-2 sm:min-w-fit sm:justify-start">
             {unlocked ? (
               <button
                 type="button"
                 onClick={() => onStepClick(current)}
                 aria-current={active ? 'step' : undefined}
-                className="flex items-center gap-2 rounded-full text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1 text-center transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:rounded-full sm:px-0 sm:text-left"
               >
                 {content}
               </button>
             ) : (
-              <span className="flex items-center gap-2" aria-disabled="true">{content}</span>
+              <span className="flex min-w-0 flex-col items-center justify-center gap-1 text-center sm:flex-row sm:text-left" aria-disabled="true">{content}</span>
             )}
             {index < labels.length - 1 && <span className="ml-2 hidden h-px flex-1 bg-border sm:block" />}
           </li>
@@ -2491,9 +2525,9 @@ function BookingNav({ onBack, onNext, nextDisabled, nextLabel = 'Continue', icon
 
 function SummaryRow({ k, v }) {
   return (
-    <div className="flex justify-between">
-      <dt className="text-muted-foreground">{k}</dt>
-      <dd className="font-medium">{v}</dd>
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(7rem,auto)] items-start gap-4 py-1.5">
+      <dt className="min-w-0 text-muted-foreground">{k}</dt>
+      <dd className="min-w-0 justify-self-end text-right font-medium leading-snug">{v}</dd>
     </div>
   )
 }
@@ -2536,9 +2570,13 @@ function BookingConfirmed({ location, data }) {
         <div className="space-y-6">
           <section className="rounded-3xl border border-border bg-card p-6">
             <h2 className="text-xl font-bold">Reservation details</h2>
-            <div className="mt-5 grid gap-5 sm:grid-cols-5">
-              {car && <img src={car.image} alt={car.name} className="h-44 w-full rounded-2xl bg-secondary object-contain p-3 sm:col-span-2" />}
-              <div className="sm:col-span-3">
+            <div className="mt-7 grid gap-8 md:grid-cols-[350px_minmax(0,1fr)] md:items-start">
+              {car && (
+                <div className="mx-auto w-full overflow-hidden rounded-2xl bg-secondary p-4 md:mx-0" style={{ maxWidth: 350 }}>
+                  <img src={car.image} alt={car.name} className="aspect-[4/3] h-auto w-full object-contain" />
+                </div>
+              )}
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-3">
                   <h2 className="text-2xl font-bold">{car?.name || 'Selected vehicle'}</h2>
                   <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-muted-foreground">Pending confirmation</span>
@@ -2551,7 +2589,7 @@ function BookingConfirmed({ location, data }) {
                     <span className="rounded-full bg-secondary px-3 py-1">{car.similarModels}</span>
                   </div>
                 )}
-                <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
+                <dl className="mt-7 grid gap-x-6 gap-y-5 text-sm sm:grid-cols-2">
                   <Detail label="Pickup date" value={formatDate(booking.pickupDate)} />
                   <Detail label="Pickup time" value={formatTime(booking.pickupTime)} />
                   <Detail label="Return date" value={formatDate(booking.returnDate)} />
@@ -2563,9 +2601,9 @@ function BookingConfirmed({ location, data }) {
                 </dl>
               </div>
             </div>
-            <div className="mt-6 border-t border-border pt-6">
+            <div className="mt-9 border-t border-border pt-8">
               <h3 className="text-lg font-bold">Flight details</h3>
-              <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+              <dl className="mt-5 grid gap-x-6 gap-y-5 text-sm sm:grid-cols-2">
                 <Detail label="Arrival date" value={formatDate(booking.flightArrivalDate)} />
                 <Detail label="Arrival time" value={formatTime(booking.flightArrivalTime)} />
                 <Detail label="Flight number" value={booking.flightNumber || 'Not provided'} />
@@ -2576,7 +2614,7 @@ function BookingConfirmed({ location, data }) {
 
           <section className="rounded-3xl border border-border bg-card p-6">
             <h2 className="text-xl font-bold">Customer details</h2>
-            <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
+            <dl className="mt-5 grid gap-x-6 gap-y-5 text-sm sm:grid-cols-2">
               <Detail label="Name" value={booking.customerName} />
               <Detail label="Email" value={booking.customerEmail} />
               <Detail label={booking.customerWhatsapp ? 'WhatsApp' : 'Phone'} value={contactNumber} />
@@ -2588,7 +2626,7 @@ function BookingConfirmed({ location, data }) {
         <aside className="rounded-3xl border border-border bg-card p-6 lg:flex lg:h-full lg:flex-col">
           <div>
             <h2 className="text-xl font-bold">Price breakdown</h2>
-            <dl className="mt-5 space-y-3 text-sm">
+            <dl className="mt-5 divide-y divide-border text-sm">
               <SummaryRow k={`Car rental (${days} day${days === 1 ? '' : 's'})`} v={formatCurrency(carTotal)} />
               {selectedAddons.map((addonId) => {
                 const addon = data.addons.find((item) => item.id === addonId)
@@ -2624,9 +2662,9 @@ function BookingConfirmed({ location, data }) {
 
 function Detail({ label, value, strong }) {
   return (
-    <div>
+    <div className="min-w-0 rounded-2xl bg-secondary/45 px-4 py-3">
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className={classNames(strong ? 'font-bold' : 'font-medium')}>{value}</dd>
+      <dd className={classNames('mt-1 break-words leading-snug', strong ? 'font-bold' : 'font-medium')}>{value}</dd>
     </div>
   )
 }
@@ -2752,7 +2790,7 @@ function ContactPage({ data }) {
             <Field label="First name" id="first-name"><Input id="first-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength="80" /></Field>
             <Field label="Last name" id="last-name"><Input id="last-name" value={lastName} onChange={(event) => setLastName(event.target.value)} maxLength="80" /></Field>
           </div>
-          <Field label="Phone number" id="phone"><Input id="phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} maxLength="40" /></Field>
+          <Field label="Phone number" id="phone"><Input id="phone" inputMode="tel" value={formatNationalPhone('AW', phone)} onChange={(event) => setPhone(onlyDigits(event.target.value).slice(0, phoneDigitsFor('AW')))} maxLength="40" /></Field>
           <Field label="Email" id="email"><Input id="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength="255" /></Field>
           <Field label="Message" id="message"><Textarea id="message" rows="6" value={message} onChange={(event) => setMessage(event.target.value)} maxLength="1000" /></Field>
           <Button type="submit" disabled={sending} className="w-full rounded-full text-base font-semibold" size="lg">{sending ? 'Sending...' : 'Send message'}</Button>
@@ -3002,8 +3040,8 @@ function AdminApp({ location, data }) {
           <button onClick={signOut} className="flex w-full items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground"><LogOut className="h-3.5 w-3.5" /> Sign out · {data.session.email}</button>
         </div>
       </aside>
-      <div className="flex-1 overflow-x-hidden">
-        <header className="flex items-center justify-between border-b border-border bg-background px-6 py-4 md:hidden">
+      <div className="relative flex-1 overflow-x-hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-background px-6 py-4 md:hidden">
           <BrandLogo compact />
           <button
             className="rounded-full p-2 hover:bg-accent"
@@ -3015,24 +3053,26 @@ function AdminApp({ location, data }) {
           </button>
         </header>
         {mobileMenuOpen && (
-          <div className="border-b border-border bg-sidebar p-4 shadow-sm md:hidden">
-            <nav className="space-y-1">
-              {nav.map((item) => {
-                const active = item.exact ? location.pathname === item.to : location.pathname.startsWith(item.to)
-                return (
-                  <Link key={item.to} to={item.to} className={adminNavClass(active)} onClick={() => setMobileMenuOpen(false)}>
-                    <item.icon className="h-4 w-4" />{item.label}
-                  </Link>
-                )
-              })}
-            </nav>
-            <div className="mt-4 space-y-2 border-t border-border pt-4">
-              <Link to="/" className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground" onClick={() => setMobileMenuOpen(false)}>
-                <ExternalLink className="h-3.5 w-3.5" /> View site
-              </Link>
-              <button onClick={signOut} className="flex w-full items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground">
-                <LogOut className="h-3.5 w-3.5" /> Sign out · {data.session.email}
-              </button>
+          <div className="absolute inset-x-0 top-[73px] z-40 px-4 md:hidden">
+            <div className="rounded-3xl border border-border bg-sidebar p-4 shadow-2xl shadow-foreground/10 animate-mobile-menu">
+              <nav className="space-y-1">
+                {nav.map((item) => {
+                  const active = item.exact ? location.pathname === item.to : location.pathname.startsWith(item.to)
+                  return (
+                    <Link key={item.to} to={item.to} className={adminNavClass(active)} onClick={() => setMobileMenuOpen(false)}>
+                      <item.icon className="h-4 w-4" />{item.label}
+                    </Link>
+                  )
+                })}
+              </nav>
+              <div className="mt-4 space-y-2 border-t border-border pt-4">
+                <Link to="/" className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground" onClick={() => setMobileMenuOpen(false)}>
+                  <ExternalLink className="h-3.5 w-3.5" /> View site
+                </Link>
+                <button onClick={signOut} className="flex w-full items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground">
+                  <LogOut className="h-3.5 w-3.5" /> Sign out · {data.session.email}
+                </button>
+              </div>
             </div>
           </div>
         )}
