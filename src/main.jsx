@@ -822,18 +822,81 @@ function Label({ className = '', ...props }) {
   return <label className={classNames('text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70', className)} {...props} />
 }
 
-function Select({ className = '', children, icon: Icon, style, ...props }) {
+function Select({ className = '', children, icon: Icon, style, value, onChange, disabled, id, ...props }) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef(null)
+  const options = useMemo(() => React.Children.toArray(children)
+    .filter((child) => React.isValidElement(child) && child.type === 'option')
+    .map((child) => ({
+      value: child.props.value ?? String(child.props.children ?? ''),
+      label: child.props.children,
+      disabled: child.props.disabled,
+    })), [children])
+  const selected = options.find((option) => option.value === value) || options[0]
+
+  useEffect(() => {
+    if (!open) return undefined
+    const closeOnOutside = (event) => {
+      if (!rootRef.current?.contains(event.target)) setOpen(false)
+    }
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', closeOnOutside)
+    document.addEventListener('touchstart', closeOnOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutside)
+      document.removeEventListener('touchstart', closeOnOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [open])
+
+  function selectOption(option) {
+    if (option.disabled) return
+    onChange?.({ target: { value: option.value } })
+    setOpen(false)
+  }
+
   return (
-    <div className="select-shell">
+    <div ref={rootRef} className="select-shell">
       {Icon && <Icon className="pointer-events-none absolute left-4 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground" />}
-      <select
-        className={classNames('flex h-9 w-full appearance-none rounded-md border border-input bg-background py-2 pr-11 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring', className)}
+      <button
+        id={id}
+        type="button"
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className={classNames('select-trigger', className)}
         style={{ paddingLeft: Icon ? '2.65rem' : '1rem', ...style }}
+        onClick={() => {
+          if (!disabled) setOpen((current) => !current)
+        }}
         {...props}
       >
-        {children}
-      </select>
+        <span className="select-trigger-label">{selected?.label ?? 'Select'}</span>
+      </button>
       <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      {open && (
+        <div className="select-popover" role="listbox" aria-labelledby={id}>
+          {options.map((option) => {
+            const active = option.value === value
+            return (
+              <button
+                key={`${option.value}-${option.label}`}
+                type="button"
+                role="option"
+                aria-selected={active}
+                disabled={option.disabled}
+                className={classNames('select-option', active && 'is-selected')}
+                onClick={() => selectOption(option)}
+              >
+                {option.label}
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
@@ -1376,7 +1439,7 @@ function Home({ data }) {
 
   return (
     <>
-      <section className="relative overflow-hidden">
+      <section className="relative">
         <div className="absolute inset-0 -z-10">
           <img src={hero} alt="Driving on Aruba coast" width="1920" height="1280" className="h-full w-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-r from-background via-background/85 to-background/30" />
