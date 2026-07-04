@@ -1,7 +1,7 @@
 import { createBookingService } from '../server/bookingService.mjs'
 import { createD1BookingStore } from '../server/d1BookingStore.mjs'
 import { createEmailer, createSettingsFromEnv } from '../server/emailer.mjs'
-import { createD1SiteDataStore, sanitizeSiteData } from '../server/siteDataStore.mjs'
+import { createD1SiteDataStore, sanitizeSiteData } from '../server/siteDataCore.mjs'
 import {
   authenticateAdminCredentials,
   clearAdminCookie,
@@ -69,20 +69,27 @@ async function handleApi(request, env) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(request, env) })
 
   const url = new URL(request.url)
+  const adminRequest = isAdminHost(url.hostname, env)
   const bookingMatch = url.pathname.match(/^\/api\/bookings\/([^/]+)$/)
+  const requireAdminHost = () => {
+    if (!adminRequest) throw Object.assign(new Error('Not found'), { statusCode: 404 })
+  }
 
   try {
     if (url.pathname === '/api/admin/login' && request.method === 'POST') {
+      requireAdminHost()
       const session = await authenticateAdminCredentials(await readJson(request), env)
       const token = await createAdminToken(session.email, env)
       return json(request, env, { session }, 200, { 'Set-Cookie': createAdminCookie(token, request) })
     }
 
     if (url.pathname === '/api/admin/logout' && request.method === 'POST') {
+      requireAdminHost()
       return json(request, env, { ok: true }, 200, { 'Set-Cookie': clearAdminCookie(request) })
     }
 
     if (url.pathname === '/api/admin/session' && request.method === 'GET') {
+      requireAdminHost()
       const session = await getAdminSession(request, env)
       return session ? json(request, env, { session }) : json(request, env, { session: null }, 401)
     }
@@ -94,6 +101,7 @@ async function handleApi(request, env) {
         return json(request, env, { siteData: sanitizeSiteData(data, { admin: Boolean(session) }) })
       }
       if (request.method === 'PATCH') {
+        requireAdminHost()
         await requireAdminSession(request, env)
         const patch = await readJson(request)
         const data = await siteDataStore(env).update(patch?.siteData || patch)
@@ -113,6 +121,7 @@ async function handleApi(request, env) {
     if (bookingMatch) {
       const id = decodeURIComponent(bookingMatch[1])
       if (request.method === 'PATCH') {
+        requireAdminHost()
         await requireAdminSession(request, env)
         return json(request, env, { booking: await service(env).updateBookingStatus(id, await readJson(request)) })
       }
@@ -121,12 +130,14 @@ async function handleApi(request, env) {
     return json(request, env, { error: 'Not found' }, 404)
   } catch (error) {
     const status = error.statusCode || 500
-    console.error(JSON.stringify({
-      level: 'error',
-      message: error.message,
-      status,
-      path: url.pathname,
-    }))
+    if (status >= 500) {
+      console.error(JSON.stringify({
+        level: 'error',
+        message: error.message,
+        status,
+        path: url.pathname,
+      }))
+    }
     const message = status >= 500 ? 'Unexpected server error.' : (error.message || 'Request failed.')
     return json(request, env, { error: message }, status)
   }

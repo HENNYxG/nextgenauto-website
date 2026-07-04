@@ -425,6 +425,7 @@ test('worker keeps admin host private without exposing it from public admin path
   }
   const adminRoot = await worker.fetch(new Request('https://admin.carsnextgen.com/'), env)
   const publicAdmin = await worker.fetch(new Request('https://carsnextgen.com/admin/bookings'), env)
+  const publicAdminApi = await worker.fetch(new Request('https://carsnextgen.com/api/admin/session'), env)
   const adminPage = await worker.fetch(new Request('https://admin.carsnextgen.com/admin/bookings'), env)
   const adminRobots = await worker.fetch(new Request('https://admin.carsnextgen.com/robots.txt'), env)
   const adminRobotsBody = await adminRobots.text()
@@ -433,6 +434,8 @@ test('worker keeps admin host private without exposing it from public admin path
   assert.equal(adminRoot.headers.get('location'), 'https://admin.carsnextgen.com/admin')
   assert.equal(publicAdmin.status, 404)
   assert.equal(publicAdmin.headers.get('x-robots-tag'), 'noindex, nofollow')
+  assert.equal(publicAdminApi.status, 404)
+  assert.equal(publicAdminApi.headers.get('x-robots-tag'), 'noindex, nofollow')
   assert.equal(adminPage.status, 200)
   assert.equal(adminPage.headers.get('x-robots-tag'), 'noindex, nofollow')
   assert.equal(adminRobots.status, 200)
