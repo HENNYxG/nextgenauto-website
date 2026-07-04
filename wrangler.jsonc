@@ -14,6 +14,20 @@
     "enabled": true,
     "head_sampling_rate": 1
   },
+  "routes": [
+    {
+      "pattern": "carsnextgen.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.carsnextgen.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "admin.carsnextgen.com",
+      "custom_domain": true
+    }
+  ],
   "vars": {
     "ENVIRONMENT": "production",
     "ALLOWED_ORIGINS": "https://carsnextgen.com,https://www.carsnextgen.com,https://admin.carsnextgen.com",
