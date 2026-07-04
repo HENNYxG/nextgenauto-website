@@ -16,7 +16,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 ## Current Known State
 
 - Repo branch: `main`.
-- Latest pushed commit inspected: `96a3ad0 Ship booking emails and live deployment config`.
+- Latest pushed commit inspected: `3daadf3 Make Worker site data imports runtime safe`.
 - Existing code includes a Cloudflare Worker entry at `worker/index.mjs`.
 - Existing code includes D1 store support at `server/d1BookingStore.mjs`.
 - Existing migration: `migrations/0001_create_bookings.sql`.
@@ -24,13 +24,19 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Existing frontend API client uses relative `/api/...` endpoints, which fits a same-origin Worker deployment.
 - Existing SEO build script generates static route HTML through `scripts/generate-static-seo.mjs`.
 - Existing SEO artifacts include `robots.txt`, `sitemap.xml`, `llms.txt`, JSON-LD, canonical tags, OG/Twitter tags, and noindex headers for admin/API/confirmation.
-- Live domain previously showed Cloudflare proxying to Vercel with `x-vercel-cache`, so Cloudflare was not yet the origin.
-- Live `robots.txt` previously showed Cloudflare Managed Content injecting AI crawler restrictions before the repo's desired robots rules.
+- Live domain currently shows Cloudflare proxying to a broken Vercel origin with `x-vercel-error: DEPLOYMENT_NOT_FOUND`, so Cloudflare Worker is not yet the origin.
+- Cloudflare DNS currently has proxied CNAME records for `carsnextgen.com` and `www.carsnextgen.com` pointing at `59a86687af46dc13.vercel-dns-017.com`.
+- Cloudflare AI Crawl Control currently has Managed robots.txt enabled, which Cloudflare says signals that content should not be used for AI training. Toggling it off needs action-time confirmation because it changes public crawler policy.
 - Code now includes host-aware Worker routing for `carsnextgen.com`, `www.carsnextgen.com`, and `admin.carsnextgen.com`.
 - Code now includes D1-backed `site_data` persistence for cars, add-ons, settings, and blocked dates.
 - Code now includes consent-aware, public-only GA4 funnel instrumentation. It remains inert until `VITE_GA_MEASUREMENT_ID` is configured.
 - Code now includes favicon/touch icon files generated from the transparent car logo mark.
+- Code now splits Worker-safe D1 site-data logic into `server/siteDataCore.mjs` so the Worker import graph does not pull in Node `fs/path` modules.
+- Code now gates admin API login/session/logout, site-data mutations, and booking status updates to `admin.carsnextgen.com`.
 - Latest local verification after these changes: `npm test` passes 18/18, `npm run build` passes.
+- Latest GitHub Actions verification: install, tests, and build pass; deploy fails only because `CLOUDFLARE_API_TOKEN` is not yet configured.
+- GitHub secret `CLOUDFLARE_ACCOUNT_ID` is configured.
+- Cloudflare API token creation is paused on the Review token screen pending user confirmation. Intended token name: `nextgenauto-github-actions-deploy`; permissions shown: Workers Scripts Write, D1 Write, Account Settings Read.
 - Local dry-run API smoke passed for booking create, admin read, accept, reject, exact date/time preservation, and D1-backed site-data price updates through the dev server.
 
 ## Durable Completion Checklist
@@ -55,7 +61,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 
 ### 2. Cloudflare Project Setup
 
-- [ ] In Cloudflare web UI, create or configure the deployment target for this repo/build.
+- [ ] In Cloudflare web UI / GitHub Actions, create or configure the deployment target for this repo/build.
 - [ ] Configure build:
   - [ ] Build command: `npm run build`.
   - [ ] Output directory: `dist`.
@@ -84,13 +90,19 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [ ] Run migration `0001_create_bookings.sql`.
   - [ ] Confirm `bookings` and `site_data` tables and indexes exist.
 - [ ] Configure deployment update behavior:
-  - [ ] GitHub push to `main` triggers Cloudflare deployment.
-  - [ ] Do this without connecting George's personal GitHub account to the client's Cloudflare.
-  - [ ] If Cloudflare Git integration cannot be used without the personal account, document and use a safe alternative such as repository deploy hook or client-owned GitHub app connection.
+  - [x] GitHub push to `main` triggers GitHub Actions deploy workflow.
+  - [x] Do this without connecting George's personal GitHub account to the client's Cloudflare.
+  - [x] Use external GitHub Actions CI with Cloudflare API token instead of Cloudflare Git integration.
+  - [x] Set `CLOUDFLARE_ACCOUNT_ID` repository secret.
+  - [ ] Create Cloudflare API token after user confirmation.
+  - [ ] Set `CLOUDFLARE_API_TOKEN` repository secret.
+  - [ ] Re-run workflow and verify successful Worker deploy.
 
 ### 3. DNS And Domain Routing
 
-- [ ] Remove old Vercel DNS records from Cloudflare DNS.
+- [ ] Remove/replace old Vercel DNS records from Cloudflare DNS:
+  - [ ] `carsnextgen.com` CNAME currently points to `59a86687af46dc13.vercel-dns-017.com`.
+  - [ ] `www.carsnextgen.com` CNAME currently points to `59a86687af46dc13.vercel-dns-017.com`.
 - [ ] Add/verify DNS for:
   - [ ] `carsnextgen.com`.
   - [ ] `www.carsnextgen.com`.
@@ -169,6 +181,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 ### 7. AI Crawler And LLM Discoverability
 
 - [ ] Disable or adjust Cloudflare Managed Content settings that currently block desired AI/search crawlers.
+  - [ ] Turn off Cloudflare AI Crawl Control Managed robots.txt after user confirmation.
 - [ ] Confirm `robots.txt` does not contradict `llms.txt` for desired AI discovery.
 - [ ] Allow desired search/user crawlers while still blocking `/admin` and `/api`.
 - [ ] Confirm `llms.txt` has high-priority cheap/affordable Aruba car rental positioning near the top.
@@ -214,6 +227,8 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 
 - [x] `npm test` passes: 18/18 on 2026-07-04.
 - [x] `npm run build` passes on 2026-07-04.
+- [x] GitHub Actions install/test/build pass on 2026-07-04.
+- [ ] GitHub Actions deploy passes after `CLOUDFLARE_API_TOKEN` is added.
 - [ ] Production public page fetch proves Cloudflare origin, not Vercel.
 - [ ] Production admin page fetch proves noindex and auth boundary.
 - [ ] Production `/api/bookings` POST creates a D1 booking.
