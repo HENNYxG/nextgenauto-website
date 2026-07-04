@@ -408,7 +408,7 @@ const compactRenterValueReasons = renterValueReasons.slice(0, 4)
 const categories = ['All', 'Compact', 'Mid-Size', 'Full-Size', 'SUV', 'Mini-Van', 'Sprinter Van']
 const carCategories = ['Compact', 'Mid-Size', 'Full-Size', 'SUV', 'Mini-Van', 'Sprinter Van']
 const fleetDataVersion = 'nextgen-fleet-classes-2026-06-29-v1'
-const addonsDataVersion = 'nextgen-addons-2026-06-29-v3'
+const addonsDataVersion = 'nextgen-addons-2026-07-04-v4'
 const contactDataVersion = 'nextgen-contact-2026-06-29-v1'
 const siteContentDataVersion = 'nextgen-site-content-2026-06-29-v1'
 const taxRate = 0.07
@@ -1268,7 +1268,7 @@ function Header({ pathname }) {
     <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-background/85 backdrop-blur-xl">
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link to="/" aria-label="Next Gen Auto home">
-          <BrandLogo />
+          <BrandLogo className="public-header-logo" />
         </Link>
         <nav className="hidden items-center gap-1 md:flex">
           {desktopLinks.slice(0, 2).map(([to, label]) => {
@@ -1376,7 +1376,7 @@ function Footer({ settings }) {
     <footer className="border-t border-border bg-secondary/40">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-4 lg:px-8">
         <div className="lg:col-span-2">
-          <BrandLogo compact />
+          <BrandLogo compact className="public-footer-logo" />
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground">
             Premium car rentals in Aruba. From compact cars to group vans, pick up at the airport or your hotel and start exploring the One Happy Island.
           </p>
@@ -1804,27 +1804,49 @@ function BookingTrustPanel() {
 }
 
 function CarCard({ car }) {
+  function openCar() {
+    navigate(carPath(car.id))
+  }
+
+  function openCarFromKeyboard(event) {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    openCar()
+  }
+
+  function stopCardNavigation(event) {
+    event.stopPropagation()
+  }
+
   return (
-    <div className="group flex flex-col overflow-hidden rounded-3xl border border-border bg-card transition-all hover:-translate-y-1 hover:shadow-xl">
-      <div className="relative aspect-[4/3] overflow-hidden bg-secondary">
-        <img src={car.image} alt={car.name} loading="lazy" className="h-full w-full object-contain p-4 transition-transform duration-500 group-hover:scale-105" />
-        <span className="absolute left-4 top-4 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">{car.category}</span>
+    <div
+      role="link"
+      tabIndex={0}
+      aria-label={`View ${car.name}`}
+      onClick={openCar}
+      onKeyDown={openCarFromKeyboard}
+      className="fleet-card group flex cursor-pointer flex-col overflow-hidden rounded-3xl border border-border bg-card transition-all hover:-translate-y-1 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <div className="fleet-card-media relative overflow-hidden bg-secondary">
+        <img src={car.image} alt={car.name} loading="lazy" className="fleet-card-image transition-transform duration-500 group-hover:scale-105" />
+        <span className="fleet-card-arrow absolute right-3 top-3 inline-flex items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm transition-colors group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
+          <ArrowRight className="h-3.5 w-3.5 -rotate-45" />
+        </span>
       </div>
-      <div className="flex flex-1 flex-col p-6">
-        <h3 className="text-xl font-semibold">{car.name}</h3>
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
+      <div className="fleet-card-body flex flex-1 flex-col p-4 sm:p-5">
+        <h3 className="fleet-card-title font-semibold">{car.name}</h3>
+        <div className="fleet-card-specs mt-3 flex flex-wrap gap-x-3 gap-y-2 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5"><Users className="h-3.5 w-3.5" />{car.seats} seats</span>
           <span className="flex items-center gap-1.5"><Cog className="h-3.5 w-3.5" />{car.transmission}</span>
           <span className="flex items-center gap-1.5"><DoorOpen className="h-3.5 w-3.5" />{car.doors} doors</span>
           <span className="flex items-center gap-1.5"><Car className="h-3.5 w-3.5" />{car.similarModels}</span>
         </div>
-        <div className="mt-6 flex items-end justify-between">
-          <div className="text-3xl font-bold text-foreground">${car.pricePerDay}<span className="text-sm font-normal text-muted-foreground">/day</span></div>
-          <Link to={carPath(car.id)}><Button variant="outline" className="pill-button rounded-full">View</Button></Link>
+        <div className="fleet-card-footer mt-auto flex items-end justify-between gap-3 pt-5">
+          <div className="fleet-card-price font-bold text-foreground">${car.pricePerDay}<span className="text-xs font-normal text-muted-foreground sm:text-sm">/day</span></div>
+          <Link to={`/booking?car=${car.id}`} onClick={stopCardNavigation} className="shrink-0">
+            <Button className="fleet-card-reserve rounded-full font-semibold">Reserve</Button>
+          </Link>
         </div>
-        <Link to={`/booking?car=${car.id}`} className="mt-3">
-          <Button className="pill-button w-full rounded-full font-semibold">Reserve</Button>
-        </Link>
       </div>
     </div>
   )
@@ -1855,7 +1877,7 @@ function CarsPage({ data }) {
           <Input placeholder="Search cars..." value={search} onChange={(event) => setSearch(event.target.value)} className="rounded-full" />
         </div>
       </div>
-      <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{filtered.map((car) => <CarCard key={car.id} car={car} />)}</div>
+      <div className="fleet-grid mt-10 grid gap-4 sm:gap-5 lg:gap-6">{filtered.map((car) => <CarCard key={car.id} car={car} />)}</div>
       {filtered.length === 0 && <p className="py-20 text-center text-muted-foreground">No cars match your filters.</p>}
     </div>
   )
@@ -2241,7 +2263,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         <section>
           <h2 className="text-2xl font-bold">Pick a car</h2>
           <p className="mt-1 text-sm text-muted-foreground">{available.length} of {activeCars.length} cars available for your dates.</p>
-          <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          <div className="booking-car-grid mt-6 grid gap-3 sm:gap-4">
             {available.map((car) => (
               <button key={car.id} aria-label={`Select ${car.name}: ${car.similarModels}`} onClick={() => chooseCar(car.id)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border', carSelectionPulse === car.id && 'is-just-selected')}>
                 <div className="car-select-image w-full overflow-hidden rounded-2xl bg-secondary p-2">
@@ -2673,26 +2695,31 @@ function BookingConfirmed({ location, data }) {
         <div className="space-y-6">
           <section className="rounded-3xl border border-border bg-card p-6">
             <h2 className="text-xl font-bold">Reservation details</h2>
-            <div className="booking-confirmed-reservation-layout mt-7 grid gap-8 md:items-start">
-              {car && (
-                <div className="booking-confirmed-car-image mx-auto w-full overflow-hidden rounded-2xl bg-secondary p-4 md:mx-0" style={{ maxWidth: 350 }}>
-                  <img src={car.image} alt={car.name} className="aspect-[4/3] h-auto w-full object-contain" />
-                </div>
-              )}
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-3">
-                  <h2 className="text-2xl font-bold">{car?.name || 'Selected vehicle'}</h2>
-                  <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-muted-foreground">Pending confirmation</span>
-                </div>
+            <div className="mt-7">
+              <div className="booking-confirmed-reservation-layout grid gap-8 md:items-start">
                 {car && (
-                  <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
-                    <span className="rounded-full bg-secondary px-3 py-1">{car.category}</span>
-                    <span className="rounded-full bg-secondary px-3 py-1">{car.seats} seats</span>
-                    <span className="rounded-full bg-secondary px-3 py-1">{car.transmission}</span>
-                    <span className="rounded-full bg-secondary px-3 py-1">{car.similarModels}</span>
+                  <div className="booking-confirmed-car-image mx-auto w-full overflow-hidden rounded-2xl bg-secondary p-4 md:mx-0" style={{ maxWidth: 350 }}>
+                    <img src={car.image} alt={car.name} className="aspect-[4/3] h-auto w-full object-contain" />
                   </div>
                 )}
-                <dl className="mt-7 grid gap-x-6 gap-y-5 text-sm sm:grid-cols-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <h2 className="text-2xl font-bold">{car?.name || 'Selected vehicle'}</h2>
+                    <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-muted-foreground">Pending confirmation</span>
+                  </div>
+                  {car && (
+                    <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+                      <span className="rounded-full bg-secondary px-3 py-1">{car.category}</span>
+                      <span className="rounded-full bg-secondary px-3 py-1">{car.seats} seats</span>
+                      <span className="rounded-full bg-secondary px-3 py-1">{car.transmission}</span>
+                      <span className="rounded-full bg-secondary px-3 py-1">{car.similarModels}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="booking-confirmed-selected-details mt-7 rounded-2xl bg-secondary/45 p-4 sm:p-5">
+                <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Selected reservation</h3>
+                <dl className="mt-4 grid gap-x-6 gap-y-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
                   <Detail label="Pickup date" value={formatDate(booking.pickupDate)} />
                   <Detail label="Pickup time" value={formatTime(booking.pickupTime)} />
                   <Detail label="Return date" value={formatDate(booking.returnDate)} />

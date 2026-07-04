@@ -15,7 +15,7 @@ const previewDir = path.resolve(process.cwd(), 'work/email-previews', runId)
 
 const settings = createSettingsFromEnv({
   ...process.env,
-  COMPANY_NAME: process.env.COMPANY_NAME || 'Next Gen Auto',
+  COMPANY_NAME: process.env.COMPANY_NAME || 'Next Gen Car Rental Aruba',
   COMPANY_EMAIL: process.env.COMPANY_EMAIL || 'office@carsnextgen.com',
   COMPANY_PHONE: process.env.COMPANY_PHONE || '+297 742 8545',
   COMPANY_WHATSAPP: process.env.COMPANY_WHATSAPP || '+297 742 8545',
@@ -25,7 +25,7 @@ const settings = createSettingsFromEnv({
 const env = {
   ...process.env,
   ENVIRONMENT: process.env.ENVIRONMENT || 'production',
-  RESEND_FROM: process.env.RESEND_FROM || 'Next Gen Auto <office@carsnextgen.com>',
+  RESEND_FROM: process.env.RESEND_FROM || 'Next Gen Car Rental Aruba <office@carsnextgen.com>',
   RESEND_REPLY_TO: process.env.RESEND_REPLY_TO || 'office@carsnextgen.com',
   BOOKING_TEAM_EMAIL: process.env.BOOKING_TEAM_EMAIL || 'office@carsnextgen.com',
   EMAIL_TO_OVERRIDE: targetEmail,

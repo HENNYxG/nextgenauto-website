@@ -106,6 +106,16 @@
   opacity: 0.45;
 }
 
+.public-footer-logo {
+  gap: 0.1rem;
+}
+
+.public-footer-logo img:first-child {
+  margin-right: -0.15rem;
+  transform: scale(1.12);
+  transform-origin: right center;
+}
+
 .admin-sidebar {
   width: 16rem;
   padding: 1rem;
@@ -241,6 +251,13 @@
   padding: 1.5rem;
 }
 
+.modal-panel {
+  box-shadow:
+    0 30px 80px rgba(15, 23, 42, 0.24),
+    0 12px 28px rgba(15, 23, 42, 0.16),
+    0 0 0 1px rgba(15, 23, 42, 0.04);
+}
+
 .modal-panel.admin-booking-modal {
   width: min(80vw, 72rem);
   max-width: calc(100vw - 2rem);
@@ -293,6 +310,96 @@
   object-fit: contain;
 }
 
+.fleet-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.fleet-card {
+  min-width: 0;
+}
+
+.fleet-card-media {
+  position: relative;
+  aspect-ratio: 5 / 3;
+}
+
+.fleet-card-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 0.7rem;
+}
+
+.fleet-card-arrow {
+  position: absolute;
+  z-index: 1;
+}
+
+.fleet-card-arrow {
+  top: 0.75rem;
+  right: 0.75rem;
+  display: inline-flex;
+  width: 2.1rem;
+  height: 2.1rem;
+  align-items: center;
+  justify-content: center;
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.fleet-card:hover .fleet-card-arrow {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.fleet-card-title {
+  font-size: clamp(0.92rem, 2.5vw, 1.25rem);
+  line-height: 1.15;
+}
+
+.fleet-card-specs {
+  font-size: 0.72rem;
+  line-height: 1.2;
+}
+
+.fleet-card-specs span:last-child {
+  display: none;
+}
+
+.fleet-card-price {
+  font-size: clamp(1.25rem, 4.5vw, 1.875rem);
+  line-height: 1;
+}
+
+.fleet-card-reserve {
+  min-height: 2.25rem;
+  border-radius: 999px;
+  padding-inline: 0.9rem;
+  font-size: 0.8rem;
+}
+
+@media (min-width: 768px) {
+  .fleet-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .fleet-card-image {
+    padding: 0.85rem;
+  }
+
+  .fleet-card-specs span:last-child {
+    display: flex;
+  }
+}
+
+@media (min-width: 1280px) {
+  .fleet-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 @media (min-width: 1024px) {
   .admin-bookings-table {
     display: block;
@@ -308,6 +415,12 @@
 }
 
 @media (max-width: 640px) {
+  .public-header-logo {
+    gap: 0.15rem;
+    transform: scale(0.88);
+    transform-origin: left center;
+  }
+
   .modal-panel.admin-booking-modal {
     width: calc(100vw - 1rem);
     max-height: calc(100dvh - 1rem);
@@ -357,10 +470,73 @@
   aspect-ratio: 4 / 3;
 }
 
+.booking-car-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.booking-car-grid .car-select-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.7rem;
+  border-radius: 1.1rem;
+}
+
+.booking-car-grid .car-select-image {
+  display: flex;
+  aspect-ratio: 4 / 3;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.85rem;
+  padding: 0.4rem;
+}
+
+.booking-car-grid .car-select-image img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.booking-car-grid .car-select-card .text-lg {
+  font-size: 0.95rem;
+  line-height: 1.15;
+}
+
+.booking-car-grid .car-select-card .text-xl {
+  font-size: 1.15rem;
+  line-height: 1.1;
+}
+
+.booking-car-grid .car-select-card [class*="uppercase"] {
+  display: none;
+}
+
 @media (min-width: 640px) {
   .car-select-card {
     grid-template-columns: minmax(9rem, 11rem) minmax(0, 1fr);
     align-items: center;
+  }
+
+  .booking-car-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .booking-car-grid .car-select-card {
+    display: flex;
+    padding: 0.85rem;
+  }
+
+  .booking-car-grid .car-select-card [class*="uppercase"] {
+    display: flex;
+  }
+}
+
+@media (min-width: 1024px) {
+  .booking-car-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

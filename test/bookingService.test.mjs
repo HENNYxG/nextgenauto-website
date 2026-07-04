@@ -147,15 +147,16 @@ test('rejection email escapes admin-provided reason', () => {
 })
 
 test('customer email includes dynamic name, details, 24-hour copy, and pricing breakdown', () => {
-  const email = renderBookingReceivedCustomerEmail(sampleBooking, { companyName: 'Next Gen Auto' })
+  const email = renderBookingReceivedCustomerEmail(sampleBooking, { companyName: 'Next Gen Car Rental Aruba' })
 
-  assert.match(email.subject, /Booking request received #ABC123 - Next Gen Auto/)
+  assert.match(email.subject, /Booking request received #ABC123 \| Next Gen Car Rental Aruba/)
   assert.match(email.html, /Hi Jane, we received your booking request/)
   assert.match(email.html, /within 24 hours/)
-  assert.match(email.html, /Booking details/)
+  assert.match(email.html, /Pickup and return/)
+  assert.match(email.html, /Customer information/)
   assert.match(email.html, /Pricing breakdown/)
   assert.match(email.html, /Compact/)
-  assert.match(email.html, /After Hours Pickup\/Dropoff/)
+  assert.match(email.html, /Add-ons/)
   assert.match(email.html, /\$193\.67/)
   assert.match(email.text, /Pricing:/)
 })
@@ -168,7 +169,7 @@ test('confirmed and rejected emails keep pricing and customer-facing decision co
   })
 
   assert.match(confirmed.html, /Booking confirmed/)
-  assert.match(confirmed.html, /What to bring/)
+  assert.match(confirmed.html, /Please bring a valid driver license/)
   assert.match(confirmed.html, /Pricing breakdown/)
   assert.match(rejected.html, /Booking request update/)
   assert.match(rejected.html, /Reason/)
@@ -193,7 +194,7 @@ test('email template normalizes control characters and invalid display values', 
 test('production emailer requires real Resend configuration', () => {
   const emailer = createEmailer({
     ENVIRONMENT: 'production',
-    RESEND_FROM: 'Next Gen Auto <office@carsnextgen.com>',
+    RESEND_FROM: 'Next Gen Car Rental Aruba <office@carsnextgen.com>',
     RESEND_REPLY_TO: 'office@carsnextgen.com',
     BOOKING_TEAM_EMAIL: 'office@carsnextgen.com',
   })
@@ -210,7 +211,7 @@ test('resend sender validates recipients and uses idempotency key', async (t) =>
   const emailer = createEmailer({
     ENVIRONMENT: 'production',
     RESEND_API_KEY: 're_test',
-    RESEND_FROM: 'Next Gen Auto <office@carsnextgen.com>',
+    RESEND_FROM: 'Next Gen Car Rental Aruba <office@carsnextgen.com>',
     RESEND_REPLY_TO: 'office@carsnextgen.com',
     BOOKING_TEAM_EMAIL: 'office@carsnextgen.com',
   })
@@ -269,7 +270,7 @@ test('invalid email override does not fall through to real customer recipient', 
   const emailer = createEmailer({
     ENVIRONMENT: 'production',
     RESEND_API_KEY: 're_test',
-    RESEND_FROM: 'Next Gen Auto <office@carsnextgen.com>',
+    RESEND_FROM: 'Next Gen Car Rental Aruba <office@carsnextgen.com>',
     RESEND_REPLY_TO: 'office@carsnextgen.com',
     BOOKING_TEAM_EMAIL: 'office@carsnextgen.com',
     EMAIL_TO_OVERRIDE: 'not an email',
@@ -290,7 +291,7 @@ test('admin session token verifies and rejects tampering', async () => {
     ADMIN_PASSWORD: 'secret-password',
     ADMIN_SESSION_SECRET: 'test-session-secret',
   }
-  const token = await createAdminToken(env.ADMIN_EMAIL, env, Date.parse('2026-07-03T12:00:00.000Z'))
+  const token = await createAdminToken(env.ADMIN_EMAIL, env)
   const request = {
     headers: new Headers({ cookie: `nga_admin=${encodeURIComponent(token)}` }),
   }

@@ -17,13 +17,13 @@
   "vars": {
     "ENVIRONMENT": "production",
     "ALLOWED_ORIGINS": "https://carsnextgen.com,https://www.carsnextgen.com",
-    "COMPANY_NAME": "Next Gen Auto",
+    "COMPANY_NAME": "Next Gen Car Rental Aruba",
     "COMPANY_EMAIL": "office@carsnextgen.com",
     "COMPANY_PHONE": "+297 742 8545",
     "COMPANY_WHATSAPP": "+297 742 8545",
     "COMPANY_ADDRESS": "Hooiberg 26C, Santa Cruz, Aruba",
     "BOOKING_TEAM_EMAIL": "office@carsnextgen.com",
-    "RESEND_FROM": "Next Gen Auto <office@carsnextgen.com>",
+    "RESEND_FROM": "Next Gen Car Rental Aruba <office@carsnextgen.com>",
     "RESEND_REPLY_TO": "office@carsnextgen.com",
     "ADMIN_EMAIL": "office@carsnextgen.com"
   },
