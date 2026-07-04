@@ -16,7 +16,10 @@
   },
   "vars": {
     "ENVIRONMENT": "production",
-    "ALLOWED_ORIGINS": "https://carsnextgen.com,https://www.carsnextgen.com",
+    "ALLOWED_ORIGINS": "https://carsnextgen.com,https://www.carsnextgen.com,https://admin.carsnextgen.com",
+    "PUBLIC_HOST": "carsnextgen.com",
+    "WWW_HOST": "www.carsnextgen.com",
+    "ADMIN_HOST": "admin.carsnextgen.com",
     "COMPANY_NAME": "Next Gen Car Rental Aruba",
     "COMPANY_EMAIL": "office@carsnextgen.com",
     "COMPANY_PHONE": "+297 742 8545",

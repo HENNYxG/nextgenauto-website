@@ -1,6 +1,7 @@
 import { createBookingService } from '../server/bookingService.mjs'
 import { createD1BookingStore } from '../server/d1BookingStore.mjs'
 import { createEmailer, createSettingsFromEnv } from '../server/emailer.mjs'
+import { createD1SiteDataStore, sanitizeSiteData } from '../server/siteDataStore.mjs'
 import {
   authenticateAdminCredentials,
   clearAdminCookie,
@@ -54,6 +55,10 @@ function service(env) {
   })
 }
 
+function siteDataStore(env) {
+  return createD1SiteDataStore(env.DB)
+}
+
 async function readJson(request) {
   const contentType = request.headers.get('content-type') || ''
   if (!contentType.includes('application/json')) return {}
@@ -80,6 +85,20 @@ async function handleApi(request, env) {
     if (url.pathname === '/api/admin/session' && request.method === 'GET') {
       const session = await getAdminSession(request, env)
       return session ? json(request, env, { session }) : json(request, env, { session: null }, 401)
+    }
+
+    if (url.pathname === '/api/site-data') {
+      if (request.method === 'GET') {
+        const session = await getAdminSession(request, env)
+        const data = await siteDataStore(env).getAll()
+        return json(request, env, { siteData: sanitizeSiteData(data, { admin: Boolean(session) }) })
+      }
+      if (request.method === 'PATCH') {
+        await requireAdminSession(request, env)
+        const patch = await readJson(request)
+        const data = await siteDataStore(env).update(patch?.siteData || patch)
+        return json(request, env, { siteData: sanitizeSiteData(data, { admin: true }) })
+      }
     }
 
     if (url.pathname === '/api/bookings') {
@@ -114,6 +133,8 @@ async function handleApi(request, env) {
 }
 
 const canonicalHost = 'carsnextgen.com'
+const wwwHost = 'www.carsnextgen.com'
+const adminHost = 'admin.carsnextgen.com'
 const carSlugById = {
   c1: 'compact-car-rental-aruba',
   c2: 'mid-size-car-rental-aruba',
@@ -136,6 +157,23 @@ const publicPaths = new Set([
 ])
 const noindexPaths = ['/admin', '/booking/confirmed']
 
+function hostConfig(env = {}) {
+  return {
+    canonical: env.PUBLIC_HOST || canonicalHost,
+    www: env.WWW_HOST || wwwHost,
+    admin: env.ADMIN_HOST || adminHost,
+  }
+}
+
+function isPublicHost(hostname, env = {}) {
+  const hosts = hostConfig(env)
+  return hostname === hosts.canonical || hostname === hosts.www
+}
+
+function isAdminHost(hostname, env = {}) {
+  return hostname === hostConfig(env).admin
+}
+
 function isDocumentRequest(request) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return false
   const accept = request.headers.get('accept') || ''
@@ -147,18 +185,34 @@ function normalizedPath(pathname) {
   return pathname.replace(/\/+$/, '')
 }
 
-function shouldNoindex(pathname) {
+function shouldNoindex(pathname, hostname, env = {}) {
+  if (isAdminHost(hostname, env)) return true
   const path = normalizedPath(pathname)
   return noindexPaths.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
 }
 
-function canonicalRedirectUrl(request) {
+function canonicalRedirectUrl(request, env = {}) {
   const url = new URL(request.url)
   if (request.method !== 'GET' && request.method !== 'HEAD') return null
+  const hosts = hostConfig(env)
 
   let changed = false
-  if (url.hostname !== canonicalHost) {
-    url.hostname = canonicalHost
+
+  if (isAdminHost(url.hostname, env)) {
+    if (url.pathname === '/' || url.pathname === '/index.html') {
+      url.pathname = '/admin'
+      changed = true
+    }
+    const path = normalizedPath(url.pathname)
+    if (url.pathname !== path && url.pathname !== '/') {
+      url.pathname = path
+      changed = true
+    }
+    return changed ? url.toString() : null
+  }
+
+  if (!isPublicHost(url.hostname, env) && !url.pathname.startsWith('/admin')) {
+    url.hostname = hosts.canonical
     url.protocol = 'https:'
     changed = true
   }
@@ -181,6 +235,17 @@ function canonicalRedirectUrl(request) {
   }
 
   return changed ? url.toString() : null
+}
+
+function adminRobotsResponse() {
+  return new Response('User-agent: *\nDisallow: /\n', {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'public, max-age=3600',
+      'X-Robots-Tag': 'noindex, nofollow',
+    },
+  })
 }
 
 function staticHeaders(pathname) {
@@ -216,20 +281,33 @@ async function serve404(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
-    const redirectUrl = canonicalRedirectUrl(request)
+    const redirectUrl = canonicalRedirectUrl(request, env)
     if (redirectUrl) return Response.redirect(redirectUrl, 301)
 
     if (url.pathname.startsWith('/api/')) return handleApi(request, env)
 
     const path = normalizedPath(url.pathname)
+    const adminRequest = isAdminHost(url.hostname, env)
 
-    if (isDocumentRequest(request) && !publicPaths.has(path) && !path.startsWith('/admin')) {
+    if (adminRequest && path === '/robots.txt') {
+      return adminRobotsResponse()
+    }
+
+    if (!adminRequest && path.startsWith('/admin')) {
+      return serve404(request, env)
+    }
+
+    if (isDocumentRequest(request) && adminRequest && !path.startsWith('/admin')) {
+      return serve404(request, env)
+    }
+
+    if (isDocumentRequest(request) && !adminRequest && !publicPaths.has(path)) {
       return serve404(request, env)
     }
 
     const response = await env.ASSETS.fetch(request)
     const headers = staticHeaders(path)
-    if (shouldNoindex(path)) {
+    if (shouldNoindex(path, url.hostname, env)) {
       headers['X-Robots-Tag'] = 'noindex, nofollow'
     }
     return withHeaders(response, headers)

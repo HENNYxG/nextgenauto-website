@@ -74,6 +74,43 @@ function recordingEmailer(sent) {
   }
 }
 
+function fakeD1() {
+  const siteData = new Map()
+  function statement(sql, args = []) {
+    return {
+      bind(...nextArgs) {
+        return statement(sql, nextArgs)
+      },
+      async all() {
+        if (/SELECT key, value FROM site_data/i.test(sql)) {
+          return {
+            results: [...siteData.entries()].map(([key, value]) => ({ key, value })),
+          }
+        }
+        return { results: [] }
+      },
+      async first() {
+        return null
+      },
+      async run() {
+        if (/INSERT INTO site_data/i.test(sql)) {
+          const [key, value] = args
+          siteData.set(key, value)
+        }
+        return { success: true }
+      },
+    }
+  }
+  return {
+    prepare(sql) {
+      return statement(sql)
+    },
+    async batch(statements) {
+      return Promise.all(statements.map((item) => item.run()))
+    },
+  }
+}
+
 test('creating a booking persists pending request and queues customer/team received emails', async () => {
   const sent = []
   const service = createBookingService({
@@ -108,6 +145,31 @@ test('confirming a booking stores acceptance metadata and sends confirmation ema
   assert.equal(confirmed.acceptedBy, 'office@carsnextgen.com')
   assert.equal(sent.at(-1).type, 'confirmed')
   assert.match(sent.at(-1).payload.confirmationEmail.html, /Booking confirmed/)
+})
+
+test('decision email failure leaves booking pending for retry', async () => {
+  const store = memoryStore()
+  const service = createBookingService({
+    store,
+    emailer: {
+      ...recordingEmailer([]),
+      async sendBookingConfirmed() {
+        throw new Error('Resend unavailable')
+      },
+    },
+    now: () => new Date('2026-07-03T12:00:00.000Z'),
+  })
+  await service.createBookingRequest(sampleBooking)
+
+  await assert.rejects(
+    service.updateBookingStatus('abc123', { status: 'confirmed', actor: 'office@carsnextgen.com' }),
+    /Resend unavailable/,
+  )
+
+  const booking = await store.get('abc123')
+  assert.equal(booking.status, 'pending')
+  assert.equal(booking.acceptedAt, undefined)
+  assert.equal(booking.emailState.confirmation, undefined)
 })
 
 test('rejecting a booking requires and stores a customer-facing reason', async () => {
@@ -315,6 +377,86 @@ test('worker CORS allows same-origin credentials and blocks unlisted origins', a
   assert.equal(allowed.headers.get('access-control-allow-credentials'), 'true')
   assert.equal(blocked.headers.get('access-control-allow-origin'), null)
   assert.equal(blocked.headers.get('access-control-allow-credentials'), null)
+})
+
+test('worker site data persists admin catalog changes and sanitizes public output', async () => {
+  const env = {
+    DB: fakeD1(),
+    ADMIN_EMAIL: 'office@carsnextgen.com',
+    ADMIN_API_TOKEN: 'admin-token',
+  }
+  const adminPatch = await worker.fetch(new Request('https://admin.carsnextgen.com/api/site-data', {
+    method: 'PATCH',
+    headers: {
+      authorization: 'Bearer admin-token',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      siteData: {
+        cars: [
+          { id: 'c1', name: 'Compact', status: 'active', pricePerDay: 41 },
+          { id: 'hidden', name: 'Hidden car', status: 'disabled', pricePerDay: 999 },
+        ],
+        blocks: [{ id: 'b1', carId: 'c1', startDate: '2026-08-01', endDate: '2026-08-03', reason: 'Maintenance' }],
+      },
+    }),
+  }), env)
+  const adminBody = await adminPatch.json()
+  const publicRead = await worker.fetch(new Request('https://carsnextgen.com/api/site-data'), env)
+  const publicBody = await publicRead.json()
+
+  assert.equal(adminPatch.status, 200)
+  assert.equal(adminBody.siteData.cars.find((car) => car.id === 'c1').pricePerDay, 41)
+  assert.equal(adminBody.siteData.cars.some((car) => car.id === 'hidden'), true)
+  assert.equal(publicRead.status, 200)
+  assert.deepEqual(publicBody.siteData.cars.map((car) => car.id), ['c1'])
+  assert.equal(publicBody.siteData.blocks[0].reason, undefined)
+})
+
+test('worker keeps admin host private without exposing it from public admin paths', async () => {
+  const env = {
+    ASSETS: {
+      async fetch() {
+        return new Response('<!doctype html><title>App</title>', {
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        })
+      },
+    },
+  }
+  const adminRoot = await worker.fetch(new Request('https://admin.carsnextgen.com/'), env)
+  const publicAdmin = await worker.fetch(new Request('https://carsnextgen.com/admin/bookings'), env)
+  const adminPage = await worker.fetch(new Request('https://admin.carsnextgen.com/admin/bookings'), env)
+  const adminRobots = await worker.fetch(new Request('https://admin.carsnextgen.com/robots.txt'), env)
+  const adminRobotsBody = await adminRobots.text()
+
+  assert.equal(adminRoot.status, 301)
+  assert.equal(adminRoot.headers.get('location'), 'https://admin.carsnextgen.com/admin')
+  assert.equal(publicAdmin.status, 404)
+  assert.equal(publicAdmin.headers.get('x-robots-tag'), 'noindex, nofollow')
+  assert.equal(adminPage.status, 200)
+  assert.equal(adminPage.headers.get('x-robots-tag'), 'noindex, nofollow')
+  assert.equal(adminRobots.status, 200)
+  assert.match(adminRobotsBody, /Disallow: \//)
+  assert.equal(adminRobots.headers.get('x-robots-tag'), 'noindex, nofollow')
+})
+
+test('worker serves public hosts without redirecting www to apex', async () => {
+  const env = {
+    ASSETS: {
+      async fetch() {
+        return new Response('<!doctype html><title>Public</title>', {
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        })
+      },
+    },
+  }
+  const apex = await worker.fetch(new Request('https://carsnextgen.com/booking'), env)
+  const www = await worker.fetch(new Request('https://www.carsnextgen.com/booking'), env)
+
+  assert.equal(apex.status, 200)
+  assert.equal(www.status, 200)
+  assert.equal(apex.headers.get('location'), null)
+  assert.equal(www.headers.get('location'), null)
 })
 
 test('worker hides internal server errors from public API responses', async () => {

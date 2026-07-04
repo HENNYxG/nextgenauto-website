@@ -31,3 +31,9 @@ CREATE INDEX IF NOT EXISTS idx_bookings_status_created_at ON bookings (status, c
 CREATE INDEX IF NOT EXISTS idx_bookings_pickup_return ON bookings (pickup_date, return_date);
 CREATE INDEX IF NOT EXISTS idx_bookings_car_dates ON bookings (car_id, pickup_date, return_date);
 CREATE INDEX IF NOT EXISTS idx_bookings_customer_email ON bookings (customer_email);
+
+CREATE TABLE IF NOT EXISTS site_data (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);

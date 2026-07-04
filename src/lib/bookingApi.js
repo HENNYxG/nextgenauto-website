@@ -12,6 +12,23 @@ export async function fetchBookingRequests() {
   return body.bookings || []
 }
 
+export async function fetchSiteData() {
+  const response = await fetch('/api/site-data', { credentials: 'include' })
+  const body = await parseResponse(response)
+  return body.siteData || null
+}
+
+export async function updateSiteData(siteData) {
+  const response = await fetch('/api/site-data', {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ siteData }),
+  })
+  const body = await parseResponse(response)
+  return body.siteData || null
+}
+
 export async function createBookingRequest(booking) {
   const response = await fetch('/api/bookings', {
     method: 'POST',

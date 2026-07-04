@@ -92,23 +92,27 @@ export function createBookingService({ store, emailer, settings = {}, now = () =
       patch.cancelledReason = payload.cancelledReason || payload.rejectionReason || ''
     }
 
-    let updated = await store.update(id, patch)
     if (nextStatus === 'confirmed') {
-      const confirmationEmail = renderBookingConfirmedEmail(updated, settings)
-      const result = await emailer.sendBookingConfirmed({ booking: updated, confirmationEmail, settings })
-      updated = await store.update(id, {
-        emailState: { ...(updated.emailState || {}), confirmation: result || null },
+      const decisionBooking = { ...current, ...patch }
+      const confirmationEmail = renderBookingConfirmedEmail(decisionBooking, settings)
+      const result = await emailer.sendBookingConfirmed({ booking: decisionBooking, confirmationEmail, settings })
+      return store.update(id, {
+        ...patch,
+        emailState: { ...(current.emailState || {}), confirmation: result || null },
         confirmationEmailSentAt: now().toISOString(),
       })
     }
     if (nextStatus === 'rejected') {
-      const rejectionEmail = renderBookingRejectedEmail(updated, settings)
-      const result = await emailer.sendBookingRejected({ booking: updated, rejectionEmail, settings })
-      updated = await store.update(id, {
-        emailState: { ...(updated.emailState || {}), rejection: result || null },
+      const decisionBooking = { ...current, ...patch }
+      const rejectionEmail = renderBookingRejectedEmail(decisionBooking, settings)
+      const result = await emailer.sendBookingRejected({ booking: decisionBooking, rejectionEmail, settings })
+      return store.update(id, {
+        ...patch,
+        emailState: { ...(current.emailState || {}), rejection: result || null },
         rejectionEmailSentAt: now().toISOString(),
       })
     }
+    const updated = await store.update(id, patch)
     return updated
   }
 

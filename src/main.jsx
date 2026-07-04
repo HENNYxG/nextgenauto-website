@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { adminLogin, adminLogout, createBookingRequest, fetchAdminSession, fetchBookingRequests, updateBookingRequestStatus } from './lib/bookingApi.js'
+import { adminLogin, adminLogout, createBookingRequest, fetchAdminSession, fetchBookingRequests, fetchSiteData, updateBookingRequestStatus, updateSiteData } from './lib/bookingApi.js'
+import { notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import { applySeo, carIdFromRoute, carPath } from './seo.js'
 import {
   Armchair,
@@ -676,6 +677,10 @@ function classNames(...items) {
   return items.filter(Boolean).join(' ')
 }
 
+function trackContactIntent(type, placement) {
+  trackEvent(`${type}_click`, { placement })
+}
+
 function Button({ className = '', variant = 'default', size = 'default', disabled, children, ...props }) {
   const variants = {
     default: 'bg-primary text-primary-foreground shadow hover:bg-primary/90',
@@ -1032,67 +1037,52 @@ function Modal({ open, onClose, title, children, className = '' }) {
 
 function App() {
   const location = useLocation()
-  const [cars, setCars] = useStoredState('nga.cars', initialCars)
-  const [addons, setAddons] = useStoredState('nga.addons', initialAddons)
+  const [cars, setCars] = useState(initialCars)
+  const [addons, setAddons] = useState(initialAddons)
   const [bookings, setBookings] = useStoredState('nga.bookings', [])
-  const [blocks, setBlocks] = useStoredState('nga.blocks', [])
-  const [settings, setSettings] = useStoredState('nga.settings', initialSettings)
+  const [blocks, setBlocks] = useState([])
+  const [settings, setSettings] = useState(initialSettings)
   const [session, setSession] = useStoredState('nga.session', null)
   const [toasts, setToasts] = useState([])
+  const [siteDataLoaded, setSiteDataLoaded] = useState(false)
   const [bookingsLoaded, setBookingsLoaded] = useState(false)
   const isAdmin = location.pathname.startsWith('/admin')
 
-  useEffect(() => {
-    const nextSettings = { ...settings }
-    let changed = false
-    if (nextSettings.email === 'info@nextgenauto.aw') {
-      nextSettings.email = companyEmail
-      changed = true
-    }
-    if (nextSettings.address === 'L.G. Smith Boulevard 142, Oranjestad, Aruba') {
-      nextSettings.address = companyAddress
-      changed = true
-    }
-    if (!nextSettings.mapsUrl || nextSettings.mapsUrl === googleMapsShortUrl) {
-      nextSettings.mapsUrl = googleMapsUrl
-      changed = true
-    }
-    if (localStorage.getItem('nga.contact.version') !== contactDataVersion) {
-      nextSettings.phone = companyPhone
-      nextSettings.whatsapp = companyPhone
-      localStorage.setItem('nga.contact.version', contactDataVersion)
-      changed = true
-    }
-    if (localStorage.getItem('nga.siteContent.version') !== siteContentDataVersion) {
-      nextSettings.hours = companyHours
-      localStorage.setItem('nga.siteContent.version', siteContentDataVersion)
-      changed = true
-    }
-    if (changed) setSettings(nextSettings)
-  }, [settings, setSettings])
+  function applyRemoteSiteData(siteData) {
+    if (!siteData) return
+    if (Array.isArray(siteData.cars)) setCars(siteData.cars)
+    if (Array.isArray(siteData.addons)) setAddons(siteData.addons)
+    if (Array.isArray(siteData.blocks)) setBlocks(siteData.blocks)
+    if (siteData.settings) setSettings({ ...initialSettings, ...siteData.settings })
+  }
 
   useEffect(() => {
-    if (localStorage.getItem('nga.fleet.version') !== fleetDataVersion) {
-      setCars(initialCars)
-      localStorage.setItem('nga.fleet.version', fleetDataVersion)
+    let cancelled = false
+    fetchSiteData()
+      .then((siteData) => {
+        if (cancelled) return
+        applyRemoteSiteData(siteData)
+        setSiteDataLoaded(true)
+      })
+      .catch((error) => {
+        console.warn('Site data backend unavailable:', error)
+        if (!cancelled) setSiteDataLoaded(false)
+      })
+    return () => {
+      cancelled = true
     }
-  }, [setCars])
-
-  useEffect(() => {
-    if (localStorage.getItem('nga.addons.version') !== addonsDataVersion) {
-      setAddons(initialAddons)
-      localStorage.setItem('nga.addons.version', addonsDataVersion)
-      return
-    }
-    const withoutAfterHours = addons.filter((addon) => addon.id !== afterHoursAddon.id)
-    if (withoutAfterHours.length !== addons.length - 1 || addons[0]?.id !== afterHoursAddon.id) {
-      setAddons([afterHoursAddon, ...withoutAfterHours])
-    }
-  }, [addons, setAddons])
+  }, [isAdmin, session])
 
   useEffect(() => {
     applySeo(location.pathname)
-  }, [location.pathname])
+    trackPageView(location.pathname, location.search)
+  }, [location.pathname, location.search])
+
+  useEffect(() => {
+    const onConsentChanged = () => trackPageView(location.pathname, location.search)
+    window.addEventListener('nga:analytics-consent-changed', onConsentChanged)
+    return () => window.removeEventListener('nga:analytics-consent-changed', onConsentChanged)
+  }, [location.pathname, location.search])
 
   useEffect(() => {
     let cancelled = false
@@ -1149,7 +1139,13 @@ function App() {
     return saved
   }
 
-  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, session, setSession, toast, saveBookingRequest, updateBookingStatus, bookingsLoaded }
+  async function saveSiteData(patch) {
+    const saved = await updateSiteData(patch)
+    applyRemoteSiteData(saved)
+    return saved
+  }
+
+  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, session, setSession, toast, saveBookingRequest, updateBookingStatus, saveSiteData, siteDataLoaded, bookingsLoaded }
 
   return (
     <>
@@ -1187,6 +1183,7 @@ function CookieConsent() {
     localStorage.setItem('nga.cookieConsent', nextChoice)
     localStorage.setItem('nga.cookieConsent.updatedAt', new Date().toISOString())
     setChoice(nextChoice)
+    notifyAnalyticsConsentChanged()
   }
 
   return (
@@ -1219,6 +1216,12 @@ function Link({ to, className = '', children, onClick, ...props }) {
         onClick?.(event)
         if (event.defaultPrevented) return
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        if (to.startsWith('/booking')) {
+          trackEvent('book_now_click', {
+            link_url: to,
+            source_path: window.location.pathname,
+          })
+        }
         event.preventDefault()
         navigate(to)
       }}
@@ -1406,15 +1409,15 @@ function Footer({ settings }) {
           <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
             <li className="flex items-start gap-2">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
-              <a href={settings.mapsUrl || googleMapsUrl} target="_blank" rel="noreferrer" className="hover:text-foreground">{settings.address}</a>
+              <a href={settings.mapsUrl || googleMapsUrl} target="_blank" rel="noreferrer" className="hover:text-foreground" onClick={() => trackContactIntent('map', 'footer')}>{settings.address}</a>
             </li>
             <li className="flex items-start gap-2">
               <MessageCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <a href={`https://wa.me/${settings.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="hover:text-foreground">{settings.phone}</a>
+              <a href={`https://wa.me/${settings.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="hover:text-foreground" onClick={() => trackContactIntent('whatsapp', 'footer')}>{settings.phone}</a>
             </li>
             <li className="flex items-start gap-2">
               <Mail className="mt-0.5 h-4 w-4 shrink-0" />
-              <a href={`mailto:${settings.email}`} className="hover:text-foreground">{settings.email}</a>
+              <a href={`mailto:${settings.email}`} className="hover:text-foreground" onClick={() => trackContactIntent('email', 'footer')}>{settings.email}</a>
             </li>
           </ul>
         </div>
@@ -1458,6 +1461,13 @@ function Home({ data }) {
       return
     }
     const nextQuery = `?pickup=${encodeURIComponent(pickup)}&return=${encodeURIComponent(ret)}&location=${encodeURIComponent(location)}`
+    trackEvent('booking_dates_selected', {
+      pickup_date: pickup,
+      return_date: ret,
+      pickup_location: location,
+      duration_days: days,
+      source: 'home_search',
+    })
     setSearchQuery(nextQuery)
     setTimeout(() => document.getElementById('home-search-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0)
   }
@@ -1583,7 +1593,7 @@ function GoogleReviewsSection() {
             <h2 className="mt-4 text-4xl font-bold tracking-tight">305+ happy drivers. 5.0 stars.</h2>
             <p className="mt-3 text-muted-foreground">Customers consistently rate Next Gen Auto five stars for clean cars, clear pricing, and easy Aruba pickup.</p>
             </div>
-            <a href={googleMapsUrl} target="_blank" rel="noreferrer" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold hover:text-foreground">
+            <a href={googleMapsUrl} target="_blank" rel="noreferrer" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold hover:text-foreground" onClick={() => trackContactIntent('map', 'reviews')}>
               View Google listing <ExternalLink className="h-4 w-4" />
             </a>
           </div>
@@ -1623,7 +1633,7 @@ function GoogleReviewsSection() {
             <div className="flex gap-1 text-primary">{Array.from({ length: 5 }).map((_, index) => <Star key={index} className="h-5 w-5 fill-current" />)}</div>
             <p className="mt-4 text-lg font-medium leading-snug">"{selectedReview.text}"</p>
             <p className="mt-4 text-sm text-muted-foreground">{selectedReview.name} · {selectedReview.location}</p>
-            <a href={googleMapsUrl} target="_blank" rel="noreferrer" className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+            <a href={googleMapsUrl} target="_blank" rel="noreferrer" className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" onClick={() => trackContactIntent('map', 'reviews_modal')}>
               Open on Google Maps <ExternalLink className="h-4 w-4" />
             </a>
           </div>
@@ -1729,7 +1739,7 @@ function RenterValueSection() {
                     <div className="text-xl font-bold">Special pricing is available.</div>
                     <p className="mt-1 text-sm leading-6">Weekend and monthly renters can message us directly on WhatsApp.</p>
                   </div>
-                  <a href={`https://wa.me/${companyPhone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="special-pricing-button">
+                  <a href={`https://wa.me/${companyPhone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="special-pricing-button" onClick={() => trackContactIntent('whatsapp', 'special_pricing')}>
                     <MessageCircle className="h-5 w-5" />
                     Message us
                   </a>
@@ -2017,6 +2027,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
 
   function chooseCar(nextId) {
     setCarId(nextId)
+    const car = activeCars.find((item) => item.id === nextId)
+    trackEvent('select_item', {
+      item_id: nextId,
+      item_name: car?.name,
+      item_category: car?.category,
+      value: car?.pricePerDay,
+      currency: 'USD',
+    })
     setCarSelectionPulse('')
     window.requestAnimationFrame(() => {
       setCarSelectionPulse(nextId)
@@ -2037,6 +2055,13 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
 
   function setAddonChecked(id, checked) {
     const addon = data.addons.find((item) => item.id === id)
+    trackEvent('booking_addon_selected', {
+      addon_id: id,
+      addon_name: addon?.name,
+      checked,
+      value: addon?.pricePerDay || 0,
+      currency: 'USD',
+    })
     setSelectedAddons((items) => {
       const withoutAddon = items.filter((item) => item !== id)
       return checked ? [...withoutAddon, id] : withoutAddon
@@ -2095,6 +2120,12 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       returnLocation: dropoffLocationOptions[0],
       flightArrivalDate: pickup,
     }))
+    trackEvent('booking_dates_selected', {
+      pickup_date: pickup,
+      return_date: ret,
+      pickup_location: pickupLocation,
+      duration_days: days,
+    })
     goToStep(2)
   }
 
@@ -2137,7 +2168,15 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   function continueFromCustomer() {
-    if (validateCustomerDetails()) goToStep(5)
+    if (validateCustomerDetails()) {
+      trackEvent('booking_trip_step_reached', {
+        vehicle_id: selectedCar?.id,
+        vehicle_name: selectedCar?.name,
+        value: grandTotal,
+        currency: 'USD',
+      })
+      goToStep(5)
+    }
   }
 
   function validateTripDetails() {
@@ -2155,6 +2194,17 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   function reviewBooking() {
     if (!selectedCar) return
     if (!validateCustomerDetails() || !validateTripDetails()) return
+    trackEvent('begin_checkout', {
+      currency: 'USD',
+      value: grandTotal,
+      items: [{ item_id: selectedCar.id, item_name: selectedCar.name, item_category: selectedCar.category }],
+    })
+    trackEvent('booking_review_opened', {
+      vehicle_id: selectedCar.id,
+      duration_days: days,
+      value: grandTotal,
+      currency: 'USD',
+    })
     setReviewOpen(true)
   }
 
@@ -2223,9 +2273,21 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     }
     try {
       const saved = await data.saveBookingRequest(booking)
+      trackEvent('generate_lead', {
+        booking_id: saved.id,
+        vehicle_id: saved.carId,
+        vehicle_name: saved.vehicleName,
+        duration_days: saved.days,
+        value: saved.totalPrice,
+        currency: 'USD',
+      })
       data.toast('Booking received. Final confirmation will be emailed within 24 hours.')
       navigate(`/booking/confirmed?id=${saved.id}`)
     } catch (error) {
+      trackEvent('booking_submit_failed', {
+        vehicle_id: selectedCar.id,
+        error_message: String(error.message || 'unknown').slice(0, 120),
+      })
       data.toast(error.message || 'We could not send the booking request. Please try again.', 'error')
     } finally {
       setSubmitting(false)
@@ -2341,7 +2403,15 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               )
             })}
           </div>
-          <BookingNav onBack={() => setStep(2)} onNext={() => goToStep(4)} />
+          <BookingNav onBack={() => setStep(2)} onNext={() => {
+            trackEvent('booking_customer_step_reached', {
+              vehicle_id: selectedCar?.id,
+              selected_addons_count: selectedAddons.length,
+              value: grandTotal,
+              currency: 'USD',
+            })
+            goToStep(4)
+          }} />
         </section>
       )}
       {step === 4 && selectedCar && (
@@ -2896,6 +2966,7 @@ function ContactPage({ data }) {
       data.toast('Please fill in all fields.', 'error')
       return
     }
+    trackEvent('contact_form_submit', { form_name: 'contact' })
     setSending(true)
     setTimeout(() => {
       setSending(false)
@@ -2937,7 +3008,19 @@ function ContactPage({ data }) {
               <div>
                 <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{item.label}</div>
                 {item.href ? (
-                  <a href={item.href} target={item.external ? '_blank' : undefined} rel={item.external ? 'noreferrer' : undefined} className="mt-1 inline-block font-medium hover:text-foreground">{item.value}</a>
+                  <a
+                    href={item.href}
+                    target={item.external ? '_blank' : undefined}
+                    rel={item.external ? 'noreferrer' : undefined}
+                    className="mt-1 inline-block font-medium hover:text-foreground"
+                    onClick={() => {
+                      if (item.label === 'WhatsApp') trackContactIntent('whatsapp', 'contact_page')
+                      if (item.label === 'Email') trackContactIntent('email', 'contact_page')
+                      if (item.label === 'Visit us') trackContactIntent('map', 'contact_page')
+                    }}
+                  >
+                    {item.value}
+                  </a>
                 ) : (
                   <div className="mt-1 font-medium">{item.value}</div>
                 )}
@@ -2958,7 +3041,7 @@ function ContactPage({ data }) {
                 <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Directions</div>
                 <div className="mt-1 font-medium">{data.settings.address}</div>
               </div>
-              <a href={data.settings.mapsUrl || googleMapsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+              <a href={data.settings.mapsUrl || googleMapsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" onClick={() => trackContactIntent('map', 'contact_map')}>
                 Open map <ExternalLink className="h-4 w-4" />
               </a>
             </div>
@@ -3069,6 +3152,7 @@ function PrivacyPolicyPage() {
     localStorage.setItem('nga.cookieConsent', nextChoice)
     localStorage.setItem('nga.cookieConsent.updatedAt', new Date().toISOString())
     setChoice(nextChoice)
+    notifyAnalyticsConsentChanged()
   }
 
   return (
@@ -3370,7 +3454,7 @@ function AdminDashboard({ data }) {
                 <tr key={booking.id}>
                   <td className="px-6 py-4 font-mono text-xs">#{booking.id.slice(0, 8).toUpperCase()}</td>
                   <td className="px-6 py-4">{booking.customerName}</td>
-                  <td className="px-6 py-4">{car?.name || '-'}</td>
+                  <td className="px-6 py-4">{booking.vehicleName || car?.name || '-'}</td>
                   <td className="px-6 py-4 text-muted-foreground">{formatDate(booking.pickupDate)} → {formatDate(booking.returnDate)}</td>
                   <td className="px-6 py-4 font-semibold">${booking.totalPrice}</td>
                   <td className="px-6 py-4"><StatusBadge status={booking.status} /></td>
@@ -3409,6 +3493,12 @@ function AdminBookings({ data }) {
   const rows = adminBookings.filter((booking) => filter === 'all' || booking.status === filter).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const selected = adminBookings.find((booking) => booking.id === selectedId)
   const car = selected ? data.cars.find((item) => item.id === selected.carId) : null
+  const selectedVehicle = selected ? {
+    name: selected.vehicleName || car?.name || 'Selected vehicle',
+    category: selected.vehicleCategory || car?.category || 'Rental vehicle',
+    image: selected.vehicleImage || car?.image || '',
+    similarModels: selected.vehicleSimilarModels || car?.similarModels || '',
+  } : null
   const counts = statuses.reduce((acc, status) => {
     acc[status] = status === 'all' ? adminBookings.length : adminBookings.filter((booking) => booking.status === status).length
     return acc
@@ -3511,7 +3601,7 @@ function AdminBookings({ data }) {
                 >
                   <td className="px-6 py-4 font-mono text-xs">#{booking.id.slice(0, 8).toUpperCase()}</td>
                   <td className="max-w-48 px-6 py-4 font-medium"><span className="block truncate">{booking.customerName}</span></td>
-                  <td className="max-w-44 px-6 py-4"><span className="block truncate">{rowCar?.name || '-'}</span></td>
+                  <td className="max-w-44 px-6 py-4"><span className="block truncate">{booking.vehicleName || rowCar?.name || '-'}</span></td>
                   <td className="px-6 py-4 text-muted-foreground">{formatDate(booking.pickupDate)}{booking.pickupTime ? `, ${formatTime(booking.pickupTime)}` : ''}</td>
                   <td className="px-6 py-4 text-muted-foreground">{formatDate(booking.returnDate)}{booking.returnTime ? `, ${formatTime(booking.returnTime)}` : ''}</td>
                   <td className="px-6 py-4 font-semibold">${booking.totalPrice}</td>
@@ -3531,13 +3621,17 @@ function AdminBookings({ data }) {
         )}
       </div>
       <Modal open={!!selected} onClose={closeSelected} title={selected ? `Booking #${selected.id.slice(0, 8).toUpperCase()}` : ''} className="admin-booking-modal max-w-4xl">
-        {selected && car && (
+        {selected && selectedVehicle && (
           <div className="space-y-5">
             <div className="grid gap-4 rounded-2xl bg-secondary/50 p-4 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:items-center">
-              <img src={car.image} alt={car.name} className="h-20 w-28 rounded-xl bg-background object-contain p-2" />
+              {selectedVehicle.image ? (
+                <img src={selectedVehicle.image} alt={selectedVehicle.name} className="h-20 w-28 rounded-xl bg-background object-contain p-2" />
+              ) : (
+                <div className="flex h-20 w-28 items-center justify-center rounded-xl bg-background"><Car className="h-6 w-6 text-muted-foreground" /></div>
+              )}
               <div className="min-w-0">
-                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{car.category}</div>
-                <div className="mt-1 truncate text-lg font-bold">{car.name}</div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{selectedVehicle.category}</div>
+                <div className="mt-1 truncate text-lg font-bold">{selectedVehicle.name}</div>
                 <div className="mt-1 text-sm text-muted-foreground">{dayCount(selected.pickupDate, selected.returnDate)} days, {formatCurrency(selected.totalPrice)}</div>
               </div>
               <div className="sm:justify-self-end"><StatusBadge status={selected.status} /></div>
@@ -3592,7 +3686,14 @@ function AdminBookings({ data }) {
               {selected.flightArrivalDate && <Info label="Flight arrival" value={`${formatDate(selected.flightArrivalDate)}${selected.flightArrivalTime ? ` · ${selected.flightArrivalTime}` : ''}`} />}
               {selected.flightNumber && <Info label="Flight" value={selected.flightNumber} />}
               {selected.airline && <Info label="Airline" value={selected.airline} />}
-              {(selected.addons || []).length > 0 && <Info label="Add-ons" value={(selected.addons || []).map((id) => addonDisplayName(data.addons.find((addon) => addon.id === id), selected.addonQuantities?.[id] || 1)).filter(Boolean).join(', ')} />}
+              {(selected.addonDetails || selected.addons || []).length > 0 && (
+                <Info
+                  label="Add-ons"
+                  value={selected.addonDetails?.length
+                    ? selected.addonDetails.map((addon) => addon.label || addon.name).filter(Boolean).join(', ')
+                    : (selected.addons || []).map((id) => addonDisplayName(data.addons.find((addon) => addon.id === id), selected.addonQuantities?.[id] || 1)).filter(Boolean).join(', ')}
+                />
+              )}
               <Info label="Subtotal" value={formatCurrency(selected.subtotalPrice)} />
               <Info label="Estimated taxes" value={formatCurrency(selected.estimatedTax)} />
               <Info label="Estimated total" value={formatCurrency(selected.totalPrice)} />
@@ -3635,7 +3736,7 @@ function AdminBookingCard({ booking, car, onOpen }) {
         <div className="min-w-0">
           <div className="font-mono text-xs font-semibold text-muted-foreground">#{booking.id.slice(0, 8).toUpperCase()}</div>
           <div className="mt-1 truncate text-base font-bold">{booking.customerName}</div>
-          <div className="mt-1 truncate text-sm text-muted-foreground">{car?.name || 'Selected vehicle'} · {pickup}</div>
+          <div className="mt-1 truncate text-sm text-muted-foreground">{booking.vehicleName || car?.name || 'Selected vehicle'} · {pickup}</div>
         </div>
         <StatusBadge status={booking.status} />
       </div>
@@ -3696,13 +3797,21 @@ function AdminCalendar({ data }) {
     else if (next > 11) { setMonth(0); setYear(year + 1) }
     else setMonth(next)
   }
+  async function saveBlocks(nextBlocks, message) {
+    try {
+      await data.saveSiteData({ blocks: nextBlocks })
+      data.toast(message)
+    } catch (error) {
+      data.toast(error.message || 'Unable to save blocked dates.', 'error')
+    }
+  }
+
   function addBlock() {
     if (!carId || !form.startDate || !form.endDate) {
       data.toast('Fill in the dates.', 'error')
       return
     }
-    data.setBlocks((blocks) => [...blocks, { id: crypto.randomUUID().slice(0, 10), carId, ...form }])
-    data.toast('Block added.')
+    saveBlocks([...data.blocks, { id: crypto.randomUUID().slice(0, 10), carId, ...form }], 'Block added.')
     setOpen(false)
     setForm({ startDate: '', endDate: '', reason: '' })
   }
@@ -3750,7 +3859,7 @@ function AdminCalendar({ data }) {
             {carBlocks.map((block) => (
               <li key={block.id} className="flex items-center justify-between py-3 text-sm">
                 <div>{block.startDate} → {block.endDate} <span className="ml-2 text-muted-foreground">{block.reason}</span></div>
-                <Button variant="ghost" size="sm" onClick={() => data.setBlocks((blocks) => blocks.filter((item) => item.id !== block.id))}><Trash2 className="h-3 w-3" /></Button>
+                <Button variant="ghost" size="sm" onClick={() => saveBlocks(data.blocks.filter((item) => item.id !== block.id), 'Block removed.')}><Trash2 className="h-3 w-3" /></Button>
               </li>
             ))}
           </ul>
@@ -3784,15 +3893,21 @@ function AdminCars({ data }) {
   const [form, setForm] = useState(empty())
   function add() { setEditing(null); setForm(empty()); setOpen(true) }
   function edit(car) { setEditing(car); setForm({ ...car }); setOpen(true) }
-  function save() {
+  async function save() {
     if (!form.name || form.pricePerDay <= 0) {
       data.toast('Name and price required.', 'error')
       return
     }
-    if (editing) data.setCars((cars) => cars.map((car) => car.id === editing.id ? { ...form, id: editing.id, createdAt: editing.createdAt } : car))
-    else data.setCars((cars) => [...cars, { ...form, id: `c${Date.now()}`, createdAt: new Date().toISOString() }])
-    data.toast(editing ? 'Car updated.' : 'Car added.')
-    setOpen(false)
+    const nextCars = editing
+      ? data.cars.map((car) => car.id === editing.id ? { ...form, id: editing.id, createdAt: editing.createdAt } : car)
+      : [...data.cars, { ...form, id: `c${Date.now()}`, createdAt: new Date().toISOString() }]
+    try {
+      await data.saveSiteData({ cars: nextCars })
+      data.toast(editing ? 'Car updated.' : 'Car added.')
+      setOpen(false)
+    } catch (error) {
+      data.toast(error.message || 'Unable to save car.', 'error')
+    }
   }
   return (
     <div className="admin-page admin-cars-page space-y-6">
@@ -3811,7 +3926,15 @@ function AdminCars({ data }) {
               </div>
               <div className="admin-car-actions mt-4 flex gap-2">
                 <Button className="admin-icon-button" variant="outline" size="icon" aria-label={`Edit ${car.name}`} onClick={() => edit(car)}><Pencil className="h-3 w-3" /></Button>
-                <Button className="admin-icon-button" variant="outline" size="icon" aria-label={`Delete ${car.name}`} onClick={() => { if (confirm('Delete this car?')) data.setCars((cars) => cars.filter((item) => item.id !== car.id)) }}><Trash2 className="h-3 w-3" /></Button>
+                <Button className="admin-icon-button" variant="outline" size="icon" aria-label={`Delete ${car.name}`} onClick={async () => {
+                  if (!confirm('Delete this car?')) return
+                  try {
+                    await data.saveSiteData({ cars: data.cars.filter((item) => item.id !== car.id) })
+                    data.toast('Car deleted.')
+                  } catch (error) {
+                    data.toast(error.message || 'Unable to delete car.', 'error')
+                  }
+                }}><Trash2 className="h-3 w-3" /></Button>
               </div>
             </div>
           </div>
@@ -3845,12 +3968,18 @@ function AdminAddons({ data }) {
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(blank)
-  function save() {
+  async function save() {
     if (!form.name) return data.toast('Name required.', 'error')
-    if (editing) data.setAddons((addons) => addons.map((addon) => addon.id === editing.id ? { ...form, id: editing.id } : addon))
-    else data.setAddons((addons) => [...addons, { ...form, id: `a${Date.now()}` }])
-    data.toast('Saved.')
-    setOpen(false)
+    const nextAddons = editing
+      ? data.addons.map((addon) => addon.id === editing.id ? { ...form, id: editing.id } : addon)
+      : [...data.addons, { ...form, id: `a${Date.now()}` }]
+    try {
+      await data.saveSiteData({ addons: nextAddons })
+      data.toast('Saved.')
+      setOpen(false)
+    } catch (error) {
+      data.toast(error.message || 'Unable to save add-on.', 'error')
+    }
   }
   return (
     <div className="admin-page admin-addons-page space-y-6">
@@ -3869,7 +3998,15 @@ function AdminAddons({ data }) {
                 <td className="px-6 py-4 font-semibold">{addonPriceLabel(addon)}</td>
                 <td className="admin-addon-actions px-6 py-4 text-right">
                   <Button className="admin-icon-button" variant="ghost" size="icon" aria-label={`Edit ${addon.name}`} onClick={() => { setEditing(addon); setForm(addon); setOpen(true) }}><Pencil className="h-3 w-3" /></Button>
-                  <Button className="admin-icon-button" variant="ghost" size="icon" aria-label={`Delete ${addon.name}`} onClick={() => { if (confirm('Delete this add-on?')) data.setAddons((addons) => addons.filter((item) => item.id !== addon.id)) }}><Trash2 className="h-3 w-3" /></Button>
+                  <Button className="admin-icon-button" variant="ghost" size="icon" aria-label={`Delete ${addon.name}`} onClick={async () => {
+                    if (!confirm('Delete this add-on?')) return
+                    try {
+                      await data.saveSiteData({ addons: data.addons.filter((item) => item.id !== addon.id) })
+                      data.toast('Add-on deleted.')
+                    } catch (error) {
+                      data.toast(error.message || 'Unable to delete add-on.', 'error')
+                    }
+                  }}><Trash2 className="h-3 w-3" /></Button>
                 </td>
               </tr>
             ))}
@@ -3891,9 +4028,13 @@ function AdminAddons({ data }) {
 function AdminSettings({ data }) {
   const [form, setForm] = useState(data.settings)
   useEffect(() => setForm(data.settings), [data.settings])
-  function save() {
-    data.setSettings(form)
-    data.toast('Settings saved.')
+  async function save() {
+    try {
+      await data.saveSiteData({ settings: form })
+      data.toast('Settings saved.')
+    } catch (error) {
+      data.toast(error.message || 'Unable to save settings.', 'error')
+    }
   }
   return (
     <div className="space-y-6">
@@ -3914,9 +4055,13 @@ function AdminSettings({ data }) {
 
 function AdminPolicies({ data }) {
   const [policies, setPolicies] = useState(data.settings.policies)
-  function save() {
-    data.setSettings({ ...data.settings, policies })
-    data.toast('Policies saved.')
+  async function save() {
+    try {
+      await data.saveSiteData({ settings: { ...data.settings, policies } })
+      data.toast('Policies saved.')
+    } catch (error) {
+      data.toast(error.message || 'Unable to save policies.', 'error')
+    }
   }
   return (
     <div className="space-y-6">

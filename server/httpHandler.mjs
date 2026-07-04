@@ -1,6 +1,7 @@
 import { createBookingService } from './bookingService.mjs'
 import { createEmailer, createSettingsFromEnv } from './emailer.mjs'
 import { createBookingStore } from './storage.mjs'
+import { createSiteDataStore, sanitizeSiteData } from './siteDataStore.mjs'
 import {
   authenticateAdminCredentials,
   clearAdminCookie,
@@ -17,6 +18,10 @@ function service() {
     emailer: createEmailer(process.env),
     settings: createSettingsFromEnv(process.env),
   })
+}
+
+function siteDataStore() {
+  return createSiteDataStore(process.env)
 }
 
 function sendJson(res, statusCode, payload, extraHeaders = {}) {
@@ -90,6 +95,28 @@ export async function handleAdminSession(req, res) {
     }
     const session = await getAdminSession(toAuthRequest(req), process.env)
     sendJson(res, session ? 200 : 401, { session: session || null })
+  } catch (error) {
+    handleError(res, error)
+  }
+}
+
+export async function handleSiteData(req, res) {
+  try {
+    if (req.method === 'GET') {
+      const session = await getAdminSession(toAuthRequest(req), process.env)
+      const data = await siteDataStore().getAll()
+      sendJson(res, 200, { siteData: sanitizeSiteData(data, { admin: Boolean(session) }) })
+      return
+    }
+    if (req.method === 'PATCH') {
+      await requireAdminSession(toAuthRequest(req), process.env)
+      const body = await readJson(req)
+      const data = await siteDataStore().update(body?.siteData || body)
+      sendJson(res, 200, { siteData: sanitizeSiteData(data, { admin: true }) })
+      return
+    }
+    res.setHeader('Allow', 'GET, PATCH')
+    sendJson(res, 405, { error: 'Method not allowed.' })
   } catch (error) {
     handleError(res, error)
   }
