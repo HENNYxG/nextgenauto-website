@@ -34,6 +34,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Code now splits Worker-safe D1 site-data logic into `server/siteDataCore.mjs` so the Worker import graph does not pull in Node `fs/path` modules.
 - Code now gates admin API login/session/logout, site-data mutations, and booking status updates to `admin.carsnextgen.com`.
 - Latest local verification after these changes: `npm test` passes 18/18, `npm run build` passes.
+- Local `npm run verify:seo` passes and confirms 14 static HTML routes, 14 sitemap URLs, route-specific metadata, hreflang, parseable JSON-LD, `Product` and `Offer` schema on vehicle pages, and `FAQPage` schema on `/faqs`.
 - Latest GitHub Actions verification: install, tests, and build pass; deploy fails only because `CLOUDFLARE_API_TOKEN` is not yet configured.
 - GitHub secret `CLOUDFLARE_ACCOUNT_ID` is configured.
 - Cloudflare API token creation is paused on the Review token screen pending user confirmation. Intended token name: `nextgenauto-github-actions-deploy`; permissions shown: Workers Scripts Write, D1 Write, Account Settings Read.
@@ -146,31 +147,31 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 ### 6. SEO And Rich Results
 
 - [ ] Confirm static HTML exists for:
-  - [ ] `/`.
-  - [ ] `/booking`.
-  - [ ] `/cars`.
-  - [ ] Each vehicle detail URL.
-  - [ ] `/about`.
-  - [ ] `/contact`.
-  - [ ] `/faqs`.
-  - [ ] `/rental-terms`.
-  - [ ] `/privacy-policy`.
+  - [x] `/`.
+  - [x] `/booking`.
+  - [x] `/cars`.
+  - [x] Each vehicle detail URL.
+  - [x] `/about`.
+  - [x] `/contact`.
+  - [x] `/faqs`.
+  - [x] `/rental-terms`.
+  - [x] `/privacy-policy`.
 - [ ] Confirm every indexable page has:
-  - [ ] Unique `<title>`.
-  - [ ] Unique meta description.
-  - [ ] Canonical URL.
-  - [ ] `hreflang`.
-  - [ ] OG/Twitter tags.
-  - [ ] JSON-LD.
+  - [x] Unique `<title>`.
+  - [x] Unique meta description.
+  - [x] Canonical URL.
+  - [x] `hreflang`.
+  - [x] OG/Twitter tags.
+  - [x] JSON-LD.
 - [ ] Confirm schema is valid:
-  - [ ] `LocalBusiness`.
-  - [ ] `AutoRental`.
-  - [ ] `Organization`.
-  - [ ] `WebSite`.
-  - [ ] `WebPage`.
-  - [ ] `BreadcrumbList`.
-  - [ ] Vehicle `Product` and `Offer`.
-  - [ ] `FAQPage`.
+  - [x] `LocalBusiness`.
+  - [x] `AutoRental`.
+  - [x] `Organization`.
+  - [x] `WebSite`.
+  - [x] `WebPage`.
+  - [x] `BreadcrumbList`.
+  - [x] Vehicle `Product` and `Offer`.
+  - [x] `FAQPage`.
 - [ ] Confirm no fake review/rating schema is used unless it is eligible and compliant.
 - [ ] Test rich snippets with Google's Rich Results Test or Schema Markup Validator.
 - [ ] Confirm sitemap is live at `/sitemap.xml`.
@@ -227,6 +228,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 
 - [x] `npm test` passes: 18/18 on 2026-07-04.
 - [x] `npm run build` passes on 2026-07-04.
+- [x] `npm run verify:seo` passes on 2026-07-04.
 - [x] GitHub Actions install/test/build pass on 2026-07-04.
 - [ ] GitHub Actions deploy passes after `CLOUDFLARE_API_TOKEN` is added.
 - [ ] Production public page fetch proves Cloudflare origin, not Vercel.

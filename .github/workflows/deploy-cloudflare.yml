@@ -42,6 +42,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Verify SEO output
+        run: npm run verify:seo
+
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@v3
         with:
