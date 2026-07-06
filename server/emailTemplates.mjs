@@ -254,9 +254,9 @@ function detailBlock(label, dateValue, locationLabel, locationValue, index) {
       <td valign="top" style="border-top:${index === 0 ? '0' : `1px solid ${lineSoft}`};padding:16px;color:${ink} !important;">
         <div class="dark-text" style="margin:0 0 8px;color:${ink} !important;font-size:15px;font-weight:900;line-height:1.35;">${escapeHtml(label)}</div>
         <div class="dark-text" style="font-size:18px;font-weight:900;line-height:1.3;color:${ink} !important;">${escapeHtml(dateValue)}</div>
-        <div class="soft-panel" style="margin-top:10px;border:1px solid ${lineSoft};border-radius:10px;background:#f8fafc;padding:10px 11px;color:${text} !important;font-size:14px;font-weight:800;line-height:1.45;word-break:break-word;">
+        <div class="soft-panel" style="margin-top:10px;border:1px solid ${lineSoft};border-radius:10px;background:#f8fafc;padding:10px 11px;color:${text} !important;font-size:14px;font-weight:800;line-height:1.45;overflow-wrap:anywhere;word-break:break-word;">
           <span class="muted-label" style="display:block;margin-bottom:3px;color:${muted} !important;font-size:11px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;">${escapeHtml(locationLabel)}</span>
-          <span class="dark-text" style="color:${text} !important;font-weight:850;">${escapeHtml(locationValue)}</span>
+          <span class="dark-text" style="color:${text} !important;font-weight:850;overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(locationValue)}</span>
         </div>
       </td>
     </tr>`
@@ -290,11 +290,11 @@ function tripSection(booking) {
 
 function infoRowsSection(title, rows) {
   const body = `
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;table-layout:fixed;">
       ${rows.map(([label, value], index) => `
         <tr>
           <td valign="top" width="34%" class="dark-text" style="border-top:${index === 0 ? '0' : `1px solid ${lineSoft}`};padding:12px 15px;color:${ink} !important;font-size:14px;font-weight:850;line-height:1.45;">${escapeHtml(label)}</td>
-          <td valign="top" class="body-text" style="border-top:${index === 0 ? '0' : `1px solid ${lineSoft}`};padding:12px 15px;color:${text} !important;font-size:14px;line-height:1.45;word-break:break-word;">${escapeHtml(value || '-')}</td>
+          <td valign="top" class="body-text" style="border-top:${index === 0 ? '0' : `1px solid ${lineSoft}`};padding:12px 15px;color:${text} !important;font-size:14px;line-height:1.45;overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(value || '-')}</td>
         </tr>
       `).join('')}
     </table>`
@@ -384,8 +384,8 @@ function statusCard({ tone = 'plain', marker = '', title, bodyHtml, importantHtm
             <tr>
               ${markerCell}
               <td valign="top">
-                <h2 class="dark-text" style="margin:0;${colorLock(ink)};font-size:24px;font-weight:900;line-height:1.25;">${escapeHtml(title)}</h2>
-                <div class="body-text" style="margin:8px 0 0;${colorLock(tone === 'received' ? '#263242' : text)};font-size:14px;line-height:1.55;">${bodyHtml}</div>
+                <h2 class="dark-text status-title" style="margin:0;${colorLock(ink)};font-size:24px;font-weight:900;line-height:1.25;overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(title)}</h2>
+                <div class="body-text" style="margin:8px 0 0;${colorLock(tone === 'received' ? '#263242' : text)};font-size:14px;line-height:1.55;overflow-wrap:anywhere;word-break:break-word;">${bodyHtml}</div>
               </td>
             </tr>
             ${important}
@@ -433,10 +433,15 @@ function emailLayout({ preheader, title, introHtml, statusHtml, booking, setting
       [data-ogsc] .dark-text, [data-ogsb] .dark-text { color:#15181d !important; -webkit-text-fill-color:#15181d !important; }
       [data-ogsc] .body-text, [data-ogsb] .body-text { color:#343a46 !important; -webkit-text-fill-color:#343a46 !important; }
       @media screen and (max-width: 600px) {
-        .container { width: 100% !important; }
-        .gutter { width: 22px !important; }
+        body { width: 100% !important; min-width: 0 !important; }
+        table { max-width: 100% !important; }
+        .container { width: 100% !important; max-width: 100% !important; min-width: 0 !important; }
+        .email-card { width: 100% !important; max-width: 100% !important; }
+        .gutter { width: 18px !important; }
         .price-value { width: 96px !important; }
-        .h1 { font-size: 28px !important; line-height: 1.15 !important; }
+        .h1 { font-size: 28px !important; line-height: 1.15 !important; overflow-wrap: anywhere !important; word-break: break-word !important; }
+        .status-title { font-size: 22px !important; line-height: 1.22 !important; }
+        .dark-text, .body-text, .muted-label { overflow-wrap: anywhere !important; word-break: break-word !important; }
       }
       @media (prefers-color-scheme: dark) {
         body, .page-bg { background-color:#eef1f5 !important; }
@@ -466,8 +471,8 @@ function emailLayout({ preheader, title, introHtml, statusHtml, booking, setting
                     <td class="gutter" width="42" style="width:42px;font-size:0;line-height:0;">&nbsp;</td>
                     <td style="padding:12px 0 22px;">
                       <div style="display:inline-block;margin:0 0 10px;border-bottom:2px solid ${yellow};color:#7b8494;font-size:8px;font-weight:750;letter-spacing:.06em;line-height:1.8;text-transform:uppercase;">${escapeHtml(site.companyName)}</div>
-                      <h1 class="h1 dark-text" style="margin:8px 0 0;${colorLock(ink)};font-size:30px;font-weight:900;line-height:1.15;">${safeTitle}</h1>
-                      <p class="body-text" style="margin:16px 0 0;${colorLock(muted)};font-size:15px;line-height:1.55;">${introHtml}</p>
+                      <h1 class="h1 dark-text" style="margin:8px 0 0;${colorLock(ink)};font-size:30px;font-weight:900;line-height:1.15;overflow-wrap:anywhere;word-break:break-word;">${safeTitle}</h1>
+                      <p class="body-text" style="margin:16px 0 0;${colorLock(muted)};font-size:15px;line-height:1.55;overflow-wrap:anywhere;word-break:break-word;">${introHtml}</p>
                     </td>
                     <td class="gutter" width="42" style="width:42px;font-size:0;line-height:0;">&nbsp;</td>
                   </tr>
