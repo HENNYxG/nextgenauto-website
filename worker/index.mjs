@@ -167,6 +167,7 @@ const publicPaths = new Set([
   ...Object.values(carSlugById).map((slug) => `/cars/${slug}`),
 ])
 const noindexPaths = ['/admin', '/booking/confirmed']
+const publicStaticSeoFiles = new Set(['/robots.txt', '/sitemap.xml', '/llms.txt'])
 
 function hostConfig(env = {}) {
   return {
@@ -312,7 +313,7 @@ export default {
       return serve404(request, env)
     }
 
-    if (isDocumentRequest(request) && !adminRequest && !publicPaths.has(path)) {
+    if (isDocumentRequest(request) && !adminRequest && !publicPaths.has(path) && !publicStaticSeoFiles.has(path)) {
       return serve404(request, env)
     }
 
