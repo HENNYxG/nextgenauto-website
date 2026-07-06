@@ -427,6 +427,13 @@ const statusBadgeLabels = {
   ...statusLabels,
   pending: 'New',
 }
+const bookingStepLabels = {
+  1: 'Dates',
+  2: 'Pick a car',
+  3: 'Add-ons',
+  4: 'Customer details',
+  5: 'Trip details',
+}
 const rejectionCategories = ['Vehicle unavailable', 'Dates unavailable', 'Driver requirement', 'Duplicate request', 'Other']
 const pickupLocationOptions = [
   'Aruba Airport (AUA) (Shuttle)',
@@ -1994,6 +2001,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const [confirmingAnimation, setConfirmingAnimation] = useState(false)
   const [carSelectionPulse, setCarSelectionPulse] = useState('')
   const bookingShellRef = useRef(null)
+  const formStartTrackedRef = useRef(false)
+  const noVehicleTrackedKeyRef = useRef('')
   const days = dayCount(pickup, ret)
   const selectedCar = activeCars.find((car) => car.id === carId)
   const addonPrice = selectedAddons.reduce((total, id) => total + addonTotal(data.addons.find((addon) => addon.id === id), days, addonQuantities[id] || 1), 0)
@@ -2009,6 +2018,52 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const phoneExample = phoneExampleFor(phoneCountry)
   const pickupTimeOptions = trip.afterHoursPickup ? allDayTimeOptions : rentalTimeOptions
   const returnTimeOptions = trip.afterHoursDropoff ? allDayTimeOptions : rentalTimeOptions
+
+  function bookingAnalyticsParams(extra = {}) {
+    return {
+      step,
+      step_name: bookingStepLabels[step],
+      pickup_date: pickup,
+      return_date: ret,
+      pickup_location: pickupLocation,
+      return_location: trip.returnLocation,
+      duration_days: days,
+      vehicle_id: selectedCar?.id,
+      vehicle_name: selectedCar?.name,
+      vehicle_category: selectedCar?.category,
+      addon_count: selectedAddons.length,
+      value: grandTotal,
+      currency: 'USD',
+      ...extra,
+    }
+  }
+
+  useEffect(() => {
+    if (formStartTrackedRef.current) return
+    formStartTrackedRef.current = true
+    trackEvent('booking_form_start', bookingAnalyticsParams({
+      source: embedded ? 'embedded_home_search' : startAtCars ? 'home_search_results' : 'booking_page',
+    }))
+  }, [])
+
+  useEffect(() => {
+    trackEvent('booking_step_viewed', bookingAnalyticsParams({
+      step_name: bookingStepLabels[step],
+      max_step_reached: maxStepReached,
+    }))
+  }, [step])
+
+  useEffect(() => {
+    if (step !== 2 || available.length > 0) return
+    const key = `${pickup}|${ret}|${pickupLocation}`
+    if (noVehicleTrackedKeyRef.current === key) return
+    noVehicleTrackedKeyRef.current = key
+    trackEvent('booking_no_vehicle_available', bookingAnalyticsParams({
+      reason: 'date_inventory_unavailable',
+      available_count: 0,
+    }))
+  }, [step, available.length, pickup, ret, pickupLocation])
+
   useEffect(() => {
     window.requestAnimationFrame(() => {
       const target = bookingShellRef.current
@@ -2034,6 +2089,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       item_category: car?.category,
       value: car?.pricePerDay,
       currency: 'USD',
+      pickup_date: pickup,
+      return_date: ret,
+      duration_days: days,
+      available_count: available.length,
     })
     setCarSelectionPulse('')
     window.requestAnimationFrame(() => {
@@ -2061,6 +2120,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       checked,
       value: addon?.pricePerDay || 0,
       currency: 'USD',
+      vehicle_id: selectedCar?.id,
+      vehicle_category: selectedCar?.category,
+      duration_days: days,
     })
     setSelectedAddons((items) => {
       const withoutAddon = items.filter((item) => item !== id)
@@ -2083,6 +2145,16 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
 
   function setAddonQuantity(id, quantity) {
     const nextQuantity = Math.max(1, Number(quantity) || 1)
+    const addon = data.addons.find((item) => item.id === id)
+    trackEvent('booking_addon_quantity_changed', {
+      addon_id: id,
+      addon_name: addon?.name,
+      quantity: nextQuantity,
+      vehicle_id: selectedCar?.id,
+      duration_days: days,
+      value: addonTotal(addon, days, nextQuantity),
+      currency: 'USD',
+    })
     setAddonQuantities((items) => ({ ...items, [id]: nextQuantity }))
   }
 
@@ -2109,6 +2181,11 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
 
   function continueFromDates() {
     if (days < 1) {
+      trackEvent('booking_validation_failed', bookingAnalyticsParams({
+        step: 1,
+        step_name: bookingStepLabels[1],
+        reason: 'invalid_dates',
+      }))
       data.toast('Select valid pickup and return dates.', 'error')
       return
     }
@@ -2161,6 +2238,13 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     }
     setCustomerErrors(errors)
     if (Object.keys(errors).length > 0) {
+      trackEvent('booking_validation_failed', bookingAnalyticsParams({
+        step: 4,
+        step_name: bookingStepLabels[4],
+        reason: 'customer_details_invalid',
+        field_count: Object.keys(errors).length,
+        fields: Object.keys(errors).join(','),
+      }))
       data.toast('Please fix the highlighted fields.', 'error')
       return false
     }
@@ -2181,10 +2265,20 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
 
   function validateTripDetails() {
     if (!trip.pickupDate || !trip.pickupTime || !trip.returnDate || !trip.returnTime || !trip.pickupLocation || !trip.returnLocation) {
+      trackEvent('booking_validation_failed', bookingAnalyticsParams({
+        step: 5,
+        step_name: bookingStepLabels[5],
+        reason: 'trip_details_missing',
+      }))
       data.toast('Pickup and return details are required.', 'error')
       return false
     }
     if (dayCount(trip.pickupDate, trip.returnDate) < 1) {
+      trackEvent('booking_validation_failed', bookingAnalyticsParams({
+        step: 5,
+        step_name: bookingStepLabels[5],
+        reason: 'trip_dates_invalid',
+      }))
       data.toast('Return date must be after pickup date.', 'error')
       return false
     }
@@ -2201,7 +2295,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     })
     trackEvent('booking_review_opened', {
       vehicle_id: selectedCar.id,
+      vehicle_category: selectedCar.category,
       duration_days: days,
+      addon_count: selectedAddons.length,
       value: grandTotal,
       currency: 'USD',
     })
@@ -2211,6 +2307,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   async function confirmBooking() {
     if (!selectedCar) return
     if (!validateCustomerDetails() || !validateTripDetails()) return
+    trackEvent('booking_confirm_clicked', bookingAnalyticsParams({
+      vehicle_id: selectedCar.id,
+      vehicle_category: selectedCar.category,
+    }))
     setConfirmingAnimation(true)
     if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       await new Promise((resolve) => setTimeout(resolve, 520))
@@ -2277,7 +2377,13 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         booking_id: saved.id,
         vehicle_id: saved.carId,
         vehicle_name: saved.vehicleName,
+        vehicle_category: saved.vehicleCategory,
         duration_days: saved.days,
+        pickup_date: saved.pickupDate,
+        return_date: saved.returnDate,
+        pickup_location: saved.pickupLocation,
+        return_location: saved.returnLocation,
+        addon_count: saved.addons?.length || 0,
         value: saved.totalPrice,
         currency: 'USD',
       })
@@ -2286,6 +2392,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     } catch (error) {
       trackEvent('booking_submit_failed', {
         vehicle_id: selectedCar.id,
+        vehicle_category: selectedCar.category,
+        step: 5,
+        step_name: bookingStepLabels[5],
         error_message: String(error.message || 'unknown').slice(0, 120),
       })
       data.toast(error.message || 'We could not send the booking request. Please try again.', 'error')
@@ -2731,6 +2840,21 @@ function BookingConfirmed({ location, data }) {
   const id = new URLSearchParams(location.search).get('id')
   const booking = data.bookings.find((item) => item.id === id)
   const car = booking ? data.cars.find((item) => item.id === booking.carId) : null
+  useEffect(() => {
+    if (!booking) return
+    trackEvent('booking_confirmed_page_viewed', {
+      booking_id: booking.id,
+      vehicle_id: booking.carId,
+      vehicle_name: booking.vehicleName,
+      vehicle_category: booking.vehicleCategory,
+      pickup_date: booking.pickupDate,
+      return_date: booking.returnDate,
+      duration_days: booking.days || dayCount(booking.pickupDate, booking.returnDate),
+      addon_count: booking.addons?.length || 0,
+      value: booking.totalPrice,
+      currency: 'USD',
+    })
+  }, [booking?.id])
   if (!booking) {
     return <BookingPage location={{ pathname: '/booking', search: '' }} data={data} />
   }

@@ -8,6 +8,7 @@ const distDir = path.join(root, 'dist')
 const indexPath = path.join(distDir, 'index.html')
 const baseHtml = await readFile(indexPath, 'utf8')
 const lastmod = new Date().toISOString().slice(0, 10)
+const googleSiteVerification = cleanVerificationToken(process.env.VITE_GOOGLE_SITE_VERIFICATION || process.env.GOOGLE_SITE_VERIFICATION)
 
 for (const { path: routePath } of indexedSeoPaths) {
   const html = renderRouteHtml(baseHtml, routePath)
@@ -44,6 +45,9 @@ function renderRouteHtml(template, routePath) {
   html = upsertMetaName(html, 'twitter:description', head.twitter.description)
   html = upsertMetaName(html, 'twitter:image', head.twitter.image)
   html = upsertMetaName(html, 'twitter:image:alt', head.twitter.imageAlt)
+  if (googleSiteVerification) {
+    html = upsertMetaName(html, 'google-site-verification', googleSiteVerification)
+  }
   html = upsertAlternate(html, 'en-AW', head.canonical)
   html = upsertAlternate(html, 'x-default', head.canonical)
 
@@ -114,4 +118,8 @@ function escapeScriptJson(value) {
     .replace(/</g, '\\u003c')
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029')
+}
+
+function cleanVerificationToken(value) {
+  return String(value || '').replace(/[<>"'\s]/g, '').trim()
 }
