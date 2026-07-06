@@ -65,6 +65,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Production email template smoke passed after `f1546e9`/`2621529`: a test booking created customer/team received emails through Resend, was rejected through admin API, sent a rejection email, preserved exact dates/times, and no longer appears in the public availability feed.
 - Local email rendering smoke on 2026-07-06 generated representative customer received, team received, confirmed, and rejected HTML previews through the real email template path with `EMAIL_TO_OVERRIDE=george8001@gmail.com`. Preview run `20260706041228` produced desktop and mobile-layout screenshots under `work/email-previews/20260706041228/`; Chrome headless enforces a 500px minimum CSS viewport, so `screenshots-500/*-mobile500.png` is the reliable mobile-layout evidence.
 - Email templates now use fixed-layout detail tables and stronger `overflow-wrap`/`word-break` behavior for long customer emails, notes, locations, and rejection reasons to avoid horizontal overflow in narrow clients.
+- Resend dashboard verification on 2026-07-06 after the wrapping fix: current-template in-memory smoke run `20260706042021` sent six emails to `george8001@gmail.com` without creating D1 bookings. Resend showed all six as `Delivered`: customer received, team received, confirmation, and rejection variants. The longest rejection email `84385197-e3dc-4d59-9041-419234ef38b3` was opened in Resend Preview and showed the expected booking update header, customer-facing rejection reason, trip details, customer information, pricing breakdown, and footer.
 - Public DNS authentication evidence for email: root SPF includes Google and Amazon SES, `send.carsnextgen.com` SPF includes Amazon SES, `resend._domainkey.carsnextgen.com` DKIM TXT is present, `_dmarc.carsnextgen.com` has a DMARC record, `send.carsnextgen.com` MX points to Amazon SES feedback, and root MX remains Google.
 
 ## Durable Completion Checklist
@@ -165,7 +166,8 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - [x] Confirm all dates/times, pickup/return locations, car, add-ons, prices, taxes, and customer details are included in generated email templates and accepted by Resend in production smoke tests.
 - [ ] Confirm emails are mobile-friendly and desktop-friendly in Resend preview/received inbox.
   - [x] Local rendered HTML previews for customer received, team received, confirmed, and rejected emails fit desktop and 500px mobile-layout screenshots after the wrapping fix.
-  - [ ] Confirm the same appearance inside Resend preview or a received inbox client.
+  - [x] Resend dashboard shows the current-template in-memory smoke emails delivered to `george8001@gmail.com`, and the rejection email preview renders the full structured content.
+  - [ ] Confirm the same appearance inside a real received inbox client on mobile/desktop.
 
 ### 5. Booking And Admin E2E
 
@@ -293,6 +295,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - [x] Production admin action updates same D1 booking.
 - [x] Production emails are accepted by Resend and routed through `EMAIL_TO_OVERRIDE=george8001@gmail.com` for review.
 - [x] Local email HTML preview screenshots were generated for desktop and mobile-layout rendering on 2026-07-06.
+- [x] Current-template Resend smoke emails were delivered to `george8001@gmail.com` and inspected in Resend Preview on 2026-07-06.
 - [ ] Production analytics events appear in GA realtime/debug view.
 - [x] Production sitemap/robots/llms are correct.
 - [x] Rich Results/schema validation output is saved at `outputs/cloudflare-launch-2026-07-06/live-structured-data-summary.json`.
