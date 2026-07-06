@@ -328,7 +328,9 @@ function buildJsonLd(meta, canonicalUrl) {
       '@id': `${canonicalOrigin}/#localbusiness`,
       name: seoBusinessName,
       alternateName: brandName,
+      description: siteDescription,
       url: canonicalOrigin,
+      sameAs: [googleMapsUrl],
       logo: logoUrl,
       image: heroUrl,
       telephone: '+297 742 8545',
@@ -340,6 +342,7 @@ function buildJsonLd(meta, canonicalUrl) {
         '@type': 'PostalAddress',
         streetAddress: 'Hooiberg 26C',
         addressLocality: 'Santa Cruz',
+        addressRegion: 'Aruba',
         addressCountry: 'AW',
       },
       geo: {
@@ -380,7 +383,9 @@ function buildJsonLd(meta, canonicalUrl) {
       '@type': 'Organization',
       '@id': `${canonicalOrigin}/#organization`,
       name: brandName,
+      description: siteDescription,
       url: canonicalOrigin,
+      sameAs: [googleMapsUrl],
       logo: logoUrl,
       contactPoint: [{
         '@type': 'ContactPoint',
