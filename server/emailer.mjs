@@ -45,7 +45,7 @@ function invalidRecipients(value, { allowDisplayName = false } = {}) {
 function envSettings(env = process.env) {
   return {
     companyName: env.COMPANY_NAME || 'Next Gen Car Rental Aruba',
-    email: env.COMPANY_EMAIL || 'reservations@carsnextgen.com',
+    email: env.COMPANY_EMAIL || 'office@carsnextgen.com',
     phone: env.COMPANY_PHONE || '+297 742 8545',
     whatsapp: env.COMPANY_WHATSAPP || env.COMPANY_PHONE || '+297 742 8545',
     address: env.COMPANY_ADDRESS || 'Hooiberg 26C, Santa Cruz, Aruba',
@@ -61,7 +61,7 @@ export function createEmailer(env = process.env) {
   const production = environment === 'production' || environment === 'prod'
   const explicitDryRun = env.RESEND_DRY_RUN === 'true' || env.EMAIL_DELIVERY_MODE === 'log'
   const dryRun = !production && (explicitDryRun || !env.RESEND_API_KEY)
-  const defaultEmail = 'reservations@carsnextgen.com'
+  const defaultEmail = 'office@carsnextgen.com'
   const from = env.RESEND_FROM || `Next Gen Car Rental Aruba <${defaultEmail}>`
   const replyTo = env.RESEND_REPLY_TO || env.COMPANY_EMAIL || defaultEmail
   const teamTo = recipients(env.BOOKING_TEAM_EMAIL || env.COMPANY_EMAIL || defaultEmail)

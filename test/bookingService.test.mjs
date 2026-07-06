@@ -274,9 +274,9 @@ test('email template normalizes control characters and invalid display values', 
 test('production emailer requires real Resend configuration', () => {
   const emailer = createEmailer({
     ENVIRONMENT: 'production',
-    RESEND_FROM: 'Next Gen Car Rental Aruba <reservations@carsnextgen.com>',
-    RESEND_REPLY_TO: 'reservations@carsnextgen.com',
-    BOOKING_TEAM_EMAIL: 'reservations@carsnextgen.com',
+    RESEND_FROM: 'Next Gen Car Rental Aruba <office@carsnextgen.com>',
+    RESEND_REPLY_TO: 'office@carsnextgen.com',
+    BOOKING_TEAM_EMAIL: 'office@carsnextgen.com',
   })
 
   assert.throws(() => emailer.assertReady(), /RESEND_API_KEY/)
@@ -291,9 +291,9 @@ test('resend sender validates recipients and uses idempotency key', async (t) =>
   const emailer = createEmailer({
     ENVIRONMENT: 'production',
     RESEND_API_KEY: 're_test',
-    RESEND_FROM: 'Next Gen Car Rental Aruba <reservations@carsnextgen.com>',
-    RESEND_REPLY_TO: 'reservations@carsnextgen.com',
-    BOOKING_TEAM_EMAIL: 'reservations@carsnextgen.com',
+    RESEND_FROM: 'Next Gen Car Rental Aruba <office@carsnextgen.com>',
+    RESEND_REPLY_TO: 'office@carsnextgen.com',
+    BOOKING_TEAM_EMAIL: 'office@carsnextgen.com',
   })
 
   await emailer.sendBookingConfirmed({
@@ -366,9 +366,9 @@ test('invalid email override does not fall through to real customer recipient', 
   const emailer = createEmailer({
     ENVIRONMENT: 'production',
     RESEND_API_KEY: 're_test',
-    RESEND_FROM: 'Next Gen Car Rental Aruba <reservations@carsnextgen.com>',
-    RESEND_REPLY_TO: 'reservations@carsnextgen.com',
-    BOOKING_TEAM_EMAIL: 'reservations@carsnextgen.com',
+    RESEND_FROM: 'Next Gen Car Rental Aruba <office@carsnextgen.com>',
+    RESEND_REPLY_TO: 'office@carsnextgen.com',
+    BOOKING_TEAM_EMAIL: 'office@carsnextgen.com',
     EMAIL_TO_OVERRIDE: 'not an email',
   })
 

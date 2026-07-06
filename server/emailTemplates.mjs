@@ -1,6 +1,6 @@
 const defaultSettings = {
   companyName: 'Next Gen Car Rental Aruba',
-  email: 'reservations@carsnextgen.com',
+  email: 'office@carsnextgen.com',
   phone: '+297 742 8545',
   whatsapp: '+297 742 8545',
   address: 'Hooiberg 26C, Santa Cruz, Aruba',
