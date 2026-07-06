@@ -1,13 +1,30 @@
 const viteEnv = import.meta.env || {}
 const measurementId = viteEnv.VITE_GA_MEASUREMENT_ID || globalThis.NGA_GA_MEASUREMENT_ID || ''
 const consentKey = 'nga.cookieConsent'
+const attributionKey = 'nga.attribution.v1'
+const attributionParamNames = [
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_term',
+  'utm_content',
+  'gclid',
+  'gbraid',
+  'wbraid',
+  'msclkid',
+  'fbclid',
+  'ttclid',
+  'li_fat_id',
+]
 let loaded = false
+let pendingFirstTouch = null
+let pendingLastTouch = null
 
 export function isAdminSurface(pathname = globalThis.location?.pathname || '') {
   return pathname.startsWith('/admin') || globalThis.location?.hostname === 'admin.carsnextgen.com'
 }
 
-function hasAnalyticsConsent() {
+export function hasAnalyticsConsent() {
   try {
     return localStorage.getItem(consentKey) === 'accepted'
   } catch {
@@ -17,6 +34,159 @@ function hasAnalyticsConsent() {
 
 function canTrack(pathname) {
   return Boolean(measurementId) && hasAnalyticsConsent() && !isAdminSurface(pathname)
+}
+
+function cleanText(value, max = 120) {
+  return String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
+}
+
+function safeUrl(value) {
+  try {
+    return new URL(value)
+  } catch {
+    return null
+  }
+}
+
+function compactParams(params) {
+  return Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== ''))
+}
+
+function referrerParts(referrer = globalThis.document?.referrer || '') {
+  const parsed = safeUrl(referrer)
+  if (!parsed) return {}
+  return {
+    referrer: `${parsed.origin}${parsed.pathname}`.slice(0, 180),
+    referrer_host: parsed.hostname.replace(/^www\./, '').slice(0, 100),
+    referrer_path: parsed.pathname.slice(0, 120),
+  }
+}
+
+function inferSource({ params, referrerHost }) {
+  if (params.get('utm_source')) return params.get('utm_source')
+  if (params.get('gclid') || params.get('gbraid') || params.get('wbraid')) return 'google'
+  if (params.get('msclkid')) return 'bing'
+  if (params.get('fbclid')) return 'facebook'
+  if (params.get('ttclid')) return 'tiktok'
+  if (params.get('li_fat_id')) return 'linkedin'
+  if (!referrerHost) return 'direct'
+  if (/(^|\.)google\./.test(referrerHost)) return 'google'
+  if (/(^|\.)bing\.com$/.test(referrerHost)) return 'bing'
+  if (/(^|\.)yahoo\.com$/.test(referrerHost)) return 'yahoo'
+  if (/(^|\.)duckduckgo\.com$/.test(referrerHost)) return 'duckduckgo'
+  return referrerHost
+}
+
+function inferMedium({ params, referrerHost }) {
+  if (params.get('utm_medium')) return params.get('utm_medium')
+  if (params.get('gclid') || params.get('gbraid') || params.get('wbraid') || params.get('msclkid')) return 'cpc'
+  if (params.get('fbclid') || params.get('ttclid') || params.get('li_fat_id')) return 'social'
+  if (!referrerHost) return 'direct'
+  if (/(^|\.)google\.|(^|\.)bing\.com$|(^|\.)yahoo\.com$|(^|\.)duckduckgo\.com$/.test(referrerHost)) return 'organic'
+  return 'referral'
+}
+
+function clickIdType(params) {
+  return ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid', 'ttclid', 'li_fat_id'].find((name) => params.get(name)) || ''
+}
+
+function isMeaningfulTouch(touch = {}) {
+  return Boolean(touch.landing_query_keys || (touch.medium && touch.medium !== 'direct') || touch.referrer_host)
+}
+
+function readStoredAttribution() {
+  try {
+    return JSON.parse(localStorage.getItem(attributionKey) || 'null')
+  } catch {
+    return null
+  }
+}
+
+function writeStoredAttribution(value) {
+  try {
+    localStorage.setItem(attributionKey, JSON.stringify(value))
+  } catch {
+    // Storage can be unavailable in private modes; tracking still works without persistence.
+  }
+}
+
+function buildTouch(pathname = globalThis.location?.pathname || '/', search = globalThis.location?.search || '') {
+  const params = new URLSearchParams(search || '')
+  const referrer = referrerParts()
+  const referrerHost = referrer.referrer_host || ''
+  const landingPage = `${pathname || '/'}`
+  const campaignParams = Object.fromEntries(attributionParamNames.map((name) => [name, cleanText(params.get(name), 100)]).filter(([, value]) => value))
+  return compactParams({
+    ...campaignParams,
+    source: cleanText(inferSource({ params, referrerHost }), 80),
+    medium: cleanText(inferMedium({ params, referrerHost }), 80),
+    campaign: cleanText(params.get('utm_campaign'), 100),
+    term: cleanText(params.get('utm_term'), 100),
+    content: cleanText(params.get('utm_content'), 100),
+    click_id_type: clickIdType(params),
+    landing_page: cleanText(landingPage, 120),
+    landing_query_keys: attributionParamNames.filter((name) => params.get(name)).join(','),
+    ...referrer,
+    captured_at: new Date().toISOString(),
+  })
+}
+
+export function captureAttribution(pathname = globalThis.location?.pathname || '/', search = globalThis.location?.search || '') {
+  if (isAdminSurface(pathname)) return null
+  const touch = buildTouch(pathname, search)
+  pendingFirstTouch = pendingFirstTouch || touch
+  pendingLastTouch = isMeaningfulTouch(touch) ? touch : (pendingLastTouch || touch)
+  if (!hasAnalyticsConsent()) return null
+
+  const stored = readStoredAttribution()
+  const meaningful = isMeaningfulTouch(touch)
+  const next = {
+    first_touch: stored?.first_touch || pendingFirstTouch || touch,
+    last_touch: meaningful ? touch : (stored?.last_touch || pendingLastTouch || touch),
+  }
+  writeStoredAttribution(next)
+  return next
+}
+
+function currentAttribution() {
+  if (!hasAnalyticsConsent() || isAdminSurface(globalThis.location?.pathname || '')) return null
+  const stored = readStoredAttribution()
+  if (stored?.first_touch && stored?.last_touch) return stored
+  const touch = buildTouch()
+  const firstTouch = pendingFirstTouch || touch
+  const lastTouch = pendingLastTouch || (isMeaningfulTouch(touch) ? touch : firstTouch)
+  const next = { first_touch: firstTouch, last_touch: lastTouch }
+  writeStoredAttribution(next)
+  return next
+}
+
+export function getAttributionSnapshot() {
+  const attribution = currentAttribution()
+  if (!attribution) return null
+  return attribution
+}
+
+function attributionEventParams() {
+  const attribution = currentAttribution()
+  if (!attribution) return {}
+  const first = attribution.first_touch || {}
+  const last = attribution.last_touch || {}
+  return compactParams({
+    traffic_source: last.source,
+    traffic_medium: last.medium,
+    traffic_campaign: last.campaign,
+    traffic_term: last.term,
+    traffic_content: last.content,
+    click_id_type: last.click_id_type,
+    initial_traffic_source: first.source,
+    initial_traffic_medium: first.medium,
+    initial_traffic_campaign: first.campaign,
+    initial_landing_page: first.landing_page,
+    initial_referrer_host: first.referrer_host,
+    initial_referrer_path: first.referrer_path,
+    last_landing_page: last.landing_page,
+    last_referrer_host: last.referrer_host,
+  })
 }
 
 export function getAnalyticsClientId() {
@@ -42,7 +212,9 @@ function ensureGtag(pathname) {
 }
 
 export function trackPageView(pathname, search = '') {
+  captureAttribution(pathname, search)
   if (!ensureGtag(pathname)) return
+  const attribution = attributionEventParams()
   globalThis.gtag('config', measurementId, {
     page_path: `${pathname}${search}`,
     page_location: globalThis.location?.href,
@@ -52,13 +224,17 @@ export function trackPageView(pathname, search = '') {
   globalThis.gtag('event', 'page_view', {
     page_path: `${pathname}${search}`,
     page_title: document.title,
+    ...attribution,
   })
 }
 
 export function trackEvent(name, params = {}) {
   const pathname = globalThis.location?.pathname || ''
   if (!ensureGtag(pathname)) return
-  globalThis.gtag('event', name, params)
+  globalThis.gtag('event', name, {
+    ...attributionEventParams(),
+    ...params,
+  })
 }
 
 export function notifyAnalyticsConsentChanged() {

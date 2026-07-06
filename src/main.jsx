@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { adminLogin, adminLogout, createBookingRequest, fetchAdminSession, fetchBookingRequests, fetchSiteData, updateBookingRequestStatus, updateSiteData } from './lib/bookingApi.js'
-import { getAnalyticsClientId, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
+import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import { applySeo, carIdFromRoute, carPath } from './seo.js'
 import {
   Armchair,
@@ -688,6 +688,10 @@ function trackContactIntent(type, placement) {
   trackEvent(`${type}_click`, { placement })
 }
 
+function analyticsLabel(value, max = 80) {
+  return String(value || '').replace(/\s+/g, ' ').trim().slice(0, max)
+}
+
 function Button({ className = '', variant = 'default', size = 'default', disabled, children, ...props }) {
   const variants = {
     default: 'bg-primary text-primary-foreground shadow hover:bg-primary/90',
@@ -1225,6 +1229,12 @@ function Link({ to, className = '', children, onClick, ...props }) {
         onClick?.(event)
         if (event.defaultPrevented) return
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        trackEvent('navigation_click', {
+          link_url: to,
+          link_text: analyticsLabel(event.currentTarget.textContent),
+          source_path: window.location.pathname,
+          destination_path: to.split('?')[0],
+        })
         if (to.startsWith('/booking')) {
           trackEvent('book_now_click', {
             link_url: to,
@@ -1476,6 +1486,13 @@ function Home({ data }) {
       pickup_location: location,
       duration_days: days,
       source: 'home_search',
+    })
+    trackEvent('home_search_submit', {
+      pickup_date: pickup,
+      return_date: ret,
+      pickup_location: location,
+      duration_days: days,
+      available_featured_count: featured.length,
     })
     setSearchQuery(nextQuery)
     setTimeout(() => document.getElementById('home-search-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0)
@@ -2082,6 +2099,16 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     setMaxStepReached((current) => Math.max(current, nextStep))
   }
 
+  function trackStepCompleted(completedStep, extra = {}) {
+    trackEvent('booking_step_completed', bookingAnalyticsParams({
+      step: completedStep,
+      step_name: bookingStepLabels[completedStep],
+      next_step: Math.min(completedStep + 1, bookingStepLabels.length - 1),
+      next_step_name: bookingStepLabels[Math.min(completedStep + 1, bookingStepLabels.length - 1)],
+      ...extra,
+    }))
+  }
+
   function chooseCar(nextId) {
     setCarId(nextId)
     const car = activeCars.find((item) => item.id === nextId)
@@ -2205,6 +2232,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       pickup_location: pickupLocation,
       duration_days: days,
     })
+    trackStepCompleted(1, {
+      available_count: available.length,
+    })
     goToStep(2)
   }
 
@@ -2255,6 +2285,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
 
   function continueFromCustomer() {
     if (validateCustomerDetails()) {
+      trackStepCompleted(4, {
+        customer_has_whatsapp: !customer.noWhatsapp,
+      })
       trackEvent('booking_trip_step_reached', {
         vehicle_id: selectedCar?.id,
         vehicle_name: selectedCar?.name,
@@ -2290,6 +2323,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   function reviewBooking() {
     if (!selectedCar) return
     if (!validateCustomerDetails() || !validateTripDetails()) return
+    trackStepCompleted(5, {
+      review_opened: true,
+    })
     trackEvent('begin_checkout', {
       currency: 'USD',
       value: grandTotal,
@@ -2373,6 +2409,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       status: 'pending',
       createdAt: new Date().toISOString(),
       analyticsClientId: getAnalyticsClientId() || undefined,
+      attribution: getAttributionSnapshot() || undefined,
     }
     try {
       const saved = await data.saveBookingRequest(booking)
@@ -2459,7 +2496,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             ))}
             {available.length === 0 && <p className="col-span-full py-12 text-center text-muted-foreground">No cars available for the selected dates.</p>}
           </div>
-          <BookingNav onBack={() => setStep(1)} onNext={() => goToStep(3)} nextDisabled={!carId} />
+          <BookingNav onBack={() => setStep(1)} onNext={() => {
+            trackStepCompleted(2, {
+              vehicle_id: selectedCar?.id,
+              vehicle_category: selectedCar?.category,
+              available_count: available.length,
+            })
+            goToStep(3)
+          }} nextDisabled={!carId} />
         </section>
       )}
       {step === 3 && (
@@ -2516,6 +2560,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             })}
           </div>
           <BookingNav onBack={() => setStep(2)} onNext={() => {
+            trackStepCompleted(3, {
+              selected_addons_count: selectedAddons.length,
+            })
             trackEvent('booking_customer_step_reached', {
               vehicle_id: selectedCar?.id,
               selected_addons_count: selectedAddons.length,

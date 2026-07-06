@@ -53,3 +53,68 @@ test('analytics stays disabled on the admin dashboard even when configured and c
   assert.equal(appendedScripts.length, 0)
   assert.equal(globalThis.gtag, undefined)
 })
+
+test('public analytics stores attribution and enriches lead events after consent', async (t) => {
+  resetBrowserGlobals()
+  t.after(resetBrowserGlobals)
+
+  const storage = new Map([['nga.cookieConsent', 'accepted']])
+  const appendedScripts = []
+  globalThis.NGA_GA_MEASUREMENT_ID = 'G-PUBLICATTR'
+  globalThis.location = {
+    hostname: 'carsnextgen.com',
+    href: 'https://carsnextgen.com/booking?utm_source=google&utm_medium=cpc&utm_campaign=aruba-rental&utm_term=cheap%20aruba%20car%20rental&gclid=redacted',
+    pathname: '/booking',
+    search: '?utm_source=google&utm_medium=cpc&utm_campaign=aruba-rental&utm_term=cheap%20aruba%20car%20rental&gclid=redacted',
+  }
+  globalThis.localStorage = {
+    getItem(key) {
+      return storage.has(key) ? storage.get(key) : null
+    },
+    setItem(key, value) {
+      storage.set(key, value)
+    },
+  }
+  globalThis.document = {
+    title: 'Book a Car',
+    cookie: '_ga=GA1.1.12345.67890',
+    referrer: 'https://www.google.com/search?q=cheap+car+rental+aruba',
+    createElement(tagName) {
+      return { tagName }
+    },
+    head: {
+      appendChild(node) {
+        appendedScripts.push(node)
+      },
+    },
+  }
+
+  const analytics = await importAnalytics()
+  analytics.trackPageView('/booking', globalThis.location.search)
+  globalThis.location = {
+    hostname: 'carsnextgen.com',
+    href: 'https://carsnextgen.com/cars',
+    pathname: '/cars',
+    search: '',
+  }
+  globalThis.document.referrer = ''
+  analytics.trackPageView('/cars', '')
+  analytics.trackEvent('generate_lead', { booking_id: 'abc123', value: 120, currency: 'USD' })
+
+  assert.equal(appendedScripts.length, 1)
+  const eventCalls = globalThis.dataLayer.filter((entry) => entry[0] === 'event')
+  const leadCall = eventCalls.find((entry) => entry[1] === 'generate_lead')
+  assert.ok(leadCall)
+  assert.equal(leadCall[2].traffic_source, 'google')
+  assert.equal(leadCall[2].traffic_medium, 'cpc')
+  assert.equal(leadCall[2].traffic_campaign, 'aruba-rental')
+  assert.equal(leadCall[2].traffic_term, 'cheap aruba car rental')
+  assert.equal(leadCall[2].click_id_type, 'gclid')
+  assert.equal(leadCall[2].initial_landing_page, '/booking')
+  assert.equal(leadCall[2].initial_referrer_host, 'google.com')
+
+  const snapshot = analytics.getAttributionSnapshot()
+  assert.equal(snapshot.first_touch.source, 'google')
+  assert.equal(snapshot.last_touch.medium, 'cpc')
+  assert.equal(snapshot.last_touch.landing_query_keys.includes('utm_source'), true)
+})

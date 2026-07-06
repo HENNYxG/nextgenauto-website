@@ -34,6 +34,8 @@ function locationType(value) {
 }
 
 function bookingParams(booking = {}, extra = {}) {
+  const firstTouch = booking.attribution?.first_touch || {}
+  const lastTouch = booking.attribution?.last_touch || {}
   return {
     booking_id: clean(booking.id, { max: 40 }) || undefined,
     booking_status: clean(booking.status, { max: 40 }) || undefined,
@@ -48,7 +50,20 @@ function bookingParams(booking = {}, extra = {}) {
     addon_count: addonCount(booking),
     value: numberValue(booking.totalPrice),
     currency: 'USD',
-    source: clean(booking.source || 'website', { max: 80 }) || undefined,
+    source: clean(lastTouch.source || booking.source || 'website', { max: 80 }) || undefined,
+    traffic_source: clean(lastTouch.source, { max: 80 }) || undefined,
+    traffic_medium: clean(lastTouch.medium, { max: 80 }) || undefined,
+    traffic_campaign: clean(lastTouch.campaign, { max: 100 }) || undefined,
+    traffic_term: clean(lastTouch.term, { max: 100 }) || undefined,
+    traffic_content: clean(lastTouch.content, { max: 100 }) || undefined,
+    click_id_type: clean(lastTouch.click_id_type, { max: 40 }) || undefined,
+    initial_traffic_source: clean(firstTouch.source, { max: 80 }) || undefined,
+    initial_traffic_medium: clean(firstTouch.medium, { max: 80 }) || undefined,
+    initial_traffic_campaign: clean(firstTouch.campaign, { max: 100 }) || undefined,
+    initial_landing_page: clean(firstTouch.landing_page, { max: 120 }) || undefined,
+    initial_referrer_host: clean(firstTouch.referrer_host, { max: 100 }) || undefined,
+    last_landing_page: clean(lastTouch.landing_page, { max: 120 }) || undefined,
+    last_referrer_host: clean(lastTouch.referrer_host, { max: 100 }) || undefined,
     ...extra,
   }
 }
