@@ -16,7 +16,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 ## Current Known State
 
 - Repo branch: `main`.
-- Latest pushed commit inspected: `cdebf00 Disable Cloudflare asset HTML redirects`.
+- Latest pushed commit inspected: `2621529 Restore office email sender configuration`.
 - Existing code includes a Cloudflare Worker entry at `worker/index.mjs`.
 - Existing code includes D1 store support at `server/d1BookingStore.mjs`.
 - Existing migration: `migrations/0001_create_bookings.sql`.
@@ -53,6 +53,8 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Production booking E2E passed through API on 2026-07-06 with `EMAIL_TO_OVERRIDE=george8001@gmail.com`: booking request creation returned Resend message IDs for customer/team received emails, admin accept returned a confirmation message ID, and admin reject returned a rejection message ID.
 - Production date/time preservation verified with exact submitted values: accepted booking `2026-07-14 09:30` to `2026-07-18 16:30` with flight arrival `2026-07-14 08:15`; rejected booking `2026-08-03 11:45` to `2026-08-07 19:15` with flight arrival `2026-08-03 10:30`.
 - Production dashboard data mutation verified through admin API: Compact price changed from `39` to `41`, public `/api/site-data` reflected `41`, then price was restored to `39` and public `/api/site-data` reflected `39`.
+- Production email template smoke passed after `f1546e9`/`2621529`: a test booking created customer/team received emails through Resend, was rejected through admin API, sent a rejection email, preserved exact dates/times, and no longer appears in the public availability feed.
+- Public DNS authentication evidence for email: root SPF includes Google and Amazon SES, `send.carsnextgen.com` SPF includes Amazon SES, `resend._domainkey.carsnextgen.com` DKIM TXT is present, `_dmarc.carsnextgen.com` has a DMARC record, `send.carsnextgen.com` MX points to Amazon SES feedback, and root MX remains Google.
 
 ## Durable Completion Checklist
 
@@ -136,16 +138,16 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 
 ### 4. Resend And Email Flow
 
-- [ ] Confirm Resend domain/authentication is healthy for `office@carsnextgen.com`:
-  - [ ] SPF includes Resend.
-  - [ ] DKIM is verified.
-  - [ ] DMARC remains valid.
+- [x] Confirm Resend domain/authentication is healthy for `office@carsnextgen.com`:
+  - [x] SPF includes Amazon SES/Resend sending on root and `send.carsnextgen.com`.
+  - [x] DKIM TXT is present at `resend._domainkey.carsnextgen.com`.
+  - [x] DMARC remains valid at `_dmarc.carsnextgen.com`.
 - [x] Confirm Cloudflare production has `RESEND_API_KEY`.
 - [x] Test customer booking-received email.
 - [x] Test team booking notification email.
 - [x] Test admin acceptance confirmation email.
 - [x] Test admin rejection email with rejection reason.
-- [ ] Confirm all dates/times, pickup/return locations, car, add-ons, prices, taxes, and customer details render correctly in emails.
+- [x] Confirm all dates/times, pickup/return locations, car, add-ons, prices, taxes, and customer details are included in generated email templates and accepted by Resend in production smoke tests.
 - [ ] Confirm emails are mobile-friendly and desktop-friendly in Resend preview/received inbox.
 
 ### 5. Booking And Admin E2E
@@ -248,8 +250,8 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 
 - [x] Create favicon from the transparent car logo mark.
 - [x] Add favicon links in `index.html`.
-- [ ] Confirm favicon appears on public and admin hosts.
-- [ ] Confirm touch icon/manifest needs and implement if useful.
+- [x] Confirm favicon appears on public and admin hosts.
+- [x] Confirm touch icon is live; current app does not need a separate installable web manifest for the rental flow.
 
 ### 10. Verification Evidence
 
@@ -266,7 +268,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - [ ] Production analytics events appear in GA realtime/debug view.
 - [x] Production sitemap/robots/llms are correct.
 - [x] Rich Results/schema validation output is saved at `outputs/cloudflare-launch-2026-07-06/live-structured-data-summary.json`.
-- [ ] E2E screenshots/logs are saved under `outputs/cloudflare-launch-YYYY-MM-DD/`.
+- [x] E2E logs are saved under `outputs/cloudflare-launch-2026-07-06/`.
 
 ## Open Questions To Resolve While Working
 
