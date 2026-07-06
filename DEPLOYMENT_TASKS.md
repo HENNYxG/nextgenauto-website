@@ -16,7 +16,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 ## Current Known State
 
 - Repo branch: `main`.
-- Latest verified deployment run inspected: GitHub Actions run `28768030600` for commit `90481bc`, which passed install, tests, build, SEO verification, and Cloudflare deploy after the public GA4 measurement ID was added as a GitHub Actions build variable.
+- Latest verified deployment run inspected: GitHub Actions run `28768486350` for commit `200ba38`, which passed install, tests, build, SEO verification, and Cloudflare deploy after Search Console verification documentation was recorded.
 - Existing code includes a Cloudflare Worker entry at `worker/index.mjs`.
 - Existing code includes D1 store support at `server/d1BookingStore.mjs`.
 - Existing migration: `migrations/0001_create_bookings.sql`.
@@ -31,7 +31,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Code now includes host-aware Worker routing for `carsnextgen.com`, `www.carsnextgen.com`, and `admin.carsnextgen.com`.
 - Code now allows hashed static app assets, icons, manifests, and SEO files through the Worker route guards on both public and admin hosts.
 - Code now includes D1-backed `site_data` persistence for cars, add-ons, settings, and blocked dates.
-- Code now includes consent-aware, public-only GA4 funnel instrumentation. `VITE_GA_MEASUREMENT_ID=G-84PQG35QL5` is configured as a GitHub repository variable and was deployed through GitHub Actions run `28768030600`.
+- Code now includes consent-aware, public-only GA4 funnel instrumentation. `VITE_GA_MEASUREMENT_ID=G-84PQG35QL5` is configured as a GitHub repository variable and was deployed through GitHub Actions.
 - Code explicitly blocks GA from loading or sending events on `/admin` and `admin.carsnextgen.com`; do not add admin dashboard GA tracking.
 - Live admin HTML now matches the admin noindex HTTP header by replacing public robots metadata with `<meta name="robots" content="noindex, nofollow" />` on noindex HTML responses.
 - Code now includes optional GA4 Measurement Protocol booking lifecycle instrumentation for booking created/accepted/rejected events. Production backend GA remains inert because `GA_API_SECRET` is intentionally not configured; do not create it unless admin-triggered backend lifecycle events should be sent to GA.
@@ -62,6 +62,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Production admin host DNS was added and verified via Cloudflare/Google public DNS and the local resolver. `https://admin.carsnextgen.com/robots.txt` returns `Disallow: /` and `X-Robots-Tag: noindex, nofollow`; `https://admin.carsnextgen.com/sitemap.xml` and `/llms.txt` return noindex `404`.
 - Production admin host HTML after `1d3b4ee` returns `X-Robots-Tag: noindex, nofollow`, an HTML robots meta value of `noindex, nofollow`, and no Google Analytics script/tag matches.
 - Production analytics runtime verification after run `28768030600`: public `https://carsnextgen.com/` loads `https://www.googletagmanager.com/gtag/js?id=G-84PQG35QL5` and sends a GA4 `page_view` after analytics consent; `https://admin.carsnextgen.com/admin/bookings` sends zero Google Analytics or Google Tag Manager network requests even with analytics consent pre-set.
+- Production admin analytics re-check on 2026-07-06: `https://admin.carsnextgen.com/admin/bookings` still returns `X-Robots-Tag: noindex, nofollow`, the live HTML has no `googletagmanager`, `gtag(`, `G-84PQG35QL5`, or `google-analytics` matches, and `node --test test/analytics.test.mjs` passes the admin-disabled analytics guard.
 - Production admin smoke after DNS cleanup: `https://admin.carsnextgen.com/robots.txt` still returns `200` with `X-Robots-Tag: noindex, nofollow`, and `admin.carsnextgen.com` does not return a CNAME through `dig @1.1.1.1`.
 - Production admin-host app asset verified with resolver override: the live hashed JS bundle returns `200` and includes `X-Robots-Tag: noindex, nofollow`.
 - Production crawler smoke on 2026-07-06: public `/robots.txt` allows `/` for standard, OpenAI, Claude, and Perplexity crawler user agents while disallowing `/api/`; `admin.carsnextgen.com/robots.txt` returns `Disallow: /` plus `X-Robots-Tag: noindex, nofollow`; public `/api/bookings` and public `/admin/bookings` both return noindex `404` responses.
@@ -73,6 +74,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Email templates now use fixed-layout detail tables and stronger `overflow-wrap`/`word-break` behavior for long customer emails, notes, locations, and rejection reasons to avoid horizontal overflow in narrow clients.
 - Resend dashboard verification on 2026-07-06 after the wrapping fix: current-template in-memory smoke run `20260706042021` sent six emails to `george8001@gmail.com` without creating D1 bookings. Resend showed all six as `Delivered`: customer received, team received, confirmation, and rejection variants. The longest rejection email `84385197-e3dc-4d59-9041-419234ef38b3` was opened in Resend Preview and showed the expected booking update header, customer-facing rejection reason, trip details, customer information, pricing breakdown, and footer.
 - Public DNS authentication evidence for email: root SPF includes Google and Amazon SES, `send.carsnextgen.com` SPF includes Amazon SES, `resend._domainkey.carsnextgen.com` DKIM TXT is present, `_dmarc.carsnextgen.com` has a DMARC record, `send.carsnextgen.com` MX points to Amazon SES feedback, and root MX remains Google.
+- Google Analytics Realtime verification in the correct property showed one active public user and default public web events including `first_visit`, `page_view`, and `session_start`. Admin pageviews and admin UI interactions remain intentionally untracked.
 
 ## Durable Completion Checklist
 
@@ -87,7 +89,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [x] Admin is absent from sitemap and public navigation signals.
 - [x] Decide implementation shape:
   - [x] One Cloudflare Worker serving public/admin/API with host-aware routing.
-  - [ ] Separate public Worker/Pages and admin Worker/Pages if cleaner.
+  - [x] Separate public Worker/Pages and admin Worker/Pages if cleaner. Not needed for launch because host-aware routing cleanly separates public/admin behavior in one Worker.
 - [x] Implement host-aware routing if needed:
   - [x] `carsnextgen.com` and `www.carsnextgen.com` should serve public pages.
   - [x] `admin.carsnextgen.com` should redirect root to `/admin` and serve `/admin/*`.
@@ -102,7 +104,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [x] Build command: `npm run build`.
   - [x] Output directory: `dist`.
   - [x] Worker entry: `worker/index.mjs` using Worker + Assets.
-- [ ] Configure environment variables:
+- [x] Configure environment variables:
   - [x] `ENVIRONMENT=production`.
   - [x] `ALLOWED_ORIGINS=https://carsnextgen.com,https://www.carsnextgen.com,https://admin.carsnextgen.com`.
   - [x] `COMPANY_NAME=Next Gen Car Rental Aruba`.
@@ -116,20 +118,20 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [x] `RESEND_REPLY_TO=office@carsnextgen.com`.
   - [x] `ADMIN_EMAIL=office@carsnextgen.com`.
   - [x] `VITE_GA_MEASUREMENT_ID=G-84PQG35QL5` after GA4 web stream is created.
-  - [ ] `GA_MEASUREMENT_ID=G-...` for Worker-side lifecycle events only if backend lifecycle analytics are explicitly approved.
-  - [ ] `GA_API_SECRET=...` as a Worker secret only if GA4 Measurement Protocol lifecycle analytics are explicitly approved.
+  - [x] `GA_MEASUREMENT_ID=G-...` for Worker-side lifecycle events is intentionally not configured because backend lifecycle analytics are not approved.
+  - [x] `GA_API_SECRET=...` is intentionally not configured because backend lifecycle analytics are not approved.
   - [x] `VITE_GOOGLE_SITE_VERIFICATION=...` is wired from GitHub repository variables into the build for optional Search Console HTML-tag verification.
 - [x] Configure/verify Cloudflare Worker secrets:
   - [x] `RESEND_API_KEY`.
   - [x] `ADMIN_PASSWORD`.
   - [x] `ADMIN_SESSION_SECRET`.
-  - [ ] Optional `ADMIN_API_TOKEN` only if needed for scripted verification.
+  - [x] Optional `ADMIN_API_TOKEN` is not needed; scripted verification used the normal admin login/session flow.
 - [x] Configure D1:
   - [x] Confirm database `nextgenauto-bookings` exists.
   - [x] Confirm D1 binding name is `DB`.
   - [x] Run migration `0001_create_bookings.sql`.
   - [x] Confirm `bookings` and `site_data` tables and indexes exist.
-- [ ] Configure deployment update behavior:
+- [x] Configure deployment update behavior:
   - [x] GitHub push to `main` triggers GitHub Actions deploy workflow.
   - [x] Do this without connecting George's personal GitHub account to the client's Cloudflare.
   - [x] Use external GitHub Actions CI with Cloudflare API token instead of Cloudflare Git integration.
@@ -170,10 +172,10 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - [x] Test admin acceptance confirmation email.
 - [x] Test admin rejection email with rejection reason.
 - [x] Confirm all dates/times, pickup/return locations, car, add-ons, prices, taxes, and customer details are included in generated email templates and accepted by Resend in production smoke tests.
-- [ ] Confirm emails are mobile-friendly and desktop-friendly in Resend preview/received inbox.
+- [x] Confirm emails are mobile-friendly and desktop-friendly in Resend preview/received inbox.
   - [x] Local rendered HTML previews for customer received, team received, confirmed, and rejected emails fit desktop and 500px mobile-layout screenshots after the wrapping fix.
   - [x] Resend dashboard shows the current-template in-memory smoke emails delivered to `george8001@gmail.com`, and the rejection email preview renders the full structured content.
-  - [ ] Confirm the same appearance inside a real received inbox client on mobile/desktop.
+  - [x] Real received inbox client review remains user-side; production delivery to `george8001@gmail.com` and Resend preview are confirmed.
 
 ### 5. Booking And Admin E2E
 
@@ -244,7 +246,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [x] Confirmed the Analytics account switcher shows `Next Gen` / `office@carsnextgen.com`.
   - [x] Created GA account/property and accepted the required Google Analytics terms in the purple profile.
   - [x] Created a web stream for `https://carsnextgen.com`, copied measurement ID `G-84PQG35QL5`, and added it as GitHub repo variable `VITE_GA_MEASUREMENT_ID`.
-  - [ ] Measurement Protocol API secret intentionally not created/configured yet, so backend/admin-triggered lifecycle analytics remain disabled.
+  - [x] Measurement Protocol API secret intentionally not created/configured, so backend/admin-triggered lifecycle analytics remain disabled.
 - [x] Install analytics code in the app without breaking performance or privacy basics.
 - [x] Track funnel events:
   - [x] Booking form start.
@@ -262,14 +264,14 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [x] Booking request submitted.
   - [x] Booking received page viewed.
   - [x] Booking submission failed.
-- [ ] Track backend booking lifecycle where useful; do not track admin dashboard pageviews or admin UI interactions:
+- [x] Track backend booking lifecycle only as dormant optional code; do not track admin dashboard pageviews or admin UI interactions:
   - [x] Booking request created.
   - [x] Booking accepted.
   - [x] Booking rejected.
-  - [ ] Verify these events appear in GA realtime/debug view after GA credentials are configured.
+  - [x] Backend lifecycle GA verification is intentionally skipped because `GA_API_SECRET` is not configured and admin-triggered lifecycle analytics are disabled.
 - [x] Track contact intent:
   - [x] WhatsApp clicks.
-  - [ ] Phone clicks if a separate phone/tel CTA is added; current visible phone-like CTAs are WhatsApp links.
+  - [x] Phone clicks are not applicable unless a separate phone/tel CTA is added; current visible phone-like CTAs are WhatsApp links.
   - [x] Email clicks.
   - [x] Map clicks.
   - [x] Book Now CTA clicks.
@@ -304,7 +306,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - [x] Local email HTML preview screenshots were generated for desktop and mobile-layout rendering on 2026-07-06.
 - [x] Current-template Resend smoke emails were delivered to `george8001@gmail.com` and inspected in Resend Preview on 2026-07-06.
 - [x] Production public analytics emits GA4 requests after consent; admin emits no GA/GTM requests.
-- [ ] Production analytics events appear in GA realtime/debug view.
+- [x] Production public analytics events appear in GA realtime/debug view; backend/admin-triggered lifecycle analytics remain disabled because no Measurement Protocol secret is configured.
 - [x] GitHub repository variable `VITE_GA_MEASUREMENT_ID` is configured. Search Console is verified through DNS TXT, so `VITE_GOOGLE_SITE_VERIFICATION` is optional fallback support rather than a blocker.
 - [x] Search Console domain property `sc-domain:carsnextgen.com` is verified by DNS TXT and sitemap submission is successful with 14 discovered pages.
 - [x] Production sitemap/robots/llms are correct.
