@@ -16,7 +16,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 ## Current Known State
 
 - Repo branch: `main`.
-- Latest pushed commit inspected: `dec551a Wire Search Console verification through deploy`.
+- Latest verified deployment run inspected: GitHub Actions run `28766699525`, which passed install, tests, build, SEO verification, and Cloudflare deploy after the DNS-origin cleanup ledger update.
 - Existing code includes a Cloudflare Worker entry at `worker/index.mjs`.
 - Existing code includes D1 store support at `server/d1BookingStore.mjs`.
 - Existing migration: `migrations/0001_create_bookings.sql`.
@@ -43,7 +43,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Code now serves public static route HTML through the Worker without trailing-slash redirect loops; live no-slash public routes return `200` directly.
 - Latest local verification after these changes: `npm test` passes 23/23, `npm run build` passes, and `npm run verify:seo` passes on 2026-07-06.
 - Local `npm run verify:seo` passes and confirms 14 static HTML routes, 14 sitemap URLs, route-specific metadata, hreflang, parseable JSON-LD, `Product` and `Offer` schema on vehicle pages, and `FAQPage` schema on `/faqs`.
-- Latest GitHub Actions verification: install, tests, build, SEO verification, and Cloudflare deploy pass on `main` for run `28766381900` from commit `dec551a`.
+- Latest GitHub Actions verification: install, tests, build, SEO verification, and Cloudflare deploy pass on `main` for run `28766699525`.
 - GitHub secret `CLOUDFLARE_ACCOUNT_ID` is configured.
 - GitHub secret `CLOUDFLARE_API_TOKEN` is configured.
 - GitHub secrets `RESEND_API_KEY`, `ADMIN_PASSWORD`, and `ADMIN_SESSION_SECRET` are configured and the deploy workflow provisions them into Cloudflare Worker secrets.
