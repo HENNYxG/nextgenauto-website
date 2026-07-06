@@ -23,9 +23,9 @@ test('n8n messages fetch normalizes queue and archive rows', async (t) => {
           rID: 'REN_609',
           locationID: 116,
           status: 'Scheduled',
-          lastUpdate: '2026-07-04T08:28:30',
+          lastUpdate: 'None',
           messageID: 'renEnd_609',
-          preferredLanguage: null,
+          preferredLanguage: 'None',
           createdAt: '2026-07-04T12:28:30.401Z',
           updatedAt: '2026-07-04T12:28:30.401Z',
         },
@@ -33,7 +33,7 @@ test('n8n messages fetch normalizes queue and archive rows', async (t) => {
       archive: [
         {
           id: 2,
-          deliverySchedule: '2026-03-13 10:23:28',
+          deliverySchedule: '2026-03-14 8:00:00',
           messageKey: 'rentalStart:Rules',
           clientName: 'Agustin Antonio',
           rID: 'REN_311',
@@ -53,7 +53,9 @@ test('n8n messages fetch normalizes queue and archive rows', async (t) => {
   assert.equal(messages.upcoming.length, 1)
   assert.equal(messages.sent.length, 1)
   assert.equal(messages.upcoming[0].preferredLanguage, 'English')
+  assert.equal(messages.upcoming[0].lastUpdate, '')
   assert.equal(messages.sent[0].preferredLanguage, 'Spanish')
+  assert.equal(messages.sent[0].deliverySchedule, '2026-03-14T08:00:00')
   assert.equal(messages.upcoming[0].source, 'queue')
   assert.equal(messages.sent[0].source, 'archive')
   assert.equal(requests[0].options.headers['X-NextGen-Admin-Secret'], 'secret-value')

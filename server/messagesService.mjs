@@ -19,7 +19,8 @@ function rowsFromBody(body, preferredKeys = []) {
 
 function clean(value) {
   if (value === null || value === undefined) return ''
-  return String(value)
+  const text = String(value).trim()
+  return ['none', 'null', 'undefined', 'n/a', 'na'].includes(text.toLowerCase()) ? '' : text
 }
 
 function firstValue(row, keys) {
@@ -31,7 +32,16 @@ function firstValue(row, keys) {
 
 function normalizeLanguage(value) {
   const language = clean(value).trim()
-  return language && language.toLowerCase() !== 'null' ? language : 'English'
+  return language ? language : 'English'
+}
+
+function normalizeDateTime(value) {
+  const text = clean(value)
+  if (!text) return ''
+  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2})(\.\d+)?)?(Z)?$/)
+  if (!match) return text
+  const [, year, month, day, hour, minute, second = '00', fraction = '', zone = ''] = match
+  return `${year}-${month}-${day}T${hour.padStart(2, '0')}:${minute}:${second}${fraction}${zone}`
 }
 
 function normalizeMessage(row, source) {
@@ -39,8 +49,8 @@ function normalizeMessage(row, source) {
   return {
     id: clean(firstValue(row, ['id', 'rowId', 'rowID', '_id'])),
     source,
-    deliverySchedule: clean(firstValue(row, ['deliverySchedule', 'delivery_schedule', 'Delivery Schedule'])),
-    appointmentDateTime: clean(firstValue(row, ['appointmentDateTime', 'appointment_date_time', 'Appointment Date Time'])),
+    deliverySchedule: normalizeDateTime(firstValue(row, ['deliverySchedule', 'delivery_schedule', 'Delivery Schedule'])),
+    appointmentDateTime: normalizeDateTime(firstValue(row, ['appointmentDateTime', 'appointment_date_time', 'Appointment Date Time'])),
     message: clean(firstValue(row, ['message', 'Message', 'body', 'text'])),
     messageKey: clean(firstValue(row, ['messageKey', 'message_key', 'Message Key'])),
     clientName: clean(firstValue(row, ['clientName', 'client_name', 'Client Name'])),
@@ -48,12 +58,12 @@ function normalizeMessage(row, source) {
     rID: clean(firstValue(row, ['rID', 'rid', 'RID', 'rId'])),
     locationID: clean(firstValue(row, ['locationID', 'locationId', 'location_id', 'Location ID'])),
     status: clean(firstValue(row, ['status', 'Status'])),
-    lastUpdate: clean(firstValue(row, ['lastUpdate', 'last_update', 'Last Update'])),
+    lastUpdate: normalizeDateTime(firstValue(row, ['lastUpdate', 'last_update', 'Last Update'])),
     messageID: clean(firstValue(row, ['messageID', 'messageId', 'message_id', 'Message ID'])),
-    sentAt: clean(firstValue(row, ['sentAt', 'sent_at', 'Sent At'])),
+    sentAt: normalizeDateTime(firstValue(row, ['sentAt', 'sent_at', 'Sent At'])),
     preferredLanguage: normalizeLanguage(preferredLanguage),
-    createdAt: clean(firstValue(row, ['createdAt', 'created_at', 'Created At'])),
-    updatedAt: clean(firstValue(row, ['updatedAt', 'updated_at', 'Updated At'])),
+    createdAt: normalizeDateTime(firstValue(row, ['createdAt', 'created_at', 'Created At'])),
+    updatedAt: normalizeDateTime(firstValue(row, ['updatedAt', 'updated_at', 'Updated At'])),
   }
 }
 

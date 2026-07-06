@@ -187,6 +187,69 @@
   overscroll-behavior-inline: contain;
 }
 
+.admin-messages-table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable;
+}
+
+.admin-messages-table-toolbar,
+.admin-messages-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.admin-messages-table-actions,
+.admin-messages-pager-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.admin-messages-table-actions .select-shell {
+  width: 7.5rem;
+  flex: 0 0 7.5rem;
+}
+
+.admin-messages-table table {
+  width: max-content;
+}
+
+.admin-messages-table th,
+.admin-messages-table td {
+  white-space: nowrap;
+}
+
+.admin-messages-table th {
+  height: 2.9rem;
+}
+
+.admin-messages-table td {
+  height: 3.25rem;
+}
+
+.admin-messages-table::-webkit-scrollbar {
+  height: 0.75rem;
+}
+
+.admin-messages-table::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.04);
+  border-radius: 999px;
+}
+
+.admin-messages-table::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.22);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
 .admin-bookings-table table {
   min-width: 70rem;
 }
@@ -305,6 +368,40 @@
   gap: 0.75rem;
   grid-template-columns: minmax(18rem, 2fr) minmax(11rem, 0.9fr) minmax(9rem, 0.75fr) minmax(9rem, 0.75fr) minmax(5rem, 0.4fr);
   align-items: end;
+}
+
+.admin-messages-filter-grid {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: minmax(18rem, 1fr) minmax(10rem, 0.34fr) minmax(10rem, 0.34fr) auto;
+  align-items: end;
+}
+
+.admin-messages-search-field {
+  grid-column: 1 / -1;
+}
+
+.admin-messages-filter-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: end;
+}
+
+.admin-messages-date-field .date-picker-trigger,
+.admin-messages-clear {
+  min-height: 2.45rem;
+  border-radius: 0.9rem;
+}
+
+.admin-messages-date-field .date-picker-trigger {
+  font-size: 0.92rem;
+  box-shadow: none;
+}
+
+.admin-messages-clear {
+  min-width: 5.5rem;
+  padding-inline: 1rem;
 }
 
 .admin-filter-control {
@@ -456,10 +553,42 @@
 
 .admin-booking-detail-grid {
   grid-template-columns: minmax(0, 1.35fr) minmax(20rem, 0.85fr);
+  align-items: start;
 }
 
 .admin-booking-notes-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.admin-booking-side-stack,
+.admin-booking-notes-grid > * {
+  align-self: start;
+}
+
+.admin-booking-side-stack > section {
+  height: auto;
+}
+
+.admin-note-section {
+  align-self: start;
+}
+
+.admin-activity-item {
+  display: grid;
+  grid-template-columns: 0.75rem minmax(0, 1fr);
+  column-gap: 0.75rem;
+  row-gap: 0;
+  align-items: start;
+}
+
+.admin-activity-dot {
+  margin-top: 0.32rem;
+}
+
+.admin-booking-notes-grid .rounded-2xl,
+.admin-booking-side-stack .rounded-2xl {
+  min-height: 0;
 }
 
 .admin-calendar-toolbar > .select-shell {
@@ -760,6 +889,10 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .admin-messages-filter-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(9.5rem, 0.34fr) minmax(9.5rem, 0.34fr) auto;
+  }
+
   .admin-bookings-search-field {
     grid-column: 1 / -1;
   }
@@ -881,6 +1014,48 @@
 
   .admin-bookings-filter-grid {
     grid-template-columns: 1fr;
+  }
+
+  .admin-messages-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .admin-messages-search-field,
+  .admin-messages-filter-presets {
+    grid-column: 1 / -1;
+  }
+
+  .admin-messages-filter-presets {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    padding-bottom: 0;
+  }
+
+  .admin-messages-date-field .date-picker-trigger {
+    min-height: 2.35rem;
+    padding-inline: 0.75rem;
+    font-size: 0.88rem;
+  }
+
+  .admin-messages-clear {
+    width: fit-content;
+    min-width: 5rem;
+  }
+
+  .admin-messages-table-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+
+  .admin-messages-table-actions {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+
+  .admin-messages-pager {
+    flex-wrap: nowrap;
   }
 
   .admin-booking-card-row {

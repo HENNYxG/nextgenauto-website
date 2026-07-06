@@ -11,6 +11,7 @@ import { createServerAnalytics } from '../server/analytics.mjs'
 import { createAdminToken, getAdminSession, verifyAdminToken } from '../server/adminAuth.mjs'
 import { bookingToRow, rowToBooking } from '../server/bookingRows.mjs'
 import { toAvailabilityBookings } from '../server/publicBookings.mjs'
+import { createD1BookingStore } from '../server/d1BookingStore.mjs'
 import worker from '../worker/index.mjs'
 
 const sampleBooking = {
@@ -62,6 +63,12 @@ function memoryStore() {
       const updated = { ...booking, ...structuredClone(patch) }
       bookings.set(id, updated)
       return structuredClone(updated)
+    },
+    async delete(id) {
+      const booking = bookings.get(id)
+      if (!booking) return null
+      bookings.delete(id)
+      return structuredClone(booking)
     },
     async list() {
       return [...bookings.values()].map((booking) => structuredClone(booking))
@@ -129,6 +136,70 @@ function fakeD1() {
     },
     async batch(statements) {
       return Promise.all(statements.map((item) => item.run()))
+    },
+  }
+}
+
+function fakeBookingD1() {
+  const rows = new Map()
+  const insertKeys = [
+    'id',
+    'reservation_number',
+    'car_id',
+    'pickup_date',
+    'pickup_time',
+    'return_date',
+    'return_time',
+    'pickup_location',
+    'return_location',
+    'customer_first_name',
+    'customer_last_name',
+    'customer_name',
+    'customer_email',
+    'customer_whatsapp',
+    'customer_phone',
+    'driver_age',
+    'subtotal_price',
+    'estimated_tax',
+    'total_price',
+    'status',
+    'rejection_reason',
+    'rejection_category',
+    'email_state',
+    'raw_payload',
+    'created_at',
+    'updated_at',
+  ]
+  function statement(sql, args = []) {
+    return {
+      bind(...nextArgs) {
+        return statement(sql, nextArgs)
+      },
+      async all() {
+        if (/SELECT \* FROM bookings ORDER BY created_at DESC/i.test(sql)) {
+          return { results: [...rows.values()].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))) }
+        }
+        return { results: [] }
+      },
+      async first() {
+        if (/SELECT \* FROM bookings WHERE id = \? LIMIT 1/i.test(sql)) {
+          return rows.get(args[0]) || null
+        }
+        return null
+      },
+      async run() {
+        if (/INSERT INTO bookings/i.test(sql)) {
+          const row = Object.fromEntries(insertKeys.map((key, index) => [key, args[index]]))
+          rows.set(row.id, row)
+        }
+        if (/DELETE FROM bookings WHERE id = \?/i.test(sql)) rows.delete(args[0])
+        return { success: true }
+      },
+    }
+  }
+  return {
+    prepare(sql) {
+      return statement(sql)
     },
   }
 }
@@ -436,6 +507,23 @@ test('booking row round trip preserves decision metadata and rich payload detail
   assert.deepEqual(restored.events.at(-1), { type: 'status_confirmed', at: '2026-07-03T13:49:01.456Z', by: 'office@carsnextgen.com' })
 })
 
+test('D1 booking store deletes reservations by id', async () => {
+  const store = createD1BookingStore(fakeBookingD1())
+  await store.create({
+    ...sampleBooking,
+    status: 'pending',
+    createdAt: '2026-07-03T12:00:00.000Z',
+    updatedAt: '2026-07-03T12:00:00.000Z',
+  })
+
+  const deleted = await store.delete(sampleBooking.id)
+  const remaining = await store.list()
+
+  assert.equal(deleted.id, sampleBooking.id)
+  assert.deepEqual(remaining, [])
+  assert.equal(await store.delete(sampleBooking.id), null)
+})
+
 test('admin can save internal booking notes without resending customer emails', async () => {
   const sent = []
   const service = createBookingService({
@@ -459,6 +547,23 @@ test('admin can save internal booking notes without resending customer emails', 
     by: 'office@carsnextgen.com',
   })
   assert.deepEqual(sent, [])
+})
+
+test('admin can delete a booking request from storage', async () => {
+  const store = memoryStore()
+  const service = createBookingService({
+    store,
+    emailer: recordingEmailer([]),
+    now: () => new Date('2026-07-03T14:30:00.000Z'),
+  })
+  await service.createBookingRequest(sampleBooking)
+
+  const deleted = await service.deleteBooking(sampleBooking.id)
+  const remaining = await service.listBookings()
+
+  assert.equal(deleted.id, sampleBooking.id)
+  assert.deepEqual(remaining, [])
+  await assert.rejects(service.deleteBooking(sampleBooking.id), /Booking not found/)
 })
 
 test('public availability feed only includes blocking booking statuses', () => {

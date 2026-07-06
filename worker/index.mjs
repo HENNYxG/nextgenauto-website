@@ -33,7 +33,7 @@ function corsHeaders(request, env = {}) {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Credentials': 'true',
     } : {}),
-    'Access-Control-Allow-Methods': 'GET,POST,PATCH,OPTIONS',
+    'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type,Authorization',
     'Vary': 'Origin',
   }
@@ -151,6 +151,11 @@ async function handleApi(request, env) {
           ? await service(env).updateBookingInternalNote(id, payload)
           : await service(env).updateBookingStatus(id, payload)
         return json(request, env, { booking })
+      }
+      if (request.method === 'DELETE') {
+        requireAdminHost()
+        await requireAdminSession(request, env)
+        return json(request, env, { booking: await service(env).deleteBooking(id) })
       }
     }
 

@@ -121,5 +121,11 @@ export function createD1BookingStore(db) {
       ).run()
       return rowToBooking(row)
     },
+    async delete(id) {
+      const current = await this.get(id)
+      if (!current) return null
+      await db.prepare('DELETE FROM bookings WHERE id = ?').bind(id).run()
+      return current
+    },
   }
 }

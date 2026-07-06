@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { adminLogin, adminLogout, changeAdminPassword, createBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, updateBookingInternalNote, updateBookingRequestStatus, updateSiteData } from './lib/bookingApi.js'
+import { adminLogin, adminLogout, changeAdminPassword, createBookingRequest, deleteBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, updateBookingInternalNote, updateBookingRequestStatus, updateSiteData } from './lib/bookingApi.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import { applySeo, carIdFromRoute, carPath } from './seo.js'
 import {
   Armchair,
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   ArrowUpDown,
   BadgeCheck,
   CalendarCheck,
@@ -688,6 +690,10 @@ function normalizeSearch(value) {
   return String(value || '').toLowerCase().replace(/\s+/g, ' ').trim()
 }
 
+function compactSearch(value) {
+  return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '')
+}
+
 function bookingSearchText(booking, car) {
   return normalizeSearch([
     booking?.id,
@@ -716,14 +722,19 @@ function bookingSearchText(booking, car) {
 function parseMessageDate(value) {
   if (!value) return null
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value
-  const normalized = String(value).trim().replace(/^(\d{4}-\d{2}-\d{2})\s+/, '$1T')
+  const text = String(value).trim()
+  if (!text || ['none', 'null', 'undefined', 'n/a', 'na'].includes(text.toLowerCase())) return null
+  const parts = text.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2})(\.\d+)?)?(Z)?$/)
+  const normalized = parts
+    ? `${parts[1]}-${parts[2]}-${parts[3]}T${parts[4].padStart(2, '0')}:${parts[5]}:${parts[6] || '00'}${parts[7] || ''}${parts[8] || ''}`
+    : text
   const date = new Date(normalized)
   return Number.isNaN(date.getTime()) ? null : date
 }
 
 function formatMessageDateTime(value) {
   const date = parseMessageDate(value)
-  return date ? date.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'None'
+  return date ? date.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '-'
 }
 
 function messageDateValue(value) {
@@ -735,6 +746,18 @@ function messageSearchText(message) {
   return normalizeSearch(Object.values(message || {}).filter((value) => value !== null && value !== undefined).join(' '))
 }
 
+function messageSearchCompact(message) {
+  return compactSearch(Object.values(message || {}).filter((value) => value !== null && value !== undefined).join(' '))
+}
+
+function messageMatchesSearch(message, term, compactTerm, digitTerm) {
+  if (!term) return true
+  if (messageSearchText(message).includes(term)) return true
+  if (compactTerm && messageSearchCompact(message).includes(compactTerm)) return true
+  if (digitTerm && onlyDigits(Object.values(message || {}).join('')).includes(digitTerm)) return true
+  return false
+}
+
 function messageSortValue(message, key) {
   if (['deliverySchedule', 'appointmentDateTime', 'lastUpdate', 'sentAt', 'createdAt', 'updatedAt'].includes(key)) {
     return parseMessageDate(message?.[key])?.getTime() || 0
@@ -744,6 +767,40 @@ function messageSortValue(message, key) {
 
 function messageRowKey(message, index) {
   return `${message?.source || 'message'}-${message?.id || message?.messageID || index}`
+}
+
+function messageColumnsForTab(tab) {
+  return [
+    ...(tab === 'sent' ? [{ key: 'updatedAt', label: 'Updated at', format: formatMessageDateTime }] : []),
+    { key: 'deliverySchedule', label: 'Delivery schedule', format: formatMessageDateTime },
+    { key: 'appointmentDateTime', label: 'Appointment date/time', format: formatMessageDateTime },
+    { key: 'clientName', label: 'Client name' },
+    { key: 'rID', label: 'RID' },
+    { key: 'messageKey', label: 'Message key' },
+    { key: 'clientPhoneNumber', label: 'Client phone' },
+    { key: 'locationID', label: 'Location ID' },
+    { key: 'status', label: 'Status' },
+    { key: 'lastUpdate', label: 'Last update', format: formatMessageDateTime },
+    { key: 'messageID', label: 'Message ID' },
+    { key: 'preferredLanguage', label: 'Language' },
+  ]
+}
+
+function defaultMessageColumnPrefs(tab) {
+  return { order: messageColumnsForTab(tab).map((column) => column.key), hidden: [] }
+}
+
+function normalizeMessageColumnPrefs(prefs, tab) {
+  const available = messageColumnsForTab(tab)
+  const availableKeys = available.map((column) => column.key)
+  const savedOrder = Array.isArray(prefs?.order) ? prefs.order : []
+  const order = [
+    ...savedOrder.filter((key) => availableKeys.includes(key)),
+    ...availableKeys.filter((key) => !savedOrder.includes(key)),
+  ]
+  let hidden = Array.isArray(prefs?.hidden) ? prefs.hidden.filter((key) => availableKeys.includes(key)) : []
+  if (hidden.length >= availableKeys.length) hidden = []
+  return { order, hidden }
 }
 
 function bookingLifecycleEvents(booking) {
@@ -1305,13 +1362,19 @@ function App() {
     return saved
   }
 
+  async function deleteBooking(id) {
+    const deleted = await deleteBookingRequest(id)
+    setBookings((items) => items.filter((item) => item.id !== id))
+    return deleted
+  }
+
   async function saveSiteData(patch) {
     const saved = await updateSiteData(patch)
     applyRemoteSiteData(saved)
     return saved
   }
 
-  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, session, setSession, toast, saveBookingRequest, updateBookingStatus, saveBookingNote, saveSiteData, siteDataLoaded, bookingsLoaded }
+  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, session, setSession, toast, saveBookingRequest, updateBookingStatus, saveBookingNote, deleteBooking, saveSiteData, siteDataLoaded, bookingsLoaded }
 
   return (
     <>
@@ -3859,7 +3922,11 @@ function AdminMessages({ data }) {
   const [activeTab, setActiveTab] = useState('upcoming')
   const [searchTerm, setSearchTerm] = useState('')
   const [dateFilter, setDateFilter] = useState('all')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
   const [sortConfig, setSortConfig] = useState({ key: 'deliverySchedule', direction: 'asc' })
+  const [columnPrefs, setColumnPrefs] = useStoredState('nga.admin.messages.columns.v1', {})
+  const [columnEditorOpen, setColumnEditorOpen] = useState(false)
   const [pageSize, setPageSize] = useState('20')
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState(null)
@@ -3893,7 +3960,7 @@ function AdminMessages({ data }) {
 
   useEffect(() => {
     setPage(1)
-  }, [activeTab, searchTerm, dateFilter, pageSize])
+  }, [activeTab, searchTerm, dateFilter, dateFrom, dateTo, pageSize])
 
   const dateRanges = useMemo(() => {
     const today = new Date()
@@ -3910,21 +3977,27 @@ function AdminMessages({ data }) {
       today: { start: dateValue(today), end: dateValue(today) },
       tomorrow: { start: dateValue(tomorrow), end: dateValue(tomorrow) },
       week: { start: dateValue(weekStart), end: dateValue(weekEnd) },
+      custom: { start: dateFrom, end: dateTo },
     }
-  }, [])
+  }, [dateFrom, dateTo])
 
   const currentRows = messages[activeTab] || []
   const rows = useMemo(() => {
     const term = normalizeSearch(searchTerm)
+    const compactTerm = compactSearch(searchTerm)
+    const digitTerm = onlyDigits(searchTerm)
     const range = dateRanges[dateFilter]
     const direction = sortConfig.direction === 'asc' ? 1 : -1
     return [...currentRows]
       .filter((message) => {
         if (!range) return true
         const scheduledDate = messageDateValue(message.deliverySchedule)
-        return scheduledDate && scheduledDate >= range.start && scheduledDate <= range.end
+        if (!scheduledDate) return false
+        if (range.start && scheduledDate < range.start) return false
+        if (range.end && scheduledDate > range.end) return false
+        return true
       })
-      .filter((message) => !term || messageSearchText(message).includes(term))
+      .filter((message) => messageMatchesSearch(message, term, compactTerm, digitTerm))
       .sort((a, b) => {
         const av = messageSortValue(a, sortConfig.key)
         const bv = messageSortValue(b, sortConfig.key)
@@ -3937,20 +4010,45 @@ function AdminMessages({ data }) {
   const pageCount = Math.max(1, Math.ceil(rows.length / numericPageSize))
   const safePage = Math.min(page, pageCount)
   const pageRows = rows.slice((safePage - 1) * numericPageSize, safePage * numericPageSize)
-  const columns = [
-    ...(activeTab === 'sent' ? [{ key: 'updatedAt', label: 'Updated at', format: formatMessageDateTime }] : []),
-    { key: 'deliverySchedule', label: 'Delivery schedule', format: formatMessageDateTime },
-    { key: 'appointmentDateTime', label: 'Appointment date/time', format: formatMessageDateTime },
-    { key: 'clientName', label: 'Client name' },
-    { key: 'rID', label: 'RID' },
-    { key: 'messageKey', label: 'Message key' },
-    { key: 'clientPhoneNumber', label: 'Client phone' },
-    { key: 'locationID', label: 'Location ID' },
-    { key: 'status', label: 'Status' },
-    { key: 'lastUpdate', label: 'Last update', format: formatMessageDateTime },
-    { key: 'messageID', label: 'Message ID' },
-    { key: 'preferredLanguage', label: 'Language' },
-  ]
+  const allColumns = useMemo(() => messageColumnsForTab(activeTab), [activeTab])
+  const activeColumnPrefs = useMemo(() => normalizeMessageColumnPrefs(columnPrefs?.[activeTab], activeTab), [activeTab, columnPrefs])
+  const orderedColumns = activeColumnPrefs.order.map((key) => allColumns.find((column) => column.key === key)).filter(Boolean)
+  const visibleColumns = orderedColumns.filter((column) => !activeColumnPrefs.hidden.includes(column.key))
+  const visibleColumnCount = visibleColumns.length
+
+  function updateColumnPrefs(tab, updater) {
+    setColumnPrefs((current) => {
+      const nextPrefs = updater(normalizeMessageColumnPrefs(current?.[tab], tab))
+      return { ...(current || {}), [tab]: nextPrefs }
+    })
+  }
+
+  function toggleColumn(key) {
+    updateColumnPrefs(activeTab, (prefs) => {
+      const hidden = prefs.hidden.includes(key)
+        ? prefs.hidden.filter((item) => item !== key)
+        : visibleColumnCount <= 1
+          ? prefs.hidden
+          : [...prefs.hidden, key]
+      return { ...prefs, hidden }
+    })
+  }
+
+  function moveColumn(key, direction) {
+    updateColumnPrefs(activeTab, (prefs) => {
+      const index = prefs.order.indexOf(key)
+      const nextIndex = index + direction
+      if (index === -1 || nextIndex < 0 || nextIndex >= prefs.order.length) return prefs
+      const order = [...prefs.order]
+      const [item] = order.splice(index, 1)
+      order.splice(nextIndex, 0, item)
+      return { ...prefs, order }
+    })
+  }
+
+  function resetColumns() {
+    updateColumnPrefs(activeTab, () => defaultMessageColumnPrefs(activeTab))
+  }
 
   function changeSort(key) {
     setSortConfig((current) => ({
@@ -3962,6 +4060,8 @@ function AdminMessages({ data }) {
   function clearFilters() {
     setSearchTerm('')
     setDateFilter('all')
+    setDateFrom('')
+    setDateTo('')
   }
 
   return (
@@ -4000,26 +4100,33 @@ function AdminMessages({ data }) {
         ))}
       </div>
 
-      <div className="grid gap-3 rounded-2xl border border-border bg-card p-3 lg:grid-cols-[minmax(220px,1fr)_auto_auto] lg:items-end">
-        <div className="admin-filter-control">
+      <div className="admin-messages-filter-grid rounded-2xl border border-border bg-card p-3">
+        <div className="admin-filter-control admin-messages-search-field">
           <Label className="admin-filter-label">Search messages</Label>
           <div className="admin-search-control">
             <Search className="admin-search-icon" />
             <Input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Name, RID, phone, key, status..." className="admin-search-input" />
           </div>
         </div>
-        <div className="flex flex-wrap gap-2" aria-label="Delivery schedule quick filters">
+        <div className="admin-messages-filter-presets" aria-label="Delivery schedule quick filters">
           {[
             ['all', 'All'],
             ['yesterday', 'Yesterday'],
             ['today', 'Today'],
             ['tomorrow', 'Tomorrow'],
             ['week', 'This week'],
+            ['custom', 'Custom'],
           ].map(([key, label]) => (
             <button
               key={key}
               type="button"
-              onClick={() => setDateFilter(key)}
+              onClick={() => {
+                setDateFilter(key)
+                if (key !== 'custom') {
+                  setDateFrom('')
+                  setDateTo('')
+                }
+              }}
               className={classNames(
                 'rounded-full border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 dateFilter === key ? 'border-foreground bg-foreground text-background' : 'border-border bg-background text-muted-foreground hover:bg-secondary hover:text-foreground',
@@ -4029,13 +4136,37 @@ function AdminMessages({ data }) {
             </button>
           ))}
         </div>
-        <Button type="button" variant="outline" className="rounded-full" onClick={clearFilters}>Clear</Button>
+        <Field label="Delivery from" className="admin-filter-control admin-messages-date-field">
+          <DateInput
+            value={dateFrom}
+            max={dateTo || undefined}
+            onChange={(event) => {
+              setDateFrom(event.target.value)
+              setDateFilter('custom')
+            }}
+          />
+        </Field>
+        <Field label="Delivery to" className="admin-filter-control admin-messages-date-field">
+          <DateInput
+            value={dateTo}
+            min={dateFrom || undefined}
+            onChange={(event) => {
+              setDateTo(event.target.value)
+              setDateFilter('custom')
+            }}
+          />
+        </Field>
+        <Button type="button" variant="outline" className="admin-messages-clear rounded-full" onClick={clearFilters}>Clear</Button>
       </div>
 
-      <div className="overflow-hidden rounded-3xl border border-border bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
+      <div className="admin-messages-results-card overflow-hidden rounded-3xl border border-border bg-card">
+        <div className="admin-messages-table-toolbar border-b border-border px-4 py-3">
           <div className="text-sm font-semibold">{rows.length} {rows.length === 1 ? 'message' : 'messages'}</div>
-          <div className="flex items-center gap-2 text-sm">
+          <div className="admin-messages-table-actions text-sm">
+            <Button type="button" variant="outline" className="rounded-full" size="sm" onClick={() => setColumnEditorOpen(true)}>
+              <Settings className="h-4 w-4" />
+              Columns
+            </Button>
             <span className="text-muted-foreground">Rows</span>
             <Select value={pageSize} onChange={(event) => setPageSize(event.target.value)} className="w-24">
               <option value="20">20</option>
@@ -4057,11 +4188,11 @@ function AdminMessages({ data }) {
               <MessageMobileCard key={messageRowKey(message, index)} message={message} onOpen={() => setSelected(message)} activeTab={activeTab} />
             ))}
           </div>
-          <div className="admin-messages-table overflow-x-auto">
-            <table className="w-full min-w-[1320px] text-sm">
+          <div className="admin-messages-table">
+            <table className="w-full text-sm" style={{ minWidth: `${Math.max(760, visibleColumns.length * 150)}px` }}>
               <thead className="bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground">
                 <tr>
-                  {columns.map((column) => (
+                  {visibleColumns.map((column) => (
                     <th key={column.key} className="px-4 py-3 text-left">
                       <button type="button" className="inline-flex items-center gap-1.5 rounded-md text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => changeSort(column.key)}>
                         {column.label}
@@ -4074,7 +4205,7 @@ function AdminMessages({ data }) {
               <tbody className="divide-y divide-border">
                 {pageRows.map((message, index) => (
                   <tr key={messageRowKey(message, index)} className="cursor-pointer transition-colors hover:bg-secondary/30" onClick={() => setSelected(message)}>
-                    {columns.map((column) => {
+                    {visibleColumns.map((column) => {
                       const value = column.format ? column.format(message[column.key]) : (message[column.key] || '-')
                       return (
                         <td key={column.key} className={classNames('px-4 py-4 align-top', ['messageID', 'messageKey', 'rID'].includes(column.key) && 'font-mono text-xs')}>
@@ -4091,15 +4222,50 @@ function AdminMessages({ data }) {
         )}
 
         {rows.length > 0 && (
-          <div className="flex flex-col gap-3 border-t border-border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <div className="admin-messages-pager border-t border-border px-4 py-3 text-sm">
             <span className="text-muted-foreground">Page {safePage} of {pageCount}</span>
-            <div className="flex gap-2">
+            <div className="admin-messages-pager-actions">
               <Button type="button" variant="outline" className="rounded-full" size="sm" disabled={safePage <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>Previous</Button>
               <Button type="button" variant="outline" className="rounded-full" size="sm" disabled={safePage >= pageCount} onClick={() => setPage((current) => Math.min(pageCount, current + 1))}>Next</Button>
             </div>
           </div>
         )}
       </div>
+
+      <Modal open={columnEditorOpen} onClose={() => setColumnEditorOpen(false)} title={`${activeTab === 'sent' ? 'Sent' : 'Upcoming'} columns`} className="max-w-2xl">
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-border">
+            {orderedColumns.map((column, index) => {
+              const visible = !activeColumnPrefs.hidden.includes(column.key)
+              return (
+                <div key={column.key} className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 last:border-b-0">
+                  <label className="flex min-w-0 flex-1 items-center gap-3 text-sm font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={visible}
+                      disabled={visible && visibleColumnCount <= 1}
+                      onChange={() => toggleColumn(column.key)}
+                      className="h-4 w-4 rounded border-border"
+                    />
+                    <span className="truncate">{column.label}</span>
+                  </label>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Button type="button" variant="outline" size="icon" aria-label={`Move ${column.label} up`} disabled={index === 0} onClick={() => moveColumn(column.key, -1)}>
+                      <ArrowUp className="h-4 w-4" />
+                    </Button>
+                    <Button type="button" variant="outline" size="icon" aria-label={`Move ${column.label} down`} disabled={index === orderedColumns.length - 1} onClick={() => moveColumn(column.key, 1)}>
+                      <ArrowDown className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          <div className="flex justify-end">
+            <Button type="button" variant="outline" className="rounded-full" onClick={resetColumns}>Reset columns</Button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal open={!!selected} onClose={() => setSelected(null)} title={selected ? `${selected.clientName || 'Message'} · ${selected.rID || selected.messageID || selected.id}` : ''} className="max-w-5xl">
         {selected && (
@@ -4167,6 +4333,8 @@ function AdminBookings({ data }) {
   const [decisionMode, setDecisionMode] = useState(null)
   const [savingStatus, setSavingStatus] = useState(false)
   const [savingNote, setSavingNote] = useState(false)
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [deletingBooking, setDeletingBooking] = useState(false)
   const adminBookings = data.bookings.filter((booking) => booking?.id)
   const selected = adminBookings.find((booking) => booking.id === selectedId)
   const car = selected ? data.cars.find((item) => item.id === selected.carId) : null
@@ -4183,6 +4351,7 @@ function AdminBookings({ data }) {
     setReason('')
     setDecisionMode(null)
     setRejectionCategory(rejectionCategories[0])
+    setDeleteConfirmOpen(false)
   }, [selectedId, selected?.internalNote, selected?.acceptanceNote])
   const counts = statuses.reduce((acc, status) => {
     acc[status] = status === 'all' ? adminBookings.length : adminBookings.filter((booking) => booking.status === status).length
@@ -4226,6 +4395,7 @@ function AdminBookings({ data }) {
     setInternalNote('')
     setDecisionMode(null)
     setRejectionCategory(rejectionCategories[0])
+    setDeleteConfirmOpen(false)
     if (window.location.search) navigate('/admin/bookings')
   }
 
@@ -4279,6 +4449,19 @@ function AdminBookings({ data }) {
       data.toast(error.message || 'Unable to save note.', 'error')
     } finally {
       setSavingNote(false)
+    }
+  }
+  async function confirmDeleteBooking() {
+    if (!selected) return
+    setDeletingBooking(true)
+    try {
+      await data.deleteBooking(selected.id)
+      data.toast('Reservation deleted.')
+      closeSelected()
+    } catch (error) {
+      data.toast(error.message || 'Unable to delete reservation.', 'error')
+    } finally {
+      setDeletingBooking(false)
     }
   }
   function openBooking(id) {
@@ -4481,8 +4664,8 @@ function AdminBookings({ data }) {
                   {selected.notes && <Info label="Customer notes" value={selected.notes} full />}
                 </AdminDetailSection>
               </div>
-              <div className="space-y-4">
-                <AdminDetailSection title="Price breakdown" columns="one">
+              <div className="admin-booking-side-stack space-y-4">
+              <AdminDetailSection title="Price breakdown" columns="one">
                   <PriceLine label={`Car (${formatCurrency(selectedDailyRate)}/day x ${selectedDays || 0})`} value={formatCurrency(selectedDailyRate * selectedDays)} />
                   {(selected.addonDetails || selected.addons || []).length > 0 && (
                     <div className="space-y-2 border-t border-border pt-3">
@@ -4523,8 +4706,8 @@ function AdminBookings({ data }) {
               <AdminDetailSection title="Activity log" columns="one">
                 <ol className="space-y-3">
                   {bookingLifecycleEvents(selected).map((event, index) => (
-                    <li key={`${event.type}-${event.at}-${index}`} className="grid grid-cols-[0.75rem_minmax(0,1fr)] gap-3">
-                      <span className="mt-1.5 h-2.5 w-2.5 rounded-full bg-primary" />
+                    <li key={`${event.type}-${event.at}-${index}`} className="admin-activity-item grid grid-cols-[0.75rem_minmax(0,1fr)] gap-3">
+                      <span className="admin-activity-dot h-2.5 w-2.5 rounded-full bg-primary" />
                       <span>
                         <span className="block font-semibold">{lifecycleLabel(event.type)}</span>
                         <span className="block text-xs text-muted-foreground">{formatDateTime(event.at)}{event.by ? ` · ${event.by}` : ''}</span>
@@ -4544,7 +4727,27 @@ function AdminBookings({ data }) {
               {selected.status === 'confirmed' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'active')}>Mark picked up</Button>}
               {selected.status === 'active' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'completed')}>Mark returned</Button>}
               {['confirmed', 'active'].includes(selected.status) && <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={cancelBooking}>Cancel booking</Button>}
+              <Button className="rounded-full" disabled={savingStatus || deletingBooking} variant="destructive" onClick={() => setDeleteConfirmOpen(true)}><Trash2 className="h-4 w-4" /> Delete reservation</Button>
               <Button variant="outline" className="rounded-full sm:ml-auto" onClick={closeSelected}>Close</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+      <Modal open={deleteConfirmOpen && !!selected} onClose={() => setDeleteConfirmOpen(false)} title="Delete reservation?" className="max-w-md">
+        {selected && (
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-950">
+              <div className="flex items-start gap-3">
+                <Trash2 className="mt-0.5 h-5 w-5 shrink-0" />
+                <div>
+                  <p className="font-bold">Are you sure you want to delete this reservation?</p>
+                  <p className="mt-1 text-red-900/80">This removes {bookingRef(selected)} from bookings, dashboard, and calendar. This cannot be undone.</p>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button variant="outline" className="rounded-full" disabled={deletingBooking} onClick={() => setDeleteConfirmOpen(false)}>Cancel</Button>
+              <Button variant="destructive" className="rounded-full" disabled={deletingBooking} onClick={confirmDeleteBooking}>{deletingBooking ? 'Deleting...' : 'Delete reservation'}</Button>
             </div>
           </div>
         )}
@@ -4695,6 +4898,8 @@ function AdminBookingActionModal({ selected, data, onClose }) {
   const [decisionMode, setDecisionMode] = useState(null)
   const [savingStatus, setSavingStatus] = useState(false)
   const [savingNote, setSavingNote] = useState(false)
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [deletingBooking, setDeletingBooking] = useState(false)
   const car = selected ? data.cars.find((item) => item.id === selected.carId) : null
   const selectedDays = selected ? bookingDuration(selected) : 0
   const selectedDailyRate = selected ? bookingDailyRate(selected, car) : 0
@@ -4709,6 +4914,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
     setReason('')
     setDecisionMode(null)
     setRejectionCategory(rejectionCategories[0])
+    setDeleteConfirmOpen(false)
   }, [selected?.id, selected?.internalNote, selected?.acceptanceNote])
 
   function closeModal() {
@@ -4716,6 +4922,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
     setInternalNote('')
     setDecisionMode(null)
     setRejectionCategory(rejectionCategories[0])
+    setDeleteConfirmOpen(false)
     onClose()
   }
 
@@ -4773,10 +4980,25 @@ function AdminBookingActionModal({ selected, data, onClose }) {
     }
   }
 
+  async function confirmDeleteBooking() {
+    if (!selected) return
+    setDeletingBooking(true)
+    try {
+      await data.deleteBooking(selected.id)
+      data.toast('Reservation deleted.')
+      closeModal()
+    } catch (error) {
+      data.toast(error.message || 'Unable to delete reservation.', 'error')
+    } finally {
+      setDeletingBooking(false)
+    }
+  }
+
   return (
-    <Modal open={!!selected} onClose={closeModal} title={selected ? `Booking ${bookingRef(selected)}` : ''} className="admin-booking-modal max-w-6xl">
-      {selected && selectedVehicle && (
-        <div className="space-y-5">
+    <>
+      <Modal open={!!selected} onClose={closeModal} title={selected ? `Booking ${bookingRef(selected)}` : ''} className="admin-booking-modal max-w-6xl">
+        {selected && selectedVehicle && (
+          <div className="space-y-5">
           <div className="admin-booking-vehicle-summary grid gap-4 rounded-2xl border border-border bg-secondary/35 p-4">
             {selectedVehicle.image ? (
               <img src={selectedVehicle.image} alt={selectedVehicle.name} className="h-20 w-28 rounded-xl bg-background object-contain p-2" />
@@ -4853,7 +5075,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                 {selected.notes && <Info label="Customer notes" value={selected.notes} full />}
               </AdminDetailSection>
             </div>
-            <div className="space-y-4">
+            <div className="admin-booking-side-stack space-y-4">
               <AdminDetailSection title="Price breakdown" columns="one">
                 <PriceLine label={`Car (${formatCurrency(selectedDailyRate)}/day x ${selectedDays || 0})`} value={formatCurrency(selectedDailyRate * selectedDays)} />
                 {(selected.addonDetails || selected.addons || []).length > 0 && (
@@ -4895,8 +5117,8 @@ function AdminBookingActionModal({ selected, data, onClose }) {
             <AdminDetailSection title="Activity log" columns="one">
               <ol className="space-y-3">
                 {bookingLifecycleEvents(selected).map((event, index) => (
-                  <li key={`${event.type}-${event.at}-${index}`} className="grid grid-cols-[0.75rem_minmax(0,1fr)] gap-3">
-                    <span className="mt-1.5 h-2.5 w-2.5 rounded-full bg-primary" />
+                  <li key={`${event.type}-${event.at}-${index}`} className="admin-activity-item grid grid-cols-[0.75rem_minmax(0,1fr)] gap-3">
+                    <span className="admin-activity-dot h-2.5 w-2.5 rounded-full bg-primary" />
                     <span>
                       <span className="block font-semibold">{lifecycleLabel(event.type)}</span>
                       <span className="block text-xs text-muted-foreground">{formatDateTime(event.at)}{event.by ? ` · ${event.by}` : ''}</span>
@@ -4916,11 +5138,32 @@ function AdminBookingActionModal({ selected, data, onClose }) {
             {selected.status === 'confirmed' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'active')}>Mark picked up</Button>}
             {selected.status === 'active' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'completed')}>Mark returned</Button>}
             {['confirmed', 'active'].includes(selected.status) && <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={cancelBooking}>Cancel booking</Button>}
+            <Button className="rounded-full" disabled={savingStatus || deletingBooking} variant="destructive" onClick={() => setDeleteConfirmOpen(true)}><Trash2 className="h-4 w-4" /> Delete reservation</Button>
             <Button variant="outline" className="rounded-full sm:ml-auto" onClick={closeModal}>Close</Button>
           </div>
-        </div>
-      )}
-    </Modal>
+          </div>
+        )}
+      </Modal>
+      <Modal open={deleteConfirmOpen && !!selected} onClose={() => setDeleteConfirmOpen(false)} title="Delete reservation?" className="max-w-md">
+        {selected && (
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-950">
+              <div className="flex items-start gap-3">
+                <Trash2 className="mt-0.5 h-5 w-5 shrink-0" />
+                <div>
+                  <p className="font-bold">Are you sure you want to delete this reservation?</p>
+                  <p className="mt-1 text-red-900/80">This removes {bookingRef(selected)} from bookings, dashboard, and calendar. This cannot be undone.</p>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button variant="outline" className="rounded-full" disabled={deletingBooking} onClick={() => setDeleteConfirmOpen(false)}>Cancel</Button>
+              <Button variant="destructive" className="rounded-full" disabled={deletingBooking} onClick={confirmDeleteBooking}>{deletingBooking ? 'Deleting...' : 'Delete reservation'}</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </>
   )
 }
 

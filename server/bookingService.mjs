@@ -146,5 +146,13 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     return store.update(id, patch)
   }
 
-  return { createBookingRequest, listBookings, updateBookingStatus, updateBookingInternalNote }
+  async function deleteBooking(id) {
+    const current = await store.get(id)
+    if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    const deleted = await store.delete(id)
+    if (!deleted) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    return deleted
+  }
+
+  return { createBookingRequest, listBookings, updateBookingStatus, updateBookingInternalNote, deleteBooking }
 }

@@ -62,6 +62,15 @@ export async function updateBookingInternalNote(id, internalNote) {
   return body.booking
 }
 
+export async function deleteBookingRequest(id) {
+  const response = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  })
+  const body = await parseResponse(response)
+  return body.booking
+}
+
 export async function adminLogin(credentials) {
   const response = await fetch('/api/admin/login', {
     method: 'POST',

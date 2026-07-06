@@ -190,7 +190,13 @@ export async function handleBookingItem(req, res, id) {
       sendJson(res, 200, { booking })
       return
     }
-    res.setHeader('Allow', 'PATCH')
+    if (req.method === 'DELETE') {
+      await requireAdminSession(toAuthRequest(req), process.env)
+      const booking = await service().deleteBooking(id)
+      sendJson(res, 200, { booking })
+      return
+    }
+    res.setHeader('Allow', 'PATCH, DELETE')
     sendJson(res, 405, { error: 'Method not allowed.' })
   } catch (error) {
     handleError(res, error)

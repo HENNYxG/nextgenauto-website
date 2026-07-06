@@ -54,6 +54,14 @@ export function createFileBookingStore(filePath = process.env.BOOKING_STORAGE_FI
       await writeAll(bookings)
       return clone(updated)
     },
+    async delete(id) {
+      const bookings = await readAll()
+      const index = bookings.findIndex((item) => item.id === id)
+      if (index === -1) return null
+      const [deleted] = bookings.splice(index, 1)
+      await writeAll(bookings)
+      return clone(deleted)
+    },
   }
 }
 
@@ -69,6 +77,7 @@ function createMissingProductionStore() {
     get: fail,
     create: fail,
     update: fail,
+    delete: fail,
   }
 }
 
