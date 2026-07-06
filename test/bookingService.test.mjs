@@ -9,6 +9,7 @@ import {
 import { createEmailer } from '../server/emailer.mjs'
 import { createAdminToken, getAdminSession, verifyAdminToken } from '../server/adminAuth.mjs'
 import { bookingToRow, rowToBooking } from '../server/bookingRows.mjs'
+import { toAvailabilityBookings } from '../server/publicBookings.mjs'
 import worker from '../worker/index.mjs'
 
 const sampleBooking = {
@@ -326,6 +327,22 @@ test('booking row round trip preserves decision metadata and rich payload detail
   assert.equal(restored.emailState.confirmation.id, 'email_confirmation')
   assert.equal(restored.addonDetails[0].label, 'After Hours Pickup/Dropoff')
   assert.deepEqual(restored.events.at(-1), { type: 'status_confirmed', at: '2026-07-03T13:49:01.456Z', by: 'office@carsnextgen.com' })
+})
+
+test('public availability feed only includes blocking booking statuses', () => {
+  const records = [
+    { ...sampleBooking, id: 'pending', status: 'pending' },
+    { ...sampleBooking, id: 'confirmed', status: 'confirmed' },
+    { ...sampleBooking, id: 'active', status: 'active' },
+    { ...sampleBooking, id: 'rejected', status: 'rejected' },
+    { ...sampleBooking, id: 'cancelled', status: 'cancelled' },
+    { ...sampleBooking, id: 'completed', status: 'completed' },
+  ]
+
+  const publicBookings = toAvailabilityBookings(records)
+
+  assert.deepEqual(publicBookings.map((booking) => booking.status), ['pending', 'confirmed', 'active'])
+  assert.deepEqual(Object.keys(publicBookings[0]).sort(), ['carId', 'pickupDate', 'pickupTime', 'returnDate', 'returnTime', 'status'])
 })
 
 test('invalid email override does not fall through to real customer recipient', async () => {

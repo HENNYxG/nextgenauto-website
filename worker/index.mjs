@@ -10,7 +10,7 @@ import {
   getAdminSession,
   requireAdminSession,
 } from '../server/adminAuth.mjs'
-import { toAvailabilityBooking } from '../server/publicBookings.mjs'
+import { toAvailabilityBookings } from '../server/publicBookings.mjs'
 
 function configuredOrigins(env) {
   return String(env.ALLOWED_ORIGINS || '')
@@ -113,7 +113,7 @@ async function handleApi(request, env) {
       if (request.method === 'GET') {
         const bookings = await service(env).listBookings()
         const session = await getAdminSession(request, env)
-        return json(request, env, { bookings: session ? bookings : bookings.map(toAvailabilityBooking) })
+        return json(request, env, { bookings: session ? bookings : toAvailabilityBookings(bookings) })
       }
       if (request.method === 'POST') return json(request, env, { booking: await service(env).createBookingRequest(await readJson(request)) }, 201)
     }

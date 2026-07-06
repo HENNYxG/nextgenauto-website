@@ -10,7 +10,7 @@ import {
   getAdminSession,
   requireAdminSession,
 } from './adminAuth.mjs'
-import { toAvailabilityBooking } from './publicBookings.mjs'
+import { toAvailabilityBookings } from './publicBookings.mjs'
 
 function service() {
   return createBookingService({
@@ -127,7 +127,7 @@ export async function handleBookingsCollection(req, res) {
     if (req.method === 'GET') {
       const bookings = await service().listBookings()
       const session = await getAdminSession(toAuthRequest(req), process.env)
-      sendJson(res, 200, { bookings: session ? bookings : bookings.map(toAvailabilityBooking) })
+      sendJson(res, 200, { bookings: session ? bookings : toAvailabilityBookings(bookings) })
       return
     }
     if (req.method === 'POST') {
