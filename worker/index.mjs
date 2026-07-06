@@ -208,7 +208,7 @@ function isAdminHost(hostname, env = {}) {
 function isDocumentRequest(request) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return false
   const accept = request.headers.get('accept') || ''
-  return accept.includes('text/html') || accept.includes('*/*')
+  return accept === '' || accept.includes('text/html') || accept.includes('*/*')
 }
 
 function normalizedPath(pathname) {
@@ -229,6 +229,13 @@ function shouldNoindex(pathname, hostname, env = {}) {
   if (isAdminHost(hostname, env)) return true
   const path = normalizedPath(pathname)
   return noindexPaths.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
+}
+
+function publicDocumentAssetPath(pathname) {
+  const path = normalizedPath(pathname)
+  if (!publicPaths.has(path)) return null
+  if (path === '/' || path === '/booking/confirmed') return '/index.html'
+  return `${path}/index.html`
 }
 
 function canonicalRedirectUrl(request, env = {}) {
@@ -349,7 +356,11 @@ export default {
       return serve404(request, env)
     }
 
-    const response = await env.ASSETS.fetch(request)
+    const publicDocumentAsset = !adminRequest && isDocumentRequest(request) ? publicDocumentAssetPath(path) : null
+    const assetRequest = publicDocumentAsset
+      ? new Request(new URL(publicDocumentAsset, request.url), request)
+      : request
+    const response = await env.ASSETS.fetch(assetRequest)
     const headers = staticHeaders(path)
     if (shouldNoindex(path, url.hostname, env)) {
       headers['X-Robots-Tag'] = 'noindex, nofollow'

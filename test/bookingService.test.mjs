@@ -219,7 +219,7 @@ test('customer email includes dynamic name, details, 24-hour copy, and pricing b
   assert.match(email.html, /Customer information/)
   assert.match(email.html, /Pricing breakdown/)
   assert.match(email.html, /Compact/)
-  assert.match(email.html, /Add-ons/)
+  assert.match(email.html, /After Hours Pickup\/Dropoff/)
   assert.match(email.html, /\$193\.67/)
   assert.match(email.text, /Pricing:/)
 })
@@ -506,7 +506,11 @@ test('worker serves hashed app assets on public and admin hosts', async () => {
 test('worker serves public hosts without redirecting www to apex', async () => {
   const env = {
     ASSETS: {
-      async fetch() {
+      async fetch(request) {
+        const url = new URL(request.url)
+        if (url.pathname === '/booking') {
+          return new Response(null, { status: 307, headers: { location: '/booking/' } })
+        }
         return new Response('<!doctype html><title>Public</title>', {
           headers: { 'Content-Type': 'text/html; charset=utf-8' },
         })
@@ -518,6 +522,7 @@ test('worker serves public hosts without redirecting www to apex', async () => {
 
   assert.equal(apex.status, 200)
   assert.equal(www.status, 200)
+  assert.match(await apex.text(), /Public/)
   assert.equal(apex.headers.get('location'), null)
   assert.equal(www.headers.get('location'), null)
 })
