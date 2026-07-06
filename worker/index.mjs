@@ -168,6 +168,25 @@ const publicPaths = new Set([
 ])
 const noindexPaths = ['/admin', '/booking/confirmed']
 const publicStaticSeoFiles = new Set(['/robots.txt', '/sitemap.xml', '/llms.txt'])
+const staticAssetPrefixes = ['/assets/']
+const staticAssetExtensions = new Set([
+  '.css',
+  '.js',
+  '.mjs',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+  '.avif',
+  '.svg',
+  '.ico',
+  '.txt',
+  '.xml',
+  '.json',
+  '.webmanifest',
+  '.woff',
+  '.woff2',
+])
 
 function hostConfig(env = {}) {
   return {
@@ -195,6 +214,15 @@ function isDocumentRequest(request) {
 function normalizedPath(pathname) {
   if (pathname === '/') return '/'
   return pathname.replace(/\/+$/, '')
+}
+
+function isStaticAssetPath(pathname) {
+  if (publicStaticSeoFiles.has(pathname)) return true
+  if (staticAssetPrefixes.some((prefix) => pathname.startsWith(prefix))) return true
+  const lastSegment = pathname.split('/').pop() || ''
+  const dotIndex = lastSegment.lastIndexOf('.')
+  if (dotIndex === -1) return false
+  return staticAssetExtensions.has(lastSegment.slice(dotIndex).toLowerCase())
 }
 
 function shouldNoindex(pathname, hostname, env = {}) {
@@ -309,11 +337,11 @@ export default {
       return serve404(request, env)
     }
 
-    if (isDocumentRequest(request) && adminRequest && !path.startsWith('/admin')) {
+    if (isDocumentRequest(request) && adminRequest && !path.startsWith('/admin') && !isStaticAssetPath(url.pathname)) {
       return serve404(request, env)
     }
 
-    if (isDocumentRequest(request) && !adminRequest && !publicPaths.has(path) && !publicStaticSeoFiles.has(path)) {
+    if (isDocumentRequest(request) && !adminRequest && !publicPaths.has(path) && !isStaticAssetPath(url.pathname)) {
       return serve404(request, env)
     }
 

@@ -443,6 +443,39 @@ test('worker keeps admin host private without exposing it from public admin path
   assert.equal(adminRobots.headers.get('x-robots-tag'), 'noindex, nofollow')
 })
 
+test('worker serves hashed app assets on public and admin hosts', async () => {
+  const env = {
+    ASSETS: {
+      async fetch(request) {
+        const url = new URL(request.url)
+        if (url.pathname === '/assets/index-test.js') {
+          return new Response('console.log("ok")', {
+            headers: { 'Content-Type': 'application/javascript; charset=utf-8' },
+          })
+        }
+        return new Response('<!doctype html><title>Not found</title>', {
+          status: 404,
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        })
+      },
+    },
+  }
+
+  const publicAsset = await worker.fetch(new Request('https://carsnextgen.com/assets/index-test.js', {
+    headers: { accept: '*/*' },
+  }), env)
+  const adminAsset = await worker.fetch(new Request('https://admin.carsnextgen.com/assets/index-test.js', {
+    headers: { accept: '*/*' },
+  }), env)
+
+  assert.equal(publicAsset.status, 200)
+  assert.equal(await publicAsset.text(), 'console.log("ok")')
+  assert.equal(publicAsset.headers.get('x-robots-tag'), null)
+  assert.equal(adminAsset.status, 200)
+  assert.equal(await adminAsset.text(), 'console.log("ok")')
+  assert.equal(adminAsset.headers.get('x-robots-tag'), 'noindex, nofollow')
+})
+
 test('worker serves public hosts without redirecting www to apex', async () => {
   const env = {
     ASSETS: {
