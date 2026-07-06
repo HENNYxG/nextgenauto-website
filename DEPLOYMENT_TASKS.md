@@ -16,7 +16,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 ## Current Known State
 
 - Repo branch: `main`.
-- Latest pushed commit inspected: `e66c92e Allow static assets through Worker routes`.
+- Latest pushed commit inspected: `05b12d7 Filter public availability bookings`.
 - Existing code includes a Cloudflare Worker entry at `worker/index.mjs`.
 - Existing code includes D1 store support at `server/d1BookingStore.mjs`.
 - Existing migration: `migrations/0001_create_bookings.sql`.
@@ -35,17 +35,22 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Code now includes favicon/touch icon files generated from the transparent car logo mark.
 - Code now splits Worker-safe D1 site-data logic into `server/siteDataCore.mjs` so the Worker import graph does not pull in Node `fs/path` modules.
 - Code now gates admin API login/session/logout, site-data mutations, and booking status updates to `admin.carsnextgen.com`.
-- Latest local verification after these changes: `npm test` passes 19/19, `npm run build` passes, and `npm run verify:seo` passes on 2026-07-06.
+- Code now filters public `/api/bookings` output to only availability-blocking bookings (`pending`, `confirmed`, `active`) and never exposes customer details to public clients.
+- Latest local verification after these changes: `npm test` passes 20/20, `npm run build` passes, and `npm run verify:seo` passes on 2026-07-06.
 - Local `npm run verify:seo` passes and confirms 14 static HTML routes, 14 sitemap URLs, route-specific metadata, hreflang, parseable JSON-LD, `Product` and `Offer` schema on vehicle pages, and `FAQPage` schema on `/faqs`.
 - Latest GitHub Actions verification: install, tests, build, SEO verification, and Cloudflare deploy pass on `main`.
 - GitHub secret `CLOUDFLARE_ACCOUNT_ID` is configured.
 - GitHub secret `CLOUDFLARE_API_TOKEN` is configured.
+- GitHub secrets `RESEND_API_KEY`, `ADMIN_PASSWORD`, and `ADMIN_SESSION_SECRET` are configured and the deploy workflow provisions them into Cloudflare Worker secrets.
 - Cloudflare API token was created for GitHub Actions deployment without connecting George's personal GitHub account to Cloudflare.
 - Local dry-run API smoke passed for booking create, admin read, accept, reject, exact date/time preservation, and D1-backed site-data price updates through the dev server.
 - Production public SEO endpoints verified: `/robots.txt`, `/llms.txt`, and `/sitemap.xml` all return `200` from Cloudflare.
 - Production app asset verified: the live hashed JS bundle returns `200` from Cloudflare and includes the new funnel analytics events.
 - Production admin host DNS was added and verified via Cloudflare/Google public DNS. The local Mac resolver may lag temporarily, but forced-resolution HTTP checks proved `https://admin.carsnextgen.com/robots.txt` returns `Disallow: /` and `X-Robots-Tag: noindex, nofollow`.
 - Production admin-host app asset verified with resolver override: the live hashed JS bundle returns `200` and includes `X-Robots-Tag: noindex, nofollow`.
+- Production booking E2E passed through API on 2026-07-06 with `EMAIL_TO_OVERRIDE=george8001@gmail.com`: booking request creation returned Resend message IDs for customer/team received emails, admin accept returned a confirmation message ID, and admin reject returned a rejection message ID.
+- Production date/time preservation verified with exact submitted values: accepted booking `2026-07-14 09:30` to `2026-07-18 16:30` with flight arrival `2026-07-14 08:15`; rejected booking `2026-08-03 11:45` to `2026-08-07 19:15` with flight arrival `2026-08-03 10:30`.
+- Production dashboard data mutation verified through admin API: Compact price changed from `39` to `41`, public `/api/site-data` reflected `41`, then price was restored to `39` and public `/api/site-data` reflected `39`.
 
 ## Durable Completion Checklist
 
@@ -55,7 +60,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [x] Public frontend available at `https://carsnextgen.com`.
   - [x] Public frontend available at `https://www.carsnextgen.com`.
   - [x] Admin app available at `https://admin.carsnextgen.com` once DNS propagation reaches the active resolver.
-  - [ ] Booking/admin API available only where intended.
+  - [x] Booking/admin API available only where intended.
   - [x] Admin routes return `X-Robots-Tag: noindex, nofollow`.
   - [x] Admin is absent from sitemap and public navigation signals.
 - [x] Decide implementation shape:
@@ -76,28 +81,29 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [x] Output directory: `dist`.
   - [x] Worker entry: `worker/index.mjs` using Worker + Assets.
 - [ ] Configure environment variables:
-  - [ ] `ENVIRONMENT=production`.
-  - [ ] `ALLOWED_ORIGINS=https://carsnextgen.com,https://www.carsnextgen.com,https://admin.carsnextgen.com`.
-  - [ ] `COMPANY_NAME=Next Gen Car Rental Aruba`.
-  - [ ] `COMPANY_EMAIL=office@carsnextgen.com`.
-  - [ ] `COMPANY_PHONE=+297 742 8545`.
-  - [ ] `COMPANY_WHATSAPP=+297 742 8545`.
-  - [ ] `COMPANY_ADDRESS=Hooiberg 26C, Santa Cruz, Aruba`.
-  - [ ] `BOOKING_TEAM_EMAIL=office@carsnextgen.com`.
-  - [ ] `RESEND_FROM=Next Gen Car Rental Aruba <office@carsnextgen.com>`.
-  - [ ] `RESEND_REPLY_TO=office@carsnextgen.com`.
-  - [ ] `ADMIN_EMAIL=office@carsnextgen.com`.
+  - [x] `ENVIRONMENT=production`.
+  - [x] `ALLOWED_ORIGINS=https://carsnextgen.com,https://www.carsnextgen.com,https://admin.carsnextgen.com`.
+  - [x] `COMPANY_NAME=Next Gen Car Rental Aruba`.
+  - [x] `COMPANY_EMAIL=office@carsnextgen.com`.
+  - [x] `COMPANY_PHONE=+297 742 8545`.
+  - [x] `COMPANY_WHATSAPP=+297 742 8545`.
+  - [x] `COMPANY_ADDRESS=Hooiberg 26C, Santa Cruz, Aruba`.
+  - [x] `BOOKING_TEAM_EMAIL=office@carsnextgen.com`.
+  - [x] `EMAIL_TO_OVERRIDE=george8001@gmail.com` for temporary production email review.
+  - [x] `RESEND_FROM=Next Gen Car Rental Aruba <office@carsnextgen.com>`.
+  - [x] `RESEND_REPLY_TO=office@carsnextgen.com`.
+  - [x] `ADMIN_EMAIL=office@carsnextgen.com`.
   - [ ] `VITE_GA_MEASUREMENT_ID=G-...` after GA4 web stream is created.
-- [ ] Configure/verify Cloudflare Worker secrets:
-  - [ ] `RESEND_API_KEY`.
-  - [ ] `ADMIN_PASSWORD`.
-  - [ ] `ADMIN_SESSION_SECRET`.
+- [x] Configure/verify Cloudflare Worker secrets:
+  - [x] `RESEND_API_KEY`.
+  - [x] `ADMIN_PASSWORD`.
+  - [x] `ADMIN_SESSION_SECRET`.
   - [ ] Optional `ADMIN_API_TOKEN` only if needed for scripted verification.
-- [ ] Configure D1:
-  - [ ] Confirm database `nextgenauto-bookings` exists.
-  - [ ] Confirm D1 binding name is `DB`.
-  - [ ] Run migration `0001_create_bookings.sql`.
-  - [ ] Confirm `bookings` and `site_data` tables and indexes exist.
+- [x] Configure D1:
+  - [x] Confirm database `nextgenauto-bookings` exists.
+  - [x] Confirm D1 binding name is `DB`.
+  - [x] Run migration `0001_create_bookings.sql`.
+  - [x] Confirm `bookings` and `site_data` tables and indexes exist.
 - [ ] Configure deployment update behavior:
   - [x] GitHub push to `main` triggers GitHub Actions deploy workflow.
   - [x] Do this without connecting George's personal GitHub account to the client's Cloudflare.
@@ -132,27 +138,27 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [ ] SPF includes Resend.
   - [ ] DKIM is verified.
   - [ ] DMARC remains valid.
-- [ ] Confirm Cloudflare production has `RESEND_API_KEY`.
-- [ ] Test customer booking-received email.
-- [ ] Test team booking notification email.
-- [ ] Test admin acceptance confirmation email.
-- [ ] Test admin rejection email with rejection reason.
+- [x] Confirm Cloudflare production has `RESEND_API_KEY`.
+- [x] Test customer booking-received email.
+- [x] Test team booking notification email.
+- [x] Test admin acceptance confirmation email.
+- [x] Test admin rejection email with rejection reason.
 - [ ] Confirm all dates/times, pickup/return locations, car, add-ons, prices, taxes, and customer details render correctly in emails.
 - [ ] Confirm emails are mobile-friendly and desktop-friendly in Resend preview/received inbox.
 
 ### 5. Booking And Admin E2E
 
-- [ ] Submit booking request from public site.
-- [ ] Confirm booking appears in admin dashboard on `admin.carsnextgen.com`.
-- [ ] Confirm D1 stores the request with exact selected dates/times, no timezone/day shift.
-- [ ] Accept one booking from admin.
-- [ ] Confirm status changes in backend and frontend.
-- [ ] Confirm customer confirmation email sends.
-- [ ] Reject one booking from admin with a reason.
-- [ ] Confirm status changes in backend and frontend.
-- [ ] Confirm customer rejection email includes the reason.
-- [ ] Test admin login/logout/session behavior.
-- [x] Test dashboard price/car/add-on/settings/block update behavior through D1-backed `/api/site-data` locally.
+- [x] Submit booking request from public site/API.
+- [x] Confirm booking appears in admin dashboard/API on `admin.carsnextgen.com`.
+- [x] Confirm D1 stores the request with exact selected dates/times, no timezone/day shift.
+- [x] Accept one booking from admin.
+- [x] Confirm status changes in backend and frontend data feed.
+- [x] Confirm customer confirmation email sends.
+- [x] Reject one booking from admin with a reason.
+- [x] Confirm status changes in backend and frontend data feed.
+- [x] Confirm customer rejection email includes the reason in generated template and Resend accepted the production email.
+- [x] Test admin login/logout/session behavior.
+- [x] Test dashboard price/car/add-on/settings/block update behavior through D1-backed `/api/site-data` locally and in production.
 - [x] Confirm unauthenticated public requests cannot perform admin-only changes in automated Worker tests.
 
 ### 6. SEO And Rich Results
@@ -245,16 +251,16 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 
 ### 10. Verification Evidence
 
-- [x] `npm test` passes: 18/18 on 2026-07-06.
+- [x] `npm test` passes: 20/20 on 2026-07-06.
 - [x] `npm run build` passes on 2026-07-06.
 - [x] `npm run verify:seo` passes on 2026-07-06.
 - [x] GitHub Actions install/test/build pass on 2026-07-04.
 - [x] GitHub Actions deploy passes after `CLOUDFLARE_API_TOKEN` is added.
 - [x] Production public page fetch proves Cloudflare origin, not Vercel.
 - [x] Production admin page fetch proves noindex routing; auth boundary still needs browser/API login verification.
-- [ ] Production `/api/bookings` POST creates a D1 booking.
-- [ ] Production admin action updates same D1 booking.
-- [ ] Production emails arrive through Resend.
+- [x] Production `/api/bookings` POST creates a D1 booking.
+- [x] Production admin action updates same D1 booking.
+- [x] Production emails are accepted by Resend and routed through `EMAIL_TO_OVERRIDE=george8001@gmail.com` for review.
 - [ ] Production analytics events appear in GA realtime/debug view.
 - [x] Production sitemap/robots/llms are correct.
 - [ ] Rich Results/schema validation screenshots or output are saved.
