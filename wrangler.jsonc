@@ -16,16 +16,16 @@
   },
   "routes": [
     {
-      "pattern": "carsnextgen.com",
-      "custom_domain": true
+      "pattern": "carsnextgen.com/*",
+      "zone_name": "carsnextgen.com"
     },
     {
-      "pattern": "www.carsnextgen.com",
-      "custom_domain": true
+      "pattern": "www.carsnextgen.com/*",
+      "zone_name": "carsnextgen.com"
     },
     {
-      "pattern": "admin.carsnextgen.com",
-      "custom_domain": true
+      "pattern": "admin.carsnextgen.com/*",
+      "zone_name": "carsnextgen.com"
     }
   ],
   "vars": {
