@@ -16,7 +16,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 ## Current Known State
 
 - Repo branch: `main`.
-- Latest pushed commit inspected: `4fd0549 Record staged analytics setup`.
+- Latest pushed commit inspected: `dec551a Wire Search Console verification through deploy`.
 - Existing code includes a Cloudflare Worker entry at `worker/index.mjs`.
 - Existing code includes D1 store support at `server/d1BookingStore.mjs`.
 - Existing migration: `migrations/0001_create_bookings.sql`.
@@ -25,8 +25,8 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Existing SEO build script generates static route HTML through `scripts/generate-static-seo.mjs`.
 - Existing SEO artifacts include `robots.txt`, `sitemap.xml`, `llms.txt`, JSON-LD, canonical tags, OG/Twitter tags, and noindex headers for admin/API/confirmation.
 - Live domain now serves the Cloudflare Worker/Assets deployment at `https://carsnextgen.com` and `https://www.carsnextgen.com`.
-- Public DNS no longer returns Vercel CNAME records for `carsnextgen.com`, `www.carsnextgen.com`, or `admin.carsnextgen.com`; public DNS now returns Cloudflare proxied placeholder A/AAAA records for all three hostnames.
-- Cloudflare DNS UI still needs final origin cleanup: the proxied apex and `www` records are currently CNAMEs pointing at `59a86687af46dc13.vercel-dns-017.com`; replace them with proxied `AAAA 100::` records after explicit confirmation.
+- Public DNS no longer returns Vercel CNAME records for `carsnextgen.com`, `www.carsnextgen.com`, or `admin.carsnextgen.com`; public DNS now returns Cloudflare proxy A/AAAA answers for all three hostnames.
+- Cloudflare DNS UI origin cleanup is complete: `carsnextgen.com`, `www.carsnextgen.com`, and `admin.carsnextgen.com` are proxied `AAAA 100::` records, so apex and `www` no longer point at `59a86687af46dc13.vercel-dns-017.com`.
 - Cloudflare AI Crawl Control Managed robots.txt has been turned off. The app serves its own public `robots.txt` allowing public crawling while blocking `/api/`; the admin host serves a separate disallow-all robots response.
 - Code now includes host-aware Worker routing for `carsnextgen.com`, `www.carsnextgen.com`, and `admin.carsnextgen.com`.
 - Code now allows hashed static app assets, icons, manifests, and SEO files through the Worker route guards on both public and admin hosts.
@@ -41,18 +41,20 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Code now gates admin API login/session/logout, site-data mutations, and booking status updates to `admin.carsnextgen.com`.
 - Code now filters public `/api/bookings` output to only availability-blocking bookings (`pending`, `confirmed`, `active`) and never exposes customer details to public clients.
 - Code now serves public static route HTML through the Worker without trailing-slash redirect loops; live no-slash public routes return `200` directly.
-- Latest local verification after these changes: `npm test` passes 20/20, `npm run build` passes, and `npm run verify:seo` passes on 2026-07-06.
+- Latest local verification after these changes: `npm test` passes 23/23, `npm run build` passes, and `npm run verify:seo` passes on 2026-07-06.
 - Local `npm run verify:seo` passes and confirms 14 static HTML routes, 14 sitemap URLs, route-specific metadata, hreflang, parseable JSON-LD, `Product` and `Offer` schema on vehicle pages, and `FAQPage` schema on `/faqs`.
-- Latest GitHub Actions verification: install, tests, build, SEO verification, and Cloudflare deploy pass on `main`.
+- Latest GitHub Actions verification: install, tests, build, SEO verification, and Cloudflare deploy pass on `main` for run `28766381900` from commit `dec551a`.
 - GitHub secret `CLOUDFLARE_ACCOUNT_ID` is configured.
 - GitHub secret `CLOUDFLARE_API_TOKEN` is configured.
 - GitHub secrets `RESEND_API_KEY`, `ADMIN_PASSWORD`, and `ADMIN_SESSION_SECRET` are configured and the deploy workflow provisions them into Cloudflare Worker secrets.
 - Cloudflare API token was created for GitHub Actions deployment without connecting George's personal GitHub account to Cloudflare.
 - Local dry-run API smoke passed for booking create, admin read, accept, reject, exact date/time preservation, and D1-backed site-data price updates through the dev server.
 - Production public SEO endpoints verified: `/robots.txt`, `/llms.txt`, and `/sitemap.xml` all return `200` from Cloudflare.
+- Production public smoke after `dec551a` and DNS cleanup: `https://carsnextgen.com/` and `https://www.carsnextgen.com/` return `200` from Cloudflare, and neither hostname returns a Vercel CNAME through `dig @1.1.1.1`.
 - Production public routes verified after the Worker Assets `html_handling` fix: `/`, `/booking`, `/cars`, vehicle URLs, `/about`, `/contact`, `/faqs`, `/rental-terms`, and `/privacy-policy` return `200` with no redirect and one JSON-LD block each.
 - Production app asset verified: the live hashed JS bundle returns `200` from Cloudflare and includes the new funnel analytics events.
 - Production admin host DNS was added and verified via Cloudflare/Google public DNS and the local resolver. `https://admin.carsnextgen.com/robots.txt` returns `Disallow: /` and `X-Robots-Tag: noindex, nofollow`; `https://admin.carsnextgen.com/sitemap.xml` and `/llms.txt` return noindex `404`.
+- Production admin smoke after DNS cleanup: `https://admin.carsnextgen.com/robots.txt` still returns `200` with `X-Robots-Tag: noindex, nofollow`, and `admin.carsnextgen.com` does not return a CNAME through `dig @1.1.1.1`.
 - Production admin-host app asset verified with resolver override: the live hashed JS bundle returns `200` and includes `X-Robots-Tag: noindex, nofollow`.
 - Production booking E2E passed through API on 2026-07-06 with `EMAIL_TO_OVERRIDE=george8001@gmail.com`: booking request creation returned Resend message IDs for customer/team received emails, admin accept returned a confirmation message ID, and admin reject returned a rejection message ID.
 - Production date/time preservation verified with exact submitted values: accepted booking `2026-07-14 09:30` to `2026-07-18 16:30` with flight arrival `2026-07-14 08:15`; rejected booking `2026-08-03 11:45` to `2026-08-07 19:15` with flight arrival `2026-08-03 10:30`.
@@ -131,7 +133,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [x] `www.carsnextgen.com` no longer returns a Vercel CNAME from public DNS.
   - [x] `admin.carsnextgen.com` no longer returns a Vercel CNAME from public DNS.
   - [x] All three hostnames return Cloudflare proxied placeholder A/AAAA records from public DNS.
-  - [ ] Replace hidden Cloudflare DNS UI origin targets for `carsnextgen.com` and `www.carsnextgen.com` so neither proxied record points at the old Vercel CNAME.
+  - [x] Replace hidden Cloudflare DNS UI origin targets for `carsnextgen.com` and `www.carsnextgen.com` so neither proxied record points at the old Vercel CNAME.
 - [x] Add/verify DNS for:
   - [x] `carsnextgen.com`.
   - [x] `www.carsnextgen.com`.
@@ -274,7 +276,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - [x] `npm test` passes: 23/23 on 2026-07-06.
 - [x] `npm run build` passes on 2026-07-06.
 - [x] `npm run verify:seo` passes on 2026-07-06.
-- [x] GitHub Actions install/test/build pass on 2026-07-04.
+- [x] GitHub Actions install/test/build/SEO/deploy pass on 2026-07-06 for run `28766381900`.
 - [x] GitHub Actions deploy passes after `CLOUDFLARE_API_TOKEN` is added.
 - [x] Production public page fetch proves Cloudflare origin, not Vercel.
 - [x] Production admin page fetch proves noindex routing and admin auth boundary was verified through API login/session/logout checks.
@@ -292,6 +294,6 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Resolved in code: public `/admin/*` returns noindex 404, and `admin.carsnextgen.com/` redirects to `/admin`.
 - Resolved: both apex and `www` serve successfully, with canonical tags pointing to apex URLs.
 - Is Google Analytics already created, and what is the measurement ID?
-- Pending: confirm and replace hidden Cloudflare DNS UI origin targets for apex and `www`; public DNS is already Cloudflare-proxied, but the UI still shows old Vercel target values behind the proxy.
+- Resolved: hidden Cloudflare DNS UI origin targets for apex and `www` were replaced with proxied `AAAA 100::` records; public DNS and Cloudflare UI no longer show Vercel targets for apex or `www`.
 - Resolved: the admin password, Resend key, and admin session secret are configured as GitHub/Cloudflare secrets, not committed files.
 - Resolved: Cloudflare Managed robots.txt is off; the app serves public crawler rules and a separate admin disallow-all robots response.
