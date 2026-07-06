@@ -1,6 +1,7 @@
 import { createBookingService } from '../server/bookingService.mjs'
 import { createD1BookingStore } from '../server/d1BookingStore.mjs'
 import { createEmailer, createSettingsFromEnv } from '../server/emailer.mjs'
+import { createServerAnalytics } from '../server/analytics.mjs'
 import { createD1SiteDataStore, sanitizeSiteData } from '../server/siteDataCore.mjs'
 import {
   authenticateAdminCredentials,
@@ -51,6 +52,7 @@ function service(env) {
   return createBookingService({
     store: createD1BookingStore(env.DB),
     emailer: createEmailer(env),
+    analytics: createServerAnalytics(env),
     settings: createSettingsFromEnv(env),
   })
 }

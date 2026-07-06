@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { adminLogin, adminLogout, createBookingRequest, fetchAdminSession, fetchBookingRequests, fetchSiteData, updateBookingRequestStatus, updateSiteData } from './lib/bookingApi.js'
-import { notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
+import { getAnalyticsClientId, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import { applySeo, carIdFromRoute, carPath } from './seo.js'
 import {
   Armchair,
@@ -2370,6 +2370,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       totalPrice: grandTotal,
       status: 'pending',
       createdAt: new Date().toISOString(),
+      analyticsClientId: getAnalyticsClientId() || undefined,
     }
     try {
       const saved = await data.saveBookingRequest(booking)

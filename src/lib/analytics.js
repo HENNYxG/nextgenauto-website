@@ -18,6 +18,12 @@ function canTrack(pathname) {
   return Boolean(measurementId) && hasAnalyticsConsent() && !isAdminSurface(pathname)
 }
 
+export function getAnalyticsClientId() {
+  if (!canTrack(globalThis.location?.pathname || '')) return ''
+  const match = document.cookie.match(/(?:^|; )_ga=GA\d+\.\d+\.(\d+\.\d+)/)
+  return match?.[1] || ''
+}
+
 function ensureGtag(pathname) {
   if (!canTrack(pathname)) return false
   globalThis.dataLayer = globalThis.dataLayer || []

@@ -1,0 +1,94 @@
+const collectEndpoint = 'https://www.google-analytics.com/mp/collect'
+
+function clean(value, { max = 100 } = {}) {
+  return String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
+}
+
+function numberValue(value) {
+  const next = Number(value)
+  return Number.isFinite(next) ? next : undefined
+}
+
+function rentalDays(booking = {}) {
+  const explicit = numberValue(booking.days)
+  if (explicit && explicit > 0) return explicit
+  const start = Date.parse(`${booking.pickupDate || ''}T00:00:00.000Z`)
+  const end = Date.parse(`${booking.returnDate || ''}T00:00:00.000Z`)
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return undefined
+  return Math.ceil((end - start) / 86400000)
+}
+
+function addonCount(booking = {}) {
+  if (Array.isArray(booking.addons)) return booking.addons.length
+  if (Array.isArray(booking.addonDetails)) return booking.addonDetails.length
+  return 0
+}
+
+function locationType(value) {
+  const text = clean(value).toLowerCase()
+  if (!text) return undefined
+  if (text.includes('airport')) return 'airport'
+  if (text.includes('hotel') || text.includes('airbnb')) return 'hotel_airbnb'
+  if (text.includes('office')) return 'office'
+  return 'other'
+}
+
+function bookingParams(booking = {}, extra = {}) {
+  return {
+    booking_id: clean(booking.id, { max: 40 }) || undefined,
+    booking_status: clean(booking.status, { max: 40 }) || undefined,
+    vehicle_id: clean(booking.carId, { max: 40 }) || undefined,
+    vehicle_name: clean(booking.vehicleName || booking.carName, { max: 100 }) || undefined,
+    vehicle_category: clean(booking.vehicleCategory, { max: 80 }) || undefined,
+    pickup_date: clean(booking.pickupDate, { max: 20 }) || undefined,
+    return_date: clean(booking.returnDate, { max: 20 }) || undefined,
+    duration_days: rentalDays(booking),
+    pickup_location_type: locationType(booking.pickupLocation),
+    return_location_type: locationType(booking.returnLocation),
+    addon_count: addonCount(booking),
+    value: numberValue(booking.totalPrice),
+    currency: 'USD',
+    source: clean(booking.source || 'website', { max: 80 }) || undefined,
+    ...extra,
+  }
+}
+
+function compactParams(params) {
+  return Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== ''))
+}
+
+export function createServerAnalytics(env = {}, fetchImpl = globalThis.fetch) {
+  const measurementId = clean(env.GA_MEASUREMENT_ID || env.VITE_GA_MEASUREMENT_ID)
+  const apiSecret = clean(env.GA_API_SECRET)
+  const debugMode = env.GA_DEBUG_MODE === 'true'
+  const enabled = Boolean(measurementId && apiSecret && fetchImpl)
+
+  async function send(name, booking, extra = {}) {
+    if (!enabled) return { skipped: true, reason: 'not_configured' }
+    const clientId = clean(booking?.analyticsClientId || booking?.clientId || 'server.nextgenauto', { max: 120 })
+    const params = compactParams({
+      ...bookingParams(booking, extra),
+      ...(debugMode ? { debug_mode: true } : {}),
+    })
+    const response = await fetchImpl(`${collectEndpoint}?measurement_id=${encodeURIComponent(measurementId)}&api_secret=${encodeURIComponent(apiSecret)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        client_id: clientId,
+        non_personalized_ads: true,
+        events: [{ name, params }],
+      }),
+    })
+    if (!response.ok) throw new Error(`GA4 Measurement Protocol failed with ${response.status}`)
+    return { sent: true, status: response.status }
+  }
+
+  return {
+    enabled,
+    trackBookingRequestCreated: (booking) => send('booking_request_created', booking),
+    trackBookingRequestAccepted: (booking) => send('booking_request_accepted', booking),
+    trackBookingRequestRejected: (booking) => send('booking_request_rejected', booking, {
+      rejection_category: clean(booking?.rejectionCategory, { max: 80 }) || undefined,
+    }),
+  }
+}

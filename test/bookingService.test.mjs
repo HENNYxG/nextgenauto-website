@@ -7,6 +7,7 @@ import {
   renderBookingRejectedEmail,
 } from '../server/emailTemplates.mjs'
 import { createEmailer } from '../server/emailer.mjs'
+import { createServerAnalytics } from '../server/analytics.mjs'
 import { createAdminToken, getAdminSession, verifyAdminToken } from '../server/adminAuth.mjs'
 import { bookingToRow, rowToBooking } from '../server/bookingRows.mjs'
 import { toAvailabilityBookings } from '../server/publicBookings.mjs'
@@ -139,6 +140,51 @@ test('creating a booking persists pending request and queues customer/team recei
   assert.match(sent[0].payload.customerEmail.html, /Booking request received/)
   assert.match(sent[0].payload.customerEmail.text, /Booking request received/)
   assert.match(sent[0].payload.teamEmail.html, /New booking request/)
+})
+
+test('booking lifecycle analytics tracks created, accepted, and rejected without blocking booking flow', async (t) => {
+  const events = []
+  const warnings = []
+  t.mock.method(console, 'warn', (message) => warnings.push(message))
+  const analytics = {
+    async trackBookingRequestCreated(booking) {
+      events.push({ type: 'created', id: booking.id, status: booking.status })
+    },
+    async trackBookingRequestAccepted(booking) {
+      events.push({ type: 'accepted', id: booking.id, status: booking.status })
+    },
+    async trackBookingRequestRejected() {
+      throw new Error('GA unavailable')
+    },
+  }
+  const service = createBookingService({
+    store: memoryStore(),
+    emailer: recordingEmailer([]),
+    analytics,
+    now: () => new Date('2026-07-03T12:00:00.000Z'),
+  })
+  await service.createBookingRequest(sampleBooking)
+  await service.updateBookingStatus('abc123', { status: 'confirmed', actor: 'office@carsnextgen.com' })
+
+  const second = createBookingService({
+    store: memoryStore(),
+    emailer: recordingEmailer([]),
+    analytics,
+    now: () => new Date('2026-07-03T12:00:00.000Z'),
+  })
+  await second.createBookingRequest({ ...sampleBooking, id: 'reject-me' })
+  const rejected = await second.updateBookingStatus('reject-me', {
+    status: 'rejected',
+    rejectionReason: 'Vehicle unavailable for this test.',
+  })
+
+  assert.equal(rejected.status, 'rejected')
+  assert.deepEqual(events, [
+    { type: 'created', id: 'abc123', status: 'pending' },
+    { type: 'accepted', id: 'abc123', status: 'confirmed' },
+    { type: 'created', id: 'reject-me', status: 'pending' },
+  ])
+  assert.match(warnings[0], /Booking analytics failed: GA unavailable/)
 })
 
 test('confirming a booking stores acceptance metadata and sends confirmation email', async () => {
@@ -310,6 +356,40 @@ test('resend sender validates recipients and uses idempotency key', async (t) =>
     }),
     /recipient list/i,
   )
+})
+
+test('server analytics sends non-PII booking lifecycle event payloads when configured', async (t) => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push({ url, options, body: JSON.parse(options.body) })
+    return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } })
+  })
+  const analytics = createServerAnalytics({
+    GA_MEASUREMENT_ID: 'G-TEST123',
+    GA_API_SECRET: 'secret',
+    GA_DEBUG_MODE: 'true',
+  })
+
+  const result = await analytics.trackBookingRequestCreated({
+    ...sampleBooking,
+    analyticsClientId: '12345.67890',
+    pickupLocation: 'Hotel/Airbnb Drop Off: Private Villa Name',
+    returnLocation: 'Aruba Airport (AUA) (Shuttle)',
+    notes: 'Do not send me to GA.',
+  })
+
+  assert.equal(result.sent, true)
+  assert.equal(calls.length, 1)
+  assert.match(calls[0].url, /measurement_id=G-TEST123/)
+  assert.equal(calls[0].body.client_id, '12345.67890')
+  assert.equal(calls[0].body.non_personalized_ads, true)
+  assert.equal(calls[0].body.events[0].name, 'booking_request_created')
+  assert.equal(calls[0].body.events[0].params.pickup_location_type, 'hotel_airbnb')
+  assert.equal(calls[0].body.events[0].params.return_location_type, 'airport')
+  assert.equal(calls[0].body.events[0].params.value, 193.67)
+  assert.equal(calls[0].body.events[0].params.customerEmail, undefined)
+  assert.equal(calls[0].body.events[0].params.customerName, undefined)
+  assert.equal(calls[0].body.events[0].params.notes, undefined)
 })
 
 test('booking row round trip preserves decision metadata and rich payload details', () => {

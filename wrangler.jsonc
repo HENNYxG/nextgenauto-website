@@ -44,7 +44,8 @@
     "EMAIL_TO_OVERRIDE": "george8001@gmail.com",
     "RESEND_FROM": "Next Gen Car Rental Aruba <office@carsnextgen.com>",
     "RESEND_REPLY_TO": "office@carsnextgen.com",
-    "ADMIN_EMAIL": "office@carsnextgen.com"
+    "ADMIN_EMAIL": "office@carsnextgen.com",
+    "GA_DEBUG_MODE": "false"
   },
   "d1_databases": [
     {

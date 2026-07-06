@@ -31,6 +31,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Code now allows hashed static app assets, icons, manifests, and SEO files through the Worker route guards on both public and admin hosts.
 - Code now includes D1-backed `site_data` persistence for cars, add-ons, settings, and blocked dates.
 - Code now includes consent-aware, public-only GA4 funnel instrumentation. It remains inert until `VITE_GA_MEASUREMENT_ID` is configured.
+- Code now includes optional GA4 Measurement Protocol booking lifecycle instrumentation for booking created/accepted/rejected events. It remains inert until a GA measurement ID and `GA_API_SECRET` are configured.
 - Code now includes build-time Google Search Console HTML verification support through `VITE_GOOGLE_SITE_VERIFICATION` or `GOOGLE_SITE_VERIFICATION`.
 - Code now includes favicon/touch icon files generated from the transparent car logo mark.
 - Code now splits Worker-safe D1 site-data logic into `server/siteDataCore.mjs` so the Worker import graph does not pull in Node `fs/path` modules.
@@ -98,6 +99,8 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [x] `RESEND_REPLY_TO=office@carsnextgen.com`.
   - [x] `ADMIN_EMAIL=office@carsnextgen.com`.
   - [ ] `VITE_GA_MEASUREMENT_ID=G-...` after GA4 web stream is created.
+  - [ ] `GA_MEASUREMENT_ID=G-...` for Worker-side lifecycle events after GA4 web stream is created.
+  - [ ] `GA_API_SECRET=...` as a Worker secret after GA4 Measurement Protocol API secret is created.
 - [x] Configure/verify Cloudflare Worker secrets:
   - [x] `RESEND_API_KEY`.
   - [x] `ADMIN_PASSWORD`.
@@ -231,9 +234,10 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [x] Booking received page viewed.
   - [x] Booking submission failed.
 - [ ] Track admin/backend lifecycle where useful:
-  - [ ] Booking request created.
-  - [ ] Booking accepted.
-  - [ ] Booking rejected.
+  - [x] Booking request created.
+  - [x] Booking accepted.
+  - [x] Booking rejected.
+  - [ ] Verify these events appear in GA realtime/debug view after GA credentials are configured.
 - [x] Track contact intent:
   - [x] WhatsApp clicks.
   - [ ] Phone clicks if a separate phone/tel CTA is added; current visible phone-like CTAs are WhatsApp links.

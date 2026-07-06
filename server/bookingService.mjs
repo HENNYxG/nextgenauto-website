@@ -15,7 +15,16 @@ function required(value) {
   return value !== undefined && value !== null && String(value).trim() !== ''
 }
 
-export function createBookingService({ store, emailer, settings = {}, now = () => new Date(), uuid = () => crypto.randomUUID() }) {
+async function trackLifecycle(analytics, method, booking) {
+  if (!analytics?.[method]) return
+  try {
+    await analytics[method](booking)
+  } catch (error) {
+    console.warn(`Booking analytics failed: ${error.message}`)
+  }
+}
+
+export function createBookingService({ store, emailer, analytics, settings = {}, now = () => new Date(), uuid = () => crypto.randomUUID() }) {
   async function createBookingRequest(payload) {
     const input = payload?.booking || payload
     if (!input || typeof input !== 'object') throw Object.assign(new Error('Booking payload is required.'), { statusCode: 400 })
@@ -50,6 +59,7 @@ export function createBookingService({ store, emailer, settings = {}, now = () =
       emailState,
       events: [...booking.events, { type: 'request_received_emails_queued', at: now().toISOString() }],
     })
+    await trackLifecycle(analytics, 'trackBookingRequestCreated', saved)
     return saved
   }
 
@@ -96,21 +106,25 @@ export function createBookingService({ store, emailer, settings = {}, now = () =
       const decisionBooking = { ...current, ...patch }
       const confirmationEmail = renderBookingConfirmedEmail(decisionBooking, settings)
       const result = await emailer.sendBookingConfirmed({ booking: decisionBooking, confirmationEmail, settings })
-      return store.update(id, {
+      const updated = await store.update(id, {
         ...patch,
         emailState: { ...(current.emailState || {}), confirmation: result || null },
         confirmationEmailSentAt: now().toISOString(),
       })
+      await trackLifecycle(analytics, 'trackBookingRequestAccepted', updated)
+      return updated
     }
     if (nextStatus === 'rejected') {
       const decisionBooking = { ...current, ...patch }
       const rejectionEmail = renderBookingRejectedEmail(decisionBooking, settings)
       const result = await emailer.sendBookingRejected({ booking: decisionBooking, rejectionEmail, settings })
-      return store.update(id, {
+      const updated = await store.update(id, {
         ...patch,
         emailState: { ...(current.emailState || {}), rejection: result || null },
         rejectionEmailSentAt: now().toISOString(),
       })
+      await trackLifecycle(analytics, 'trackBookingRequestRejected', updated)
+      return updated
     }
     const updated = await store.update(id, patch)
     return updated
