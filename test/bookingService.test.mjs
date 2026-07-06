@@ -445,6 +445,12 @@ test('worker keeps admin host private without exposing it from public admin path
   const publicAdminApi = await worker.fetch(new Request('https://carsnextgen.com/api/admin/session'), env)
   const adminPage = await worker.fetch(new Request('https://admin.carsnextgen.com/admin/bookings'), env)
   const adminRobots = await worker.fetch(new Request('https://admin.carsnextgen.com/robots.txt'), env)
+  const adminSitemap = await worker.fetch(new Request('https://admin.carsnextgen.com/sitemap.xml', {
+    headers: { accept: '*/*' },
+  }), env)
+  const adminLlms = await worker.fetch(new Request('https://admin.carsnextgen.com/llms.txt', {
+    headers: { accept: '*/*' },
+  }), env)
   const adminRobotsBody = await adminRobots.text()
 
   assert.equal(adminRoot.status, 301)
@@ -458,6 +464,10 @@ test('worker keeps admin host private without exposing it from public admin path
   assert.equal(adminRobots.status, 200)
   assert.match(adminRobotsBody, /Disallow: \//)
   assert.equal(adminRobots.headers.get('x-robots-tag'), 'noindex, nofollow')
+  assert.equal(adminSitemap.status, 404)
+  assert.equal(adminSitemap.headers.get('x-robots-tag'), 'noindex, nofollow')
+  assert.equal(adminLlms.status, 404)
+  assert.equal(adminLlms.headers.get('x-robots-tag'), 'noindex, nofollow')
 })
 
 test('worker serves hashed app assets on public and admin hosts', async () => {

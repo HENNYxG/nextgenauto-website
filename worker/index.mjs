@@ -333,6 +333,10 @@ export default {
       return adminRobotsResponse()
     }
 
+    if (adminRequest && publicStaticSeoFiles.has(path)) {
+      return serve404(request, env)
+    }
+
     if (!adminRequest && path.startsWith('/admin')) {
       return serve404(request, env)
     }
