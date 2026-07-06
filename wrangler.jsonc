@@ -40,6 +40,7 @@
     "COMPANY_WHATSAPP": "+297 742 8545",
     "COMPANY_ADDRESS": "Hooiberg 26C, Santa Cruz, Aruba",
     "BOOKING_TEAM_EMAIL": "office@carsnextgen.com",
+    "EMAIL_TO_OVERRIDE": "george8001@gmail.com",
     "RESEND_FROM": "Next Gen Car Rental Aruba <office@carsnextgen.com>",
     "RESEND_REPLY_TO": "office@carsnextgen.com",
     "ADMIN_EMAIL": "office@carsnextgen.com"
