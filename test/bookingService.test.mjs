@@ -439,6 +439,55 @@ test('resend sender validates recipients and uses idempotency key', async (t) =>
   )
 })
 
+test('production emailer routes customers directly and admin notifications to reservations', async (t) => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push({ url, options, body: JSON.parse(options.body) })
+    return new Response(JSON.stringify({ id: `email_${calls.length}` }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  })
+  const emailer = createEmailer({
+    ENVIRONMENT: 'production',
+    RESEND_API_KEY: 're_test',
+    RESEND_FROM: 'Next Gen Car Rental Aruba <office@carsnextgen.com>',
+    RESEND_REPLY_TO: 'office@carsnextgen.com',
+    EMAIL_TO_OVERRIDE: 'george8001@gmail.com',
+  })
+
+  await emailer.sendBookingReceived({
+    booking: sampleBooking,
+    customerEmail: renderBookingReceivedCustomerEmail(sampleBooking),
+    teamEmail: { subject: 'New booking request', html: '<p>Team</p>', text: 'Team' },
+  })
+
+  const byCategory = Object.fromEntries(calls.map((call) => [call.body.tags[0].value, call.body.to]))
+  assert.deepEqual(byCategory.booking_received_customer, ['jane@example.com'])
+  assert.deepEqual(byCategory.booking_received_team, ['reservations@carsnextgen.com'])
+})
+
+test('production email override only applies when explicitly enabled', async (t) => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push({ url, options, body: JSON.parse(options.body) })
+    return new Response(JSON.stringify({ id: 'email_override' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  })
+  const emailer = createEmailer({
+    ENVIRONMENT: 'production',
+    RESEND_API_KEY: 're_test',
+    RESEND_FROM: 'Next Gen Car Rental Aruba <office@carsnextgen.com>',
+    RESEND_REPLY_TO: 'office@carsnextgen.com',
+    BOOKING_TEAM_EMAIL: 'reservations@carsnextgen.com',
+    EMAIL_TO_OVERRIDE: 'george8001@gmail.com',
+    ALLOW_EMAIL_TO_OVERRIDE: 'true',
+  })
+
+  await emailer.sendBookingConfirmed({
+    booking: sampleBooking,
+    confirmationEmail: renderBookingConfirmedEmail(sampleBooking),
+  })
+
+  assert.deepEqual(calls[0].body.to, ['george8001@gmail.com'])
+})
+
 test('server analytics sends non-PII booking lifecycle event payloads when configured', async (t) => {
   const calls = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -590,6 +639,7 @@ test('invalid email override does not fall through to real customer recipient', 
     RESEND_REPLY_TO: 'office@carsnextgen.com',
     BOOKING_TEAM_EMAIL: 'office@carsnextgen.com',
     EMAIL_TO_OVERRIDE: 'not an email',
+    ALLOW_EMAIL_TO_OVERRIDE: 'true',
   })
 
   await assert.rejects(

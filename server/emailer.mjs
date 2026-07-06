@@ -62,10 +62,12 @@ export function createEmailer(env = process.env) {
   const explicitDryRun = env.RESEND_DRY_RUN === 'true' || env.EMAIL_DELIVERY_MODE === 'log'
   const dryRun = !production && (explicitDryRun || !env.RESEND_API_KEY)
   const defaultEmail = 'office@carsnextgen.com'
+  const defaultTeamEmail = 'reservations@carsnextgen.com'
   const from = env.RESEND_FROM || `Next Gen Car Rental Aruba <${defaultEmail}>`
   const replyTo = env.RESEND_REPLY_TO || env.COMPANY_EMAIL || defaultEmail
-  const teamTo = recipients(env.BOOKING_TEAM_EMAIL || env.COMPANY_EMAIL || defaultEmail)
-  const hasOverrideTo = compact(env.EMAIL_TO_OVERRIDE) !== ''
+  const teamTo = recipients(env.BOOKING_TEAM_EMAIL || defaultTeamEmail)
+  const emailOverrideAllowed = !production || env.ALLOW_EMAIL_TO_OVERRIDE === 'true' || env.EMAIL_DELIVERY_MODE === 'override'
+  const hasOverrideTo = emailOverrideAllowed && compact(env.EMAIL_TO_OVERRIDE) !== ''
   const overrideTo = recipients(env.EMAIL_TO_OVERRIDE)
   const timeoutMs = Number(env.EMAIL_TIMEOUT_MS || 8000)
 
