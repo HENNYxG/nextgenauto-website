@@ -16,7 +16,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 ## Current Known State
 
 - Repo branch: `main`.
-- Latest verified deployment run inspected: GitHub Actions run `28766699525`, which passed install, tests, build, SEO verification, and Cloudflare deploy after the DNS-origin cleanup ledger update.
+- Latest verified deployment run inspected: GitHub Actions run `28767000583`, which passed install, tests, build, SEO verification, and Cloudflare deploy after the enriched local-business schema update.
 - Existing code includes a Cloudflare Worker entry at `worker/index.mjs`.
 - Existing code includes D1 store support at `server/d1BookingStore.mjs`.
 - Existing migration: `migrations/0001_create_bookings.sql`.
@@ -43,7 +43,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Code now serves public static route HTML through the Worker without trailing-slash redirect loops; live no-slash public routes return `200` directly.
 - Latest local verification after these changes: `npm test` passes 23/23, `npm run build` passes, and `npm run verify:seo` passes on 2026-07-06.
 - Local `npm run verify:seo` passes and confirms 14 static HTML routes, 14 sitemap URLs, route-specific metadata, hreflang, parseable JSON-LD, `Product` and `Offer` schema on vehicle pages, and `FAQPage` schema on `/faqs`.
-- Latest GitHub Actions verification: install, tests, build, SEO verification, and Cloudflare deploy pass on `main` for run `28766699525`.
+- Latest GitHub Actions verification: install, tests, build, SEO verification, and Cloudflare deploy pass on `main` for run `28767000583`.
 - GitHub secret `CLOUDFLARE_ACCOUNT_ID` is configured.
 - GitHub secret `CLOUDFLARE_API_TOKEN` is configured.
 - GitHub secrets `RESEND_API_KEY`, `ADMIN_PASSWORD`, and `ADMIN_SESSION_SECRET` are configured and the deploy workflow provisions them into Cloudflare Worker secrets.
@@ -53,6 +53,8 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Production public smoke after `dec551a` and DNS cleanup: `https://carsnextgen.com/` and `https://www.carsnextgen.com/` return `200` from Cloudflare, and neither hostname returns a Vercel CNAME through `dig @1.1.1.1`.
 - Production public routes verified after the Worker Assets `html_handling` fix: `/`, `/booking`, `/cars`, vehicle URLs, `/about`, `/contact`, `/faqs`, `/rental-terms`, and `/privacy-policy` return `200` with no redirect and one JSON-LD block each.
 - Production app asset verified: the live hashed JS bundle returns `200` from Cloudflare and includes the new funnel analytics events.
+- Production homepage Rich Results Test in the purple `George (agency-x.io)` Chrome profile reports 4 valid items detected, crawled successfully on 2026-07-06 at 12:06:24 AM: Breadcrumbs, Local businesses, and Organization. Google still reports one non-critical Organization/LocalBusiness issue for missing `address.postalCode`; this is intentionally not filled with fake data because Aruba addresses generally do not use postal codes.
+- Production JSON-LD after `b301743` includes enriched LocalBusiness/Organization `description`, `sameAs` pointing to the Google Maps business profile, and `address.addressRegion: Aruba`, while intentionally omitting a fake postal code.
 - Production admin host DNS was added and verified via Cloudflare/Google public DNS and the local resolver. `https://admin.carsnextgen.com/robots.txt` returns `Disallow: /` and `X-Robots-Tag: noindex, nofollow`; `https://admin.carsnextgen.com/sitemap.xml` and `/llms.txt` return noindex `404`.
 - Production admin smoke after DNS cleanup: `https://admin.carsnextgen.com/robots.txt` still returns `200` with `X-Robots-Tag: noindex, nofollow`, and `admin.carsnextgen.com` does not return a CNAME through `dig @1.1.1.1`.
 - Production admin-host app asset verified with resolver override: the live hashed JS bundle returns `200` and includes `X-Robots-Tag: noindex, nofollow`.
@@ -204,7 +206,9 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [x] Vehicle `Product` and `Offer`.
   - [x] `FAQPage`.
 - [x] Confirm no fake review/rating schema is used unless it is eligible and compliant.
-- [ ] Test rich snippets with Google's Rich Results Test or Schema Markup Validator UI.
+- [x] Test rich snippets with Google's Rich Results Test or Schema Markup Validator UI.
+  - [x] Google Rich Results Test confirms the live home page has 4 valid items detected: Breadcrumbs, Local businesses, and Organization.
+  - [x] The remaining non-critical `address.postalCode` warning is documented and intentionally not patched with false data.
 - [x] Confirm sitemap is live at `/sitemap.xml`.
 - [x] Confirm robots is live at `/robots.txt`.
 - [x] Confirm `llms.txt` is live at `/llms.txt`.
@@ -276,7 +280,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - [x] `npm test` passes: 23/23 on 2026-07-06.
 - [x] `npm run build` passes on 2026-07-06.
 - [x] `npm run verify:seo` passes on 2026-07-06.
-- [x] GitHub Actions install/test/build/SEO/deploy pass on 2026-07-06 for run `28766381900`.
+- [x] GitHub Actions install/test/build/SEO/deploy pass on 2026-07-06 for run `28767000583`.
 - [x] GitHub Actions deploy passes after `CLOUDFLARE_API_TOKEN` is added.
 - [x] Production public page fetch proves Cloudflare origin, not Vercel.
 - [x] Production admin page fetch proves noindex routing and admin auth boundary was verified through API login/session/logout checks.
