@@ -448,8 +448,8 @@ test('production emailer routes customers directly and admin notifications to re
   const emailer = createEmailer({
     ENVIRONMENT: 'production',
     RESEND_API_KEY: 're_test',
-    RESEND_FROM: 'Next Gen Car Rental Aruba <office@carsnextgen.com>',
-    RESEND_REPLY_TO: 'office@carsnextgen.com',
+    RESEND_FROM: 'Next Gen Car Rental Aruba <reservations@carsnextgen.com>',
+    RESEND_REPLY_TO: 'reservations@carsnextgen.com',
     EMAIL_TO_OVERRIDE: 'george8001@gmail.com',
   })
 
@@ -462,6 +462,10 @@ test('production emailer routes customers directly and admin notifications to re
   const byCategory = Object.fromEntries(calls.map((call) => [call.body.tags[0].value, call.body.to]))
   assert.deepEqual(byCategory.booking_received_customer, ['jane@example.com'])
   assert.deepEqual(byCategory.booking_received_team, ['reservations@carsnextgen.com'])
+  assert.equal(calls[0].body.from, 'Next Gen Car Rental Aruba <reservations@carsnextgen.com>')
+  assert.equal(calls[0].body.reply_to, 'reservations@carsnextgen.com')
+  assert.equal(calls[1].body.from, 'Next Gen Car Rental Aruba <reservations@carsnextgen.com>')
+  assert.equal(calls[1].body.reply_to, 'reservations@carsnextgen.com')
 })
 
 test('production email override only applies when explicitly enabled', async (t) => {
