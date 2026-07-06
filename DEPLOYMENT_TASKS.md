@@ -16,7 +16,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 ## Current Known State
 
 - Repo branch: `main`.
-- Latest verified deployment run inspected: GitHub Actions run `28767000583`, which passed install, tests, build, SEO verification, and Cloudflare deploy after the enriched local-business schema update.
+- Latest verified deployment run inspected: GitHub Actions run `28767364364`, which passed install, tests, build, SEO verification, and Cloudflare deploy after the booking email mobile-wrapping update.
 - Existing code includes a Cloudflare Worker entry at `worker/index.mjs`.
 - Existing code includes D1 store support at `server/d1BookingStore.mjs`.
 - Existing migration: `migrations/0001_create_bookings.sql`.
@@ -43,7 +43,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Code now serves public static route HTML through the Worker without trailing-slash redirect loops; live no-slash public routes return `200` directly.
 - Latest local verification after these changes: `npm test` passes 23/23, `npm run build` passes, and `npm run verify:seo` passes on 2026-07-06.
 - Local `npm run verify:seo` passes and confirms 14 static HTML routes, 14 sitemap URLs, route-specific metadata, hreflang, parseable JSON-LD, `Product` and `Offer` schema on vehicle pages, and `FAQPage` schema on `/faqs`.
-- Latest GitHub Actions verification: install, tests, build, SEO verification, and Cloudflare deploy pass on `main` for run `28767000583`.
+- Latest GitHub Actions verification: install, tests, build, SEO verification, and Cloudflare deploy pass on `main` for run `28767364364`.
 - GitHub secret `CLOUDFLARE_ACCOUNT_ID` is configured.
 - GitHub secret `CLOUDFLARE_API_TOKEN` is configured.
 - GitHub secrets `RESEND_API_KEY`, `ADMIN_PASSWORD`, and `ADMIN_SESSION_SECRET` are configured and the deploy workflow provisions them into Cloudflare Worker secrets.
@@ -58,6 +58,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Production admin host DNS was added and verified via Cloudflare/Google public DNS and the local resolver. `https://admin.carsnextgen.com/robots.txt` returns `Disallow: /` and `X-Robots-Tag: noindex, nofollow`; `https://admin.carsnextgen.com/sitemap.xml` and `/llms.txt` return noindex `404`.
 - Production admin smoke after DNS cleanup: `https://admin.carsnextgen.com/robots.txt` still returns `200` with `X-Robots-Tag: noindex, nofollow`, and `admin.carsnextgen.com` does not return a CNAME through `dig @1.1.1.1`.
 - Production admin-host app asset verified with resolver override: the live hashed JS bundle returns `200` and includes `X-Robots-Tag: noindex, nofollow`.
+- Production crawler smoke on 2026-07-06: public `/robots.txt` allows `/` for standard, OpenAI, Claude, and Perplexity crawler user agents while disallowing `/api/`; `admin.carsnextgen.com/robots.txt` returns `Disallow: /` plus `X-Robots-Tag: noindex, nofollow`; public `/api/bookings` and public `/admin/bookings` both return noindex `404` responses.
 - Production booking E2E passed through API on 2026-07-06 with `EMAIL_TO_OVERRIDE=george8001@gmail.com`: booking request creation returned Resend message IDs for customer/team received emails, admin accept returned a confirmation message ID, and admin reject returned a rejection message ID.
 - Production date/time preservation verified with exact submitted values: accepted booking `2026-07-14 09:30` to `2026-07-18 16:30` with flight arrival `2026-07-14 08:15`; rejected booking `2026-08-03 11:45` to `2026-08-07 19:15` with flight arrival `2026-08-03 10:30`.
 - Production dashboard data mutation verified through admin API: Compact price changed from `39` to `41`, public `/api/site-data` reflected `41`, then price was restored to `39` and public `/api/site-data` reflected `39`.
@@ -284,7 +285,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - [x] `npm test` passes: 23/23 on 2026-07-06.
 - [x] `npm run build` passes on 2026-07-06.
 - [x] `npm run verify:seo` passes on 2026-07-06.
-- [x] GitHub Actions install/test/build/SEO/deploy pass on 2026-07-06 for run `28767000583`.
+- [x] GitHub Actions install/test/build/SEO/deploy pass on 2026-07-06 for run `28767364364`.
 - [x] GitHub Actions deploy passes after `CLOUDFLARE_API_TOKEN` is added.
 - [x] Production public page fetch proves Cloudflare origin, not Vercel.
 - [x] Production admin page fetch proves noindex routing and admin auth boundary was verified through API login/session/logout checks.
