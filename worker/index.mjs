@@ -318,10 +318,31 @@ function withHeaders(response, headers, status = response.status) {
   })
 }
 
+async function withNoindexHeaders(response, headers, status = response.status) {
+  const contentType = response.headers.get('content-type') || ''
+  if (!contentType.includes('text/html')) return withHeaders(response, headers, status)
+
+  const nextHeaders = new Headers(response.headers)
+  Object.entries(headers).forEach(([key, value]) => nextHeaders.set(key, value))
+  nextHeaders.delete('content-length')
+
+  const noindexMeta = '<meta name="robots" content="noindex, nofollow" />'
+  const html = await response.text()
+  const body = /<meta\s+name=["']robots["'][^>]*>/i.test(html)
+    ? html.replace(/<meta\s+name=["']robots["'][^>]*>/i, noindexMeta)
+    : html.replace(/<head([^>]*)>/i, `<head$1>\n    ${noindexMeta}`)
+
+  return new Response(body, {
+    status,
+    statusText: response.statusText,
+    headers: nextHeaders,
+  })
+}
+
 async function serve404(request, env) {
   const notFoundUrl = new URL('/404.html', request.url)
   const response = await env.ASSETS.fetch(new Request(notFoundUrl, request))
-  return withHeaders(response, {
+  return withNoindexHeaders(response, {
     'X-Robots-Tag': 'noindex, nofollow',
     'Cache-Control': 'public, max-age=300',
   }, 404)
@@ -366,6 +387,7 @@ export default {
     const headers = staticHeaders(path)
     if (shouldNoindex(path, url.hostname, env)) {
       headers['X-Robots-Tag'] = 'noindex, nofollow'
+      if (request.method !== 'HEAD') return withNoindexHeaders(response, headers)
     }
     return withHeaders(response, headers)
   },

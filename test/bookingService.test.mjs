@@ -531,7 +531,7 @@ test('worker keeps admin host private without exposing it from public admin path
   const env = {
     ASSETS: {
       async fetch() {
-        return new Response('<!doctype html><title>App</title>', {
+        return new Response('<!doctype html><html><head><meta name="robots" content="index, follow, max-image-preview:large" /><title>App</title></head><body></body></html>', {
           headers: { 'Content-Type': 'text/html; charset=utf-8' },
         })
       },
@@ -548,6 +548,7 @@ test('worker keeps admin host private without exposing it from public admin path
   const adminLlms = await worker.fetch(new Request('https://admin.carsnextgen.com/llms.txt', {
     headers: { accept: '*/*' },
   }), env)
+  const adminPageBody = await adminPage.text()
   const adminRobotsBody = await adminRobots.text()
 
   assert.equal(adminRoot.status, 301)
@@ -558,6 +559,8 @@ test('worker keeps admin host private without exposing it from public admin path
   assert.equal(publicAdminApi.headers.get('x-robots-tag'), 'noindex, nofollow')
   assert.equal(adminPage.status, 200)
   assert.equal(adminPage.headers.get('x-robots-tag'), 'noindex, nofollow')
+  assert.match(adminPageBody, /<meta name="robots" content="noindex, nofollow" \/>/)
+  assert.doesNotMatch(adminPageBody, /index, follow, max-image-preview/)
   assert.equal(adminRobots.status, 200)
   assert.match(adminRobotsBody, /Disallow: \//)
   assert.equal(adminRobots.headers.get('x-robots-tag'), 'noindex, nofollow')
