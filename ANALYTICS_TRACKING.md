@@ -12,7 +12,7 @@ GA4 measurement ID:
 
 ## Organic Search Queries And Referring URLs
 
-Google search queries are not available from GA4 alone. They come from Google Search Console. The Search Console domain property for `carsnextgen.com` is verified, so the remaining account-side step is to link that Search Console property to the GA4 property.
+Google search queries are not available from GA4 alone. They come from Google Search Console. The Search Console domain property for `carsnextgen.com` is verified and linked to the GA4 property.
 
 Once linked, use:
 
@@ -20,6 +20,15 @@ Once linked, use:
 - GA4 > Search Console reports: organic search queries and organic landing pages next to engagement and key-event behavior.
 
 Search query data is aggregated by Google. It should not be expected to identify the exact private query for a specific individual booking. For completed booking attribution, use GA4 source/medium/campaign/referrer/landing-page parameters plus UTM-tagged campaigns.
+
+2026-07-06 account-side status:
+
+- Search Console property: `sc-domain:carsnextgen.com`.
+- GA4 property: `Next Gen Car Rental Aruba Website`.
+- GA4 web stream: `Next Gen Auto Website` (`https://carsnextgen.com`), stream ID `15205871547`.
+- Link status: GA4 Search Console link table shows `carsnextgen.com` / `Domain`, linked by `office@carsnextgen.com` on Jul 6, 2026.
+- GA4 reports available: `Queries: Organic Google Search query` and `Google organic search traffic: Landing page + query string`.
+- Current data state: both GA4 Search Console reports show `0` clicks/impressions. Search Console Performance shows `Processing data, please check again in a day or so` with `No data` and last update `3.5 hours ago`.
 
 ## Public Events
 
@@ -74,9 +83,7 @@ Click IDs are detected by type only (`gclid`, `gbraid`, `wbraid`, `msclkid`, `fb
 
 ## Recommended GA4 Account Setup
 
-After Google account re-verification:
-
-- Link Search Console property `sc-domain:carsnextgen.com` to GA4 property `Next Gen Car Rental Aruba Website`.
+- Link Search Console property `sc-domain:carsnextgen.com` to GA4 property `Next Gen Car Rental Aruba Website`. Completed 2026-07-06.
 - Mark `generate_lead` as a key event.
 - Consider marking `contact_form_submit` as a lower-priority key event.
 - Create event-scoped custom dimensions for the attribution parameters above.
@@ -94,4 +101,3 @@ After Google account re-verification:
   - Drop-off table: `booking_validation_failed` by `step_name` and `reason`.
   - Vehicle demand: `select_item` and `generate_lead` by `vehicle_category`.
   - Landing page conversion: `initial_landing_page` by `generate_lead`.
-

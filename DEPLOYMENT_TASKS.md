@@ -36,6 +36,8 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Live admin HTML now matches the admin noindex HTTP header by replacing public robots metadata with `<meta name="robots" content="noindex, nofollow" />` on noindex HTML responses.
 - Code now includes optional GA4 Measurement Protocol booking lifecycle instrumentation for booking created/accepted/rejected events. Production backend GA remains inert because `GA_API_SECRET` is intentionally not configured; do not create it unless admin-triggered backend lifecycle events should be sent to GA.
 - Google Analytics was created in the purple Agency X Chrome profile. Account/property: `Next Gen Car Rental Aruba` / `Next Gen Car Rental Aruba Website`; web stream: `Next Gen Auto Website` for `https://carsnextgen.com`; stream ID `15205871547`; measurement ID `G-84PQG35QL5`. Optional account data sharing was left off.
+- Google Search Console is linked to GA4. GA4 Product links > Search Console links shows `carsnextgen.com` / `Domain` connected to the `Next Gen Auto Website` stream ID `15205871547`, linked by `office@carsnextgen.com` on Jul 6, 2026.
+- GA4 Search Console reports are available for `Queries: Organic Google Search query` and `Google organic search traffic: Landing page + query string`; both currently show `0` clicks/impressions because Search Console is still processing new property data.
 - Code now includes build-time Google Search Console HTML verification support through `VITE_GOOGLE_SITE_VERIFICATION` or `GOOGLE_SITE_VERIFICATION`, and the GitHub Actions build now passes the `VITE_GOOGLE_SITE_VERIFICATION` repository variable into the static SEO generation step. Search Console is currently verified through durable DNS TXT instead, so the HTML token variable is optional/not needed.
 - Code now includes favicon/touch icon files generated from the transparent car logo mark.
 - Code now splits Worker-safe D1 site-data logic into `server/siteDataCore.mjs` so the Worker import graph does not pull in Node `fs/path` modules.
@@ -54,6 +56,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Production public SEO endpoints verified: `/robots.txt`, `/llms.txt`, and `/sitemap.xml` all return `200` from Cloudflare.
 - Google Search Console domain property `sc-domain:carsnextgen.com` was verified on 2026-07-06 in the purple `George (agency-x.io)` Chrome profile under `office@carsnextgen.com`, using the root DNS TXT record `google-site-verification=WZVlCYRbjtc2oJ8b3hJYH-5SVBFF3sMS8HW1ThZ5Ync`.
 - Search Console sitemap submission succeeded on 2026-07-06 for `https://carsnextgen.com/sitemap.xml`; Search Console reported `Status: Success`, `Last read: Jul 6, 2026`, and `Discovered pages: 14`.
+- Search Console Performance report is accessible for `carsnextgen.com` under `office@carsnextgen.com`; as of setup verification, Google reports `Processing data, please check again in a day or so`, `No data`, and `Last update: 3.5 hours ago`.
 - Production public smoke after `dec551a` and DNS cleanup: `https://carsnextgen.com/` and `https://www.carsnextgen.com/` return `200` from Cloudflare, and neither hostname returns a Vercel CNAME through `dig @1.1.1.1`.
 - Production public routes verified after the Worker Assets `html_handling` fix: `/`, `/booking`, `/cars`, vehicle URLs, `/about`, `/contact`, `/faqs`, `/rental-terms`, and `/privacy-policy` return `200` with no redirect and one JSON-LD block each.
 - Production app asset verified: the live hashed JS bundle returns `200` from Cloudflare and includes the new funnel analytics events.
@@ -282,6 +285,10 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [x] HTML-tag deployment token is not needed because DNS verification succeeded.
 - [x] Submit sitemap in Search Console.
 - [x] Confirm ownership verification remains stable.
+- [x] Link Search Console to GA4.
+  - [x] GA4 Search Console link table shows `carsnextgen.com` / `Domain`, web stream `Next Gen Auto Website`, stream ID `15205871547`, linked by `office@carsnextgen.com` on Jul 6, 2026.
+  - [x] GA4 Search Console reports are visible under Reports > Search Console: `Queries` and `Google organic search traffic`.
+  - [x] Search Console Performance report is accessible, but query/page data is still processing and currently unavailable.
 
 ### 9. Favicon And App Polish
 
@@ -309,6 +316,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - [x] Production public analytics events appear in GA realtime/debug view; backend/admin-triggered lifecycle analytics remain disabled because no Measurement Protocol secret is configured.
 - [x] GitHub repository variable `VITE_GA_MEASUREMENT_ID` is configured. Search Console is verified through DNS TXT, so `VITE_GOOGLE_SITE_VERIFICATION` is optional fallback support rather than a blocker.
 - [x] Search Console domain property `sc-domain:carsnextgen.com` is verified by DNS TXT and sitemap submission is successful with 14 discovered pages.
+- [x] Search Console domain property is linked to GA4 and GA Search Console reports are visible.
 - [x] Production sitemap/robots/llms are correct.
 - [x] Rich Results/schema validation output is saved at `outputs/cloudflare-launch-2026-07-06/live-structured-data-summary.json`.
 - [x] E2E logs are saved under `outputs/cloudflare-launch-2026-07-06/`.
