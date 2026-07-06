@@ -16,7 +16,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 ## Current Known State
 
 - Repo branch: `main`.
-- Latest pushed commit inspected: `3d09ad7 Block analytics on admin dashboard`.
+- Latest pushed commit inspected: `4fd0549 Record staged analytics setup`.
 - Existing code includes a Cloudflare Worker entry at `worker/index.mjs`.
 - Existing code includes D1 store support at `server/d1BookingStore.mjs`.
 - Existing migration: `migrations/0001_create_bookings.sql`.
@@ -35,7 +35,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Code explicitly blocks GA from loading or sending events on `/admin` and `admin.carsnextgen.com`; do not add admin dashboard GA tracking.
 - Code now includes optional GA4 Measurement Protocol booking lifecycle instrumentation for booking created/accepted/rejected events. It remains inert until a GA measurement ID and `GA_API_SECRET` are configured.
 - Google Analytics provisioning is staged in the purple Agency X Chrome profile using the `office@carsnextgen.com` Google account. Current staged values before the final create click: account `Next Gen Car Rental Aruba`, property `Next Gen Car Rental Aruba Website`, country/timezone `Aruba / GMT-04`, currency `US Dollar`, industry `Autos & Vehicles`, size `Small - 1 to 10 employees`, objectives `Generate leads` and `Understand web and/or app traffic`, optional account data sharing off.
-- Code now includes build-time Google Search Console HTML verification support through `VITE_GOOGLE_SITE_VERIFICATION` or `GOOGLE_SITE_VERIFICATION`.
+- Code now includes build-time Google Search Console HTML verification support through `VITE_GOOGLE_SITE_VERIFICATION` or `GOOGLE_SITE_VERIFICATION`, and the GitHub Actions build now passes the `VITE_GOOGLE_SITE_VERIFICATION` repository variable into the static SEO generation step.
 - Code now includes favicon/touch icon files generated from the transparent car logo mark.
 - Code now splits Worker-safe D1 site-data logic into `server/siteDataCore.mjs` so the Worker import graph does not pull in Node `fs/path` modules.
 - Code now gates admin API login/session/logout, site-data mutations, and booking status updates to `admin.carsnextgen.com`.
@@ -104,6 +104,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [ ] `VITE_GA_MEASUREMENT_ID=G-...` after GA4 web stream is created.
   - [ ] `GA_MEASUREMENT_ID=G-...` for Worker-side lifecycle events after GA4 web stream is created.
   - [ ] `GA_API_SECRET=...` as a Worker secret after GA4 Measurement Protocol API secret is created.
+  - [x] `VITE_GOOGLE_SITE_VERIFICATION=...` is wired from GitHub repository variables into the build for optional Search Console HTML-tag verification.
 - [x] Configure/verify Cloudflare Worker secrets:
   - [x] `RESEND_API_KEY`.
   - [x] `ADMIN_PASSWORD`.
@@ -223,6 +224,8 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [x] Re-established control of the purple `George (agency-x.io)` Chrome profile by launching Chrome with `--profile-directory="Profile 3"`.
   - [x] Confirmed the Analytics account switcher shows `Next Gen` / `office@carsnextgen.com`.
   - [x] Filled GA provisioning values and stopped before the final persistent account/property creation click.
+  - [ ] After GA property creation, create a web stream for `https://carsnextgen.com`, copy the `G-...` measurement ID, and add it as GitHub repo variable `VITE_GA_MEASUREMENT_ID`.
+  - [ ] After the web stream exists, create a Measurement Protocol API secret in GA Admin > Data Streams > Web stream > Measurement Protocol API secrets and configure it as Worker secret `GA_API_SECRET`.
 - [x] Install analytics code in the app without breaking performance or privacy basics.
 - [x] Track funnel events:
   - [x] Booking form start.
@@ -253,6 +256,8 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [x] Book Now CTA clicks.
 - [ ] Create/verify Google Search Console property for `carsnextgen.com`.
   - [x] Code supports the HTML meta verification token through `VITE_GOOGLE_SITE_VERIFICATION` / `GOOGLE_SITE_VERIFICATION`.
+  - [x] GitHub Actions now forwards `VITE_GOOGLE_SITE_VERIFICATION` repository variable into the build.
+  - [ ] Prefer Search Console Domain property verification with DNS TXT in Cloudflare for durable coverage of apex, `www`, and subdomains; HTML meta remains a fallback for URL-prefix verification.
   - [ ] Set verification token in deployment env if using HTML-tag verification instead of DNS verification.
 - [ ] Submit sitemap in Search Console.
 - [ ] Confirm ownership verification remains stable.
