@@ -1,8 +1,9 @@
-const measurementId = import.meta.env.VITE_GA_MEASUREMENT_ID || globalThis.NGA_GA_MEASUREMENT_ID || ''
+const viteEnv = import.meta.env || {}
+const measurementId = viteEnv.VITE_GA_MEASUREMENT_ID || globalThis.NGA_GA_MEASUREMENT_ID || ''
 const consentKey = 'nga.cookieConsent'
 let loaded = false
 
-function isAdminSurface(pathname = globalThis.location?.pathname || '') {
+export function isAdminSurface(pathname = globalThis.location?.pathname || '') {
   return pathname.startsWith('/admin') || globalThis.location?.hostname === 'admin.carsnextgen.com'
 }
 

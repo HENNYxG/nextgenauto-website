@@ -16,7 +16,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 ## Current Known State
 
 - Repo branch: `main`.
-- Latest pushed commit inspected: `2621529 Restore office email sender configuration`.
+- Latest pushed commit inspected: `ee881d4 Add booking lifecycle analytics hooks`.
 - Existing code includes a Cloudflare Worker entry at `worker/index.mjs`.
 - Existing code includes D1 store support at `server/d1BookingStore.mjs`.
 - Existing migration: `migrations/0001_create_bookings.sql`.
@@ -25,12 +25,14 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Existing SEO build script generates static route HTML through `scripts/generate-static-seo.mjs`.
 - Existing SEO artifacts include `robots.txt`, `sitemap.xml`, `llms.txt`, JSON-LD, canonical tags, OG/Twitter tags, and noindex headers for admin/API/confirmation.
 - Live domain now serves the Cloudflare Worker/Assets deployment at `https://carsnextgen.com` and `https://www.carsnextgen.com`.
-- Cloudflare DNS no longer returns Vercel CNAME records for `carsnextgen.com`, `www.carsnextgen.com`, or `admin.carsnextgen.com`; public DNS now returns Cloudflare proxied placeholder A/AAAA records for all three hostnames.
+- Public DNS no longer returns Vercel CNAME records for `carsnextgen.com`, `www.carsnextgen.com`, or `admin.carsnextgen.com`; public DNS now returns Cloudflare proxied placeholder A/AAAA records for all three hostnames.
+- Cloudflare DNS UI still needs final origin cleanup: the proxied apex and `www` records are currently CNAMEs pointing at `59a86687af46dc13.vercel-dns-017.com`; replace them with proxied `AAAA 100::` records after explicit confirmation.
 - Cloudflare AI Crawl Control Managed robots.txt has been turned off. The app serves its own public `robots.txt` allowing public crawling while blocking `/api/`; the admin host serves a separate disallow-all robots response.
 - Code now includes host-aware Worker routing for `carsnextgen.com`, `www.carsnextgen.com`, and `admin.carsnextgen.com`.
 - Code now allows hashed static app assets, icons, manifests, and SEO files through the Worker route guards on both public and admin hosts.
 - Code now includes D1-backed `site_data` persistence for cars, add-ons, settings, and blocked dates.
 - Code now includes consent-aware, public-only GA4 funnel instrumentation. It remains inert until `VITE_GA_MEASUREMENT_ID` is configured.
+- Code explicitly blocks GA from loading or sending events on `/admin` and `admin.carsnextgen.com`; do not add admin dashboard GA tracking.
 - Code now includes optional GA4 Measurement Protocol booking lifecycle instrumentation for booking created/accepted/rejected events. It remains inert until a GA measurement ID and `GA_API_SECRET` are configured.
 - Code now includes build-time Google Search Console HTML verification support through `VITE_GOOGLE_SITE_VERIFICATION` or `GOOGLE_SITE_VERIFICATION`.
 - Code now includes favicon/touch icon files generated from the transparent car logo mark.
@@ -127,6 +129,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [x] `www.carsnextgen.com` no longer returns a Vercel CNAME from public DNS.
   - [x] `admin.carsnextgen.com` no longer returns a Vercel CNAME from public DNS.
   - [x] All three hostnames return Cloudflare proxied placeholder A/AAAA records from public DNS.
+  - [ ] Replace hidden Cloudflare DNS UI origin targets for `carsnextgen.com` and `www.carsnextgen.com` so neither proxied record points at the old Vercel CNAME.
 - [x] Add/verify DNS for:
   - [x] `carsnextgen.com`.
   - [x] `www.carsnextgen.com`.
@@ -233,7 +236,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [x] Booking request submitted.
   - [x] Booking received page viewed.
   - [x] Booking submission failed.
-- [ ] Track admin/backend lifecycle where useful:
+- [ ] Track backend booking lifecycle where useful; do not track admin dashboard pageviews or admin UI interactions:
   - [x] Booking request created.
   - [x] Booking accepted.
   - [x] Booking rejected.
@@ -259,7 +262,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 
 ### 10. Verification Evidence
 
-- [x] `npm test` passes: 20/20 on 2026-07-06.
+- [x] `npm test` passes: 23/23 on 2026-07-06.
 - [x] `npm run build` passes on 2026-07-06.
 - [x] `npm run verify:seo` passes on 2026-07-06.
 - [x] GitHub Actions install/test/build pass on 2026-07-04.
@@ -280,5 +283,6 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Resolved in code: public `/admin/*` returns noindex 404, and `admin.carsnextgen.com/` redirects to `/admin`.
 - Resolved: both apex and `www` serve successfully, with canonical tags pointing to apex URLs.
 - Is Google Analytics already created, and what is the measurement ID?
+- Pending: confirm and replace hidden Cloudflare DNS UI origin targets for apex and `www`; public DNS is already Cloudflare-proxied, but the UI still shows old Vercel target values behind the proxy.
 - Resolved: the admin password, Resend key, and admin session secret are configured as GitHub/Cloudflare secrets, not committed files.
 - Resolved: Cloudflare Managed robots.txt is off; the app serves public crawler rules and a separate admin disallow-all robots response.
