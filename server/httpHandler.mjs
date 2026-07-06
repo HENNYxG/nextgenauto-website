@@ -3,6 +3,7 @@ import { createEmailer, createSettingsFromEnv } from './emailer.mjs'
 import { createBookingStore } from './storage.mjs'
 import { createSiteDataStore, sanitizeSiteData } from './siteDataStore.mjs'
 import { createFileAdminAuthStore } from './adminAuthStore.mjs'
+import { fetchAdminMessagesFromN8n } from './messagesService.mjs'
 import {
   authenticateAdminCredentials,
   changeAdminPassword,
@@ -121,6 +122,21 @@ export async function handleAdminSession(req, res) {
   }
 }
 
+export async function handleAdminMessages(req, res) {
+  try {
+    if (req.method !== 'GET') {
+      res.setHeader('Allow', 'GET')
+      sendJson(res, 405, { error: 'Method not allowed.' })
+      return
+    }
+    await requireAdminSession(toAuthRequest(req), process.env)
+    const messages = await fetchAdminMessagesFromN8n(process.env)
+    sendJson(res, 200, { messages })
+  } catch (error) {
+    handleError(res, error)
+  }
+}
+
 export async function handleSiteData(req, res) {
   try {
     if (req.method === 'GET') {
@@ -167,7 +183,10 @@ export async function handleBookingItem(req, res, id) {
   try {
     if (req.method === 'PATCH') {
       await requireAdminSession(toAuthRequest(req), process.env)
-      const booking = await service().updateBookingStatus(id, await readJson(req))
+      const payload = await readJson(req)
+      const booking = payload?.action === 'internal_note'
+        ? await service().updateBookingInternalNote(id, payload)
+        : await service().updateBookingStatus(id, payload)
       sendJson(res, 200, { booking })
       return
     }

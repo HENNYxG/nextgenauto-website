@@ -1,6 +1,6 @@
 import http from 'node:http'
 import { createServer as createViteServer } from 'vite'
-import { handleAdminLogin, handleAdminLogout, handleAdminPassword, handleAdminSession, handleBookingItem, handleBookingsCollection, handleSiteData } from './httpHandler.mjs'
+import { handleAdminLogin, handleAdminLogout, handleAdminMessages, handleAdminPassword, handleAdminSession, handleBookingItem, handleBookingsCollection, handleSiteData } from './httpHandler.mjs'
 
 const port = Number(process.env.PORT || 5173)
 const host = process.env.HOST || '127.0.0.1'
@@ -32,6 +32,10 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname === '/api/admin/password') {
     await handleAdminPassword(req, res)
+    return
+  }
+  if (url.pathname === '/api/admin/messages') {
+    await handleAdminMessages(req, res)
     return
   }
   if (url.pathname === '/api/site-data') {

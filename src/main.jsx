@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { adminLogin, adminLogout, changeAdminPassword, createBookingRequest, fetchAdminSession, fetchBookingRequests, fetchSiteData, updateBookingRequestStatus, updateSiteData } from './lib/bookingApi.js'
+import { adminLogin, adminLogout, changeAdminPassword, createBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, updateBookingInternalNote, updateBookingRequestStatus, updateSiteData } from './lib/bookingApi.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import { applySeo, carIdFromRoute, carPath } from './seo.js'
 import {
   Armchair,
   ArrowLeft,
   ArrowRight,
+  ArrowUpDown,
   BadgeCheck,
   CalendarCheck,
   CalendarDays,
@@ -36,12 +37,14 @@ import {
   PlaneLanding,
   PlaneTakeoff,
   Plus,
+  RefreshCw,
   Settings,
   ShieldCheck,
   Snowflake,
   Sparkles,
   Star,
   Search,
+  StickyNote,
   Trash2,
   Users,
   Wifi,
@@ -601,6 +604,10 @@ function formatTime(value) {
   return [...allDayTimeOptions, ...flightTimeOptions].find((option) => option.value === value)?.label || value || '-'
 }
 
+function formatCompactTime(value) {
+  return formatTime(value).replace(':00 ', ' ')
+}
+
 function validEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
 }
@@ -635,6 +642,146 @@ function formatDate(date) {
   return parsedDate && !Number.isNaN(parsedDate.getTime())
     ? parsedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
     : '-'
+}
+
+function formatCompactDate(date) {
+  const parsedDate = parseDateValue(date) || (date ? new Date(date) : null)
+  return parsedDate && !Number.isNaN(parsedDate.getTime())
+    ? parsedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    : '-'
+}
+
+function formatCompactDateTime(value) {
+  const date = value ? new Date(value) : null
+  return date && !Number.isNaN(date.getTime())
+    ? date.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+    : '-'
+}
+
+function formatDateTime(value) {
+  const date = value ? new Date(value) : null
+  return date && !Number.isNaN(date.getTime())
+    ? date.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+    : '-'
+}
+
+function bookingRef(booking) {
+  return `#${String(booking?.id || '').slice(0, 8).toUpperCase()}`
+}
+
+function bookingDuration(booking) {
+  return dayCount(booking?.pickupDate, booking?.returnDate)
+}
+
+function bookingDailyRate(booking, car) {
+  const direct = Number(booking?.vehiclePricePerDay || booking?.carPricePerDay || booking?.pricePerDay)
+  if (direct > 0) return direct
+  const fallback = Number(car?.pricePerDay)
+  return fallback > 0 ? fallback : 0
+}
+
+function answeredAt(booking) {
+  return booking?.acceptedAt || booking?.rejectedAt || booking?.cancelledAt || booking?.completedAt || ''
+}
+
+function normalizeSearch(value) {
+  return String(value || '').toLowerCase().replace(/\s+/g, ' ').trim()
+}
+
+function bookingSearchText(booking, car) {
+  return normalizeSearch([
+    booking?.id,
+    bookingRef(booking),
+    booking?.customerName,
+    booking?.customerEmail,
+    booking?.customerPhone,
+    booking?.customerWhatsapp,
+    booking?.vehicleName,
+    car?.name,
+    car?.category,
+    booking?.pickupDate,
+    booking?.pickupTime,
+    booking?.returnDate,
+    booking?.returnTime,
+    booking?.pickupLocation,
+    booking?.returnLocation,
+    booking?.flightNumber,
+    booking?.airline,
+    booking?.status,
+    booking?.notes,
+    booking?.internalNote,
+  ].filter(Boolean).join(' '))
+}
+
+function parseMessageDate(value) {
+  if (!value) return null
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value
+  const normalized = String(value).trim().replace(/^(\d{4}-\d{2}-\d{2})\s+/, '$1T')
+  const date = new Date(normalized)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+function formatMessageDateTime(value) {
+  const date = parseMessageDate(value)
+  return date ? date.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'None'
+}
+
+function messageDateValue(value) {
+  const date = parseMessageDate(value)
+  return date ? dateValue(date) : ''
+}
+
+function messageSearchText(message) {
+  return normalizeSearch(Object.values(message || {}).filter((value) => value !== null && value !== undefined).join(' '))
+}
+
+function messageSortValue(message, key) {
+  if (['deliverySchedule', 'appointmentDateTime', 'lastUpdate', 'sentAt', 'createdAt', 'updatedAt'].includes(key)) {
+    return parseMessageDate(message?.[key])?.getTime() || 0
+  }
+  return normalizeSearch(message?.[key])
+}
+
+function messageRowKey(message, index) {
+  return `${message?.source || 'message'}-${message?.id || message?.messageID || index}`
+}
+
+function bookingLifecycleEvents(booking) {
+  const events = Array.isArray(booking?.events) ? booking.events : []
+  const fallback = [
+    booking?.createdAt && { type: 'request_received', at: booking.createdAt },
+    booking?.acceptedAt && { type: 'status_confirmed', at: booking.acceptedAt, by: booking.acceptedBy },
+    booking?.rejectedAt && { type: 'status_rejected', at: booking.rejectedAt, by: booking.rejectedBy },
+    booking?.confirmationEmailSentAt && { type: 'confirmation_email_sent', at: booking.confirmationEmailSentAt },
+    booking?.rejectionEmailSentAt && { type: 'rejection_email_sent', at: booking.rejectionEmailSentAt },
+  ].filter(Boolean)
+  const combined = [...events, ...fallback]
+  const seen = new Set()
+  return combined
+    .filter((event) => event?.at)
+    .filter((event) => {
+      const key = `${event.type}-${event.at}-${event.by || ''}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .sort((a, b) => String(a.at).localeCompare(String(b.at)))
+}
+
+function lifecycleLabel(type) {
+  const labels = {
+    request_received: 'Request came in',
+    request_received_emails_queued: 'Received emails queued',
+    status_confirmed: 'Accepted',
+    status_rejected: 'Rejected',
+    status_cancelled: 'Cancelled',
+    status_active: 'Marked picked up',
+    status_completed: 'Marked returned',
+    internal_note_updated: 'Internal note updated',
+    confirmation_email_sent: 'Confirmation email sent',
+    rejection_email_sent: 'Rejection email sent',
+  }
+  return labels[type] || String(type || 'Updated').replaceAll('_', ' ')
 }
 
 function parseDateValue(value) {
@@ -1152,13 +1299,19 @@ function App() {
     return saved
   }
 
+  async function saveBookingNote(id, internalNote) {
+    const saved = await updateBookingInternalNote(id, internalNote)
+    setBookings((items) => items.map((item) => item.id === id ? saved : item))
+    return saved
+  }
+
   async function saveSiteData(patch) {
     const saved = await updateSiteData(patch)
     applyRemoteSiteData(saved)
     return saved
   }
 
-  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, session, setSession, toast, saveBookingRequest, updateBookingStatus, saveSiteData, siteDataLoaded, bookingsLoaded }
+  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, session, setSession, toast, saveBookingRequest, updateBookingStatus, saveBookingNote, saveSiteData, siteDataLoaded, bookingsLoaded }
 
   return (
     <>
@@ -3401,6 +3554,7 @@ function AdminApp({ location, data }) {
     { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, exact: true },
     { to: '/admin/bookings', label: 'Bookings', icon: ClipboardList },
     { to: '/admin/calendar', label: 'Calendar', icon: CalendarDays },
+    { to: '/admin/messages', label: 'Messages', icon: MessageCircle },
     { to: '/admin/cars', label: 'Cars', icon: Car },
     { to: '/admin/addons', label: 'Add-ons', icon: Package },
     { to: '/admin/policies', label: 'Policies', icon: FileText },
@@ -3589,11 +3743,24 @@ function AdminRoutes({ location, data }) {
   if (location.pathname === '/admin' || location.pathname === '/admin/') return <AdminDashboard data={data} />
   if (location.pathname === '/admin/bookings') return <AdminBookings data={data} />
   if (location.pathname === '/admin/calendar') return <AdminCalendar data={data} />
+  if (location.pathname === '/admin/messages') return <AdminMessages data={data} />
   if (location.pathname === '/admin/cars') return <AdminCars data={data} />
   if (location.pathname === '/admin/addons') return <AdminAddons data={data} />
   if (location.pathname === '/admin/policies') return <AdminPolicies data={data} />
   if (location.pathname === '/admin/settings') return <AdminSettings data={data} />
   return <AdminDashboard data={data} />
+}
+
+function AdminPageHeader({ title, description, action }) {
+  return (
+    <div className="admin-page-header flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+        {description && <p className="mt-1 text-muted-foreground">{description}</p>}
+      </div>
+      {action && <div className="admin-page-header-action flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
+    </div>
+  )
 }
 
 function StatusBadge({ status }) {
@@ -3602,52 +3769,84 @@ function StatusBadge({ status }) {
 }
 
 function AdminDashboard({ data }) {
+  const [selectedId, setSelectedId] = useState(null)
   const adminBookings = data.bookings.filter((booking) => booking?.id)
+  const selected = adminBookings.find((booking) => booking.id === selectedId)
   const pending = adminBookings.filter((booking) => booking.status === 'pending').length
   const upcoming = adminBookings.filter((booking) => ['pending', 'confirmed'].includes(booking.status) && booking.pickupDate >= todayISO()).length
   const pickups = adminBookings.filter((booking) => booking.pickupDate === todayISO() && booking.status !== 'cancelled').length
-  const revenue = adminBookings.filter((booking) => booking.status !== 'cancelled').reduce((total, booking) => total + booking.totalPrice, 0)
+  const answered = adminBookings.filter((booking) => ['confirmed', 'rejected', 'cancelled'].includes(booking.status)).length
   const recent = [...adminBookings].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5)
   return (
     <div className="admin-page admin-dashboard-page space-y-8">
-      <div><h1 className="text-3xl font-bold tracking-tight">Dashboard</h1><p className="mt-1 text-muted-foreground">An overview of today's operations.</p></div>
+      <AdminPageHeader title="Dashboard" description="An overview of today's operations." />
       <div className="admin-stat-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Pending bookings" value={pending} icon={Clock} />
         <Stat label="Upcoming bookings" value={upcoming} icon={CalendarDays} />
         <Stat label="Pickups today" value={pickups} icon={CalendarCheck} />
-        <Stat label="Revenue total" value={formatCurrency(revenue)} icon={DollarSign} />
+        <Stat label="Answered requests" value={answered} icon={CircleCheck} />
       </div>
       <div className="rounded-3xl border border-border bg-card">
         <div className="border-b border-border p-6"><h2 className="text-lg font-bold">Recent bookings</h2></div>
         {recent.length === 0 ? <p className="p-12 text-center text-muted-foreground">No bookings yet. Try the public booking flow to see them appear here.</p> : (
-          <Table>
-            <thead className="bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground"><tr>{['ID', 'Customer', 'Car', 'Dates', 'Total', 'Status'].map((h) => <th key={h} className="px-6 py-3 text-left">{h}</th>)}</tr></thead>
-            <tbody className="divide-y divide-border">{recent.map((booking) => {
-              const car = data.cars.find((item) => item.id === booking.carId)
-              return (
-                <tr key={booking.id}>
-                  <td className="px-6 py-4 font-mono text-xs">#{booking.id.slice(0, 8).toUpperCase()}</td>
-                  <td className="px-6 py-4">{booking.customerName}</td>
-                  <td className="px-6 py-4">{booking.vehicleName || car?.name || '-'}</td>
-                  <td className="px-6 py-4 text-muted-foreground">{formatDate(booking.pickupDate)} → {formatDate(booking.returnDate)}</td>
-                  <td className="px-6 py-4 font-semibold">${booking.totalPrice}</td>
-                  <td className="px-6 py-4"><StatusBadge status={booking.status} /></td>
-                </tr>
-              )
-            })}</tbody>
-          </Table>
+          <>
+            <Table className="admin-dashboard-recent-table">
+              <thead className="bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground"><tr>{['Requested', 'Customer', 'Car', 'Dates', 'Daily rate', 'Status'].map((h) => <th key={h} className="px-6 py-3 text-left">{h}</th>)}</tr></thead>
+              <tbody className="divide-y divide-border">{recent.map((booking) => {
+                const car = data.cars.find((item) => item.id === booking.carId)
+                return (
+                  <tr key={booking.id} className="cursor-pointer transition-colors hover:bg-secondary/35" onClick={() => setSelectedId(booking.id)}>
+                    <td className="px-6 py-4">
+                      <div className="font-medium">{formatDateTime(booking.createdAt)}</div>
+                      <div className="mt-1 font-mono text-xs text-muted-foreground">{bookingRef(booking)}</div>
+                    </td>
+                    <td className="px-6 py-4">{booking.customerName}</td>
+                    <td className="px-6 py-4">{booking.vehicleName || car?.name || '-'}</td>
+                    <td className="px-6 py-4 text-muted-foreground">{formatDate(booking.pickupDate)} → {formatDate(booking.returnDate)}</td>
+                    <td className="px-6 py-4 font-semibold">{formatCurrency(bookingDailyRate(booking, car))}/day</td>
+                    <td className="px-6 py-4"><StatusBadge status={booking.status} /></td>
+                  </tr>
+                )
+              })}</tbody>
+            </Table>
+            <div className="admin-dashboard-recent-cards divide-y divide-border">
+              {recent.map((booking) => {
+                const car = data.cars.find((item) => item.id === booking.carId)
+                return <DashboardBookingCard key={booking.id} booking={booking} car={car} onOpen={() => setSelectedId(booking.id)} />
+              })}
+            </div>
+          </>
         )}
       </div>
+      <AdminBookingActionModal selected={selected} data={data} onClose={() => setSelectedId(null)} />
     </div>
   )
 }
 
 function Stat({ label, value, icon: Icon }) {
   return (
-    <div className="rounded-2xl border border-border bg-card p-5">
+    <div className="admin-stat-card rounded-2xl border border-border bg-card p-5">
       <div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</span><Icon className="h-4 w-4 text-muted-foreground" /></div>
       <div className="mt-3 text-3xl font-bold">{value}</div>
     </div>
+  )
+}
+
+function DashboardBookingCard({ booking, car, onOpen }) {
+  return (
+    <button type="button" className="admin-mobile-list-row w-full text-left transition-colors hover:bg-secondary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={onOpen}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="truncate font-semibold">{booking.customerName || '-'}</div>
+          <div className="mt-1 text-xs text-muted-foreground">{booking.vehicleName || car?.name || '-'} · {formatCurrency(bookingDailyRate(booking, car))}/day</div>
+        </div>
+        <StatusBadge status={booking.status} />
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
+        <div><span className="block font-semibold uppercase tracking-wider text-muted-foreground">Requested</span><span className="mt-1 block">{formatCompactDateTime(booking.createdAt)}</span></div>
+        <div><span className="block font-semibold uppercase tracking-wider text-muted-foreground">Dates</span><span className="mt-1 block">{formatCompactDate(booking.pickupDate)} → {formatCompactDate(booking.returnDate)}</span></div>
+      </div>
+    </button>
   )
 }
 
@@ -3655,28 +3854,371 @@ function Table({ children, className = '' }) {
   return <div className={classNames('overflow-x-auto', className)}><table className="w-full min-w-[760px] text-sm">{children}</table></div>
 }
 
+function AdminMessages({ data }) {
+  const [messages, setMessages] = useState({ upcoming: [], sent: [] })
+  const [activeTab, setActiveTab] = useState('upcoming')
+  const [searchTerm, setSearchTerm] = useState('')
+  const [dateFilter, setDateFilter] = useState('all')
+  const [sortConfig, setSortConfig] = useState({ key: 'deliverySchedule', direction: 'asc' })
+  const [pageSize, setPageSize] = useState('20')
+  const [page, setPage] = useState(1)
+  const [selected, setSelected] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [lastRefreshedAt, setLastRefreshedAt] = useState('')
+
+  async function loadMessages({ quiet = false } = {}) {
+    if (!quiet) setLoading(true)
+    setError('')
+    try {
+      const nextMessages = await fetchAdminMessages()
+      setMessages({
+        upcoming: Array.isArray(nextMessages.upcoming) ? nextMessages.upcoming : [],
+        sent: Array.isArray(nextMessages.sent) ? nextMessages.sent : [],
+      })
+      setLastRefreshedAt(nextMessages.fetchedAt || new Date().toISOString())
+      if (quiet) data.toast('Messages refreshed.')
+    } catch (nextError) {
+      const message = nextError.message || 'Unable to load messages.'
+      setError(message)
+      if (quiet) data.toast(message, 'error')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadMessages()
+  }, [])
+
+  useEffect(() => {
+    setPage(1)
+  }, [activeTab, searchTerm, dateFilter, pageSize])
+
+  const dateRanges = useMemo(() => {
+    const today = new Date()
+    const yesterday = new Date(today)
+    yesterday.setDate(today.getDate() - 1)
+    const tomorrow = new Date(today)
+    tomorrow.setDate(today.getDate() + 1)
+    const weekStart = new Date(today)
+    weekStart.setDate(today.getDate() - today.getDay())
+    const weekEnd = new Date(weekStart)
+    weekEnd.setDate(weekStart.getDate() + 6)
+    return {
+      yesterday: { start: dateValue(yesterday), end: dateValue(yesterday) },
+      today: { start: dateValue(today), end: dateValue(today) },
+      tomorrow: { start: dateValue(tomorrow), end: dateValue(tomorrow) },
+      week: { start: dateValue(weekStart), end: dateValue(weekEnd) },
+    }
+  }, [])
+
+  const currentRows = messages[activeTab] || []
+  const rows = useMemo(() => {
+    const term = normalizeSearch(searchTerm)
+    const range = dateRanges[dateFilter]
+    const direction = sortConfig.direction === 'asc' ? 1 : -1
+    return [...currentRows]
+      .filter((message) => {
+        if (!range) return true
+        const scheduledDate = messageDateValue(message.deliverySchedule)
+        return scheduledDate && scheduledDate >= range.start && scheduledDate <= range.end
+      })
+      .filter((message) => !term || messageSearchText(message).includes(term))
+      .sort((a, b) => {
+        const av = messageSortValue(a, sortConfig.key)
+        const bv = messageSortValue(b, sortConfig.key)
+        if (typeof av === 'number' || typeof bv === 'number') return ((Number(av) || 0) - (Number(bv) || 0)) * direction
+        return String(av || '').localeCompare(String(bv || '')) * direction
+      })
+  }, [currentRows, dateFilter, dateRanges, searchTerm, sortConfig])
+
+  const numericPageSize = Number(pageSize) || 20
+  const pageCount = Math.max(1, Math.ceil(rows.length / numericPageSize))
+  const safePage = Math.min(page, pageCount)
+  const pageRows = rows.slice((safePage - 1) * numericPageSize, safePage * numericPageSize)
+  const columns = [
+    ...(activeTab === 'sent' ? [{ key: 'updatedAt', label: 'Updated at', format: formatMessageDateTime }] : []),
+    { key: 'deliverySchedule', label: 'Delivery schedule', format: formatMessageDateTime },
+    { key: 'appointmentDateTime', label: 'Appointment date/time', format: formatMessageDateTime },
+    { key: 'clientName', label: 'Client name' },
+    { key: 'rID', label: 'RID' },
+    { key: 'messageKey', label: 'Message key' },
+    { key: 'clientPhoneNumber', label: 'Client phone' },
+    { key: 'locationID', label: 'Location ID' },
+    { key: 'status', label: 'Status' },
+    { key: 'lastUpdate', label: 'Last update', format: formatMessageDateTime },
+    { key: 'messageID', label: 'Message ID' },
+    { key: 'preferredLanguage', label: 'Language' },
+  ]
+
+  function changeSort(key) {
+    setSortConfig((current) => ({
+      key,
+      direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc',
+    }))
+  }
+
+  function clearFilters() {
+    setSearchTerm('')
+    setDateFilter('all')
+  }
+
+  return (
+    <div className="admin-page admin-messages-page space-y-6">
+      <AdminPageHeader
+        title="Messages"
+        description="Scheduled and sent customer message records from n8n."
+        action={(
+          <>
+          {lastRefreshedAt && <span className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground">Last refreshed {formatMessageDateTime(lastRefreshedAt)}</span>}
+          <Button type="button" variant="outline" className="rounded-full" onClick={() => loadMessages({ quiet: true })} disabled={loading}>
+            <RefreshCw className={classNames('h-4 w-4', loading && 'animate-spin')} />
+            Refresh
+          </Button>
+          </>
+        )}
+      />
+
+      <div className="flex gap-2 rounded-2xl border border-border bg-card p-2" aria-label="Message views">
+        {[
+          ['upcoming', 'Upcoming', messages.upcoming.length],
+          ['sent', 'Sent', messages.sent.length],
+        ].map(([key, label, count]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setActiveTab(key)}
+            className={classNames(
+              'flex min-w-fit items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              activeTab === key ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+            )}
+          >
+            {label}
+            <span className={classNames('rounded-full px-2 py-0.5 text-xs', activeTab === key ? 'bg-background/20 text-background' : 'bg-secondary text-muted-foreground')}>{count}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="grid gap-3 rounded-2xl border border-border bg-card p-3 lg:grid-cols-[minmax(220px,1fr)_auto_auto] lg:items-end">
+        <div className="admin-filter-control">
+          <Label className="admin-filter-label">Search messages</Label>
+          <div className="admin-search-control">
+            <Search className="admin-search-icon" />
+            <Input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Name, RID, phone, key, status..." className="admin-search-input" />
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2" aria-label="Delivery schedule quick filters">
+          {[
+            ['all', 'All'],
+            ['yesterday', 'Yesterday'],
+            ['today', 'Today'],
+            ['tomorrow', 'Tomorrow'],
+            ['week', 'This week'],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setDateFilter(key)}
+              className={classNames(
+                'rounded-full border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                dateFilter === key ? 'border-foreground bg-foreground text-background' : 'border-border bg-background text-muted-foreground hover:bg-secondary hover:text-foreground',
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <Button type="button" variant="outline" className="rounded-full" onClick={clearFilters}>Clear</Button>
+      </div>
+
+      <div className="overflow-hidden rounded-3xl border border-border bg-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
+          <div className="text-sm font-semibold">{rows.length} {rows.length === 1 ? 'message' : 'messages'}</div>
+          <div className="flex items-center gap-2 text-sm">
+            <span className="text-muted-foreground">Rows</span>
+            <Select value={pageSize} onChange={(event) => setPageSize(event.target.value)} className="w-24">
+              <option value="20">20</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </Select>
+          </div>
+        </div>
+
+        {error && <div className="m-4 rounded-2xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">{error}</div>}
+        {loading && !error ? (
+          <p className="p-12 text-center text-muted-foreground">Loading messages...</p>
+        ) : pageRows.length === 0 ? (
+          <p className="p-12 text-center text-muted-foreground">No messages found.</p>
+        ) : (
+          <>
+          <div className="admin-messages-mobile-list divide-y divide-border">
+            {pageRows.map((message, index) => (
+              <MessageMobileCard key={messageRowKey(message, index)} message={message} onOpen={() => setSelected(message)} activeTab={activeTab} />
+            ))}
+          </div>
+          <div className="admin-messages-table overflow-x-auto">
+            <table className="w-full min-w-[1320px] text-sm">
+              <thead className="bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground">
+                <tr>
+                  {columns.map((column) => (
+                    <th key={column.key} className="px-4 py-3 text-left">
+                      <button type="button" className="inline-flex items-center gap-1.5 rounded-md text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => changeSort(column.key)}>
+                        {column.label}
+                        <ArrowUpDown className={classNames('h-3.5 w-3.5', sortConfig.key === column.key ? 'text-foreground' : 'text-muted-foreground/70')} />
+                      </button>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {pageRows.map((message, index) => (
+                  <tr key={messageRowKey(message, index)} className="cursor-pointer transition-colors hover:bg-secondary/30" onClick={() => setSelected(message)}>
+                    {columns.map((column) => {
+                      const value = column.format ? column.format(message[column.key]) : (message[column.key] || '-')
+                      return (
+                        <td key={column.key} className={classNames('px-4 py-4 align-top', ['messageID', 'messageKey', 'rID'].includes(column.key) && 'font-mono text-xs')}>
+                          <span className="block max-w-56 truncate" title={String(value)}>{value}</span>
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          </>
+        )}
+
+        {rows.length > 0 && (
+          <div className="flex flex-col gap-3 border-t border-border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-muted-foreground">Page {safePage} of {pageCount}</span>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" className="rounded-full" size="sm" disabled={safePage <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>Previous</Button>
+              <Button type="button" variant="outline" className="rounded-full" size="sm" disabled={safePage >= pageCount} onClick={() => setPage((current) => Math.min(pageCount, current + 1))}>Next</Button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <Modal open={!!selected} onClose={() => setSelected(null)} title={selected ? `${selected.clientName || 'Message'} · ${selected.rID || selected.messageID || selected.id}` : ''} className="max-w-5xl">
+        {selected && (
+          <div className="space-y-5">
+            <div className="grid gap-3 text-sm sm:grid-cols-3">
+              <Info label="Delivery schedule" value={formatMessageDateTime(selected.deliverySchedule)} />
+              <Info label="Appointment date/time" value={formatMessageDateTime(selected.appointmentDateTime)} />
+              <Info label="Status" value={selected.status || '-'} />
+              <Info label="Updated at" value={formatMessageDateTime(selected.updatedAt)} />
+              <Info label="Last update" value={formatMessageDateTime(selected.lastUpdate)} />
+              <Info label="Language" value={selected.preferredLanguage || 'English'} />
+            </div>
+            <div className="grid gap-3 text-sm sm:grid-cols-2">
+              <Info label="Client name" value={selected.clientName || '-'} />
+              <Info label="Client phone" value={selected.clientPhoneNumber || '-'} />
+              <Info label="RID" value={selected.rID || '-'} />
+              <Info label="Location ID" value={selected.locationID || '-'} />
+              <Info label="Message key" value={selected.messageKey || '-'} />
+              <Info label="Message ID" value={selected.messageID || '-'} />
+              <Info label="Created at" value={formatMessageDateTime(selected.createdAt)} />
+              <Info label="Sent at" value={formatMessageDateTime(selected.sentAt)} />
+            </div>
+            {selected.message && (
+              <div className="rounded-2xl bg-secondary/45 px-4 py-3 text-sm">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Message</div>
+                <div className="mt-2 whitespace-pre-wrap break-words leading-relaxed">{selected.message}</div>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+    </div>
+  )
+}
+
+function MessageMobileCard({ message, onOpen, activeTab }) {
+  return (
+    <button type="button" className="admin-mobile-list-row w-full text-left transition-colors hover:bg-secondary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={onOpen}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="truncate font-semibold">{message.clientName || 'Customer'}</div>
+          <div className="mt-1 truncate font-mono text-xs text-muted-foreground">{message.rID || message.messageID || '-'}</div>
+        </div>
+        <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-muted-foreground">{message.status || activeTab}</span>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
+        <div><span className="block font-semibold uppercase tracking-wider text-muted-foreground">Delivery</span><span className="mt-1 block">{formatMessageDateTime(message.deliverySchedule)}</span></div>
+        <div><span className="block font-semibold uppercase tracking-wider text-muted-foreground">Appointment</span><span className="mt-1 block">{formatMessageDateTime(message.appointmentDateTime)}</span></div>
+      </div>
+    </button>
+  )
+}
+
 function AdminBookings({ data }) {
   const [filter, setFilter] = useState('pending')
-  const [selectedId, setSelectedId] = useState(null)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [carFilter, setCarFilter] = useState('all')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [sortConfig, setSortConfig] = useState({ key: 'createdAt', direction: 'desc' })
+  const [selectedId, setSelectedId] = useState(() => new URLSearchParams(window.location.search).get('booking'))
   const [reason, setReason] = useState('')
   const [rejectionCategory, setRejectionCategory] = useState(rejectionCategories[0])
   const [internalNote, setInternalNote] = useState('')
   const [decisionMode, setDecisionMode] = useState(null)
   const [savingStatus, setSavingStatus] = useState(false)
+  const [savingNote, setSavingNote] = useState(false)
   const adminBookings = data.bookings.filter((booking) => booking?.id)
-  const rows = adminBookings.filter((booking) => filter === 'all' || booking.status === filter).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const selected = adminBookings.find((booking) => booking.id === selectedId)
   const car = selected ? data.cars.find((item) => item.id === selected.carId) : null
+  const selectedDays = selected ? bookingDuration(selected) : 0
+  const selectedDailyRate = selected ? bookingDailyRate(selected, car) : 0
   const selectedVehicle = selected ? {
     name: selected.vehicleName || car?.name || 'Selected vehicle',
     category: selected.vehicleCategory || car?.category || 'Rental vehicle',
     image: selected.vehicleImage || car?.image || '',
     similarModels: selected.vehicleSimilarModels || car?.similarModels || '',
   } : null
+  useEffect(() => {
+    setInternalNote(selected?.internalNote || selected?.acceptanceNote || '')
+    setReason('')
+    setDecisionMode(null)
+    setRejectionCategory(rejectionCategories[0])
+  }, [selectedId, selected?.internalNote, selected?.acceptanceNote])
   const counts = statuses.reduce((acc, status) => {
     acc[status] = status === 'all' ? adminBookings.length : adminBookings.filter((booking) => booking.status === status).length
     return acc
   }, {})
+  const rows = useMemo(() => {
+    const term = normalizeSearch(searchTerm)
+    const direction = sortConfig.direction === 'asc' ? 1 : -1
+    const valueForSort = (booking) => {
+      const rowCar = data.cars.find((item) => item.id === booking.carId)
+      if (sortConfig.key === 'customer') return normalizeSearch(booking.customerName)
+      if (sortConfig.key === 'car') return normalizeSearch(booking.vehicleName || rowCar?.name)
+      if (sortConfig.key === 'pickup') return booking.pickupDate || ''
+      if (sortConfig.key === 'return') return booking.returnDate || ''
+      if (sortConfig.key === 'dailyRate') return bookingDailyRate(booking, rowCar)
+      if (sortConfig.key === 'status') return booking.status || ''
+      if (sortConfig.key === 'answeredAt') return answeredAt(booking)
+      return booking.createdAt || ''
+    }
+    return adminBookings
+      .filter((booking) => filter === 'all' || booking.status === filter)
+      .filter((booking) => carFilter === 'all' || booking.carId === carFilter)
+      .filter((booking) => !dateFrom || booking.pickupDate >= dateFrom)
+      .filter((booking) => !dateTo || booking.pickupDate <= dateTo)
+      .filter((booking) => {
+        if (!term) return true
+        const rowCar = data.cars.find((item) => item.id === booking.carId)
+        return bookingSearchText(booking, rowCar).includes(term)
+      })
+      .sort((a, b) => {
+        const av = valueForSort(a)
+        const bv = valueForSort(b)
+        if (typeof av === 'number' || typeof bv === 'number') return ((Number(av) || 0) - (Number(bv) || 0)) * direction
+        return String(av || '').localeCompare(String(bv || '')) * direction
+      })
+  }, [adminBookings, carFilter, data.cars, dateFrom, dateTo, filter, searchTerm, sortConfig])
 
   function closeSelected() {
     setSelectedId(null)
@@ -3684,6 +4226,7 @@ function AdminBookings({ data }) {
     setInternalNote('')
     setDecisionMode(null)
     setRejectionCategory(rejectionCategories[0])
+    if (window.location.search) navigate('/admin/bookings')
   }
 
   async function updateStatus(id, status, payload = {}) {
@@ -3726,22 +4269,52 @@ function AdminBookings({ data }) {
     if (!selected) return
     updateStatus(selected.id, 'cancelled', { cancelledReason: reason.trim() })
   }
+  async function saveInternalNote() {
+    if (!selected) return
+    setSavingNote(true)
+    try {
+      await data.saveBookingNote(selected.id, internalNote)
+      data.toast('Internal note saved.')
+    } catch (error) {
+      data.toast(error.message || 'Unable to save note.', 'error')
+    } finally {
+      setSavingNote(false)
+    }
+  }
   function openBooking(id) {
     setSelectedId(id)
+    window.history.replaceState({}, '', `/admin/bookings?booking=${encodeURIComponent(id)}`)
   }
   function openBookingFromKeyboard(event, id) {
     if (event.key !== 'Enter' && event.key !== ' ') return
     event.preventDefault()
     openBooking(id)
   }
+  function changeSort(key) {
+    setSortConfig((current) => ({
+      key,
+      direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc',
+    }))
+  }
+  const tableColumns = [
+    { key: 'createdAt', label: 'Requested' },
+    { key: 'customer', label: 'Customer' },
+    { key: 'car', label: 'Car' },
+    { key: 'pickup', label: 'Pickup' },
+    { key: 'return', label: 'Return' },
+    { key: 'dailyRate', label: 'Daily rate' },
+    { key: 'answeredAt', label: 'Answered' },
+    { key: 'status', label: 'Status' },
+  ]
 
   return (
     <div className="admin-page admin-bookings-page space-y-6">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="min-w-0"><h1 className="text-3xl font-bold tracking-tight">Bookings</h1><p className="mt-1 text-muted-foreground">View, confirm, and manage all reservations.</p></div>
-        <div className="inline-flex w-fit rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground">{data.bookingsLoaded ? 'Synced with booking backend' : 'Using local booking cache'}</div>
-      </div>
-      <div className="admin-status-filters flex gap-2 overflow-x-auto rounded-2xl border border-border bg-card p-2" aria-label="Booking status filters">
+      <AdminPageHeader
+        title="Bookings"
+        description="Search, review, confirm, reject, and track every reservation request."
+        action={<div className="inline-flex w-fit rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground">{data.bookingsLoaded ? 'Synced with booking backend' : 'Using local booking cache'}</div>}
+      />
+      <div className="admin-status-filters flex gap-2 rounded-2xl border border-border bg-card p-2" aria-label="Booking status filters">
         {statuses.map((status) => (
           <button
             key={status}
@@ -3757,10 +4330,41 @@ function AdminBookings({ data }) {
           </button>
         ))}
       </div>
+      <div className="admin-bookings-filter-grid rounded-2xl border border-border bg-card p-3">
+        <div className="admin-filter-control admin-bookings-search-field">
+          <Label className="admin-filter-label">Search any booking</Label>
+          <div className="admin-search-control">
+            <Search className="admin-search-icon" />
+            <Input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Name, email, ID, flight, car, location..." className="admin-search-input" />
+          </div>
+        </div>
+        <Field label="Car type" className="admin-filter-control">
+          <Select value={carFilter} onChange={(event) => setCarFilter(event.target.value)} className="w-full">
+            <option value="all">All cars</option>
+            {data.cars.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="Pickup from" className="admin-filter-control"><DateInput value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} /></Field>
+        <Field label="Pickup to" className="admin-filter-control"><DateInput value={dateTo} onChange={(event) => setDateTo(event.target.value)} /></Field>
+        <div className="admin-bookings-clear-filter flex items-end">
+          <Button variant="outline" className="w-full rounded-full" size="sm" onClick={() => { setSearchTerm(''); setCarFilter('all'); setDateFrom(''); setDateTo(''); setFilter('all') }}>Clear</Button>
+        </div>
+      </div>
       <div className="admin-bookings-card overflow-hidden rounded-3xl border border-border bg-card">
         {rows.length === 0 ? <p className="p-12 text-center text-muted-foreground">No bookings yet.</p> : (
           <Table className="admin-bookings-table">
-            <thead className="bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground"><tr>{['ID', 'Customer', 'Car', 'Pickup', 'Return', 'Total', 'Status'].map((h) => <th key={h} className="px-6 py-3 text-left">{h}</th>)}</tr></thead>
+            <thead className="bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground">
+              <tr>
+                {tableColumns.map((column) => (
+                  <th key={column.key} className="px-4 py-3 text-left">
+                    <button type="button" className="inline-flex items-center gap-1.5 rounded-md text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => changeSort(column.key)}>
+                      {column.label}
+                      <ArrowUpDown className={classNames('h-3.5 w-3.5', sortConfig.key === column.key ? 'text-foreground' : 'text-muted-foreground/70')} />
+                    </button>
+                  </th>
+                ))}
+              </tr>
+            </thead>
             <tbody className="divide-y divide-border">{rows.map((booking) => {
               const rowCar = data.cars.find((item) => item.id === booking.carId)
               return (
@@ -3773,13 +4377,17 @@ function AdminBookings({ data }) {
                   onClick={() => openBooking(booking.id)}
                   onKeyDown={(event) => openBookingFromKeyboard(event, booking.id)}
                 >
-                  <td className="px-6 py-4 font-mono text-xs">#{booking.id.slice(0, 8).toUpperCase()}</td>
-                  <td className="max-w-48 px-6 py-4 font-medium"><span className="block truncate">{booking.customerName}</span></td>
-                  <td className="max-w-44 px-6 py-4"><span className="block truncate">{booking.vehicleName || rowCar?.name || '-'}</span></td>
-                  <td className="px-6 py-4 text-muted-foreground">{formatDate(booking.pickupDate)}{booking.pickupTime ? `, ${formatTime(booking.pickupTime)}` : ''}</td>
-                  <td className="px-6 py-4 text-muted-foreground">{formatDate(booking.returnDate)}{booking.returnTime ? `, ${formatTime(booking.returnTime)}` : ''}</td>
-                  <td className="px-6 py-4 font-semibold">${booking.totalPrice}</td>
-                  <td className="px-6 py-4"><StatusBadge status={booking.status} /></td>
+                  <td className="px-4 py-4">
+                    <div className="font-medium">{formatDateTime(booking.createdAt)}</div>
+                    <div className="mt-1 font-mono text-xs text-muted-foreground">{bookingRef(booking)}</div>
+                  </td>
+                  <td className="max-w-48 px-4 py-4 font-medium"><span className="block truncate">{booking.customerName}</span><span className="mt-1 block truncate text-xs text-muted-foreground">{booking.customerEmail}</span></td>
+                  <td className="max-w-44 px-4 py-4"><span className="block truncate font-medium">{booking.vehicleName || rowCar?.name || '-'}</span><span className="mt-1 block text-xs text-muted-foreground">{bookingDuration(booking)} days</span></td>
+                  <td className="px-4 py-4 text-muted-foreground">{formatDate(booking.pickupDate)}{booking.pickupTime ? `, ${formatTime(booking.pickupTime)}` : ''}</td>
+                  <td className="px-4 py-4 text-muted-foreground">{formatDate(booking.returnDate)}{booking.returnTime ? `, ${formatTime(booking.returnTime)}` : ''}</td>
+                  <td className="px-4 py-4 font-semibold">{formatCurrency(bookingDailyRate(booking, rowCar))}/day</td>
+                  <td className="px-4 py-4 text-muted-foreground">{answeredAt(booking) ? formatDateTime(answeredAt(booking)) : '-'}</td>
+                  <td className="px-4 py-4"><StatusBadge status={booking.status} /></td>
                 </tr>
               )
             })}</tbody>
@@ -3794,10 +4402,10 @@ function AdminBookings({ data }) {
           </div>
         )}
       </div>
-      <Modal open={!!selected} onClose={closeSelected} title={selected ? `Booking #${selected.id.slice(0, 8).toUpperCase()}` : ''} className="admin-booking-modal max-w-4xl">
+      <Modal open={!!selected} onClose={closeSelected} title={selected ? `Booking ${bookingRef(selected)}` : ''} className="admin-booking-modal max-w-6xl">
         {selected && selectedVehicle && (
           <div className="space-y-5">
-            <div className="grid gap-4 rounded-2xl bg-secondary/50 p-4 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:items-center">
+            <div className="admin-booking-vehicle-summary grid gap-4 rounded-2xl border border-border bg-secondary/35 p-4">
               {selectedVehicle.image ? (
                 <img src={selectedVehicle.image} alt={selectedVehicle.name} className="h-20 w-28 rounded-xl bg-background object-contain p-2" />
               ) : (
@@ -3806,9 +4414,14 @@ function AdminBookings({ data }) {
               <div className="min-w-0">
                 <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{selectedVehicle.category}</div>
                 <div className="mt-1 truncate text-lg font-bold">{selectedVehicle.name}</div>
-                <div className="mt-1 text-sm text-muted-foreground">{dayCount(selected.pickupDate, selected.returnDate)} days, {formatCurrency(selected.totalPrice)}</div>
+                <div className="mt-1 text-sm text-muted-foreground">{selectedDays} days · {formatCurrency(selectedDailyRate)}/day · {formatCurrency(selected.totalPrice)} estimated total</div>
               </div>
               <div className="sm:justify-self-end"><StatusBadge status={selected.status} /></div>
+            </div>
+            <div className="grid gap-3 text-sm sm:grid-cols-3">
+              <Info label="Requested at" value={formatDateTime(selected.createdAt)} />
+              <Info label="Last updated" value={formatDateTime(selected.updatedAt)} />
+              <Info label="Answered at" value={answeredAt(selected) ? formatDateTime(answeredAt(selected)) : 'Not answered yet'} />
             </div>
             {selected.status === 'pending' && (
               <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
@@ -3848,32 +4461,78 @@ function AdminBookings({ data }) {
                 )}
               </div>
             )}
-            <div className="grid gap-3 text-sm sm:grid-cols-2">
-              <Info label="Customer" value={selected.customerName} />
-              <Info label="Email" value={<a className="admin-contact-link" href={`mailto:${selected.customerEmail}`}>{selected.customerEmail}</a>} />
-              {selected.customerWhatsapp && <Info label="WhatsApp" value={<a className="admin-contact-link" href={`https://wa.me/${onlyDigits(selected.customerWhatsapp)}`} target="_blank" rel="noreferrer">{selected.customerWhatsapp}</a>} />}
-              {selected.customerPhone && <Info label="Phone" value={<a className="admin-contact-link" href={`tel:${onlyDigits(selected.customerPhone)}`}>{selected.customerPhone}</a>} />}
-              {selected.driverAge && <Info label="Driver age" value={selected.driverAge} />}
-              {selected.customerLicense && <Info label="License" value={selected.customerLicense} />}
-              <Info label="Pickup" value={`${formatDate(selected.pickupDate)}${selected.pickupTime ? ` · ${selected.pickupTime}` : ''} · ${selected.pickupLocation}`} />
-              <Info label="Drop-off" value={`${formatDate(selected.returnDate)}${selected.returnTime ? ` · ${selected.returnTime}` : ''}${selected.returnLocation ? ` · ${selected.returnLocation}` : ''}`} />
-              {selected.flightArrivalDate && <Info label="Flight arrival" value={`${formatDate(selected.flightArrivalDate)}${selected.flightArrivalTime ? ` · ${selected.flightArrivalTime}` : ''}`} />}
-              {selected.flightNumber && <Info label="Flight" value={selected.flightNumber} />}
-              {selected.airline && <Info label="Airline" value={selected.airline} />}
-              {(selected.addonDetails || selected.addons || []).length > 0 && (
-                <Info
-                  label="Add-ons"
-                  value={selected.addonDetails?.length
-                    ? selected.addonDetails.map((addon) => addon.label || addon.name).filter(Boolean).join(', ')
-                    : (selected.addons || []).map((id) => addonDisplayName(data.addons.find((addon) => addon.id === id), selected.addonQuantities?.[id] || 1)).filter(Boolean).join(', ')}
-                />
-              )}
-              <Info label="Subtotal" value={formatCurrency(selected.subtotalPrice)} />
-              <Info label="Estimated taxes" value={formatCurrency(selected.estimatedTax)} />
-              <Info label="Estimated total" value={formatCurrency(selected.totalPrice)} />
-              {selected.notes && <Info label="Notes" value={selected.notes} full />}
-              {selected.cancelledReason && <Info label="Cancel reason" value={selected.cancelledReason} full />}
-              {selected.rejectionReason && <Info label="Rejection reason" value={selected.rejectionReason} full />}
+            <div className="admin-booking-detail-grid grid gap-5">
+              <div className="space-y-4">
+                <AdminDetailSection title="Customer details">
+                  <Info label="Customer" value={selected.customerName} />
+                  <Info label="Email" value={<a className="admin-contact-link" href={`mailto:${selected.customerEmail}`}>{selected.customerEmail}</a>} />
+                  {selected.customerWhatsapp && <Info label="WhatsApp" value={<a className="admin-contact-link" href={`https://wa.me/${onlyDigits(selected.customerWhatsapp)}`} target="_blank" rel="noreferrer">{selected.customerWhatsapp}</a>} />}
+                  {selected.customerPhone && <Info label="Phone" value={<a className="admin-contact-link" href={`tel:${onlyDigits(selected.customerPhone)}`}>{selected.customerPhone}</a>} />}
+                  {selected.driverAge && <Info label="Driver age" value={selected.driverAge} />}
+                  {selected.customerLicense && <Info label="License" value={selected.customerLicense} />}
+                </AdminDetailSection>
+                <AdminDetailSection title="Trip details">
+                  <Info label="Pickup" value={`${formatDate(selected.pickupDate)}${selected.pickupTime ? ` · ${formatTime(selected.pickupTime)}` : ''} · ${selected.pickupLocation}`} full />
+                  <Info label="Drop-off" value={`${formatDate(selected.returnDate)}${selected.returnTime ? ` · ${formatTime(selected.returnTime)}` : ''}${selected.returnLocation ? ` · ${selected.returnLocation}` : ''}`} full />
+                  <Info label="Duration" value={`${selectedDays} day${selectedDays === 1 ? '' : 's'}`} />
+                  {selected.flightArrivalDate && <Info label="Flight arrival" value={`${formatDate(selected.flightArrivalDate)}${selected.flightArrivalTime ? ` · ${formatTime(selected.flightArrivalTime)}` : ''}`} />}
+                  {selected.flightNumber && <Info label="Flight number" value={selected.flightNumber} />}
+                  {selected.airline && <Info label="Airline" value={selected.airline} />}
+                  {selected.notes && <Info label="Customer notes" value={selected.notes} full />}
+                </AdminDetailSection>
+              </div>
+              <div className="space-y-4">
+                <AdminDetailSection title="Price breakdown" columns="one">
+                  <PriceLine label={`Car (${formatCurrency(selectedDailyRate)}/day x ${selectedDays || 0})`} value={formatCurrency(selectedDailyRate * selectedDays)} />
+                  {(selected.addonDetails || selected.addons || []).length > 0 && (
+                    <div className="space-y-2 border-t border-border pt-3">
+                      {(selected.addonDetails?.length
+                        ? selected.addonDetails
+                        : (selected.addons || []).map((id) => {
+                            const addon = data.addons.find((item) => item.id === id)
+                            return addon ? { ...addon, label: addonDisplayName(addon, selected.addonQuantities?.[id] || 1), total: addonTotal(addon, selectedDays, selected.addonQuantities?.[id] || 1) } : null
+                          }).filter(Boolean)
+                      ).map((addon, index) => (
+                        <PriceLine key={`${addon.id || addon.label}-${index}`} label={addon.label || addon.name} value={formatCurrency(addon.total ?? addon.price ?? addon.pricePerDay ?? 0)} muted />
+                      ))}
+                    </div>
+                  )}
+                  <div className="space-y-2 border-t border-border pt-3">
+                    <PriceLine label="Subtotal" value={formatCurrency(selected.subtotalPrice)} />
+                    <PriceLine label="Estimated taxes" value={formatCurrency(selected.estimatedTax)} />
+                    <PriceLine label="Estimated total" value={formatCurrency(selected.totalPrice)} strong />
+                  </div>
+                </AdminDetailSection>
+                {(selected.cancelledReason || selected.rejectionReason) && (
+                  <AdminDetailSection title="Customer-facing decision" columns="one">
+                    {selected.cancelledReason && <Info label="Cancel reason" value={selected.cancelledReason} full />}
+                    {selected.rejectionReason && <Info label="Rejection reason" value={selected.rejectionReason} full />}
+                  </AdminDetailSection>
+                )}
+              </div>
+            </div>
+            <div className="admin-booking-notes-grid grid gap-5">
+              <section className="admin-note-section rounded-2xl border border-border bg-card p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold">Internal notes</h3>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"><StickyNote className="h-3 w-3" /> Not shared with customer</span>
+                </div>
+                <Textarea rows="4" value={internalNote} onChange={(event) => setInternalNote(event.target.value)} className="admin-note-textarea mt-3" placeholder="Vehicle assignment, rate adjustment, call notes, or anything the team needs to know." />
+                <div className="mt-3 flex justify-end"><Button className="rounded-full" variant="outline" disabled={savingNote} onClick={saveInternalNote}>{savingNote ? 'Saving...' : 'Save note'}</Button></div>
+              </section>
+              <AdminDetailSection title="Activity log" columns="one">
+                <ol className="space-y-3">
+                  {bookingLifecycleEvents(selected).map((event, index) => (
+                    <li key={`${event.type}-${event.at}-${index}`} className="grid grid-cols-[0.75rem_minmax(0,1fr)] gap-3">
+                      <span className="mt-1.5 h-2.5 w-2.5 rounded-full bg-primary" />
+                      <span>
+                        <span className="block font-semibold">{lifecycleLabel(event.type)}</span>
+                        <span className="block text-xs text-muted-foreground">{formatDateTime(event.at)}{event.by ? ` · ${event.by}` : ''}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </AdminDetailSection>
             </div>
             {['confirmed', 'active'].includes(selected.status) && (
               <div className="border-t border-border pt-4">
@@ -3895,76 +4554,407 @@ function AdminBookings({ data }) {
 }
 
 function AdminBookingCard({ booking, car, onOpen }) {
-  const pickup = `${formatDate(booking.pickupDate)}${booking.pickupTime ? `, ${formatTime(booking.pickupTime)}` : ''}`
-  const ret = `${formatDate(booking.returnDate)}${booking.returnTime ? `, ${formatTime(booking.returnTime)}` : ''}`
+  const [expanded, setExpanded] = useState(false)
+  const pickup = `${formatCompactDate(booking.pickupDate)}${booking.pickupTime ? `, ${formatCompactTime(booking.pickupTime)}` : ''}`
+  const ret = `${formatCompactDate(booking.returnDate)}${booking.returnTime ? `, ${formatCompactTime(booking.returnTime)}` : ''}`
+  const fullPickup = `${formatDate(booking.pickupDate)}${booking.pickupTime ? `, ${formatTime(booking.pickupTime)}` : ''}`
+  const fullReturn = `${formatDate(booking.returnDate)}${booking.returnTime ? `, ${formatTime(booking.returnTime)}` : ''}`
+  const dailyRate = bookingDailyRate(booking, car)
+  const vehicle = booking.vehicleName || car?.name || 'Selected vehicle'
+  const pickupLocation = booking.pickupLocation || '-'
+  const returnLocation = booking.returnLocation || '-'
   return (
-    <button
-      type="button"
-      onClick={onOpen}
+    <article
       className={classNames(
-        'w-full rounded-2xl border border-border bg-background p-4 text-left shadow-sm transition-colors hover:border-primary/50 hover:bg-secondary/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'admin-booking-card w-full rounded-2xl border border-border bg-background p-3 text-left shadow-sm transition-colors hover:border-primary/50',
         booking.status === 'pending' && 'border-l-4 border-l-amber-400',
       )}
     >
-      <div className="flex min-w-0 items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="font-mono text-xs font-semibold text-muted-foreground">#{booking.id.slice(0, 8).toUpperCase()}</div>
-          <div className="mt-1 truncate text-base font-bold">{booking.customerName}</div>
-          <div className="mt-1 truncate text-sm text-muted-foreground">{booking.vehicleName || car?.name || 'Selected vehicle'} · {pickup}</div>
+      <div className="admin-booking-card-row grid items-center gap-2">
+        <div className="admin-booking-card-person min-w-0">
+          <div className="truncate font-semibold text-muted-foreground">{formatCompactDateTime(booking.createdAt)}</div>
+          <div className="mt-0.5 truncate font-mono text-muted-foreground">{bookingRef(booking)}</div>
+          <div className="mt-0.5 truncate font-bold">{booking.customerName}</div>
         </div>
-        <StatusBadge status={booking.status} />
+        <CompactInfo label="Pickup" value={pickup} className="booking-card-field--date" />
+        <CompactInfo label="Return" value={ret} className="booking-card-field--date" />
+        <CompactInfo label="Pickup loc." value={pickupLocation} className="booking-card-field--location" />
+        <CompactInfo label="Return loc." value={returnLocation} className="booking-card-field--location" />
+        <CompactInfo label="Vehicle" value={vehicle} className="booking-card-field--vehicle" />
+        <CompactInfo label="Rate" value={`${formatCurrency(dailyRate)}/day`} className="booking-card-field--rate" />
+        <div className="admin-booking-card-actions flex shrink-0 items-center justify-end gap-2">
+          <StatusBadge status={booking.status} />
+          <button
+            type="button"
+            aria-label={expanded ? 'Collapse booking details' : 'Expand booking details'}
+            aria-expanded={expanded}
+            className="admin-card-expand-button"
+            onClick={() => setExpanded((current) => !current)}
+          >
+            <ChevronDown className={classNames('h-4 w-4 transition-transform', expanded && 'rotate-180')} />
+          </button>
+        </div>
       </div>
-      <div className="mt-4 grid gap-2 text-sm sm:grid-cols-3">
-        <CompactInfo label="Return" value={ret} />
-        <CompactInfo label="Total" value={formatCurrency(booking.totalPrice)} />
-        <CompactInfo label="Location" value={booking.pickupLocation} />
+      <div className="admin-booking-card-mobile-summary">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="truncate text-sm font-bold">{booking.customerName || '-'}</div>
+            <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{formatCompactDateTime(booking.createdAt)} · <span className="font-mono">{bookingRef(booking)}</span></div>
+          </div>
+          <StatusBadge status={booking.status} />
+        </div>
+        <div className="mt-2 truncate text-xs font-semibold">
+          {pickup} <span className="text-muted-foreground">→</span> {ret}
+        </div>
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="truncate text-xs text-muted-foreground">{vehicle}</div>
+            <div className="mt-0.5 text-xs font-semibold">{formatCurrency(dailyRate)}/day · {bookingDuration(booking)} days</div>
+          </div>
+          <button
+            type="button"
+            aria-label={expanded ? 'Collapse booking details' : 'Expand booking details'}
+            aria-expanded={expanded}
+            className="admin-card-expand-button"
+            onClick={() => setExpanded((current) => !current)}
+          >
+            <ChevronDown className={classNames('h-4 w-4 transition-transform', expanded && 'rotate-180')} />
+          </button>
+        </div>
       </div>
-    </button>
+      {expanded && (
+        <div className="admin-booking-card-expanded mt-4 border-t border-border pt-4">
+          <div className="admin-booking-card-expanded-grid grid gap-3 text-sm lg:grid-cols-3">
+            <Info label="Requested" value={`${formatDateTime(booking.createdAt)} · ${bookingRef(booking)}`} />
+            <Info label="Customer" value={booking.customerName || '-'} />
+            <Info label="Status" value={statusLabels[booking.status] || booking.status || '-'} />
+            <Info label="Pickup" value={fullPickup} />
+            <Info label="Return" value={fullReturn} />
+            <Info label="Vehicle" value={vehicle} />
+            <Info label="Pickup location" value={pickupLocation} />
+            <Info label="Return location" value={returnLocation} />
+            <Info label="Daily rate" value={`${formatCurrency(dailyRate)}/day`} />
+            <Info label="Estimated total" value={formatCurrency(booking.totalPrice)} />
+            <Info label="Customer email" value={booking.customerEmail || '-'} />
+            <Info label="Phone / WhatsApp" value={booking.customerWhatsapp || booking.customerPhone || '-'} />
+            {booking.flightNumber && <Info label="Flight number" value={booking.flightNumber} />}
+            {booking.airline && <Info label="Airline" value={booking.airline} />}
+            {booking.internalNote && <Info label="Internal note" value={booking.internalNote} full />}
+          </div>
+          <div className="mt-4 flex justify-end">
+            <Button variant="outline" className="rounded-full" size="sm" onClick={onOpen}>Open booking</Button>
+          </div>
+        </div>
+      )}
+    </article>
   )
 }
 
-function CompactInfo({ label, value }) {
+function AdminDetailSection({ title, children, columns = 'two' }) {
   return (
-    <div className="min-w-0">
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className="mt-1 truncate font-medium leading-snug">{value}</div>
+    <section className="rounded-2xl border border-border bg-card p-4">
+      <h3 className="text-sm font-bold">{title}</h3>
+      <div className={classNames('mt-3 grid gap-3 text-sm', columns === 'one' ? 'grid-cols-1' : 'sm:grid-cols-2')}>
+        {children}
+      </div>
+    </section>
+  )
+}
+
+function PriceLine({ label, value, strong, muted }) {
+  return (
+    <div className={classNames('flex items-start justify-between gap-4 text-sm', strong && 'text-base font-bold', muted && 'text-muted-foreground')}>
+      <span className="min-w-0 leading-snug">{label}</span>
+      <span className="shrink-0 font-semibold">{value}</span>
     </div>
   )
 }
 
-function Info({ label, value, full }) {
+function CompactInfo({ label, value, className = '' }) {
   return (
-    <div className={classNames('min-w-0 rounded-2xl bg-secondary/45 px-3 py-2.5', full && 'sm:col-span-2')}>
+    <div className={classNames('min-w-0', className)}>
+      <div className="compact-info-label text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="compact-info-value mt-1 truncate font-medium leading-snug">{value}</div>
+    </div>
+  )
+}
+
+function Info({ label, value, full, className = '' }) {
+  return (
+    <div className={classNames('min-w-0 rounded-2xl bg-secondary/45 px-3 py-2.5', full && 'sm:col-span-2', className)}>
       <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
       <div className="mt-1 break-words font-medium leading-snug">{value}</div>
     </div>
   )
 }
 
+function AdminBookingActionModal({ selected, data, onClose }) {
+  const [reason, setReason] = useState('')
+  const [rejectionCategory, setRejectionCategory] = useState(rejectionCategories[0])
+  const [internalNote, setInternalNote] = useState('')
+  const [decisionMode, setDecisionMode] = useState(null)
+  const [savingStatus, setSavingStatus] = useState(false)
+  const [savingNote, setSavingNote] = useState(false)
+  const car = selected ? data.cars.find((item) => item.id === selected.carId) : null
+  const selectedDays = selected ? bookingDuration(selected) : 0
+  const selectedDailyRate = selected ? bookingDailyRate(selected, car) : 0
+  const selectedVehicle = selected ? {
+    name: selected.vehicleName || car?.name || 'Selected vehicle',
+    category: selected.vehicleCategory || car?.category || 'Rental vehicle',
+    image: selected.vehicleImage || car?.image || '',
+  } : null
+
+  useEffect(() => {
+    setInternalNote(selected?.internalNote || selected?.acceptanceNote || '')
+    setReason('')
+    setDecisionMode(null)
+    setRejectionCategory(rejectionCategories[0])
+  }, [selected?.id, selected?.internalNote, selected?.acceptanceNote])
+
+  function closeModal() {
+    setReason('')
+    setInternalNote('')
+    setDecisionMode(null)
+    setRejectionCategory(rejectionCategories[0])
+    onClose()
+  }
+
+  async function updateStatus(id, status, payload = {}) {
+    setSavingStatus(true)
+    try {
+      await data.updateBookingStatus(id, { status, actor: data.session?.email, ...payload })
+      data.toast(status === 'confirmed' ? 'Booking accepted and confirmation email sent.' : `Booking ${status}.`)
+      closeModal()
+    } catch (error) {
+      data.toast(error.message || 'Unable to update booking.', 'error')
+    } finally {
+      setSavingStatus(false)
+    }
+  }
+
+  function acceptRequest() {
+    if (!selected) return
+    const available = isCarAvailable(selected.carId, selected.pickupDate, selected.returnDate, data.bookings, data.blocks, selected.id)
+    if (!available) {
+      data.toast('This vehicle is no longer available for those dates.', 'error')
+      return
+    }
+    updateStatus(selected.id, 'confirmed', { internalNote })
+  }
+
+  function rejectRequest() {
+    if (!selected) return
+    if (!reason.trim()) {
+      data.toast('Add a customer-facing rejection reason first.', 'error')
+      return
+    }
+    updateStatus(selected.id, 'rejected', {
+      rejectionCategory,
+      rejectionReason: reason.trim(),
+      internalNote,
+    })
+  }
+
+  function cancelBooking() {
+    if (!selected) return
+    updateStatus(selected.id, 'cancelled', { cancelledReason: reason.trim() })
+  }
+
+  async function saveInternalNote() {
+    if (!selected) return
+    setSavingNote(true)
+    try {
+      await data.saveBookingNote(selected.id, internalNote)
+      data.toast('Internal note saved.')
+    } catch (error) {
+      data.toast(error.message || 'Unable to save note.', 'error')
+    } finally {
+      setSavingNote(false)
+    }
+  }
+
+  return (
+    <Modal open={!!selected} onClose={closeModal} title={selected ? `Booking ${bookingRef(selected)}` : ''} className="admin-booking-modal max-w-6xl">
+      {selected && selectedVehicle && (
+        <div className="space-y-5">
+          <div className="admin-booking-vehicle-summary grid gap-4 rounded-2xl border border-border bg-secondary/35 p-4">
+            {selectedVehicle.image ? (
+              <img src={selectedVehicle.image} alt={selectedVehicle.name} className="h-20 w-28 rounded-xl bg-background object-contain p-2" />
+            ) : (
+              <div className="flex h-20 w-28 items-center justify-center rounded-xl bg-background"><Car className="h-6 w-6 text-muted-foreground" /></div>
+            )}
+            <div className="min-w-0">
+              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{selectedVehicle.category}</div>
+              <div className="mt-1 truncate text-lg font-bold">{selectedVehicle.name}</div>
+              <div className="mt-1 text-sm text-muted-foreground">{selectedDays} days · {formatCurrency(selectedDailyRate)}/day · {formatCurrency(selected.totalPrice)} estimated total</div>
+            </div>
+            <div className="sm:justify-self-end"><StatusBadge status={selected.status} /></div>
+          </div>
+          <div className="grid gap-3 text-sm sm:grid-cols-3">
+            <Info label="Requested at" value={formatDateTime(selected.createdAt)} />
+            <Info label="Last updated" value={formatDateTime(selected.updatedAt)} />
+            <Info label="Answered at" value={answeredAt(selected) ? formatDateTime(answeredAt(selected)) : 'Not answered yet'} />
+          </div>
+          {selected.status === 'pending' && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-bold">New request awaiting review</div>
+                  <div className="mt-1">Accepting sends the confirmation email. Rejecting requires a customer-facing reason.</div>
+                </div>
+                <div className="grid w-full gap-2 sm:w-auto sm:grid-cols-2">
+                  <Button className="rounded-full" disabled={savingStatus} onClick={() => setDecisionMode(decisionMode === 'accept' ? null : 'accept')}>Accept request</Button>
+                  <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={() => setDecisionMode(decisionMode === 'reject' ? null : 'reject')}>Reject request</Button>
+                </div>
+              </div>
+              {decisionMode === 'accept' && (
+                <div className="mt-4 border-t border-amber-200 pt-4">
+                  <Label className="text-xs font-semibold uppercase tracking-wider">Internal note</Label>
+                  <Textarea rows="2" value={internalNote} onChange={(event) => setInternalNote(event.target.value)} className="mt-2 bg-white" placeholder="Optional note for the team." />
+                  <Button className="mt-3 rounded-full" disabled={savingStatus} onClick={acceptRequest}>{savingStatus ? 'Sending...' : 'Confirm and email customer'}</Button>
+                </div>
+              )}
+              {decisionMode === 'reject' && (
+                <div className="mt-4 grid gap-3 border-t border-amber-200 pt-4 sm:grid-cols-2">
+                  <Field label="Reason category">
+                    <Select value={rejectionCategory} onChange={(event) => setRejectionCategory(event.target.value)} className="w-full bg-white">
+                      {rejectionCategories.map((category) => <option key={category} value={category}>{category}</option>)}
+                    </Select>
+                  </Field>
+                  <Field label="Internal note">
+                    <Input value={internalNote} onChange={(event) => setInternalNote(event.target.value)} className="bg-white" placeholder="Optional team note" />
+                  </Field>
+                  <div className="sm:col-span-2">
+                    <Label className="text-xs font-semibold uppercase tracking-wider">Customer-facing reason *</Label>
+                    <Textarea rows="3" value={reason} onChange={(event) => setReason(event.target.value)} className="mt-2 bg-white" placeholder="Explain why this request could not be accepted." />
+                    <Button className="mt-3 rounded-full" variant="destructive" disabled={savingStatus || !reason.trim()} onClick={rejectRequest}>{savingStatus ? 'Sending...' : 'Reject and email customer'}</Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          <div className="admin-booking-detail-grid grid gap-5">
+            <div className="space-y-4">
+              <AdminDetailSection title="Customer details">
+                <Info label="Customer" value={selected.customerName} />
+                <Info label="Email" value={<a className="admin-contact-link" href={`mailto:${selected.customerEmail}`}>{selected.customerEmail}</a>} />
+                {selected.customerWhatsapp && <Info label="WhatsApp" value={<a className="admin-contact-link" href={`https://wa.me/${onlyDigits(selected.customerWhatsapp)}`} target="_blank" rel="noreferrer">{selected.customerWhatsapp}</a>} />}
+                {selected.customerPhone && <Info label="Phone" value={<a className="admin-contact-link" href={`tel:${onlyDigits(selected.customerPhone)}`}>{selected.customerPhone}</a>} />}
+                {selected.driverAge && <Info label="Driver age" value={selected.driverAge} />}
+                {selected.customerLicense && <Info label="License" value={selected.customerLicense} />}
+              </AdminDetailSection>
+              <AdminDetailSection title="Trip details">
+                <Info label="Pickup" value={`${formatDate(selected.pickupDate)}${selected.pickupTime ? ` · ${formatTime(selected.pickupTime)}` : ''} · ${selected.pickupLocation}`} full />
+                <Info label="Drop-off" value={`${formatDate(selected.returnDate)}${selected.returnTime ? ` · ${formatTime(selected.returnTime)}` : ''}${selected.returnLocation ? ` · ${selected.returnLocation}` : ''}`} full />
+                <Info label="Duration" value={`${selectedDays} day${selectedDays === 1 ? '' : 's'}`} />
+                {selected.flightArrivalDate && <Info label="Flight arrival" value={`${formatDate(selected.flightArrivalDate)}${selected.flightArrivalTime ? ` · ${formatTime(selected.flightArrivalTime)}` : ''}`} />}
+                {selected.flightNumber && <Info label="Flight number" value={selected.flightNumber} />}
+                {selected.airline && <Info label="Airline" value={selected.airline} />}
+                {selected.notes && <Info label="Customer notes" value={selected.notes} full />}
+              </AdminDetailSection>
+            </div>
+            <div className="space-y-4">
+              <AdminDetailSection title="Price breakdown" columns="one">
+                <PriceLine label={`Car (${formatCurrency(selectedDailyRate)}/day x ${selectedDays || 0})`} value={formatCurrency(selectedDailyRate * selectedDays)} />
+                {(selected.addonDetails || selected.addons || []).length > 0 && (
+                  <div className="space-y-2 border-t border-border pt-3">
+                    {(selected.addonDetails?.length
+                      ? selected.addonDetails
+                      : (selected.addons || []).map((id) => {
+                          const addon = data.addons.find((item) => item.id === id)
+                          return addon ? { ...addon, label: addonDisplayName(addon, selected.addonQuantities?.[id] || 1), total: addonTotal(addon, selectedDays, selected.addonQuantities?.[id] || 1) } : null
+                        }).filter(Boolean)
+                    ).map((addon, index) => (
+                      <PriceLine key={`${addon.id || addon.label}-${index}`} label={addon.label || addon.name} value={formatCurrency(addon.total ?? addon.price ?? addon.pricePerDay ?? 0)} muted />
+                    ))}
+                  </div>
+                )}
+                <div className="space-y-2 border-t border-border pt-3">
+                  <PriceLine label="Subtotal" value={formatCurrency(selected.subtotalPrice)} />
+                  <PriceLine label="Estimated taxes" value={formatCurrency(selected.estimatedTax)} />
+                  <PriceLine label="Estimated total" value={formatCurrency(selected.totalPrice)} strong />
+                </div>
+              </AdminDetailSection>
+              {(selected.cancelledReason || selected.rejectionReason) && (
+                <AdminDetailSection title="Customer-facing decision" columns="one">
+                  {selected.cancelledReason && <Info label="Cancel reason" value={selected.cancelledReason} full />}
+                  {selected.rejectionReason && <Info label="Rejection reason" value={selected.rejectionReason} full />}
+                </AdminDetailSection>
+              )}
+            </div>
+          </div>
+          <div className="admin-booking-notes-grid grid gap-5">
+            <section className="admin-note-section rounded-2xl border border-border bg-card p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold">Internal notes</h3>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"><StickyNote className="h-3 w-3" /> Not shared with customer</span>
+              </div>
+              <Textarea rows="4" value={internalNote} onChange={(event) => setInternalNote(event.target.value)} className="admin-note-textarea mt-3" placeholder="Vehicle assignment, rate adjustment, call notes, or anything the team needs to know." />
+              <div className="mt-3 flex justify-end"><Button className="rounded-full" variant="outline" disabled={savingNote} onClick={saveInternalNote}>{savingNote ? 'Saving...' : 'Save note'}</Button></div>
+            </section>
+            <AdminDetailSection title="Activity log" columns="one">
+              <ol className="space-y-3">
+                {bookingLifecycleEvents(selected).map((event, index) => (
+                  <li key={`${event.type}-${event.at}-${index}`} className="grid grid-cols-[0.75rem_minmax(0,1fr)] gap-3">
+                    <span className="mt-1.5 h-2.5 w-2.5 rounded-full bg-primary" />
+                    <span>
+                      <span className="block font-semibold">{lifecycleLabel(event.type)}</span>
+                      <span className="block text-xs text-muted-foreground">{formatDateTime(event.at)}{event.by ? ` · ${event.by}` : ''}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </AdminDetailSection>
+          </div>
+          {['confirmed', 'active'].includes(selected.status) && (
+            <div className="border-t border-border pt-4">
+              <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Cancel reason</Label>
+              <Textarea rows="2" value={reason} onChange={(event) => setReason(event.target.value)} className="mt-2" placeholder="Optional reason..." />
+            </div>
+          )}
+          <div className="admin-modal-actions grid gap-2 border-t border-border pt-4 sm:flex sm:flex-wrap">
+            {selected.status === 'confirmed' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'active')}>Mark picked up</Button>}
+            {selected.status === 'active' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'completed')}>Mark returned</Button>}
+            {['confirmed', 'active'].includes(selected.status) && <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={cancelBooking}>Cancel booking</Button>}
+            <Button variant="outline" className="rounded-full sm:ml-auto" onClick={closeModal}>Close</Button>
+          </div>
+        </div>
+      )}
+    </Modal>
+  )
+}
+
 function AdminCalendar({ data }) {
   const liveCars = data.cars.filter((car) => car.status === 'active')
-  const [carId, setCarId] = useState(liveCars[0]?.id || '')
+  const [carId, setCarId] = useState('all')
+  const [statusFilter, setStatusFilter] = useState('all')
   const [year, setYear] = useState(new Date().getFullYear())
   const [month, setMonth] = useState(new Date().getMonth())
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState({ startDate: '', endDate: '', reason: '' })
-  const selectedCar = liveCars.find((car) => car.id === carId)
-  const days = useMemo(() => {
+  const [selectedCalendarBookingId, setSelectedCalendarBookingId] = useState(null)
+  const monthStart = useMemo(() => new Date(year, month, 1), [month, year])
+  const monthEndExclusive = useMemo(() => new Date(year, month + 1, 1), [month, year])
+  const weeks = useMemo(() => {
     const first = new Date(year, month, 1)
+    first.setDate(first.getDate() - first.getDay())
     const last = new Date(year, month + 1, 0)
-    const cells = Array.from({ length: first.getDay() }, () => null)
-    for (let day = 1; day <= last.getDate(); day += 1) cells.push(new Date(year, month, day))
-    return cells
+    last.setDate(last.getDate() + (6 - last.getDay()))
+    const result = []
+    for (let cursor = new Date(first); cursor <= last; cursor.setDate(cursor.getDate() + 7)) {
+      const start = new Date(cursor)
+      result.push({
+        start,
+        days: Array.from({ length: 7 }, (_, index) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + index)),
+      })
+    }
+    return result
   }, [year, month])
-  function stateFor(date) {
-    const start = date.toISOString().slice(0, 10)
-    const end = new Date(year, month, date.getDate() + 1).toISOString().slice(0, 10)
-    const booking = data.bookings.find((item) => item.carId === carId && ['pending', 'confirmed', 'active'].includes(item.status) && overlaps(start, end, item.pickupDate, item.returnDate))
-    if (booking) return { kind: 'booked', booking }
-    const block = data.blocks.find((item) => item.carId === carId && overlaps(start, end, item.startDate, item.endDate))
-    if (block) return { kind: 'blocked', block }
-    return { kind: 'free' }
-  }
+  const calendarBookings = data.bookings
+    .filter((booking) => ['pending', 'confirmed', 'active', 'completed', 'rejected', 'cancelled'].includes(booking.status))
+    .filter((booking) => statusFilter === 'all' || booking.status === statusFilter)
+    .filter((booking) => carId === 'all' || booking.carId === carId)
+    .filter((booking) => overlaps(dateValue(monthStart), dateValue(monthEndExclusive), booking.pickupDate, addDays(booking.returnDate, 1)))
   function move(delta) {
     const next = month + delta
     if (next < 0) { setMonth(11); setYear(year - 1) }
@@ -3981,23 +4971,32 @@ function AdminCalendar({ data }) {
   }
 
   function addBlock() {
-    if (!carId || !form.startDate || !form.endDate) {
-      data.toast('Fill in the dates.', 'error')
+    if (!form.startDate || !form.endDate || carId === 'all') {
+      data.toast('Pick one car type and fill in the dates.', 'error')
       return
     }
     saveBlocks([...data.blocks, { id: crypto.randomUUID().slice(0, 10), carId, ...form }], 'Block added.')
     setOpen(false)
     setForm({ startDate: '', endDate: '', reason: '' })
   }
-  const carBlocks = data.blocks.filter((block) => block.carId === carId)
+  const carBlocks = data.blocks.filter((block) => carId === 'all' || block.carId === carId)
+  const selectedCalendarBooking = data.bookings.find((booking) => booking.id === selectedCalendarBookingId)
   return (
     <div className="admin-page admin-calendar-page space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-3xl font-bold tracking-tight">Availability calendar</h1><p className="mt-1 text-muted-foreground">See bookings and block dates for maintenance.</p></div>
-        <Button className="rounded-full" disabled={!carId} onClick={() => setOpen(true)}><Plus className="mr-1 h-4 w-4" /> Block dates</Button>
-      </div>
+      <AdminPageHeader
+        title="Availability calendar"
+        description="See bookings and block dates for maintenance."
+        action={<Button className="rounded-full" disabled={carId === 'all'} onClick={() => setOpen(true)}><Plus className="mr-1 h-4 w-4" /> Block dates</Button>}
+      />
       <div className="admin-calendar-toolbar flex flex-wrap items-center gap-3 rounded-3xl border border-border bg-card p-4">
-        <Select value={carId} onChange={(event) => setCarId(event.target.value)} className="admin-calendar-car-select">{liveCars.map((car) => <option key={car.id} value={car.id}>{car.name}</option>)}</Select>
+        <Select value={carId} onChange={(event) => setCarId(event.target.value)} className="admin-calendar-car-select">
+          <option value="all">All car types</option>
+          {liveCars.map((car) => <option key={car.id} value={car.id}>{car.name}</option>)}
+        </Select>
+        <Select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="admin-calendar-car-select">
+          <option value="all">All statuses</option>
+          {statuses.filter((status) => status !== 'all').map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
+        </Select>
         <div className="admin-calendar-month-controls ml-auto flex items-center gap-2">
           <Button variant="outline" size="icon" onClick={() => move(-1)}>‹</Button>
           <div className="min-w-40 text-center font-semibold">{new Date(year, month).toLocaleString('en-US', { month: 'long', year: 'numeric' })}</div>
@@ -4005,41 +5004,44 @@ function AdminCalendar({ data }) {
           <Button variant="ghost" size="sm" onClick={() => { setYear(new Date().getFullYear()); setMonth(new Date().getMonth()) }}>Today</Button>
         </div>
       </div>
-      <div className="rounded-3xl border border-border bg-card p-4">
-        <div className="grid grid-cols-7 gap-2">
-          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div key={day} className="py-2 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground">{day}</div>)}
-          {days.map((date, index) => {
-            if (!date) return <div key={index} />
-            const state = stateFor(date)
-            return (
-              <div key={index} className={classNames('min-h-20 rounded-xl border p-2 text-sm', state.kind === 'booked' ? 'bg-blue-100 border-blue-300 text-blue-900' : state.kind === 'blocked' ? 'bg-red-100 border-red-300 text-red-900' : 'bg-secondary/30 border-border')} title={state.kind === 'booked' ? state.booking.customerName : state.kind === 'blocked' ? state.block.reason : ''}>
-                <div className="font-semibold">{date.getDate()}</div>
-                {state.kind === 'booked' && <div className="mt-1 truncate text-[10px] font-medium">{state.booking.customerName}</div>}
-                {state.kind === 'blocked' && <div className="mt-1 truncate text-[10px] font-medium">Blocked</div>}
-              </div>
-            )
-          })}
+      <div className="overflow-hidden rounded-3xl border border-border bg-card">
+        <div className="admin-calendar-month">
+          <div className="admin-calendar-weekdays-grid">
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div key={day} className="px-3 py-3 text-center">{day}</div>)}
+          </div>
+          {weeks.map((week) => (
+            <CalendarWeek
+              key={dateValue(week.start)}
+              week={week}
+              month={month}
+              bookings={calendarBookings}
+              blocks={carBlocks}
+              cars={data.cars}
+              onOpenBooking={setSelectedCalendarBookingId}
+            />
+          ))}
         </div>
-        <div className="mt-4 flex flex-wrap gap-4 text-xs text-muted-foreground">
-          <Legend color="bg-blue-200" label="Booked" />
-          <Legend color="bg-red-200" label="Blocked / maintenance" />
-          <Legend color="bg-secondary" label="Available" />
+        <div className="flex flex-wrap gap-4 border-t border-border p-4 text-xs text-muted-foreground">
+          <Legend color="admin-calendar-dot--pending" label="Requested" />
+          <Legend color="admin-calendar-dot--confirmed" label="Confirmed" />
+          <Legend color="admin-calendar-dot--active" label="Picked up" />
+          <Legend color="admin-calendar-dot--blocked" label="Blocked / maintenance" />
         </div>
       </div>
       {carBlocks.length > 0 && (
         <div className="rounded-3xl border border-border bg-card p-6">
-          <h3 className="font-bold">Blocked periods for {selectedCar?.name}</h3>
+          <h3 className="font-bold">Blocked periods</h3>
           <ul className="mt-3 divide-y divide-border">
             {carBlocks.map((block) => (
               <li key={block.id} className="flex items-center justify-between py-3 text-sm">
-                <div>{block.startDate} → {block.endDate} <span className="ml-2 text-muted-foreground">{block.reason}</span></div>
+                <div>{block.startDate} → {block.endDate} <span className="ml-2 text-muted-foreground">{data.cars.find((item) => item.id === block.carId)?.name} · {block.reason}</span></div>
                 <Button variant="ghost" size="sm" onClick={() => saveBlocks(data.blocks.filter((item) => item.id !== block.id), 'Block removed.')}><Trash2 className="h-3 w-3" /></Button>
               </li>
             ))}
           </ul>
         </div>
       )}
-      <Modal open={open} onClose={() => setOpen(false)} title={`Block dates for ${selectedCar?.name || ''}`}>
+      <Modal open={open} onClose={() => setOpen(false)} title={`Block dates for ${liveCars.find((item) => item.id === carId)?.name || ''}`}>
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <Field label="Start"><DateInput value={form.startDate} onChange={(event) => setForm({ ...form, startDate: event.target.value })} /></Field>
@@ -4052,12 +5054,93 @@ function AdminCalendar({ data }) {
           <Button className="rounded-full" onClick={addBlock}>Add block</Button>
         </div>
       </Modal>
+      <AdminBookingActionModal selected={selectedCalendarBooking} data={data} onClose={() => setSelectedCalendarBookingId(null)} />
+    </div>
+  )
+}
+
+function CalendarWeek({ week, month, bookings, blocks, cars, onOpenBooking }) {
+  const weekStart = week.start
+  const weekEnd = new Date(week.start.getFullYear(), week.start.getMonth(), week.start.getDate() + 7)
+  const events = [
+    ...bookings.map((booking) => ({
+      id: booking.id,
+      type: 'booking',
+      status: booking.status,
+      start: booking.pickupDate,
+      end: addDays(booking.returnDate, 1),
+      title: `${booking.customerName || 'Customer'} · ${booking.vehicleName || cars.find((car) => car.id === booking.carId)?.name || 'Vehicle'}`,
+      booking,
+    })),
+    ...blocks.map((block) => ({
+      id: block.id,
+      type: 'block',
+      status: 'blocked',
+      start: block.startDate,
+      end: addDays(block.endDate, 1),
+      title: `Blocked · ${cars.find((car) => car.id === block.carId)?.name || 'Vehicle'}${block.reason ? ` · ${block.reason}` : ''}`,
+      block,
+    })),
+  ]
+    .filter((event) => overlaps(dateValue(weekStart), dateValue(weekEnd), event.start, event.end))
+    .sort((a, b) => String(a.start).localeCompare(String(b.start)))
+
+  function segmentStyle(event) {
+    const eventStart = parseDateValue(event.start)
+    const eventEnd = parseDateValue(event.end)
+    const start = eventStart > weekStart ? eventStart : weekStart
+    const end = eventEnd < weekEnd ? eventEnd : weekEnd
+    const startIndex = Math.max(0, Math.round((start - weekStart) / 86400000))
+    const span = Math.max(1, Math.round((end - start) / 86400000))
+    return { gridColumn: `${startIndex + 1} / span ${span}` }
+  }
+
+  return (
+    <div className="admin-calendar-week">
+      <div className="admin-calendar-days-grid">
+        {week.days.map((date) => (
+          <div key={dateValue(date)} className={classNames('admin-calendar-day-cell', date.getMonth() !== month && 'is-outside-month', dateValue(date) === todayISO() && 'is-today')}>
+            <span>{date.getDate()}</span>
+          </div>
+        ))}
+      </div>
+      <div className="admin-calendar-events-grid" style={{ gridTemplateRows: `repeat(${Math.max(2, events.length)}, 1.65rem)` }}>
+        {events.map((event, index) => {
+          const content = (
+            <span className="truncate">{event.title}</span>
+          )
+          if (event.type === 'booking') {
+            return (
+              <button
+                key={`${event.type}-${event.id}-${index}`}
+                type="button"
+                style={{ ...segmentStyle(event), gridRow: index + 1 }}
+                className={classNames('admin-calendar-event', `admin-calendar-event--${event.status}`)}
+                title={`${event.title} · ${formatDate(event.booking.pickupDate)} to ${formatDate(event.booking.returnDate)}`}
+                onClick={() => onOpenBooking(event.id)}
+              >
+                {content}
+              </button>
+            )
+          }
+          return (
+            <div
+              key={`${event.type}-${event.id}-${index}`}
+              style={{ ...segmentStyle(event), gridRow: index + 1 }}
+              className="admin-calendar-event admin-calendar-event--blocked"
+              title={event.title}
+            >
+              {content}
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }
 
 function Legend({ color, label }) {
-  return <div className="flex items-center gap-2"><span className={classNames('h-3 w-3 rounded', color)} />{label}</div>
+  return <div className="flex items-center gap-2"><span className={classNames('h-3 w-3 rounded-full', color)} />{label}</div>
 }
 
 function AdminCars({ data }) {
@@ -4085,10 +5168,11 @@ function AdminCars({ data }) {
   }
   return (
     <div className="admin-page admin-cars-page space-y-6">
-      <div className="flex items-center justify-between">
-        <div><h1 className="text-3xl font-bold tracking-tight">Cars</h1><p className="mt-1 text-muted-foreground">Manage your fleet, photos and pricing.</p></div>
-        <Button onClick={add} className="rounded-full"><Plus className="mr-1 h-4 w-4" /> Add car</Button>
-      </div>
+      <AdminPageHeader
+        title="Cars"
+        description="Manage your fleet, photos and pricing."
+        action={<Button onClick={add} className="rounded-full"><Plus className="mr-1 h-4 w-4" /> Add car</Button>}
+      />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {data.cars.map((car) => (
           <div key={car.id} className="admin-car-card overflow-hidden rounded-2xl border border-border bg-card">
@@ -4157,12 +5241,38 @@ function AdminAddons({ data }) {
   }
   return (
     <div className="admin-page admin-addons-page space-y-6">
-      <div className="flex items-center justify-between">
-        <div><h1 className="text-3xl font-bold tracking-tight">Add-ons</h1><p className="mt-1 text-muted-foreground">Extras customers can add at booking (per day).</p></div>
-        <Button onClick={() => { setEditing(null); setForm(blank); setOpen(true) }} className="rounded-full"><Plus className="mr-1 h-4 w-4" /> Add add-on</Button>
-      </div>
+      <AdminPageHeader
+        title="Add-ons"
+        description="Extras customers can add at booking (per day)."
+        action={<Button onClick={() => { setEditing(null); setForm(blank); setOpen(true) }} className="rounded-full"><Plus className="mr-1 h-4 w-4" /> Add add-on</Button>}
+      />
       <div className="overflow-hidden rounded-3xl border border-border bg-card">
-        <Table>
+        <div className="admin-addons-mobile-list divide-y divide-border">
+          {data.addons.map((addon) => (
+            <div key={addon.id} className="admin-mobile-list-row">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-semibold">{addon.name}</div>
+                  <p className="mt-1 text-sm leading-snug text-muted-foreground">{addon.description}</p>
+                </div>
+                <div className="shrink-0 text-sm font-bold">{addonPriceLabel(addon)}</div>
+              </div>
+              <div className="mt-3 flex gap-2">
+                <Button className="admin-icon-button" variant="outline" size="icon" aria-label={`Edit ${addon.name}`} onClick={() => { setEditing(addon); setForm(addon); setOpen(true) }}><Pencil className="h-3 w-3" /></Button>
+                <Button className="admin-icon-button" variant="outline" size="icon" aria-label={`Delete ${addon.name}`} onClick={async () => {
+                  if (!confirm('Delete this add-on?')) return
+                  try {
+                    await data.saveSiteData({ addons: data.addons.filter((item) => item.id !== addon.id) })
+                    data.toast('Add-on deleted.')
+                  } catch (error) {
+                    data.toast(error.message || 'Unable to delete add-on.', 'error')
+                  }
+                }}><Trash2 className="h-3 w-3" /></Button>
+              </div>
+            </div>
+          ))}
+        </div>
+        <Table className="admin-addons-table">
           <thead className="bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground"><tr><th className="px-6 py-3 text-left">Name</th><th className="px-6 py-3 text-left">Description</th><th className="px-6 py-3 text-left">Price/day</th><th className="px-6 py-3" /></tr></thead>
           <tbody className="divide-y divide-border">
             {data.addons.map((addon) => (
@@ -4233,9 +5343,9 @@ function AdminSettings({ data }) {
     }
   }
   return (
-    <div className="space-y-6">
-      <div><h1 className="text-3xl font-bold tracking-tight">Settings</h1><p className="mt-1 text-muted-foreground">Company info shown across the public site.</p></div>
-      <div className="grid gap-4 rounded-3xl border border-border bg-card p-8 sm:grid-cols-2">
+    <div className="admin-page admin-settings-page space-y-6">
+      <AdminPageHeader title="Settings" description="Company info shown across the public site." />
+      <div className="admin-form-card grid gap-4 rounded-3xl border border-border bg-card p-8 sm:grid-cols-2">
         <Field label="Company name"><Input value={form.companyName} onChange={(event) => setForm({ ...form, companyName: event.target.value })} /></Field>
         <Field label="Email"><Input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></Field>
         <Field label="Phone"><Input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></Field>
@@ -4245,7 +5355,7 @@ function AdminSettings({ data }) {
         <Field label="Hours" full><Input value={form.hours} onChange={(event) => setForm({ ...form, hours: event.target.value })} /></Field>
         <div className="sm:col-span-2 flex flex-wrap gap-2 pt-2"><Button onClick={save} className="rounded-full">Save settings</Button></div>
       </div>
-      <form onSubmit={savePassword} className="rounded-3xl border border-border bg-card p-8">
+      <form onSubmit={savePassword} className="admin-form-card rounded-3xl border border-border bg-card p-8">
         <div className="flex items-start gap-3">
           <div className="rounded-2xl bg-primary/15 p-3"><ShieldCheck className="h-5 w-5" /></div>
           <div>
@@ -4303,9 +5413,9 @@ function AdminPolicies({ data }) {
     }
   }
   return (
-    <div className="space-y-6">
-      <div><h1 className="text-3xl font-bold tracking-tight">Reservation policies</h1><p className="mt-1 text-muted-foreground">Shown to customers at booking and on policy pages.</p></div>
-      <div className="space-y-3 rounded-3xl border border-border bg-card p-8">
+    <div className="admin-page admin-policies-page space-y-6">
+      <AdminPageHeader title="Reservation policies" description="Shown to customers at booking and on policy pages." />
+      <div className="admin-form-card space-y-3 rounded-3xl border border-border bg-card p-8">
         <Label>Policies</Label>
         <Textarea rows="18" value={policies} onChange={(event) => setPolicies(event.target.value)} className="font-mono text-sm leading-relaxed" />
         <Button onClick={save} className="rounded-full">Save</Button>

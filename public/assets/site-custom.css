@@ -154,8 +154,31 @@
   width: min(22rem, calc(100vw - 0.75rem));
 }
 
+.admin-page-header {
+  text-align: left;
+}
+
+.admin-page-header h1 {
+  line-height: 1.05;
+}
+
+.admin-page-header-action {
+  max-width: 100%;
+}
+
 .admin-stat-grid {
   grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
+}
+
+.admin-dashboard-recent-cards,
+.admin-messages-mobile-list,
+.admin-addons-mobile-list {
+  display: none;
+}
+
+.admin-mobile-list-row {
+  display: block;
+  padding: 1rem;
 }
 
 .admin-bookings-table {
@@ -165,22 +188,185 @@
 }
 
 .admin-bookings-table table {
-  min-width: 64rem;
+  min-width: 70rem;
 }
 
 .admin-bookings-cards {
   display: grid;
 }
 
+.admin-booking-card-row {
+  grid-template-columns:
+    minmax(6.4rem, 0.85fr)
+    minmax(5.25rem, 0.7fr)
+    minmax(5.25rem, 0.7fr)
+    minmax(0, 1.25fr)
+    minmax(0, 1.25fr)
+    minmax(4.75rem, 0.62fr)
+    minmax(4rem, 0.45fr)
+    auto;
+  column-gap: 0.7rem;
+  row-gap: 0.75rem;
+}
+
+.admin-booking-card-mobile-summary {
+  display: none;
+}
+
+.admin-booking-card-person {
+  font-size: 0.72rem;
+  line-height: 1.15;
+}
+
+.admin-booking-card-person .font-bold {
+  font-size: 0.78rem;
+}
+
+.admin-booking-card-row > * {
+  min-width: 0;
+}
+
+.admin-booking-card-expanded .compact-info-value {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.admin-booking-card-expanded-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-booking-card-row .compact-info-value {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.72rem;
+  line-height: 1.15;
+}
+
+.admin-booking-card-row .compact-info-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: 0.045em;
+  font-size: 0.62rem;
+  line-height: 1;
+}
+
+.admin-booking-card {
+  min-width: 0;
+  padding-block: 0.55rem;
+}
+
+.admin-booking-card .admin-status-badge {
+  white-space: nowrap;
+}
+
+.admin-booking-card-actions {
+  min-width: 5.75rem;
+}
+
+.admin-card-expand-button {
+  display: inline-flex;
+  width: 2rem;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--muted-foreground);
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.admin-card-expand-button:hover {
+  border-color: var(--foreground);
+  color: var(--foreground);
+}
+
+.admin-card-expand-button:focus-visible {
+  outline: none;
+  border-color: rgba(255, 212, 59, 0.9);
+  box-shadow: 0 0 0 3px rgba(255, 212, 59, 0.22);
+}
+
 .admin-status-filters {
-  min-height: 3.75rem;
-  scrollbar-width: thin;
-  padding-bottom: 0.65rem;
+  flex-wrap: wrap;
+  min-height: 0;
   scroll-padding-inline: 0.5rem;
 }
 
 .admin-status-filter {
-  min-height: 2.75rem;
+  min-height: 2.5rem;
+}
+
+.admin-bookings-filter-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(18rem, 2fr) minmax(11rem, 0.9fr) minmax(9rem, 0.75fr) minmax(9rem, 0.75fr) minmax(5rem, 0.4fr);
+  align-items: end;
+}
+
+.admin-filter-control {
+  min-width: 0;
+  display: grid;
+  gap: 0.38rem;
+}
+
+.admin-filter-control > label,
+.admin-filter-label {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.admin-search-control {
+  position: relative;
+  min-width: 0;
+}
+
+.admin-search-icon {
+  position: absolute;
+  left: 0.78rem;
+  top: 50%;
+  z-index: 1;
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted-foreground);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.admin-search-input {
+  height: 2.45rem;
+  padding-left: 2.35rem !important;
+}
+
+.admin-bookings-filter-grid .select-trigger,
+.admin-bookings-filter-grid input,
+.admin-bookings-filter-grid button {
+  min-height: 2.45rem;
+  border-radius: 0.9rem;
+}
+
+.admin-bookings-filter-grid .select-trigger {
+  box-shadow: none;
+}
+
+.admin-bookings-filter-grid input:focus-visible,
+.admin-bookings-filter-grid .select-trigger:focus-visible,
+.admin-bookings-filter-grid button:focus-visible {
+  outline: none;
+  border-color: rgba(255, 212, 59, 0.9);
+  box-shadow: 0 0 0 3px rgba(255, 212, 59, 0.22);
+}
+
+.admin-note-textarea {
+  box-shadow: none;
 }
 
 .admin-status-badge {
@@ -264,6 +450,18 @@
   max-height: 84dvh;
 }
 
+.admin-booking-vehicle-summary {
+  align-items: center;
+}
+
+.admin-booking-detail-grid {
+  grid-template-columns: minmax(0, 1.35fr) minmax(20rem, 0.85fr);
+}
+
+.admin-booking-notes-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .admin-calendar-toolbar > .select-shell {
   flex: 1 1 18rem;
   max-width: 26rem;
@@ -272,6 +470,149 @@
 .admin-calendar-car-select,
 .admin-form-select {
   min-height: 2.75rem;
+}
+
+.admin-calendar-month {
+  overflow-x: auto;
+}
+
+.admin-calendar-weekdays-grid,
+.admin-calendar-week {
+  width: 100%;
+  min-width: 58rem;
+}
+
+.admin-calendar-weekdays-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+  background: var(--secondary);
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.admin-calendar-week {
+  position: relative;
+  border-bottom: 1px solid var(--border);
+}
+
+.admin-calendar-week:last-child {
+  border-bottom: 0;
+}
+
+.admin-calendar-days-grid,
+.admin-calendar-events-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.admin-calendar-day-cell {
+  min-height: 8.75rem;
+  border-right: 1px solid var(--border);
+  background: #fff;
+  padding: 0.55rem 0.65rem;
+  color: var(--foreground);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.admin-calendar-day-cell:last-child {
+  border-right: 0;
+}
+
+.admin-calendar-day-cell.is-outside-month {
+  background: var(--secondary);
+  color: var(--muted-foreground);
+}
+
+.admin-calendar-day-cell.is-today span {
+  display: inline-flex;
+  min-width: 1.65rem;
+  height: 1.65rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.admin-calendar-events-grid {
+  position: absolute;
+  inset: 2.45rem 0.45rem auto;
+  gap: 0.28rem 0;
+  pointer-events: none;
+}
+
+.admin-calendar-event {
+  display: flex;
+  min-width: 0;
+  height: 1.45rem;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding-inline: 0.55rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: auto;
+  text-align: left;
+  transition: filter 140ms ease, transform 140ms ease;
+}
+
+.admin-calendar-event:hover {
+  filter: brightness(0.98);
+  transform: translateY(-1px);
+}
+
+.admin-calendar-event--pending {
+  border-color: #f59e0b;
+  background: #fef3c7;
+  color: #78350f;
+}
+
+.admin-calendar-event--confirmed {
+  border-color: #60a5fa;
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+.admin-calendar-event--active {
+  border-color: #2dd4bf;
+  background: #ccfbf1;
+  color: #134e4a;
+}
+
+.admin-calendar-event--completed {
+  border-color: var(--border);
+  background: var(--secondary);
+  color: var(--muted-foreground);
+}
+
+.admin-calendar-event--rejected,
+.admin-calendar-event--cancelled,
+.admin-calendar-event--blocked {
+  border-color: #fca5a5;
+  background: #fee2e2;
+  color: #7f1d1d;
+}
+
+.admin-calendar-dot--pending {
+  background: #f59e0b;
+}
+
+.admin-calendar-dot--confirmed {
+  background: #60a5fa;
+}
+
+.admin-calendar-dot--active {
+  background: #2dd4bf;
+}
+
+.admin-calendar-dot--blocked {
+  background: #fca5a5;
 }
 
 .admin-car-form .select-trigger {
@@ -400,7 +741,7 @@
   }
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1280px) {
   .admin-bookings-table {
     display: block;
   }
@@ -414,6 +755,25 @@
   }
 }
 
+@media (max-width: 1279px) {
+  .admin-bookings-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-bookings-search-field {
+    grid-column: 1 / -1;
+  }
+
+  .admin-bookings-clear-filter {
+    align-items: end;
+  }
+
+  .admin-booking-detail-grid,
+  .admin-booking-notes-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 640px) {
   .public-header-logo {
     gap: 0.15rem;
@@ -421,13 +781,211 @@
     transform-origin: left center;
   }
 
+  .admin-page {
+    overflow-x: clip;
+  }
+
+  .admin-page-header {
+    gap: 0.75rem;
+  }
+
+  .admin-page-header h1 {
+    font-size: 1.75rem;
+  }
+
+  .admin-page-header p {
+    font-size: 0.94rem;
+    line-height: 1.45;
+  }
+
+  .admin-page-header-action {
+    width: 100%;
+  }
+
+  .admin-page-header-action > .button,
+  .admin-page-header-action > button {
+    min-height: 2.4rem;
+  }
+
+  .admin-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .admin-stat-card {
+    border-radius: 1rem;
+    padding: 0.9rem;
+  }
+
+  .admin-stat-card .text-xs {
+    font-size: 0.62rem;
+    letter-spacing: 0.055em;
+    line-height: 1.15;
+  }
+
+  .admin-stat-card .text-3xl {
+    margin-top: 0.55rem;
+    font-size: 1.75rem;
+  }
+
+  .admin-stat-card svg {
+    width: 0.9rem;
+    height: 0.9rem;
+  }
+
+  .admin-dashboard-recent-table,
+  .admin-messages-table,
+  .admin-addons-table {
+    display: none;
+  }
+
+  .admin-dashboard-recent-cards,
+  .admin-messages-mobile-list,
+  .admin-addons-mobile-list {
+    display: block;
+  }
+
+  .admin-mobile-list-row {
+    padding: 0.95rem;
+  }
+
+  .admin-car-media {
+    aspect-ratio: 16 / 8.6;
+    padding: 0.55rem;
+  }
+
+  .admin-car-card .p-5 {
+    padding: 1rem;
+  }
+
+  .admin-form-card {
+    border-radius: 1.25rem;
+    padding: 1rem;
+  }
+
+  .admin-policies-page textarea {
+    min-height: 24rem;
+  }
+
   .modal-panel.admin-booking-modal {
     width: calc(100vw - 1rem);
     max-height: calc(100dvh - 1rem);
   }
 
+  .admin-status-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 0.55rem;
+    scrollbar-width: thin;
+  }
+
+  .admin-bookings-filter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-booking-card-row {
+    display: none;
+  }
+
+  .admin-booking-card-mobile-summary {
+    display: block;
+  }
+
+  .admin-booking-card {
+    padding: 0.62rem 0.7rem;
+  }
+
+  .admin-bookings-cards {
+    gap: 0.75rem;
+  }
+
+  .admin-booking-card-mobile-summary .admin-status-badge {
+    padding: 0.2rem 0.55rem;
+    font-size: 0.68rem;
+  }
+
+  .admin-booking-card-mobile-summary .admin-card-expand-button {
+    width: 1.85rem;
+    height: 1.85rem;
+  }
+
+  .admin-booking-card-mobile-summary .compact-info-value {
+    margin-top: 0.25rem;
+    font-size: 0.78rem;
+    line-height: 1.2;
+    white-space: normal;
+  }
+
+  .admin-booking-card-mobile-summary .compact-info-label {
+    font-size: 0.62rem;
+    letter-spacing: 0.05em;
+    line-height: 1;
+  }
+
+  .admin-booking-card-mobile-summary .rounded-2xl {
+    border-radius: 0.9rem;
+  }
+
+  .admin-booking-card-expanded-grid .booking-expanded-wide {
+    grid-column: 1 / -1;
+  }
+
+  .admin-booking-card-expanded-grid .text-\[11px\] {
+    font-size: 0.62rem;
+    letter-spacing: 0.045em;
+  }
+
+  .admin-booking-card-expanded-grid {
+    gap: 0.55rem;
+  }
+
+  .admin-booking-card-expanded-grid > div {
+    border-radius: 1rem;
+    padding: 0.65rem 0.7rem;
+  }
+
   .admin-calendar-toolbar > .select-shell {
     max-width: none;
+  }
+
+  .admin-calendar-month {
+    overflow-x: visible;
+  }
+
+  .admin-calendar-weekdays-grid,
+  .admin-calendar-week {
+    min-width: 0;
+  }
+
+  .admin-calendar-weekdays-grid {
+    font-size: 0.62rem;
+    letter-spacing: 0.055em;
+  }
+
+  .admin-calendar-weekdays-grid > div {
+    padding: 0.65rem 0.15rem;
+  }
+
+  .admin-calendar-day-cell {
+    min-height: 6.75rem;
+    padding: 0.45rem 0.35rem;
+    font-size: 0.72rem;
+  }
+
+  .admin-calendar-day-cell.is-today span {
+    min-width: 1.45rem;
+    height: 1.45rem;
+  }
+
+  .admin-calendar-events-grid {
+    inset: 2.15rem 0.22rem auto;
+    gap: 0.2rem 0;
+  }
+
+  .admin-calendar-event {
+    height: 1.25rem;
+    padding-inline: 0.35rem;
+    font-size: 0.56rem;
   }
 
   .admin-calendar-month-controls {
@@ -457,6 +1015,12 @@
     border-top: 1px solid var(--border);
     background: var(--card);
     padding: 0.85rem 1rem 1rem;
+  }
+}
+
+@media (min-width: 640px) {
+  .admin-booking-vehicle-summary {
+    grid-template-columns: 7rem minmax(0, 1fr) auto;
   }
 }
 

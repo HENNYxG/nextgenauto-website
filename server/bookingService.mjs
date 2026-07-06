@@ -130,5 +130,21 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     return updated
   }
 
-  return { createBookingRequest, listBookings, updateBookingStatus }
+  async function updateBookingInternalNote(id, payload = {}) {
+    const current = await store.get(id)
+    if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    const at = now().toISOString()
+    const note = String(payload.internalNote || '').trim()
+    const patch = {
+      internalNote: note,
+      updatedAt: at,
+      events: [
+        ...(Array.isArray(current.events) ? current.events : []),
+        { type: 'internal_note_updated', at, by: payload.actor || 'admin' },
+      ],
+    }
+    return store.update(id, patch)
+  }
+
+  return { createBookingRequest, listBookings, updateBookingStatus, updateBookingInternalNote }
 }

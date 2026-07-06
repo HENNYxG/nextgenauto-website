@@ -436,6 +436,31 @@ test('booking row round trip preserves decision metadata and rich payload detail
   assert.deepEqual(restored.events.at(-1), { type: 'status_confirmed', at: '2026-07-03T13:49:01.456Z', by: 'office@carsnextgen.com' })
 })
 
+test('admin can save internal booking notes without resending customer emails', async () => {
+  const sent = []
+  const service = createBookingService({
+    store: memoryStore(),
+    emailer: recordingEmailer(sent),
+    now: () => new Date('2026-07-03T14:10:00.000Z'),
+  })
+  await service.createBookingRequest(sampleBooking)
+  sent.length = 0
+
+  const updated = await service.updateBookingInternalNote(sampleBooking.id, {
+    internalNote: 'Assign a newer compact if available.',
+    actor: 'office@carsnextgen.com',
+  })
+
+  assert.equal(updated.internalNote, 'Assign a newer compact if available.')
+  assert.equal(updated.updatedAt, '2026-07-03T14:10:00.000Z')
+  assert.deepEqual(updated.events.at(-1), {
+    type: 'internal_note_updated',
+    at: '2026-07-03T14:10:00.000Z',
+    by: 'office@carsnextgen.com',
+  })
+  assert.deepEqual(sent, [])
+})
+
 test('public availability feed only includes blocking booking statuses', () => {
   const records = [
     { ...sampleBooking, id: 'pending', status: 'pending' },

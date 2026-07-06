@@ -51,6 +51,17 @@ export async function updateBookingRequestStatus(id, payload) {
   return body.booking
 }
 
+export async function updateBookingInternalNote(id, internalNote) {
+  const response = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'internal_note', internalNote }),
+  })
+  const body = await parseResponse(response)
+  return body.booking
+}
+
 export async function adminLogin(credentials) {
   const response = await fetch('/api/admin/login', {
     method: 'POST',
@@ -81,4 +92,10 @@ export async function fetchAdminSession() {
   const response = await fetch('/api/admin/session', { credentials: 'include' })
   const body = await parseResponse(response)
   return body.session
+}
+
+export async function fetchAdminMessages() {
+  const response = await fetch('/api/admin/messages', { credentials: 'include' })
+  const body = await parseResponse(response)
+  return body.messages || { upcoming: [], sent: [] }
 }

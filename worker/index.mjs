@@ -14,6 +14,7 @@ import {
   requireAdminSession,
 } from '../server/adminAuth.mjs'
 import { toAvailabilityBookings } from '../server/publicBookings.mjs'
+import { fetchAdminMessagesFromN8n } from '../server/messagesService.mjs'
 
 function configuredOrigins(env) {
   return String(env.ALLOWED_ORIGINS || '')
@@ -109,6 +110,12 @@ async function handleApi(request, env) {
       return session ? json(request, env, { session }) : json(request, env, { session: null }, 401)
     }
 
+    if (url.pathname === '/api/admin/messages' && request.method === 'GET') {
+      requireAdminHost()
+      await requireAdminSession(request, env)
+      return json(request, env, { messages: await fetchAdminMessagesFromN8n(env) })
+    }
+
     if (url.pathname === '/api/site-data') {
       if (request.method === 'GET') {
         const session = await getAdminSession(request, env)
@@ -138,7 +145,12 @@ async function handleApi(request, env) {
       if (request.method === 'PATCH') {
         requireAdminHost()
         await requireAdminSession(request, env)
-        return json(request, env, { booking: await service(env).updateBookingStatus(id, await readJson(request)) })
+        const payload = await readJson(request)
+        const action = payload?.action || 'status'
+        const booking = action === 'internal_note'
+          ? await service(env).updateBookingInternalNote(id, payload)
+          : await service(env).updateBookingStatus(id, payload)
+        return json(request, env, { booking })
       }
     }
 
