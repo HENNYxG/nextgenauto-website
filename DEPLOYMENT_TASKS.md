@@ -16,7 +16,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 ## Current Known State
 
 - Repo branch: `main`.
-- Latest verified deployment run inspected: GitHub Actions run `28767364364`, which passed install, tests, build, SEO verification, and Cloudflare deploy after the booking email mobile-wrapping update.
+- Latest verified deployment run inspected: GitHub Actions run `28767686664` for commit `1d3b4ee`, which passed install, tests, build, SEO verification, and Cloudflare deploy after the admin HTML robots metadata hardening.
 - Existing code includes a Cloudflare Worker entry at `worker/index.mjs`.
 - Existing code includes D1 store support at `server/d1BookingStore.mjs`.
 - Existing migration: `migrations/0001_create_bookings.sql`.
@@ -33,6 +33,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Code now includes D1-backed `site_data` persistence for cars, add-ons, settings, and blocked dates.
 - Code now includes consent-aware, public-only GA4 funnel instrumentation. It remains inert until `VITE_GA_MEASUREMENT_ID` is configured.
 - Code explicitly blocks GA from loading or sending events on `/admin` and `admin.carsnextgen.com`; do not add admin dashboard GA tracking.
+- Live admin HTML now matches the admin noindex HTTP header by replacing public robots metadata with `<meta name="robots" content="noindex, nofollow" />` on noindex HTML responses.
 - Code now includes optional GA4 Measurement Protocol booking lifecycle instrumentation for booking created/accepted/rejected events. It remains inert until a GA measurement ID and `GA_API_SECRET` are configured.
 - Google Analytics provisioning is staged in the purple Agency X Chrome profile using the `office@carsnextgen.com` Google account. Current staged values before the final create click: account `Next Gen Car Rental Aruba`, property `Next Gen Car Rental Aruba Website`, country/timezone `Aruba / GMT-04`, currency `US Dollar`, industry `Autos & Vehicles`, size `Small - 1 to 10 employees`, objectives `Generate leads` and `Understand web and/or app traffic`, optional account data sharing off.
 - Code now includes build-time Google Search Console HTML verification support through `VITE_GOOGLE_SITE_VERIFICATION` or `GOOGLE_SITE_VERIFICATION`, and the GitHub Actions build now passes the `VITE_GOOGLE_SITE_VERIFICATION` repository variable into the static SEO generation step.
@@ -43,7 +44,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Code now serves public static route HTML through the Worker without trailing-slash redirect loops; live no-slash public routes return `200` directly.
 - Latest local verification after these changes: `npm test` passes 23/23, `npm run build` passes, and `npm run verify:seo` passes on 2026-07-06.
 - Local `npm run verify:seo` passes and confirms 14 static HTML routes, 14 sitemap URLs, route-specific metadata, hreflang, parseable JSON-LD, `Product` and `Offer` schema on vehicle pages, and `FAQPage` schema on `/faqs`.
-- Latest GitHub Actions verification: install, tests, build, SEO verification, and Cloudflare deploy pass on `main` for run `28767364364`.
+- Latest GitHub Actions verification: install, tests, build, SEO verification, and Cloudflare deploy pass on `main` for run `28767686664`.
 - GitHub secret `CLOUDFLARE_ACCOUNT_ID` is configured.
 - GitHub secret `CLOUDFLARE_API_TOKEN` is configured.
 - GitHub secrets `RESEND_API_KEY`, `ADMIN_PASSWORD`, and `ADMIN_SESSION_SECRET` are configured and the deploy workflow provisions them into Cloudflare Worker secrets.
@@ -56,6 +57,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Production homepage Rich Results Test in the purple `George (agency-x.io)` Chrome profile reports 4 valid items detected, crawled successfully on 2026-07-06 at 12:06:24 AM: Breadcrumbs, Local businesses, and Organization. Google still reports one non-critical Organization/LocalBusiness issue for missing `address.postalCode`; this is intentionally not filled with fake data because Aruba addresses generally do not use postal codes.
 - Production JSON-LD after `b301743` includes enriched LocalBusiness/Organization `description`, `sameAs` pointing to the Google Maps business profile, and `address.addressRegion: Aruba`, while intentionally omitting a fake postal code.
 - Production admin host DNS was added and verified via Cloudflare/Google public DNS and the local resolver. `https://admin.carsnextgen.com/robots.txt` returns `Disallow: /` and `X-Robots-Tag: noindex, nofollow`; `https://admin.carsnextgen.com/sitemap.xml` and `/llms.txt` return noindex `404`.
+- Production admin host HTML after `1d3b4ee` returns `X-Robots-Tag: noindex, nofollow`, an HTML robots meta value of `noindex, nofollow`, and no Google Analytics script/tag matches.
 - Production admin smoke after DNS cleanup: `https://admin.carsnextgen.com/robots.txt` still returns `200` with `X-Robots-Tag: noindex, nofollow`, and `admin.carsnextgen.com` does not return a CNAME through `dig @1.1.1.1`.
 - Production admin-host app asset verified with resolver override: the live hashed JS bundle returns `200` and includes `X-Robots-Tag: noindex, nofollow`.
 - Production crawler smoke on 2026-07-06: public `/robots.txt` allows `/` for standard, OpenAI, Claude, and Perplexity crawler user agents while disallowing `/api/`; `admin.carsnextgen.com/robots.txt` returns `Disallow: /` plus `X-Robots-Tag: noindex, nofollow`; public `/api/bookings` and public `/admin/bookings` both return noindex `404` responses.
@@ -287,7 +289,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - [x] `npm test` passes: 23/23 on 2026-07-06.
 - [x] `npm run build` passes on 2026-07-06.
 - [x] `npm run verify:seo` passes on 2026-07-06.
-- [x] GitHub Actions install/test/build/SEO/deploy pass on 2026-07-06 for run `28767364364`.
+- [x] GitHub Actions install/test/build/SEO/deploy pass on 2026-07-06 for run `28767686664`.
 - [x] GitHub Actions deploy passes after `CLOUDFLARE_API_TOKEN` is added.
 - [x] Production public page fetch proves Cloudflare origin, not Vercel.
 - [x] Production admin page fetch proves noindex routing and admin auth boundary was verified through API login/session/logout checks.
@@ -297,6 +299,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - [x] Local email HTML preview screenshots were generated for desktop and mobile-layout rendering on 2026-07-06.
 - [x] Current-template Resend smoke emails were delivered to `george8001@gmail.com` and inspected in Resend Preview on 2026-07-06.
 - [ ] Production analytics events appear in GA realtime/debug view.
+- [ ] GitHub repository variables currently do not include `VITE_GA_MEASUREMENT_ID` or `VITE_GOOGLE_SITE_VERIFICATION`; GA/Search Console remain staged but not production-configured.
 - [x] Production sitemap/robots/llms are correct.
 - [x] Rich Results/schema validation output is saved at `outputs/cloudflare-launch-2026-07-06/live-structured-data-summary.json`.
 - [x] E2E logs are saved under `outputs/cloudflare-launch-2026-07-06/`.
