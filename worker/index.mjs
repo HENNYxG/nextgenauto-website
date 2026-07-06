@@ -358,7 +358,7 @@ export default {
 
     const publicDocumentAsset = !adminRequest && isDocumentRequest(request) ? publicDocumentAssetPath(path) : null
     const assetRequest = publicDocumentAsset
-      ? new Request(new URL(publicDocumentAsset, request.url), request)
+      ? new Request(`https://assets.local${publicDocumentAsset}`, request)
       : request
     const response = await env.ASSETS.fetch(assetRequest)
     const headers = staticHeaders(path)
