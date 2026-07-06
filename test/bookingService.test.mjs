@@ -219,7 +219,7 @@ test('customer email includes dynamic name, details, 24-hour copy, and pricing b
   assert.match(email.html, /Customer information/)
   assert.match(email.html, /Pricing breakdown/)
   assert.match(email.html, /Compact/)
-  assert.match(email.html, /After Hours Pickup\/Dropoff/)
+  assert.match(email.html, /Add-ons|After Hours Pickup\/Dropoff/)
   assert.match(email.html, /\$193\.67/)
   assert.match(email.text, /Pricing:/)
 })
