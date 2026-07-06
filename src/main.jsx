@@ -1082,14 +1082,16 @@ function App() {
 
   useEffect(() => {
     applySeo(location.pathname)
+    if (isAdmin) return
     trackPageView(location.pathname, location.search)
-  }, [location.pathname, location.search])
+  }, [isAdmin, location.pathname, location.search])
 
   useEffect(() => {
+    if (isAdmin) return undefined
     const onConsentChanged = () => trackPageView(location.pathname, location.search)
     window.addEventListener('nga:analytics-consent-changed', onConsentChanged)
     return () => window.removeEventListener('nga:analytics-consent-changed', onConsentChanged)
-  }, [location.pathname, location.search])
+  }, [isAdmin, location.pathname, location.search])
 
   useEffect(() => {
     let cancelled = false
