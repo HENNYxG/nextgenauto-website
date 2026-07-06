@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { adminLogin, adminLogout, createBookingRequest, fetchAdminSession, fetchBookingRequests, fetchSiteData, updateBookingRequestStatus, updateSiteData } from './lib/bookingApi.js'
+import { adminLogin, adminLogout, changeAdminPassword, createBookingRequest, fetchAdminSession, fetchBookingRequests, fetchSiteData, updateBookingRequestStatus, updateSiteData } from './lib/bookingApi.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import { applySeo, carIdFromRoute, carPath } from './seo.js'
 import {
@@ -4201,6 +4201,8 @@ function AdminAddons({ data }) {
 
 function AdminSettings({ data }) {
   const [form, setForm] = useState(data.settings)
+  const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' })
+  const [passwordSaving, setPasswordSaving] = useState(false)
   useEffect(() => setForm(data.settings), [data.settings])
   async function save() {
     try {
@@ -4208,6 +4210,26 @@ function AdminSettings({ data }) {
       data.toast('Settings saved.')
     } catch (error) {
       data.toast(error.message || 'Unable to save settings.', 'error')
+    }
+  }
+  async function savePassword(event) {
+    event.preventDefault()
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      data.toast('New password and confirmation do not match.', 'error')
+      return
+    }
+    setPasswordSaving(true)
+    try {
+      await changeAdminPassword({
+        currentPassword: passwordForm.currentPassword,
+        newPassword: passwordForm.newPassword,
+      })
+      setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' })
+      data.toast('Admin password updated.')
+    } catch (error) {
+      data.toast(error.message || 'Unable to update password.', 'error')
+    } finally {
+      setPasswordSaving(false)
     }
   }
   return (
@@ -4223,6 +4245,49 @@ function AdminSettings({ data }) {
         <Field label="Hours" full><Input value={form.hours} onChange={(event) => setForm({ ...form, hours: event.target.value })} /></Field>
         <div className="sm:col-span-2 flex flex-wrap gap-2 pt-2"><Button onClick={save} className="rounded-full">Save settings</Button></div>
       </div>
+      <form onSubmit={savePassword} className="rounded-3xl border border-border bg-card p-8">
+        <div className="flex items-start gap-3">
+          <div className="rounded-2xl bg-primary/15 p-3"><ShieldCheck className="h-5 w-5" /></div>
+          <div>
+            <h2 className="text-lg font-semibold">Admin password</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Change the dashboard password without updating deployment secrets.</p>
+          </div>
+        </div>
+        <div className="mt-5 grid gap-4 sm:grid-cols-3">
+          <Field label="Current password">
+            <Input
+              type="password"
+              autoComplete="current-password"
+              value={passwordForm.currentPassword}
+              onChange={(event) => setPasswordForm({ ...passwordForm, currentPassword: event.target.value })}
+              required
+            />
+          </Field>
+          <Field label="New password" hint="Use at least 12 characters.">
+            <Input
+              type="password"
+              autoComplete="new-password"
+              minLength={12}
+              value={passwordForm.newPassword}
+              onChange={(event) => setPasswordForm({ ...passwordForm, newPassword: event.target.value })}
+              required
+            />
+          </Field>
+          <Field label="Confirm password">
+            <Input
+              type="password"
+              autoComplete="new-password"
+              minLength={12}
+              value={passwordForm.confirmPassword}
+              onChange={(event) => setPasswordForm({ ...passwordForm, confirmPassword: event.target.value })}
+              required
+            />
+          </Field>
+        </div>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Button type="submit" className="rounded-full" disabled={passwordSaving}>{passwordSaving ? 'Updating...' : 'Update password'}</Button>
+        </div>
+      </form>
     </div>
   )
 }

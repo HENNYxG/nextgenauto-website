@@ -88,6 +88,7 @@ function recordingEmailer(sent) {
 
 function fakeD1() {
   const siteData = new Map()
+  const adminAuth = new Map()
   function statement(sql, args = []) {
     return {
       bind(...nextArgs) {
@@ -102,12 +103,21 @@ function fakeD1() {
         return { results: [] }
       },
       async first() {
+        if (/SELECT value FROM admin_auth/i.test(sql)) {
+          const [key] = args
+          const value = adminAuth.get(key)
+          return value ? { value } : null
+        }
         return null
       },
       async run() {
         if (/INSERT INTO site_data/i.test(sql)) {
           const [key, value] = args
           siteData.set(key, value)
+        }
+        if (/INSERT INTO admin_auth/i.test(sql)) {
+          const [key, value] = args
+          adminAuth.set(key, value)
         }
         return { success: true }
       },
@@ -525,6 +535,42 @@ test('worker site data persists admin catalog changes and sanitizes public outpu
   assert.equal(publicRead.status, 200)
   assert.deepEqual(publicBody.siteData.cars.map((car) => car.id), ['c1'])
   assert.equal(publicBody.siteData.blocks[0].reason, undefined)
+})
+
+test('worker lets an authenticated admin change password into D1-backed hash', async () => {
+  const env = {
+    DB: fakeD1(),
+    ADMIN_EMAIL: 'office@carsnextgen.com',
+    ADMIN_PASSWORD: 'old-admin-password',
+    ADMIN_SESSION_SECRET: 'test-session-secret',
+  }
+  const login = (password) => worker.fetch(new Request('https://admin.carsnextgen.com/api/admin/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: env.ADMIN_EMAIL, password }),
+  }), env)
+
+  const initialLogin = await login('old-admin-password')
+  const cookie = initialLogin.headers.get('set-cookie')
+  assert.equal(initialLogin.status, 200)
+
+  const changed = await worker.fetch(new Request('https://admin.carsnextgen.com/api/admin/password', {
+    method: 'POST',
+    headers: {
+      cookie,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      currentPassword: 'old-admin-password',
+      newPassword: 'new-admin-password-2026',
+    }),
+  }), env)
+  assert.equal(changed.status, 200)
+
+  assert.equal((await login('old-admin-password')).status, 401)
+  const newLogin = await login('new-admin-password-2026')
+  assert.equal(newLogin.status, 200)
+  assert.equal((await newLogin.json()).session.email, env.ADMIN_EMAIL)
 })
 
 test('worker keeps admin host private without exposing it from public admin paths', async () => {

@@ -2,8 +2,10 @@ import { createBookingService } from './bookingService.mjs'
 import { createEmailer, createSettingsFromEnv } from './emailer.mjs'
 import { createBookingStore } from './storage.mjs'
 import { createSiteDataStore, sanitizeSiteData } from './siteDataStore.mjs'
+import { createFileAdminAuthStore } from './adminAuthStore.mjs'
 import {
   authenticateAdminCredentials,
+  changeAdminPassword,
   clearAdminCookie,
   createAdminCookie,
   createAdminToken,
@@ -22,6 +24,10 @@ function service() {
 
 function siteDataStore() {
   return createSiteDataStore(process.env)
+}
+
+function adminAuthStore() {
+  return createFileAdminAuthStore(process.env.ADMIN_AUTH_STORAGE_FILE)
 }
 
 function sendJson(res, statusCode, payload, extraHeaders = {}) {
@@ -65,9 +71,24 @@ export async function handleAdminLogin(req, res) {
       return
     }
     const authRequest = toAuthRequest(req)
-    const session = await authenticateAdminCredentials(await readJson(req), process.env)
+    const session = await authenticateAdminCredentials(await readJson(req), process.env, adminAuthStore())
     const token = await createAdminToken(session.email, process.env)
     sendJson(res, 200, { session }, { 'Set-Cookie': createAdminCookie(token, authRequest) })
+  } catch (error) {
+    handleError(res, error)
+  }
+}
+
+export async function handleAdminPassword(req, res) {
+  try {
+    if (req.method !== 'POST') {
+      res.setHeader('Allow', 'POST')
+      sendJson(res, 405, { error: 'Method not allowed.' })
+      return
+    }
+    await requireAdminSession(toAuthRequest(req), process.env)
+    await changeAdminPassword(await readJson(req), process.env, adminAuthStore())
+    sendJson(res, 200, { ok: true })
   } catch (error) {
     handleError(res, error)
   }

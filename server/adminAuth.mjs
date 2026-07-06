@@ -1,6 +1,9 @@
 const encoder = new TextEncoder()
 const adminCookieName = 'nga_admin'
 const sessionMaxAgeSeconds = 60 * 60 * 12
+const passwordHashKey = 'admin_password_hash'
+const passwordHashIterations = 210000
+const passwordHashAlgorithm = 'PBKDF2-SHA256'
 
 function base64UrlEncodeBytes(bytes) {
   let binary = ''
@@ -36,6 +39,16 @@ function timingSafeEqual(a, b) {
   return diff === 0
 }
 
+function base64UrlDecodeBytes(value) {
+  const normalized = value.replaceAll('-', '+').replaceAll('_', '/')
+  const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=')
+  if (typeof atob === 'function') {
+    const binary = atob(padded)
+    return Uint8Array.from(binary, (char) => char.charCodeAt(0))
+  }
+  return new Uint8Array(Buffer.from(padded, 'base64'))
+}
+
 function parseCookies(header = '') {
   return Object.fromEntries(
     header
@@ -67,7 +80,81 @@ function getSessionSecret(env) {
 }
 
 export function isAdminAuthConfigured(env) {
-  return Boolean(env.ADMIN_EMAIL && env.ADMIN_PASSWORD && getSessionSecret(env))
+  return Boolean(env.ADMIN_EMAIL && getSessionSecret(env))
+}
+
+function assertAdminBaseConfigured(env) {
+  if (!env.ADMIN_EMAIL || !getSessionSecret(env)) {
+    throw Object.assign(new Error('Admin authentication is not configured.'), { statusCode: 503 })
+  }
+}
+
+export function createD1AdminAuthStore(db) {
+  if (!db) {
+    throw Object.assign(new Error('D1 binding DB is not configured.'), { statusCode: 503 })
+  }
+
+  async function ensureTable() {
+    await db.prepare('CREATE TABLE IF NOT EXISTS admin_auth (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)').run()
+  }
+
+  return {
+    async getPasswordHash() {
+      await ensureTable()
+      const row = await db.prepare('SELECT value FROM admin_auth WHERE key = ? LIMIT 1').bind(passwordHashKey).first()
+      return row?.value || null
+    },
+    async setPasswordHash(hash) {
+      await ensureTable()
+      const updatedAt = new Date().toISOString()
+      await db.prepare('INSERT INTO admin_auth (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+        .bind(passwordHashKey, hash, updatedAt)
+        .run()
+    },
+  }
+}
+
+function randomBytes(length) {
+  const bytes = new Uint8Array(length)
+  crypto.getRandomValues(bytes)
+  return bytes
+}
+
+async function derivePasswordHash(password, salt, iterations = passwordHashIterations) {
+  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits'])
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt, iterations },
+    key,
+    256,
+  )
+  return new Uint8Array(bits)
+}
+
+export async function hashAdminPassword(password) {
+  const salt = randomBytes(16)
+  const hash = await derivePasswordHash(password, salt)
+  return [
+    passwordHashAlgorithm,
+    String(passwordHashIterations),
+    base64UrlEncodeBytes(salt),
+    base64UrlEncodeBytes(hash),
+  ].join('$')
+}
+
+async function verifyPasswordHash(password, encodedHash) {
+  const [algorithm, iterationsText, saltText, hashText] = String(encodedHash || '').split('$')
+  const iterations = Number(iterationsText)
+  if (algorithm !== passwordHashAlgorithm || !Number.isInteger(iterations) || iterations < 100000 || !saltText || !hashText) return false
+  const expected = base64UrlDecodeBytes(hashText)
+  const actual = await derivePasswordHash(password, base64UrlDecodeBytes(saltText), iterations)
+  return timingSafeEqual(base64UrlEncodeBytes(actual), base64UrlEncodeBytes(expected))
+}
+
+async function verifyConfiguredPassword(password, env, authStore) {
+  const storedHash = authStore ? await authStore.getPasswordHash() : null
+  if (storedHash) return verifyPasswordHash(password, storedHash)
+  if (!env.ADMIN_PASSWORD) return false
+  return timingSafeEqual(password, env.ADMIN_PASSWORD)
 }
 
 export async function createAdminToken(email, env, now = Date.now()) {
@@ -94,16 +181,29 @@ export async function verifyAdminToken(token, env, now = Date.now()) {
   }
 }
 
-export async function authenticateAdminCredentials(credentials, env) {
-  if (!isAdminAuthConfigured(env)) {
-    throw Object.assign(new Error('Admin authentication is not configured.'), { statusCode: 503 })
-  }
+export async function authenticateAdminCredentials(credentials, env, authStore) {
+  assertAdminBaseConfigured(env)
   const email = String(credentials?.email || '').trim().toLowerCase()
   const expectedEmail = String(env.ADMIN_EMAIL || '').trim().toLowerCase()
   const password = String(credentials?.password || '')
-  if (!timingSafeEqual(email, expectedEmail) || !timingSafeEqual(password, env.ADMIN_PASSWORD)) {
+  if (!timingSafeEqual(email, expectedEmail) || !(await verifyConfiguredPassword(password, env, authStore))) {
     throw Object.assign(new Error('Invalid credentials.'), { statusCode: 401 })
   }
+  return { email: env.ADMIN_EMAIL }
+}
+
+export async function changeAdminPassword({ currentPassword, newPassword } = {}, env, authStore) {
+  assertAdminBaseConfigured(env)
+  if (!authStore) throw Object.assign(new Error('Admin password storage is not configured.'), { statusCode: 503 })
+  const current = String(currentPassword || '')
+  const next = String(newPassword || '')
+  if (!current || !next) throw Object.assign(new Error('Current password and new password are required.'), { statusCode: 400 })
+  if (next.length < 12) throw Object.assign(new Error('New password must be at least 12 characters.'), { statusCode: 400 })
+  if (current === next) throw Object.assign(new Error('New password must be different from the current password.'), { statusCode: 400 })
+  if (!(await verifyConfiguredPassword(current, env, authStore))) {
+    throw Object.assign(new Error('Current password is incorrect.'), { statusCode: 401 })
+  }
+  await authStore.setPasswordHash(await hashAdminPassword(next))
   return { email: env.ADMIN_EMAIL }
 }
 

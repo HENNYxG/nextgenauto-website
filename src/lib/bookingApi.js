@@ -66,6 +66,17 @@ export async function adminLogout() {
   await fetch('/api/admin/logout', { method: 'POST', credentials: 'include' }).catch(() => {})
 }
 
+export async function changeAdminPassword(payload) {
+  const response = await fetch('/api/admin/password', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  await parseResponse(response)
+  return true
+}
+
 export async function fetchAdminSession() {
   const response = await fetch('/api/admin/session', { credentials: 'include' })
   const body = await parseResponse(response)

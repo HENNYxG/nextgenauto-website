@@ -5,9 +5,11 @@ import { createServerAnalytics } from '../server/analytics.mjs'
 import { createD1SiteDataStore, sanitizeSiteData } from '../server/siteDataCore.mjs'
 import {
   authenticateAdminCredentials,
+  changeAdminPassword,
   clearAdminCookie,
   createAdminCookie,
   createAdminToken,
+  createD1AdminAuthStore,
   getAdminSession,
   requireAdminSession,
 } from '../server/adminAuth.mjs'
@@ -61,6 +63,10 @@ function siteDataStore(env) {
   return createD1SiteDataStore(env.DB)
 }
 
+function adminAuthStore(env) {
+  return createD1AdminAuthStore(env.DB)
+}
+
 async function readJson(request) {
   const contentType = request.headers.get('content-type') || ''
   if (!contentType.includes('application/json')) return {}
@@ -80,9 +86,16 @@ async function handleApi(request, env) {
   try {
     if (url.pathname === '/api/admin/login' && request.method === 'POST') {
       requireAdminHost()
-      const session = await authenticateAdminCredentials(await readJson(request), env)
+      const session = await authenticateAdminCredentials(await readJson(request), env, adminAuthStore(env))
       const token = await createAdminToken(session.email, env)
       return json(request, env, { session }, 200, { 'Set-Cookie': createAdminCookie(token, request) })
+    }
+
+    if (url.pathname === '/api/admin/password' && request.method === 'POST') {
+      requireAdminHost()
+      await requireAdminSession(request, env)
+      await changeAdminPassword(await readJson(request), env, adminAuthStore(env))
+      return json(request, env, { ok: true })
     }
 
     if (url.pathname === '/api/admin/logout' && request.method === 'POST') {
