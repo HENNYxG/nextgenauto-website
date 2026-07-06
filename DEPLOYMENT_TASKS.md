@@ -16,7 +16,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 ## Current Known State
 
 - Repo branch: `main`.
-- Latest pushed commit inspected: `ee881d4 Add booking lifecycle analytics hooks`.
+- Latest pushed commit inspected: `3d09ad7 Block analytics on admin dashboard`.
 - Existing code includes a Cloudflare Worker entry at `worker/index.mjs`.
 - Existing code includes D1 store support at `server/d1BookingStore.mjs`.
 - Existing migration: `migrations/0001_create_bookings.sql`.
@@ -34,6 +34,7 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 - Code now includes consent-aware, public-only GA4 funnel instrumentation. It remains inert until `VITE_GA_MEASUREMENT_ID` is configured.
 - Code explicitly blocks GA from loading or sending events on `/admin` and `admin.carsnextgen.com`; do not add admin dashboard GA tracking.
 - Code now includes optional GA4 Measurement Protocol booking lifecycle instrumentation for booking created/accepted/rejected events. It remains inert until a GA measurement ID and `GA_API_SECRET` are configured.
+- Google Analytics provisioning is staged in the purple Agency X Chrome profile using the `office@carsnextgen.com` Google account. Current staged values before the final create click: account `Next Gen Car Rental Aruba`, property `Next Gen Car Rental Aruba Website`, country/timezone `Aruba / GMT-04`, currency `US Dollar`, industry `Autos & Vehicles`, size `Small - 1 to 10 employees`, objectives `Generate leads` and `Understand web and/or app traffic`, optional account data sharing off.
 - Code now includes build-time Google Search Console HTML verification support through `VITE_GOOGLE_SITE_VERIFICATION` or `GOOGLE_SITE_VERIFICATION`.
 - Code now includes favicon/touch icon files generated from the transparent car logo mark.
 - Code now splits Worker-safe D1 site-data logic into `server/siteDataCore.mjs` so the Worker import graph does not pull in Node `fs/path` modules.
@@ -219,6 +220,9 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
 ### 8. Analytics, Funnel Tracking, And Search Console
 
 - [ ] Confirm/create GA4 property using `office@carsnextgen.com`.
+  - [x] Re-established control of the purple `George (agency-x.io)` Chrome profile by launching Chrome with `--profile-directory="Profile 3"`.
+  - [x] Confirmed the Analytics account switcher shows `Next Gen` / `office@carsnextgen.com`.
+  - [x] Filled GA provisioning values and stopped before the final persistent account/property creation click.
 - [x] Install analytics code in the app without breaking performance or privacy basics.
 - [x] Track funnel events:
   - [x] Booking form start.
