@@ -1,6 +1,6 @@
 const defaultSettings = {
   companyName: 'Next Gen Car Rental Aruba',
-  email: 'office@carsnextgen.com',
+  email: 'reservations@carsnextgen.com',
   phone: '+297 742 8545',
   whatsapp: '+297 742 8545',
   address: 'Hooiberg 26C, Santa Cruz, Aruba',
@@ -13,6 +13,10 @@ const text = '#343a46'
 const muted = '#667085'
 const line = '#d9dee7'
 const lineSoft = '#edf0f4'
+
+function colorLock(color) {
+  return `color:${color} !important;-webkit-text-fill-color:${color} !important;`
+}
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -92,6 +96,12 @@ function firstName(booking) {
   return compact(booking.customerFirstName || booking.customerName?.split(' ')[0] || '')
 }
 
+function lastName(booking) {
+  if (booking.customerLastName) return compact(booking.customerLastName)
+  const parts = compact(booking.customerName).split(' ').filter(Boolean)
+  return parts.length > 1 ? parts.slice(1).join(' ') : ''
+}
+
 function selectedAddons(booking) {
   return Array.isArray(booking.addonDetails) ? booking.addonDetails : []
 }
@@ -114,6 +124,10 @@ function rentalDaysLabel(booking) {
   return `${days} ${days === 1 ? 'day' : 'days'}`
 }
 
+function taxPercentLabel() {
+  return '7%'
+}
+
 function vehicleName(booking) {
   return cleanText(booking.vehicleName || booking.carName || booking.vehicleCategory || 'Selected vehicle', { max: 120 })
 }
@@ -122,39 +136,80 @@ function requestDate(booking) {
   return formatRequestDate(booking.createdAt || booking.updatedAt)
 }
 
-function flightValue(booking) {
-  const flightBits = [booking.flightNumber, booking.airline].map((value) => cleanText(value, { max: 80 })).filter(Boolean)
-  if (flightBits.length > 0) return flightBits.join(', ')
-  if (booking.flightArrivalDate || booking.flightArrivalTime) {
-    return `${formatDate(booking.flightArrivalDate)} at ${formatTime(booking.flightArrivalTime)}`
-  }
-  return 'Not provided'
+function flightNumberValue(booking) {
+  return cleanText(booking.flightNumber, { max: 40 }) || 'Not provided'
+}
+
+function airlineValue(booking) {
+  return cleanText(booking.airline, { max: 80 }) || 'Not provided'
+}
+
+function flightArrivalDateValue(booking) {
+  return booking.flightArrivalDate ? formatDate(booking.flightArrivalDate) : 'Not provided'
+}
+
+function flightArrivalTimeValue(booking) {
+  return booking.flightArrivalTime ? formatTime(booking.flightArrivalTime) : 'Not provided'
 }
 
 function customerInfoRows(booking) {
   const rows = [
     ['First name', firstName(booking) || 'Not provided'],
-    ['Full name', cleanText(booking.customerName, { max: 120 }) || 'Not provided'],
+    ['Last name', lastName(booking) || 'Not provided'],
     ['Email', cleanText(booking.customerEmail, { max: 254 }) || 'Not provided'],
+    ['Phone', cleanText(booking.customerPhone || booking.customerWhatsapp, { max: 80 }) || 'Not provided'],
+    ['Driver age', cleanText(booking.driverAge, { max: 20 }) || 'Not provided'],
+    ['Flight number', flightNumberValue(booking)],
+    ['Airline', airlineValue(booking)],
+    ['Arrival date', flightArrivalDateValue(booking)],
+    ['Arrival time', flightArrivalTimeValue(booking)],
   ]
-  if (booking.customerWhatsapp || booking.customerPhone) rows.push(['Phone / WhatsApp', cleanText(booking.customerWhatsapp || booking.customerPhone, { max: 80 })])
-  if (booking.driverAge) rows.push(['Driver age', cleanText(booking.driverAge, { max: 20 })])
-  rows.push(['Flight', flightValue(booking)])
   if (booking.notes) rows.push(['Notes', cleanText(booking.notes, { max: 500 })])
   return rows
 }
 
+function vehicleUnitPrice(booking, vehicleTotal, days) {
+  const explicit = Number(booking.vehiclePricePerDay || booking.carPricePerDay || booking.pricePerDay)
+  if (Number.isFinite(explicit) && explicit > 0) return explicit
+  if (days > 0 && Number.isFinite(vehicleTotal)) return vehicleTotal / days
+  return null
+}
+
+function addonName(addon) {
+  return cleanText(addon.label || addon.name || addon.id || 'Add-on', { max: 120 })
+}
+
+function addonPricingLabel(addon, days) {
+  const name = addonName(addon)
+  const total = Number(addon.total)
+  const unit = Number(addon.pricePerDay || addon.price || addon.unitPrice)
+  const quantity = Math.max(1, Number(addon.quantity || 1))
+  const dayCount = Math.max(1, days)
+  const isDaily = Number.isFinite(unit) && unit > 0 && Number.isFinite(total) && Math.abs((unit * dayCount * quantity) - total) < 0.01
+  const quantityText = quantity > 1 ? ` x ${quantity}` : ''
+  if (isDaily) return `Add-on: ${name} (${formatCurrency(unit)} x ${dayCount} ${dayCount === 1 ? 'day' : 'days'}${quantityText})`
+  if (Number.isFinite(unit) && unit > 0 && quantity > 1) return `Add-on: ${name} (${formatCurrency(unit)} x ${quantity})`
+  return `Add-on: ${name}`
+}
+
 function priceRows(booking) {
+  const days = rentalDays(booking)
   const addonTotal = sumSelectedAddons(booking)
   const fallbackVehicleTotal = Number(booking.subtotalPrice || 0) - addonTotal
   const vehicleTotal = Number.isFinite(Number(booking.carTotal)) ? Number(booking.carTotal) : fallbackVehicleTotal
-  return [
+  const unitPrice = vehicleUnitPrice(booking, vehicleTotal, days)
+  const rows = [
     ['Rental days', rentalDaysLabel(booking)],
-    ['Vehicle rental', formatCurrency(vehicleTotal)],
-    ['Add-ons', formatCurrency(addonTotal)],
-    ['Subtotal', formatCurrency(booking.subtotalPrice)],
-    ['Estimated taxes', formatCurrency(booking.estimatedTax)],
+    [`Vehicle rental${unitPrice ? ` (${formatCurrency(unitPrice)} x ${days} ${days === 1 ? 'day' : 'days'})` : ''}`, formatCurrency(vehicleTotal)],
   ]
+  const addons = selectedAddons(booking)
+  if (addons.length === 0) rows.push(['Add-ons', '$0'])
+  else rows.push(...addons.map((addon) => [addonPricingLabel(addon, days), formatCurrency(addon.total)]))
+  rows.push(
+    ['Subtotal', formatCurrency(booking.subtotalPrice)],
+    [`Estimated taxes (${taxPercentLabel()})`, formatCurrency(booking.estimatedTax)],
+  )
+  return rows
 }
 
 function estimatedTotal(booking) {
@@ -172,29 +227,46 @@ function tripLocation(booking, type) {
 }
 
 function metaSection(booking) {
-  const items = [
-    ['Reservation', `#${reservationNumber(booking)}`],
-    ['Request date', requestDate(booking)],
-    ['Vehicle type', vehicleName(booking)],
-  ]
   return `
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 18px;border:1px solid ${line};border-radius:14px;border-collapse:separate;overflow:hidden;background:#fbfcfe;">
+    <table role="presentation" class="surface-card" width="100%" cellspacing="0" cellpadding="0" bgcolor="#fbfcfe" style="margin:0 0 18px;border:1px solid ${line};border-radius:14px;border-collapse:separate;overflow:hidden;background:#fbfcfe;">
       <tr>
-        ${items.map(([label, value], index) => `
-          <td width="33.333%" valign="top" style="padding:14px;border-left:${index === 0 ? '0' : `1px solid ${lineSoft}`};">
-            <div style="margin:0 0 5px;color:${muted};font-size:11px;font-weight:900;letter-spacing:.04em;line-height:1.3;text-transform:uppercase;">${escapeHtml(label)}</div>
-            <div style="color:${ink};font-size:13px;font-weight:900;line-height:1.35;word-break:break-word;">${escapeHtml(value)}</div>
-          </td>
-        `).join('')}
+        <td width="50%" valign="top" style="padding:14px;border-left:0;">
+          <div class="muted-label" style="margin:0 0 5px;color:${muted} !important;font-size:11px;font-weight:900;letter-spacing:.04em;line-height:1.3;text-transform:uppercase;">Reservation</div>
+          <div class="dark-text" style="color:${ink} !important;font-size:13px;font-weight:900;line-height:1.35;word-break:break-word;">${escapeHtml(`#${reservationNumber(booking)}`)}</div>
+        </td>
+        <td width="50%" valign="top" style="padding:14px;border-left:1px solid ${lineSoft};">
+          <div class="muted-label" style="margin:0 0 5px;color:${muted} !important;font-size:11px;font-weight:900;letter-spacing:.04em;line-height:1.3;text-transform:uppercase;">Request date</div>
+          <div class="dark-text" style="color:${ink} !important;font-size:13px;font-weight:900;line-height:1.35;word-break:break-word;">${escapeHtml(requestDate(booking))}</div>
+        </td>
+      </tr>
+      <tr>
+        <td colspan="2" valign="top" style="padding:14px;border-top:1px solid ${lineSoft};">
+          <div class="muted-label" style="margin:0 0 5px;color:${muted} !important;font-size:11px;font-weight:900;letter-spacing:.04em;line-height:1.3;text-transform:uppercase;">Vehicle type</div>
+          <div class="dark-text" style="color:${ink} !important;font-size:13px;font-weight:900;line-height:1.35;word-break:break-word;">${escapeHtml(vehicleName(booking))}</div>
+        </td>
       </tr>
     </table>`
 }
 
+function detailBlock(label, dateValue, locationLabel, locationValue, index) {
+  return `
+    <tr>
+      <td valign="top" style="border-top:${index === 0 ? '0' : `1px solid ${lineSoft}`};padding:16px;color:${ink} !important;">
+        <div class="dark-text" style="margin:0 0 8px;color:${ink} !important;font-size:15px;font-weight:900;line-height:1.35;">${escapeHtml(label)}</div>
+        <div class="dark-text" style="font-size:18px;font-weight:900;line-height:1.3;color:${ink} !important;">${escapeHtml(dateValue)}</div>
+        <div class="soft-panel" style="margin-top:10px;border:1px solid ${lineSoft};border-radius:10px;background:#f8fafc;padding:10px 11px;color:${text} !important;font-size:14px;font-weight:800;line-height:1.45;word-break:break-word;">
+          <span class="muted-label" style="display:block;margin-bottom:3px;color:${muted} !important;font-size:11px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;">${escapeHtml(locationLabel)}</span>
+          <span class="dark-text" style="color:${text} !important;font-weight:850;">${escapeHtml(locationValue)}</span>
+        </div>
+      </td>
+    </tr>`
+}
+
 function sectionShell(title, bodyHtml) {
   return `
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:16px;border:1px solid ${line};border-radius:14px;border-collapse:separate;overflow:hidden;background:#ffffff;">
+    <table role="presentation" class="surface-card" width="100%" cellspacing="0" cellpadding="0" bgcolor="#ffffff" style="margin-top:16px;border:1px solid ${line};border-radius:14px;border-collapse:separate;overflow:hidden;background:#ffffff;">
       <tr>
-        <td style="border-bottom:1px solid ${lineSoft};background:#f8fafc;padding:12px 15px;color:${ink};font-size:14px;font-weight:900;line-height:1.35;">
+        <td class="section-head" bgcolor="#f8fafc" style="border-bottom:1px solid ${lineSoft};background:#f8fafc;padding:12px 15px;color:${ink} !important;font-size:14px;font-weight:900;line-height:1.35;">
           ${escapeHtml(title)}
         </td>
       </tr>
@@ -211,18 +283,7 @@ function tripSection(booking) {
   ]
   const body = `
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
-      ${legs.map(([label, dateValue, locationLabel, locationValue], index) => `
-        <tr>
-          <td valign="top" width="118" style="border-top:${index === 0 ? '0' : `1px solid ${lineSoft}`};padding:16px;color:${ink};font-size:15px;font-weight:900;line-height:1.35;">${escapeHtml(label)}</td>
-          <td valign="top" style="border-top:${index === 0 ? '0' : `1px solid ${lineSoft}`};padding:16px;color:${ink};">
-            <div style="font-size:18px;font-weight:900;line-height:1.3;">${escapeHtml(dateValue)}</div>
-            <div style="margin-top:10px;border:1px solid ${lineSoft};border-radius:10px;background:#f8fafc;padding:10px 11px;color:${text};font-size:14px;font-weight:800;line-height:1.45;word-break:break-word;">
-              <span style="display:block;margin-bottom:3px;color:${muted};font-size:11px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;">${escapeHtml(locationLabel)}</span>
-              ${escapeHtml(locationValue)}
-            </div>
-          </td>
-        </tr>
-      `).join('')}
+      ${legs.map(([label, dateValue, locationLabel, locationValue], index) => detailBlock(label, dateValue, locationLabel, locationValue, index)).join('')}
     </table>`
   return sectionShell('Pickup and return', body)
 }
@@ -232,8 +293,8 @@ function infoRowsSection(title, rows) {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
       ${rows.map(([label, value], index) => `
         <tr>
-          <td valign="top" width="34%" style="border-top:${index === 0 ? '0' : `1px solid ${lineSoft}`};padding:12px 15px;color:${ink};font-size:14px;font-weight:850;line-height:1.45;">${escapeHtml(label)}</td>
-          <td valign="top" style="border-top:${index === 0 ? '0' : `1px solid ${lineSoft}`};padding:12px 15px;color:${text};font-size:14px;line-height:1.45;word-break:break-word;">${escapeHtml(value || '-')}</td>
+          <td valign="top" width="34%" class="dark-text" style="border-top:${index === 0 ? '0' : `1px solid ${lineSoft}`};padding:12px 15px;color:${ink} !important;font-size:14px;font-weight:850;line-height:1.45;">${escapeHtml(label)}</td>
+          <td valign="top" class="body-text" style="border-top:${index === 0 ? '0' : `1px solid ${lineSoft}`};padding:12px 15px;color:${text} !important;font-size:14px;line-height:1.45;word-break:break-word;">${escapeHtml(value || '-')}</td>
         </tr>
       `).join('')}
     </table>`
@@ -243,28 +304,28 @@ function infoRowsSection(title, rows) {
 function pricingSection(booking) {
   const rows = priceRows(booking)
   return `
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:16px;border:1px solid ${line};border-radius:14px;border-collapse:separate;overflow:hidden;background:#ffffff;">
+    <table role="presentation" class="surface-card" width="100%" cellspacing="0" cellpadding="0" bgcolor="#ffffff" style="margin-top:16px;border:1px solid ${line};border-radius:14px;border-collapse:separate;overflow:hidden;background:#ffffff;">
       <tr>
-        <td style="border-bottom:1px solid ${lineSoft};background:#f8fafc;padding:12px 15px;color:${ink};font-size:14px;font-weight:900;line-height:1.35;">Pricing breakdown</td>
+        <td class="section-head" bgcolor="#f8fafc" style="border-bottom:1px solid ${lineSoft};background:#f8fafc;padding:12px 15px;color:${ink} !important;font-size:14px;font-weight:900;line-height:1.35;">Pricing breakdown</td>
       </tr>
       ${rows.map(([label, value]) => `
         <tr>
           <td style="border-top:1px solid ${lineSoft};padding:11px 15px;">
-            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;table-layout:fixed;">
               <tr>
-                <td style="color:${muted};font-size:14px;line-height:1.35;">${escapeHtml(label)}</td>
-                <td align="right" style="color:${ink};font-size:14px;font-weight:850;line-height:1.35;">${escapeHtml(value)}</td>
+                <td class="muted-label" style="color:${muted} !important;font-size:14px;line-height:1.35;padding-right:14px;word-break:break-word;">${escapeHtml(label)}</td>
+                <td class="dark-text price-value" width="118" align="right" style="width:118px;color:${ink} !important;font-size:14px;font-weight:850;line-height:1.35;white-space:nowrap;padding-right:8px;">${escapeHtml(value)}</td>
               </tr>
             </table>
           </td>
         </tr>
       `).join('')}
       <tr>
-        <td style="border-top:3px solid ${yellow};background:#fffdf2;padding:16px 15px;">
+        <td class="total-row" style="border-top:3px solid ${yellow};background:#fffdf2;padding:16px 15px;">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
             <tr>
-              <td style="color:${muted};font-size:13px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;">Estimated total</td>
-              <td align="right" style="color:${ink};font-size:24px;font-weight:900;line-height:1.2;">${escapeHtml(estimatedTotal(booking))}</td>
+              <td class="muted-label" style="color:${muted} !important;font-size:13px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;">Estimated total</td>
+              <td class="dark-text" align="right" style="color:${ink} !important;font-size:24px;font-weight:900;line-height:1.2;padding-right:8px;">${escapeHtml(estimatedTotal(booking))}</td>
             </tr>
           </table>
         </td>
@@ -279,9 +340,9 @@ function detailsSections(booking) {
 function statusCard({ tone = 'plain', marker = '', title, bodyHtml, importantHtml = '' }) {
   const styles = {
     received: {
-      border: '#ead887',
-      background: `${yellowSoft}`,
-      backgroundImage: `radial-gradient(circle at 14% 18%, rgba(255, 210, 31, .62) 0%, rgba(255, 226, 99, .42) 32%, rgba(255, 244, 188, .18) 58%, rgba(255, 244, 188, 0) 78%),radial-gradient(circle at 92% 10%, rgba(255, 226, 99, .34) 0%, rgba(255, 238, 152, .16) 38%, rgba(255, 238, 152, 0) 64%),linear-gradient(135deg, #fff0a8 0%, #fff3bd 52%, #fff6d2 100%)`,
+      border: '#e5c13e',
+      background: '#fff0a8',
+      backgroundImage: 'radial-gradient(circle at 12% 14%, #ffe45c 0%, #fff0a8 34%, #fff3bd 66%, #ffef9d 100%)',
       color: ink,
     },
     plain: {
@@ -309,22 +370,22 @@ function statusCard({ tone = 'plain', marker = '', title, bodyHtml, importantHtm
   const hasMarker = marker !== ''
   const markerCell = hasMarker
     ? `<td valign="top" width="56" style="padding-right:16px;">
-        <div style="width:56px;height:56px;border-radius:56px;background:${style.markBg || '#fff8d5'};color:${style.color};font-size:22px;font-weight:900;line-height:56px;text-align:center;">${marker}</div>
+        <div class="status-mark" style="width:56px;height:56px;border-radius:56px;background:${style.markBg || '#fff8d5'};${colorLock(style.color)};font-size:22px;font-weight:900;line-height:56px;text-align:center;">${marker}</div>
       </td>`
     : ''
   const important = importantHtml
     ? `<tr><td colspan="${hasMarker ? '2' : '1'}" style="padding-top:16px;">${importantHtml}</td></tr>`
     : ''
   return `
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 22px;border:1px solid ${style.border};border-radius:16px;border-collapse:separate;background:${style.background};background-image:${style.backgroundImage};box-shadow:0 10px 24px rgba(16,24,40,.045);">
+    <table role="presentation" class="status-card ${tone === 'received' ? 'yellow-card' : ''}" width="100%" cellspacing="0" cellpadding="0" bgcolor="${style.background}" style="margin:0 0 22px;border:1px solid ${style.border};border-radius:16px;border-collapse:separate;background:${style.background};background-image:${style.backgroundImage};box-shadow:0 10px 24px rgba(16,24,40,.045);">
       <tr>
-        <td style="padding:18px;">
+        <td class="${tone === 'received' ? 'yellow-card' : ''}" bgcolor="${style.background}" style="padding:18px;${colorLock(ink)}">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
             <tr>
               ${markerCell}
               <td valign="top">
-                <h2 style="margin:0;color:${ink};font-size:24px;font-weight:900;line-height:1.25;">${escapeHtml(title)}</h2>
-                <div style="margin:8px 0 0;color:${tone === 'received' ? '#263242' : text};font-size:14px;line-height:1.55;">${bodyHtml}</div>
+                <h2 class="dark-text" style="margin:0;${colorLock(ink)};font-size:24px;font-weight:900;line-height:1.25;">${escapeHtml(title)}</h2>
+                <div class="body-text" style="margin:8px 0 0;${colorLock(tone === 'received' ? '#263242' : text)};font-size:14px;line-height:1.55;">${bodyHtml}</div>
               </td>
             </tr>
             ${important}
@@ -340,7 +401,7 @@ function importantBox({ tone = 'green', text: value }) {
     red: ['#fff1f0', '#b42318', '#fecdca'],
   }
   const [background, color, border] = styles[tone] || styles.green
-  return `<div style="border:1px solid ${border};border-radius:10px;background:${background};padding:11px 12px;color:${color};font-size:13px;font-weight:850;line-height:1.45;">${escapeHtml(value)}</div>`
+  return `<div style="border:1px solid ${border};border-radius:10px;background:${background};padding:11px 12px;${colorLock(color)};font-size:13px;font-weight:850;line-height:1.45;">${escapeHtml(value)}</div>`
 }
 
 function emailLayout({ preheader, title, introHtml, statusHtml, booking, settings, finePrint, footerNote }) {
@@ -353,48 +414,90 @@ function emailLayout({ preheader, title, introHtml, statusHtml, booking, setting
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="x-apple-disable-message-reformatting">
+    <meta name="color-scheme" content="light">
+    <meta name="supported-color-schemes" content="light">
     <title>${safeTitle}</title>
     <style>
+      :root { color-scheme: light; supported-color-schemes: light; }
+      body, .page-bg { background-color:#eef1f5 !important; }
+      .email-card, .surface-card { background-color:#ffffff !important; }
+      .section-head, .soft-panel { background-color:#f8fafc !important; }
+      .yellow-card { color:#15181d !important; -webkit-text-fill-color:#15181d !important; }
+      .yellow-card * { color:#15181d !important; -webkit-text-fill-color:#15181d !important; }
+      .dark-text, .dark-text * { color:#15181d !important; -webkit-text-fill-color:#15181d !important; }
+      .body-text, .body-text * { color:#343a46 !important; -webkit-text-fill-color:#343a46 !important; }
+      .muted-label, .muted-label * { color:#667085 !important; -webkit-text-fill-color:#667085 !important; }
+      .total-row { background-color:#fffdf2 !important; }
+      a { color:#15181d !important; }
+      [data-ogsc] .yellow-card, [data-ogsb] .yellow-card { color:#15181d !important; -webkit-text-fill-color:#15181d !important; }
+      [data-ogsc] .dark-text, [data-ogsb] .dark-text { color:#15181d !important; -webkit-text-fill-color:#15181d !important; }
+      [data-ogsc] .body-text, [data-ogsb] .body-text { color:#343a46 !important; -webkit-text-fill-color:#343a46 !important; }
       @media screen and (max-width: 600px) {
         .container { width: 100% !important; }
-        .px { padding-left: 22px !important; padding-right: 22px !important; }
+        .gutter { width: 22px !important; }
+        .price-value { width: 96px !important; }
         .h1 { font-size: 28px !important; line-height: 1.15 !important; }
+      }
+      @media (prefers-color-scheme: dark) {
+        body, .page-bg { background-color:#eef1f5 !important; }
+        .email-card, .surface-card { background-color:#ffffff !important; }
+        .section-head, .soft-panel { background-color:#f8fafc !important; }
+        .yellow-card, .yellow-card * { color:#15181d !important; -webkit-text-fill-color:#15181d !important; }
+        .dark-text, .dark-text * { color:#15181d !important; -webkit-text-fill-color:#15181d !important; }
+        .body-text, .body-text * { color:#343a46 !important; -webkit-text-fill-color:#343a46 !important; }
+        .muted-label, .muted-label * { color:#667085 !important; -webkit-text-fill-color:#667085 !important; }
       }
     </style>
   </head>
-  <body style="margin:0;background:#eef1f5;color:${ink};font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;text-size-adjust:100%;">
+  <body bgcolor="#eef1f5" style="margin:0;background:#eef1f5;color:${ink};font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;text-size-adjust:100%;">
     <div style="display:none!important;visibility:hidden;mso-hide:all;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;color:transparent;">${escapeHtml(preheader)}&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</div>
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef1f5;padding:24px 10px;border-collapse:collapse;">
+    <table role="presentation" class="page-bg" width="100%" cellspacing="0" cellpadding="0" bgcolor="#eef1f5" style="background:#eef1f5;border-collapse:collapse;">
       <tr>
-        <td align="center">
+        <td align="center" style="padding:24px 10px;">
           <!--[if mso]><table role="presentation" width="640" cellspacing="0" cellpadding="0"><tr><td><![endif]-->
-          <table role="presentation" class="container" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;background:#ffffff;border:1px solid ${line};border-collapse:separate;border-radius:8px;overflow:hidden;">
+          <table role="presentation" class="container email-card" width="100%" cellspacing="0" cellpadding="0" bgcolor="#ffffff" style="width:100%;max-width:640px;table-layout:fixed;background:#ffffff;border:1px solid ${line};border-collapse:separate;border-radius:8px;overflow:hidden;">
             <tr>
               <td style="height:6px;background:${yellow};font-size:0;line-height:0;">&nbsp;</td>
             </tr>
             <tr>
-              <td class="px" style="padding:12px 42px 22px;border-bottom:1px solid ${lineSoft};">
-                <div style="display:inline-block;margin:0 0 10px;border-bottom:2px solid ${yellow};color:#7b8494;font-size:8px;font-weight:750;letter-spacing:.06em;line-height:1.8;text-transform:uppercase;">${escapeHtml(site.companyName)}</div>
-                <h1 class="h1" style="margin:8px 0 0;color:${ink};font-size:30px;font-weight:900;line-height:1.15;">${safeTitle}</h1>
-                <p style="margin:16px 0 0;color:${muted};font-size:15px;line-height:1.55;">${introHtml}</p>
+              <td bgcolor="#ffffff" style="border-bottom:1px solid ${lineSoft};background:#ffffff;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;table-layout:fixed;">
+                  <tr>
+                    <td class="gutter" width="42" style="width:42px;font-size:0;line-height:0;">&nbsp;</td>
+                    <td style="padding:12px 0 22px;">
+                      <div style="display:inline-block;margin:0 0 10px;border-bottom:2px solid ${yellow};color:#7b8494;font-size:8px;font-weight:750;letter-spacing:.06em;line-height:1.8;text-transform:uppercase;">${escapeHtml(site.companyName)}</div>
+                      <h1 class="h1 dark-text" style="margin:8px 0 0;${colorLock(ink)};font-size:30px;font-weight:900;line-height:1.15;">${safeTitle}</h1>
+                      <p class="body-text" style="margin:16px 0 0;${colorLock(muted)};font-size:15px;line-height:1.55;">${introHtml}</p>
+                    </td>
+                    <td class="gutter" width="42" style="width:42px;font-size:0;line-height:0;">&nbsp;</td>
+                  </tr>
+                </table>
               </td>
             </tr>
             <tr>
-              <td class="px" style="padding:28px 42px 34px;">
-                ${statusHtml}
-                ${detailsSections(booking)}
-                <p style="margin:26px 0 0;border-top:1px solid ${lineSoft};padding-top:16px;color:${muted};font-size:11px;line-height:1.6;">${escapeHtml(finePrint)}</p>
-                <p style="margin:18px 0 0;color:${muted};font-size:12px;line-height:1.6;">
-                  <strong style="color:${ink};">${escapeHtml(site.companyName)}</strong><br>
-                  ${escapeHtml(site.address)}<br>
-                  ${escapeHtml(footerContact)}<br>
-                  ${escapeHtml(site.email)}
-                </p>
-                ${footerNote ? `<p style="margin:10px 0 0;color:${muted};font-size:11px;line-height:1.55;">${escapeHtml(footerNote)}</p>` : ''}
-                <p style="margin:10px 0 0;border-top:1px solid ${lineSoft};padding-top:12px;color:${muted};font-size:11px;line-height:1.55;">
-                  You are receiving this email because a booking request was submitted with this address.<br>
-                  <a href="mailto:${escapeHtml(site.email)}?subject=Unsubscribe" style="display:inline-block;margin-top:8px;color:${ink};font-weight:850;text-decoration:underline;">Unsubscribe</a>
-                </p>
+              <td bgcolor="#ffffff" style="background:#ffffff;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;table-layout:fixed;">
+                  <tr>
+                    <td class="gutter" width="42" style="width:42px;font-size:0;line-height:0;">&nbsp;</td>
+                    <td style="padding:28px 0 34px;">
+                      ${statusHtml}
+                      ${detailsSections(booking)}
+                      <p class="muted-label" style="margin:26px 0 0;border-top:1px solid ${lineSoft};padding-top:16px;color:${muted} !important;font-size:11px;line-height:1.6;">${escapeHtml(finePrint)}</p>
+                      <p class="muted-label" style="margin:18px 0 0;color:${muted} !important;font-size:12px;line-height:1.6;">
+                        <strong class="dark-text" style="color:${ink} !important;">${escapeHtml(site.companyName)}</strong><br>
+                        ${escapeHtml(site.address)}<br>
+                        ${escapeHtml(footerContact)}<br>
+                        ${escapeHtml(site.email)}
+                      </p>
+                      ${footerNote ? `<p class="muted-label" style="margin:10px 0 0;color:${muted} !important;font-size:11px;line-height:1.55;">${escapeHtml(footerNote)}</p>` : ''}
+                      <p class="muted-label" style="margin:10px 0 0;border-top:1px solid ${lineSoft};padding-top:12px;color:${muted} !important;font-size:11px;line-height:1.55;">
+                        You are receiving this email because a booking request was submitted with this address.<br>
+                        <a class="dark-text" href="mailto:${escapeHtml(site.email)}?subject=Unsubscribe" style="display:inline-block;margin-top:8px;color:${ink} !important;font-weight:850;text-decoration:underline;">Unsubscribe</a>
+                      </p>
+                    </td>
+                    <td class="gutter" width="42" style="width:42px;font-size:0;line-height:0;">&nbsp;</td>
+                  </tr>
+                </table>
               </td>
             </tr>
           </table>
@@ -456,13 +559,13 @@ export function renderBookingReceivedCustomerEmail(booking, settings) {
   const name = firstName(booking)
   const headline = name ? `Hi ${name}, we received your booking request.` : 'Hi, we received your booking request.'
   const intro = `Thanks for choosing ${site.companyName}. We will review your request and reply within 24 hours.`
-  const bodyHtml = `<strong style="color:${ink};font-weight:900;">This is not your booking confirmation.</strong> Our team is reviewing vehicle availability, dates, and pickup details. <span style="display:inline-block;border-radius:5px;background:#ffe173;padding:0 5px 1px;color:${ink};font-weight:900;line-height:1.25;white-space:nowrap;">We will reply within 24 hours.</span>`
+  const bodyHtml = `<strong style="${colorLock(ink)};font-weight:900;">This is not your booking confirmation.</strong> Our team is reviewing vehicle availability, dates, and pickup details. <span style="display:inline-block;border-radius:5px;background:#ffe173;padding:0 5px 1px;${colorLock(ink)};font-weight:900;line-height:1.25;white-space:nowrap;">We will reply within 24 hours.</span>`
   return createEmail({
     subject: `Booking request received #${reservationNumber(booking)} | ${site.companyName}`,
     preheader: 'Your booking request has been received and is pending confirmation.',
     title: 'Booking request received',
     intro,
-    introHtml: `Thanks for choosing ${escapeHtml(site.companyName)}. <strong style="color:${ink};font-weight:900;">We will review your request and reply within 24 hours.</strong>`,
+    introHtml: `Thanks for choosing ${escapeHtml(site.companyName)}. <strong style="${colorLock(ink)};font-weight:900;">We will review your request and reply within 24 hours.</strong>`,
     statusHtml: statusCard({ tone: 'received', title: headline, bodyHtml }),
     statusLines: [
       headline,
@@ -479,7 +582,7 @@ export function renderBookingReceivedTeamEmail(booking, settings) {
   const site = bookingSettings(settings)
   const customer = cleanText(booking.customerName || 'Customer', { max: 120 })
   const intro = 'A customer submitted a booking request. Review the reservation details before confirming.'
-  const bodyHtml = `<p style="margin:0;color:${text};font-size:14px;line-height:1.55;">Review the reservation details below and confirm availability before sending the customer a final confirmation.</p>`
+  const bodyHtml = `<p style="margin:0;${colorLock(text)};font-size:14px;line-height:1.55;">Review the reservation details below and confirm availability before sending the customer a final confirmation.</p>`
   return createEmail({
     subject: `${site.companyName} new booking request #${reservationNumber(booking)} | ${customer}`,
     preheader: 'A new booking request is ready for review.',
@@ -508,7 +611,7 @@ export function renderBookingConfirmedEmail(booking, settings) {
     : 'Your vehicle, dates, and pickup details are confirmed.'
   const intro = 'Your booking request has been accepted and your reservation is confirmed.'
   const bringText = 'Please bring a valid driver license, matching ID or passport, and your payment method for the rental balance and security deposit.'
-  const bodyHtml = `<p style="margin:0;color:${text};font-size:14px;line-height:1.55;">${escapeHtml(customerLine)}</p>`
+  const bodyHtml = `<p style="margin:0;${colorLock(text)};font-size:14px;line-height:1.55;">${escapeHtml(customerLine)}</p>`
   return createEmail({
     subject: `Booking confirmed #${reservationNumber(booking)} | ${site.companyName}`,
     preheader: 'Your booking request has been confirmed.',
@@ -551,7 +654,7 @@ export function renderBookingRejectedEmail(booking, settings) {
       tone: 'red',
       marker: '!',
       title: 'We could not confirm this request.',
-      bodyHtml: `<p style="margin:0;color:${text};font-size:14px;line-height:1.55;">${escapeHtml(body)}</p>`,
+      bodyHtml: `<p style="margin:0;${colorLock(text)};font-size:14px;line-height:1.55;">${escapeHtml(body)}</p>`,
       importantHtml: importantBox({ tone: 'red', text: `Reason: ${reason}` }),
     }),
     statusLines: [

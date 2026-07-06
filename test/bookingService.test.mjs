@@ -21,16 +21,26 @@ const sampleBooking = {
   returnDate: '2026-08-14',
   returnTime: '18:00',
   pickupLocation: 'Aruba Airport (AUA) (Shuttle)',
-  returnLocation: 'Office → Airport Shuttle',
+  returnLocation: 'Office to Airport Shuttle',
   customerName: 'Jane Traveler',
+  customerFirstName: 'Jane',
+  customerLastName: 'Traveler',
   customerEmail: 'jane@example.com',
-  customerWhatsapp: '+1 5551234567',
+  customerPhone: '+1 555 123 4567',
+  customerWhatsapp: '+1 555 123 4567',
+  driverAge: '34',
+  flightNumber: 'AA 1021',
+  airline: 'American Airlines',
+  flightArrivalDate: '2026-08-10',
+  flightArrivalTime: '06:45',
+  days: 4,
+  vehiclePricePerDay: 39,
   subtotalPrice: 181,
   estimatedTax: 12.67,
   totalPrice: 193.67,
   carTotal: 156,
   addonTotalPrice: 25,
-  addonDetails: [{ id: 'after-hours', label: 'After Hours Pickup/Dropoff', total: 25 }],
+  addonDetails: [{ id: 'after-hours', label: 'After Hours Pickup/Dropoff', price: 25, total: 25 }],
 }
 
 function memoryStore() {
@@ -219,7 +229,14 @@ test('customer email includes dynamic name, details, 24-hour copy, and pricing b
   assert.match(email.html, /Customer information/)
   assert.match(email.html, /Pricing breakdown/)
   assert.match(email.html, /Compact/)
-  assert.match(email.html, /Add-ons|After Hours Pickup\/Dropoff/)
+  assert.match(email.html, /Last name/)
+  assert.doesNotMatch(email.html, /Full name/)
+  assert.match(email.html, /Flight number/)
+  assert.match(email.html, /Arrival date/)
+  assert.match(email.html, /Arrival time/)
+  assert.match(email.html, /Vehicle rental \(\$39 x 4 days\)/)
+  assert.match(email.html, /Add-on: After Hours Pickup\/Dropoff/)
+  assert.match(email.html, /Estimated taxes \(7%\)/)
   assert.match(email.html, /\$193\.67/)
   assert.match(email.text, /Pricing:/)
 })
@@ -257,9 +274,9 @@ test('email template normalizes control characters and invalid display values', 
 test('production emailer requires real Resend configuration', () => {
   const emailer = createEmailer({
     ENVIRONMENT: 'production',
-    RESEND_FROM: 'Next Gen Car Rental Aruba <office@carsnextgen.com>',
-    RESEND_REPLY_TO: 'office@carsnextgen.com',
-    BOOKING_TEAM_EMAIL: 'office@carsnextgen.com',
+    RESEND_FROM: 'Next Gen Car Rental Aruba <reservations@carsnextgen.com>',
+    RESEND_REPLY_TO: 'reservations@carsnextgen.com',
+    BOOKING_TEAM_EMAIL: 'reservations@carsnextgen.com',
   })
 
   assert.throws(() => emailer.assertReady(), /RESEND_API_KEY/)
@@ -274,9 +291,9 @@ test('resend sender validates recipients and uses idempotency key', async (t) =>
   const emailer = createEmailer({
     ENVIRONMENT: 'production',
     RESEND_API_KEY: 're_test',
-    RESEND_FROM: 'Next Gen Car Rental Aruba <office@carsnextgen.com>',
-    RESEND_REPLY_TO: 'office@carsnextgen.com',
-    BOOKING_TEAM_EMAIL: 'office@carsnextgen.com',
+    RESEND_FROM: 'Next Gen Car Rental Aruba <reservations@carsnextgen.com>',
+    RESEND_REPLY_TO: 'reservations@carsnextgen.com',
+    BOOKING_TEAM_EMAIL: 'reservations@carsnextgen.com',
   })
 
   await emailer.sendBookingConfirmed({
@@ -349,9 +366,9 @@ test('invalid email override does not fall through to real customer recipient', 
   const emailer = createEmailer({
     ENVIRONMENT: 'production',
     RESEND_API_KEY: 're_test',
-    RESEND_FROM: 'Next Gen Car Rental Aruba <office@carsnextgen.com>',
-    RESEND_REPLY_TO: 'office@carsnextgen.com',
-    BOOKING_TEAM_EMAIL: 'office@carsnextgen.com',
+    RESEND_FROM: 'Next Gen Car Rental Aruba <reservations@carsnextgen.com>',
+    RESEND_REPLY_TO: 'reservations@carsnextgen.com',
+    BOOKING_TEAM_EMAIL: 'reservations@carsnextgen.com',
     EMAIL_TO_OVERRIDE: 'not an email',
   })
 
