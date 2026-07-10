@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { adminLogin, adminLogout, changeAdminPassword, createBookingRequest, deleteBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, updateBookingInternalNote, updateBookingRequestStatus, updateSiteData } from './lib/bookingApi.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
+import { isCarAvailable } from './lib/availability.js'
 import { applySeo, carIdFromRoute, carPath } from './seo.js'
 import {
   Armchair,
@@ -624,19 +625,6 @@ function dayCount(start, end) {
 function overlaps(start, end, otherStart, otherEnd) {
   return (parseDateValue(start) || new Date(start)) < (parseDateValue(otherEnd) || new Date(otherEnd)) &&
     (parseDateValue(otherStart) || new Date(otherStart)) < (parseDateValue(end) || new Date(end))
-}
-
-function isCarAvailable(carId, pickup, ret, bookings, blocks, ignoreId) {
-  if (!pickup || !ret) return true
-  const hasBooking = bookings.some(
-    (booking) =>
-      booking.carId === carId &&
-      booking.id !== ignoreId &&
-      ['pending', 'confirmed', 'active'].includes(booking.status) &&
-      overlaps(pickup, ret, booking.pickupDate, booking.returnDate),
-  )
-  const hasBlock = blocks.some((block) => block.carId === carId && overlaps(pickup, ret, block.startDate, block.endDate))
-  return !hasBooking && !hasBlock
 }
 
 function formatDate(date) {
