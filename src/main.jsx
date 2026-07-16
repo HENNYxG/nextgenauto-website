@@ -1730,7 +1730,7 @@ function Home({ data }) {
                 </Select>
               </Field>
               <Field label="Pick-up date" id="pickup">
-                <DateInput id="pickup" value={pickup} min={todayISO()} onChange={(event) => setPickup(event.target.value)} className="h-12 rounded-xl" />
+                <DateInput id="pickup" value={pickup} min={addDays(todayISO(), 1)} onChange={(event) => setPickup(event.target.value)} className="h-12 rounded-xl" />
               </Field>
               <Field label="Return date" id="ret">
                 <DateInput id="ret" value={ret} min={pickup} onChange={(event) => setRet(event.target.value)} className="h-12 rounded-xl" />
@@ -2663,7 +2663,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   {pickupLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
                 </Select>
               </Field>
-              <Field label="Pick-up date" className="booking-pickup-date-field"><DateInput value={pickup} min={todayISO()} onChange={(event) => setPickup(event.target.value)} className="h-11 rounded-xl" /></Field>
+              <Field label="Pick-up date" className="booking-pickup-date-field"><DateInput value={pickup} min={addDays(todayISO(), 1)} onChange={(event) => setPickup(event.target.value)} className="h-11 rounded-xl" /></Field>
               <Field label="Return date" className="booking-return-date-field"><DateInput value={ret} min={pickup} onChange={(event) => setRet(event.target.value)} className="h-11 rounded-xl" /></Field>
             </div>
             <div className="mt-8 flex items-center justify-between">
@@ -2883,7 +2883,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               <div className="rounded-3xl border border-border bg-card p-8">
                 <h2 className="text-2xl font-bold">Trip details</h2>
                 <div className="booking-trip-details-grid mt-6 grid gap-4 sm:grid-cols-2">
-                  <Field label="Pickup date *"><DateInput value={trip.pickupDate} min={todayISO()} onChange={(event) => { setTrip({ ...trip, pickupDate: event.target.value, flightArrivalDate: trip.flightArrivalDate || event.target.value }); setPickup(event.target.value) }} className="h-11 rounded-xl" /></Field>
+                  <Field label="Pickup date *"><DateInput value={trip.pickupDate} min={addDays(todayISO(), 1)} onChange={(event) => { setTrip({ ...trip, pickupDate: event.target.value, flightArrivalDate: trip.flightArrivalDate || event.target.value }); setPickup(event.target.value) }} className="h-11 rounded-xl" /></Field>
                   <Field label="Pickup time *">
                     <div>
                       <Select icon={Clock} aria-label="Pickup time *" value={trip.pickupTime} onChange={(event) => setTrip({ ...trip, pickupTime: event.target.value })} className="h-11 w-full rounded-xl">
