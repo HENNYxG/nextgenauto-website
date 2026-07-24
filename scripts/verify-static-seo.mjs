@@ -101,6 +101,24 @@ for (const { route } of rows) {
   if (!sitemapUrls.includes(expected)) problems.push(`${route}: missing from sitemap`)
 }
 
+for (const locale of ['en', 'es', 'nl']) {
+  const localizedXml = await readFile(path.join(distDir, `sitemap-${locale}.xml`), 'utf8')
+  const localizedUrls = [...localizedXml.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1])
+  const expectedUrls = rows
+    .map(({ route }) => route)
+    .filter((route) => locale === 'en'
+      ? !route.startsWith('/es') && !route.startsWith('/nl')
+      : route === `/${locale}` || route.startsWith(`/${locale}/`))
+    .map((route) => `https://carsnextgen.com${route === '/' ? '/' : route}`)
+
+  if (localizedUrls.length !== expectedUrls.length) {
+    problems.push(`${locale} sitemap URL count ${localizedUrls.length} does not match expected ${expectedUrls.length}`)
+  }
+  for (const expected of expectedUrls) {
+    if (!localizedUrls.includes(expected)) problems.push(`${expected}: missing from ${locale} sitemap`)
+  }
+}
+
 const indexedRoutes = new Set(rows.map(({ route }) => route))
 const inboundCounts = Object.fromEntries(rows.map(({ route }) => [route, 0]))
 for (const links of internalLinksByRoute.values()) {

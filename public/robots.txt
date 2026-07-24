@@ -27,3 +27,6 @@ Allow: /
 Disallow: /api/
 
 Sitemap: https://carsnextgen.com/sitemap.xml
+Sitemap: https://carsnextgen.com/sitemap-en.xml
+Sitemap: https://carsnextgen.com/sitemap-es.xml
+Sitemap: https://carsnextgen.com/sitemap-nl.xml

@@ -279,7 +279,14 @@ const publicPaths = new Set([
   ...basePublicPaths.map((path) => path === '/' ? '/nl' : `/nl${path}`),
 ])
 const noindexPaths = ['/admin', '/booking/confirmed', '/es/booking/confirmed', '/nl/booking/confirmed']
-const publicStaticSeoFiles = new Set(['/robots.txt', '/sitemap.xml', '/llms.txt'])
+const publicStaticSeoFiles = new Set([
+  '/robots.txt',
+  '/sitemap.xml',
+  '/sitemap-en.xml',
+  '/sitemap-es.xml',
+  '/sitemap-nl.xml',
+  '/llms.txt',
+])
 const staticAssetPrefixes = ['/assets/']
 const staticAssetExtensions = new Set([
   '.css',
@@ -439,7 +446,7 @@ function staticHeaders(pathname) {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
   }
-  if (pathname === '/robots.txt' || pathname === '/sitemap.xml' || pathname === '/llms.txt') {
+  if (publicStaticSeoFiles.has(pathname)) {
     headers['Cache-Control'] = 'public, max-age=3600'
   }
   return headers

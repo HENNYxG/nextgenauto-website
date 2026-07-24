@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { getSeoHead, getSitemapXml, indexedSeoPaths, renderStaticSeoBody } from '../src/seo.js'
+import { getLocalizedSitemapXml, getSeoHead, getSitemapXml, indexedSeoPaths, renderStaticSeoBody } from '../src/seo.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const distDir = path.join(root, 'dist')
@@ -20,6 +20,12 @@ for (const { path: routePath } of indexedSeoPaths) {
 }
 
 await writeFile(path.join(distDir, 'sitemap.xml'), getSitemapXml(lastmod))
+for (const locale of ['en', 'es', 'nl']) {
+  await writeFile(
+    path.join(distDir, `sitemap-${locale}.xml`),
+    getLocalizedSitemapXml(locale, lastmod),
+  )
+}
 
 function renderRouteHtml(template, routePath) {
   const head = getSeoHead(routePath)

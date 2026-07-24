@@ -588,7 +588,21 @@ export function getSeoHead(pathname) {
 }
 
 export function getSitemapXml(lastmod = '2026-07-24') {
-  const urls = indexedSeoPaths.map(({ path, priority }) => {
+  return renderSitemapXml(indexedSeoPaths, lastmod)
+}
+
+export function getLocalizedSitemapXml(locale, lastmod = '2026-07-24') {
+  if (!['en', 'es', 'nl'].includes(locale)) {
+    throw new TypeError(`Unsupported sitemap locale: ${locale}`)
+  }
+  return renderSitemapXml(
+    indexedSeoPaths.filter((entry) => entry.locale === locale),
+    lastmod,
+  )
+}
+
+function renderSitemapXml(paths, lastmod) {
+  const urls = paths.map(({ path, priority }) => {
     const head = getSeoHead(path)
     const imageBlock = head.openGraph.image ? `
     <image:image>

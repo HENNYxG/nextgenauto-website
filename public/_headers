@@ -16,6 +16,15 @@
 /sitemap.xml
   Cache-Control: public, max-age=3600
 
+/sitemap-en.xml
+  Cache-Control: public, max-age=3600
+
+/sitemap-es.xml
+  Cache-Control: public, max-age=3600
+
+/sitemap-nl.xml
+  Cache-Control: public, max-age=3600
+
 /llms.txt
   Cache-Control: public, max-age=3600
 
