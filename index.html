@@ -32,6 +32,47 @@
     <meta name="twitter:description" content="Book a budget-friendly rental car in Aruba with Next Gen Auto. Choose compact cars, SUVs, vans, airport shuttle pickup, hotel delivery, transparent pricing, and 24-hour booking request confirmation." />
     <meta name="twitter:image" content="https://carsnextgen.com/assets/hero-aruba-DGl7Lcx5.jpg" />
     <meta name="twitter:image:alt" content="Next Gen Auto rental cars in Aruba" />
+    <script>
+      (() => {
+        const pixelId = document.querySelector('meta[name="nga-meta-pixel-id"]')?.content?.trim()
+        const pathname = window.location.pathname
+        if (!pixelId || pathname.startsWith('/admin') || window.location.hostname === 'admin.carsnextgen.com') return
+
+        const consentRequiredCountries = new Set([
+          'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR',
+          'HU', 'IS', 'IE', 'IT', 'LV', 'LI', 'LT', 'LU', 'MT', 'NL', 'NO', 'PL',
+          'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'GB', 'CH',
+        ])
+        const country = document.querySelector('meta[name="nga-country"]')?.content?.trim().toUpperCase() || ''
+        let choice = ''
+        try {
+          choice = window.localStorage.getItem('nga.cookieConsent') || ''
+        } catch {
+          // Tracking still follows the regional default if storage is unavailable.
+        }
+        const explicitlyGranted = choice === 'accepted' || choice === 'marketing_only'
+        const explicitlyDenied = choice === 'rejected' || choice === 'analytics_only'
+        const marketingAllowed = explicitlyGranted || (!explicitlyDenied && !consentRequiredCountries.has(country))
+        if (!marketingAllowed || window.fbq) return
+
+        const fbq = function facebookQueue() {
+          if (fbq.callMethod) fbq.callMethod.apply(fbq, arguments)
+          else fbq.queue.push(arguments)
+        }
+        fbq.push = fbq
+        fbq.loaded = true
+        fbq.version = '2.0'
+        fbq.queue = []
+        window.fbq = fbq
+        window._fbq = fbq
+
+        const script = document.createElement('script')
+        script.async = true
+        script.src = 'https://connect.facebook.net/en_US/fbevents.js'
+        const firstScript = document.getElementsByTagName('script')[0]
+        firstScript.parentNode.insertBefore(script, firstScript)
+      })()
+    </script>
   </head>
   <body class="font-sans antialiased">
     <div id="root"></div>

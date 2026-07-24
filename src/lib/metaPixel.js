@@ -83,17 +83,20 @@ function ensureMetaPixel(pathname = globalThis.location?.pathname || '') {
   const pixelId = configuredPixelId()
   if (!pixelId || isAdminSurface(pathname) || !hasMarketingConsent()) return false
   const fbq = installFacebookQueue()
+  if (!loaded) {
+    const existingScript = document.querySelector?.(`script[src="${metaScriptUrl}"]`)
+    if (!existingScript) {
+      const script = document.createElement('script')
+      script.async = true
+      script.src = metaScriptUrl
+      document.head.appendChild(script)
+    }
+    loaded = true
+  }
   fbq('consent', 'grant')
   if (!initialized) {
     fbq('init', pixelId)
     initialized = true
-  }
-  if (!loaded) {
-    const script = document.createElement('script')
-    script.async = true
-    script.src = metaScriptUrl
-    document.head.appendChild(script)
-    loaded = true
   }
   return true
 }
