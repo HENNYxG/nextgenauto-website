@@ -29,6 +29,14 @@ test('Spanish translations cover navigation, booking, validation, and legal copy
   assert.equal(translateText('4 days', 'es'), '4 días')
 })
 
+test('Spanish vehicle pages translate every visible pricing and navigation label', () => {
+  assert.equal(translateText('← Back to fleet', 'es'), '← Volver a la flota')
+  assert.equal(translateText('From', 'es'), 'Desde')
+  assert.equal(translateText('Reserve this car', 'es'), 'Reservar este auto')
+  assert.equal(translateText('Available add-ons', 'es'), 'Extras disponibles')
+  assert.equal(translateText('Rental cars', 'es'), 'Autos de alquiler')
+})
+
 test('Spanish routes publish Spanish metadata and reciprocal hreflang URLs', () => {
   const spanish = getSeoHead('/es/booking')
   assert.match(spanish.title, /Alquiler de autos en Aruba/)
@@ -60,4 +68,41 @@ test('generated route bodies provide crawlable language-specific content and int
   assert.match(spanish, /<h1[^>]*>Autos de alquiler en Aruba/)
   assert.match(spanish, /href="\/es\/booking"/)
   assert.doesNotMatch(spanish, />Book Now</)
+})
+
+test('every indexable page visibly cross-links the complete localized vehicle fleet', () => {
+  const english = renderStaticSeoBody('/about')
+  const spanish = renderStaticSeoBody('/es/about')
+  const englishVehiclePaths = indexedSeoPaths
+    .filter(({ locale, path }) => locale === 'en' && path.startsWith('/cars/'))
+    .map(({ path }) => path)
+
+  for (const path of englishVehiclePaths) {
+    assert.match(english, new RegExp(`href="${path}"`))
+    assert.match(spanish, new RegExp(`href="/es${path}"`))
+  }
+  assert.match(english, /href="\/es\/about"[^>]*hreflang="es-AW"/)
+  assert.match(spanish, /href="\/about"[^>]*hreflang="en-AW"/)
+})
+
+test('vehicle landing pages contain substantive localized travel guidance', () => {
+  for (const { path, locale } of indexedSeoPaths.filter(({ path }) => path.includes('/cars/'))) {
+    const html = renderStaticSeoBody(path)
+    const words = html
+      .replace(/<script[\s\S]*?<\/script>/g, ' ')
+      .replace(/<style[\s\S]*?<\/style>/g, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .match(/[\p{L}\p{N}]+/gu) || []
+    assert.ok(words.length >= 180, `${path} only has ${words.length} crawlable words`)
+    assert.match(html, locale === 'es' ? /Consejos locales para conducir/ : /Local driving guidance/)
+  }
+})
+
+test('fleet and home schema describe the visible rental service and vehicle list', () => {
+  const homeTypes = JSON.stringify(getSeoHead('/').jsonLd)
+  const fleetTypes = JSON.stringify(getSeoHead('/es/cars').jsonLd)
+  assert.match(homeTypes, /"@type":"Service"/)
+  assert.match(homeTypes, /"@type":"OfferCatalog"/)
+  assert.match(fleetTypes, /"@type":"ItemList"/)
+  assert.match(fleetTypes, /"numberOfItems":6/)
 })

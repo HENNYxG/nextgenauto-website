@@ -10,6 +10,9 @@ const vehicleRoutePattern = /^(?:\/es)?\/cars\/[^/]+$/
 const htmlFiles = await findHtmlFiles(distDir)
 const problems = []
 const rows = []
+const internalLinksByRoute = new Map()
+const titleOwners = new Map()
+const descriptionOwners = new Map()
 
 for (const file of htmlFiles) {
   const html = await readFile(file, 'utf8')
@@ -23,6 +26,15 @@ for (const file of htmlFiles) {
   const hreflangDefault = matchOne(html, /<link rel="alternate" hreflang="x-default" href="([^"]*)"/i)
   const htmlLanguage = matchOne(html, /<html lang="([^"]*)"/i)
   const staticHeading = matchOne(html, /<div id="root">[\s\S]*?<h1>([\s\S]*?)<\/h1>/i)
+  const crawlableWords = (html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .match(/[\p{L}\p{N}]+/gu) || []).length
+  const internalLinks = [...html.matchAll(/<a\s[^>]*href="([^"]+)"/gi)]
+    .map((match) => match[1].split('?')[0].split('#')[0])
+    .filter((href) => href.startsWith('/'))
+  internalLinksByRoute.set(route, new Set(internalLinks))
   const jsonLdBlocks = [...html.matchAll(/<script\b(?=[^>]*type="application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/gi)]
     .map((match) => match[1])
 
@@ -37,6 +49,10 @@ for (const file of htmlFiles) {
 
   if (!title) problems.push(`${route}: missing <title>`)
   if (!description) problems.push(`${route}: missing meta description`)
+  if (title && titleOwners.has(title)) problems.push(`${route}: duplicate title also used by ${titleOwners.get(title)}`)
+  else if (title) titleOwners.set(title, route)
+  if (description && descriptionOwners.has(description)) problems.push(`${route}: duplicate description also used by ${descriptionOwners.get(description)}`)
+  else if (description) descriptionOwners.set(description, route)
   if (!canonical) problems.push(`${route}: missing canonical link`)
   if (!hreflangEnAw) problems.push(`${route}: missing en-AW hreflang`)
   if (!hreflangEsAw) problems.push(`${route}: missing es-AW hreflang`)
@@ -59,11 +75,14 @@ for (const file of htmlFiles) {
     if (!schemaTypes.has('Product')) problems.push(`${route}: missing Product schema`)
     if (!schemaTypes.has('Offer')) problems.push(`${route}: missing Offer schema`)
     if (!schemaTypes.has('UnitPriceSpecification')) problems.push(`${route}: missing UnitPriceSpecification schema`)
+    if (crawlableWords < 180) problems.push(`${route}: only ${crawlableWords} crawlable words`)
   }
   if (canonical && !canonical.startsWith('https://carsnextgen.com')) problems.push(`${route}: canonical must use carsnextgen.com`)
+  const expectedCanonical = `https://carsnextgen.com${route === '/' ? '/' : route}`
+  if (canonical && canonical !== expectedCanonical) problems.push(`${route}: canonical does not self-reference`)
   if (robots && route !== '/booking/confirmed' && !robots.includes('index')) problems.push(`${route}: indexable route has non-index robots meta`)
 
-  rows.push({ route, titleLength: title?.length || 0, descriptionLength: description?.length || 0, schemaTypes: [...schemaTypes].sort() })
+  rows.push({ route, titleLength: title?.length || 0, descriptionLength: description?.length || 0, crawlableWords, schemaTypes: [...schemaTypes].sort() })
 }
 
 const sitemapXml = await readFile(path.join(distDir, 'sitemap.xml'), 'utf8')
@@ -74,6 +93,19 @@ if (sitemapUrls.length !== rows.length) {
 for (const { route } of rows) {
   const expected = `https://carsnextgen.com${route === '/' ? '/' : route}`
   if (!sitemapUrls.includes(expected)) problems.push(`${route}: missing from sitemap`)
+}
+
+const indexedRoutes = new Set(rows.map(({ route }) => route))
+const inboundCounts = Object.fromEntries(rows.map(({ route }) => [route, 0]))
+for (const links of internalLinksByRoute.values()) {
+  for (const href of links) {
+    const normalized = href === '/' ? '/' : href.replace(/\/+$/, '')
+    if (indexedRoutes.has(normalized)) inboundCounts[normalized] += 1
+  }
+}
+for (const row of rows) {
+  row.inboundLinks = inboundCounts[row.route]
+  if (row.inboundLinks < 2) problems.push(`${row.route}: only ${row.inboundLinks} indexable pages link to this route`)
 }
 
 if (problems.length) {

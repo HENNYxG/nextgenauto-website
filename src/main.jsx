@@ -1,12 +1,13 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { adminLogin, adminLogout, changeAdminPassword, createBookingRequest, deleteBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRequestStatus, updateSiteData } from './lib/bookingApi.js'
+import { adminLogin, adminLogout, changeAdminPassword, createBookingRequest, deleteBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import { consentDefaults, consentStorageKey, isConsentRequiredCountry } from './lib/consent.js'
 import { localeFromPath, localizedPath, stripLocalePath, translatePublicDom, translateText } from './lib/i18n.js'
 import { isCarAvailable } from './lib/availability.js'
+import { earliestPickupDate, minimumReturnDate, normalizeRentalDates } from './lib/bookingDates.js'
 import { calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
-import { applySeo, carIdFromRoute, carPath } from './seo.js'
+import { applySeo, carIdFromRoute, carPath, getCarSeoContent } from './seo.js'
 import {
   Armchair,
   ArrowDown,
@@ -1279,6 +1280,7 @@ function App() {
   const [bookings, setBookings] = useStoredState('nga.bookings', [])
   const [blocks, setBlocks] = useState([])
   const [settings, setSettings] = useState(initialSettings)
+  const [templates, setTemplates] = useState(rejectionTemplates)
   const [session, setSession] = useStoredState('nga.session', null)
   const [toasts, setToasts] = useState([])
   const [siteDataLoaded, setSiteDataLoaded] = useState(false)
@@ -1291,6 +1293,10 @@ function App() {
     if (Array.isArray(siteData.addons)) setAddons(siteData.addons)
     if (Array.isArray(siteData.blocks)) setBlocks(siteData.blocks)
     if (siteData.settings) setSettings({ ...initialSettings, ...siteData.settings })
+    if (siteData.templates) setTemplates({
+      English: { ...rejectionTemplates.English, ...(siteData.templates.English || {}) },
+      Spanish: { ...rejectionTemplates.Spanish, ...(siteData.templates.Spanish || {}) },
+    })
   }
 
   useEffect(() => {
@@ -1429,7 +1435,7 @@ function App() {
     }
   }, [isAdmin, session, location.pathname])
 
-  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, session, setSession, toast, saveBookingRequest, updateBookingStatus, saveBookingNote, saveBookingDetails, deleteBooking, saveSiteData, refreshAdminData, siteDataLoaded, bookingsLoaded }
+  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, templates, setTemplates, session, setSession, toast, saveBookingRequest, updateBookingStatus, saveBookingNote, saveBookingDetails, deleteBooking, saveSiteData, refreshAdminData, siteDataLoaded, bookingsLoaded }
 
   return (
     <>
@@ -1616,24 +1622,28 @@ function BrandLogo({ compact = false, tight = false, markOnly = false, className
 
 function LanguageSwitch({ pathname }) {
   const locale = localeFromPath(pathname)
+  const pathWithQuery = `${pathname}${window.location.search}`
+  const englishPath = localizedPath(pathWithQuery, 'en')
+  const spanishPath = localizedPath(pathWithQuery, 'es')
 
-  function choose(nextLocale) {
-    if (nextLocale === locale) return
+  function remember(nextLocale, event) {
+    if (nextLocale === locale) {
+      event.preventDefault()
+      return
+    }
     localStorage.setItem('nga.languageChoice', nextLocale)
     document.cookie = `nga_language=${nextLocale}; Max-Age=31536000; Path=/; SameSite=Lax; Secure`
-    const destination = localizedPath(`${window.location.pathname}${window.location.search}`, nextLocale)
     trackEvent('language_switch', { from_language: locale, to_language: nextLocale })
-    navigate(destination, { localeAware: false })
   }
 
   return (
     <div className="language-switch" role="group" aria-label="Language">
-      <button type="button" className={classNames('language-switch-option', locale === 'en' && 'is-active')} aria-pressed={locale === 'en'} onClick={() => choose('en')}>
+      <a href={englishPath} hrefLang="en-AW" lang="en" className={classNames('language-switch-option', locale === 'en' && 'is-active')} aria-current={locale === 'en' ? 'page' : undefined} onClick={(event) => remember('en', event)}>
         <span aria-hidden="true">🇺🇸</span><span>EN</span>
-      </button>
-      <button type="button" className={classNames('language-switch-option', locale === 'es' && 'is-active')} aria-pressed={locale === 'es'} onClick={() => choose('es')}>
+      </a>
+      <a href={spanishPath} hrefLang="es-AW" lang="es" className={classNames('language-switch-option', locale === 'es' && 'is-active')} aria-current={locale === 'es' ? 'page' : undefined} onClick={(event) => remember('es', event)}>
         <span aria-hidden="true">🇪🇸</span><span>ES</span>
-      </button>
+      </a>
     </div>
   )
 }
@@ -1740,10 +1750,10 @@ function Header({ pathname }) {
           })}
         </nav>
         <div className="flex items-center gap-2">
-          <LanguageSwitch pathname={pathname} />
           <Link to="/booking" className="hidden sm:block">
             <Button size="lg" className="h-11 rounded-full px-7 text-base font-semibold shadow-sm">Book Now</Button>
           </Link>
+          <LanguageSwitch pathname={pathname} />
           <button className="rounded-full p-2 hover:bg-accent md:hidden" aria-label="Toggle menu" onClick={() => setOpen(!open)}>
             <Menu className="h-5 w-5" />
           </button>
@@ -1770,14 +1780,14 @@ function Header({ pathname }) {
 function Footer({ settings }) {
   return (
     <footer className="border-t border-border bg-secondary/40">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-4 lg:px-8">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-5 lg:px-8">
         <div className="lg:col-span-2">
           <BrandLogo compact className="public-footer-logo" />
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground">
             Premium car rentals in Aruba. From compact cars to group vans, pick up at the airport or your hotel and start exploring the One Happy Island.
           </p>
         </div>
-        <div className="grid gap-8 sm:grid-cols-2 lg:col-span-1">
+        <div className="grid gap-8 sm:grid-cols-3 lg:col-span-2">
           <div>
             <h4 className="text-sm font-semibold">Explore</h4>
             <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
@@ -1796,6 +1806,14 @@ function Footer({ settings }) {
               <li><Link to="/privacy-policy" className="hover:text-foreground">Privacy Policy</Link></li>
             </ul>
           </div>
+          <div>
+            <h4 className="text-sm font-semibold">Rental cars</h4>
+            <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
+              {initialCars.map((car) => (
+                <li key={car.id}><Link to={carPath(car.id)} className="hover:text-foreground">{car.name}</Link></li>
+              ))}
+            </ul>
+          </div>
         </div>
         <div>
           <h4 className="text-sm font-semibold">Contact</h4>
@@ -1805,7 +1823,7 @@ function Footer({ settings }) {
               <a href={settings.mapsUrl || googleMapsUrl} target="_blank" rel="noreferrer" className="hover:text-foreground" onClick={() => trackContactIntent('map', 'footer')}>{settings.address}</a>
             </li>
             <li className="flex items-start gap-2">
-              <MessageCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <WhatsAppIcon className="mt-0.5 h-4 w-4 shrink-0" />
               <a href={`https://wa.me/${settings.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="hover:text-foreground" onClick={() => trackContactIntent('whatsapp', 'footer')}>{settings.phone}</a>
             </li>
             <li className="flex items-start gap-2">
@@ -1825,6 +1843,14 @@ function Footer({ settings }) {
   )
 }
 
+function WhatsAppIcon({ className = '' }) {
+  return (
+    <svg className={className} viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+      <path d="M16.03 3.2A12.76 12.76 0 0 0 5.2 22.7L3.4 29.3l6.75-1.77a12.76 12.76 0 1 0 5.88-24.33Zm0 23.36c-2.03 0-4-.57-5.7-1.65l-.41-.25-4 .99 1.07-3.9-.27-.42a10.59 10.59 0 1 1 9.31 5.23Zm5.8-7.94c-.32-.16-1.88-.93-2.17-1.03-.29-.11-.5-.16-.71.16-.21.32-.82 1.03-1 1.24-.19.21-.37.24-.69.08-.32-.16-1.34-.49-2.56-1.58a9.6 9.6 0 0 1-1.77-2.2c-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.56.16-.18.21-.32.32-.53.1-.21.05-.4-.03-.56-.08-.16-.71-1.72-.98-2.35-.25-.62-.52-.54-.71-.55h-.61c-.21 0-.56.08-.85.4-.29.32-1.11 1.08-1.11 2.64 0 1.56 1.14 3.07 1.3 3.28.16.21 2.24 3.42 5.42 4.8.76.33 1.35.52 1.81.67.76.24 1.45.21 2 .13.61-.09 1.88-.77 2.15-1.51.26-.74.26-1.38.18-1.51-.08-.14-.29-.21-.61-.37Z" />
+    </svg>
+  )
+}
+
 function WhatsAppWidget() {
   return (
     <a
@@ -1838,7 +1864,7 @@ function WhatsAppWidget() {
         trackEvent('whatsapp_booking_click', { placement: 'floating_widget' })
       }}
     >
-      <span className="whatsapp-widget-icon" aria-hidden="true"><MessageCircle className="h-5 w-5" /></span>
+      <span className="whatsapp-widget-icon" aria-hidden="true"><WhatsAppIcon className="h-6 w-6" /></span>
       <span className="whatsapp-widget-copy">
         <strong>Message us for instant booking</strong>
         <small>WhatsApp · +297 742 8545</small>
@@ -1865,15 +1891,15 @@ function PublicRoutes({ location, data }) {
 
 function Home({ data }) {
   const featured = data.cars.filter((car) => car.status === 'active' && car.featured)
-  const [pickup, setPickup] = useState(addDays(todayISO(), 1))
-  const [ret, setRet] = useState(addDays(todayISO(), 5))
+  const [pickup, setPickup] = useState(earliestPickupDate())
+  const [ret, setRet] = useState(minimumReturnDate(earliestPickupDate()))
   const [location, setLocation] = useState(pickupLocationOptions[0])
   const [searchQuery, setSearchQuery] = useState(null)
   const days = dayCount(pickup, ret)
 
   function searchCars() {
-    if (days < 1) {
-      data.toast('Select valid pickup and return dates.', 'error')
+    if (days < 2) {
+      data.toast('Select a return date at least 2 days after pickup.', 'error')
       return
     }
     const nextQuery = `?pickup=${encodeURIComponent(pickup)}&return=${encodeURIComponent(ret)}&location=${encodeURIComponent(location)}`
@@ -1923,10 +1949,14 @@ function Home({ data }) {
                 </Select>
               </Field>
               <Field label="Pick-up date" id="pickup">
-                <DateInput id="pickup" value={pickup} min={addDays(todayISO(), 1)} onChange={(event) => setPickup(event.target.value)} className="h-12 rounded-xl" />
+                <DateInput id="pickup" value={pickup} min={earliestPickupDate()} onChange={(event) => {
+                  const normalized = normalizeRentalDates({ pickup: event.target.value, ret })
+                  setPickup(normalized.pickup)
+                  setRet(normalized.ret)
+                }} className="h-12 rounded-xl" />
               </Field>
               <Field label="Return date" id="ret">
-                <DateInput id="ret" value={ret} min={pickup} onChange={(event) => setRet(event.target.value)} className="h-12 rounded-xl" />
+                <DateInput id="ret" value={ret} min={minimumReturnDate(pickup)} onChange={(event) => setRet(event.target.value)} className="h-12 rounded-xl" />
               </Field>
               <div className="flex items-end">
                 <Button size="lg" className="h-12 w-full rounded-xl text-base font-semibold" onClick={searchCars}>
@@ -2181,7 +2211,7 @@ function RenterValueSection() {
                     <p className="mt-1 text-sm leading-6">Weekend and monthly renters can message us directly on WhatsApp.</p>
                   </div>
                   <a href={`https://wa.me/${companyPhone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="special-pricing-button" onClick={() => trackContactIntent('whatsapp', 'special_pricing')}>
-                    <MessageCircle className="h-5 w-5" />
+                    <WhatsAppIcon className="h-5 w-5" />
                     Message us
                   </a>
                 </div>
@@ -2267,7 +2297,7 @@ function LongTermRateCard() {
         </div>
       </div>
       <a href="https://wa.me/2977428545" target="_blank" rel="noreferrer" className="mt-4 inline-flex shrink-0 sm:mt-0" onClick={() => trackContactIntent('whatsapp', 'booking_long_term')}>
-        <Button type="button" variant="outline" className="rounded-full font-semibold">Message us <MessageCircle className="ml-1 h-4 w-4" /></Button>
+        <Button type="button" variant="outline" className="rounded-full font-semibold">Message us <WhatsAppIcon className="ml-1 h-4 w-4" /></Button>
       </a>
     </aside>
   )
@@ -2361,6 +2391,7 @@ function CarDetail({ id, data }) {
   if (!car) {
     return <CarsPage data={data} />
   }
+  const guidance = getCarSeoContent(id, localeFromPath(window.location.pathname))
   const details = [
     { icon: Users, label: `${car.seats} seats` },
     { icon: Cog, label: car.transmission },
@@ -2416,19 +2447,42 @@ function CarDetail({ id, data }) {
           </div>
         </div>
       </div>
+      {guidance && (
+        <section className="mt-14 grid gap-6 rounded-3xl border border-border bg-secondary/35 p-6 sm:p-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)]">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight">{guidance.title}</h2>
+            <p className="mt-4 leading-7 text-muted-foreground">{guidance.guide}</p>
+            <p className="mt-4 leading-7 text-muted-foreground">{guidance.rental}</p>
+          </div>
+          <div className="rounded-2xl border border-border bg-card p-5">
+            <h3 className="font-bold">{guidance.fleetTitle}</h3>
+            <ul className="mt-4 space-y-2 text-sm">
+              {guidance.fleet.filter((item) => item.id !== id).map((item) => (
+                <li key={item.id}>
+                  <Link to={item.path} className="inline-flex items-center gap-2 font-medium text-muted-foreground hover:text-foreground">
+                    <ArrowRight className="h-3.5 w-3.5 text-primary-foreground" />
+                    {item.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
     </div>
   )
 }
 
 function BookingPage({ location, data, startAtCars = false, embedded = false }) {
   const params = new URLSearchParams(location.search)
+  const initialDates = normalizeRentalDates({ pickup: params.get('pickup'), ret: params.get('return') })
   const activeCars = data.cars.filter((car) => car.status === 'active')
   const bookingAddons = [...data.addons].sort((a, b) => (a.id === afterHoursAddon.id ? -1 : b.id === afterHoursAddon.id ? 1 : 0))
   const initialStep = startAtCars ? 2 : 1
   const [step, setStep] = useState(initialStep)
   const [maxStepReached, setMaxStepReached] = useState(initialStep)
-  const [pickup, setPickup] = useState(params.get('pickup') || addDays(todayISO(), 1))
-  const [ret, setRet] = useState(params.get('return') || addDays(todayISO(), 5))
+  const [pickup, setPickup] = useState(initialDates.pickup)
+  const [ret, setRet] = useState(initialDates.ret)
   const [pickupLocation, setPickupLocation] = useState(params.get('location') || pickupLocationOptions[0])
   const [carId, setCarId] = useState(params.get('car') || null)
   const [selectedAddons, setSelectedAddons] = useState([])
@@ -2446,15 +2500,15 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   })
   const [customerErrors, setCustomerErrors] = useState({})
   const [trip, setTrip] = useState({
-    pickupDate: params.get('pickup') || addDays(todayISO(), 1),
+    pickupDate: initialDates.pickup,
     pickupTime: '08:00',
     afterHoursPickup: false,
-    returnDate: params.get('return') || addDays(todayISO(), 5),
+    returnDate: initialDates.ret,
     returnTime: '18:00',
     afterHoursDropoff: false,
     pickupLocation: params.get('location') || pickupLocationOptions[0],
     returnLocation: dropoffLocationOptions[0],
-    flightArrivalDate: params.get('pickup') || addDays(todayISO(), 1),
+    flightArrivalDate: initialDates.pickup,
     flightArrivalTime: '',
     flightNumber: '',
     airline: '',
@@ -2954,12 +3008,12 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   {pickupLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
                 </Select>
               </Field>
-              <Field label="Pick-up date" className="booking-pickup-date-field"><DateInput value={pickup} min={addDays(todayISO(), 1)} onChange={(event) => {
-                const nextPickup = event.target.value
-                setPickup(nextPickup)
-                if (ret < addDays(nextPickup, 2)) setRet(addDays(nextPickup, 2))
+              <Field label="Pick-up date" className="booking-pickup-date-field"><DateInput value={pickup} min={earliestPickupDate()} onChange={(event) => {
+                const normalized = normalizeRentalDates({ pickup: event.target.value, ret })
+                setPickup(normalized.pickup)
+                setRet(normalized.ret)
               }} className="h-11 rounded-xl" /></Field>
-              <Field label="Return date" className="booking-return-date-field"><DateInput value={ret} min={addDays(pickup, 2)} onChange={(event) => setRet(event.target.value)} className="h-11 rounded-xl" /></Field>
+              <Field label="Return date" className="booking-return-date-field"><DateInput value={ret} min={minimumReturnDate(pickup)} onChange={(event) => setRet(event.target.value)} className="h-11 rounded-xl" /></Field>
             </div>
             {days === 2 && (
               <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
@@ -3190,12 +3244,11 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               <div className="rounded-3xl border border-border bg-card p-8">
                 <h2 className="text-2xl font-bold">Trip details</h2>
                 <div className="booking-trip-details-grid mt-6 grid gap-4 sm:grid-cols-2">
-                  <Field label="Pickup date *"><DateInput value={trip.pickupDate} min={addDays(todayISO(), 1)} onChange={(event) => {
-                    const nextPickup = event.target.value
-                    const nextReturn = trip.returnDate < addDays(nextPickup, 2) ? addDays(nextPickup, 2) : trip.returnDate
-                    setTrip({ ...trip, pickupDate: nextPickup, returnDate: nextReturn, flightArrivalDate: trip.flightArrivalDate || nextPickup })
-                    setPickup(nextPickup)
-                    setRet(nextReturn)
+                  <Field label="Pickup date *"><DateInput value={trip.pickupDate} min={earliestPickupDate()} onChange={(event) => {
+                    const normalized = normalizeRentalDates({ pickup: event.target.value, ret: trip.returnDate })
+                    setTrip({ ...trip, pickupDate: normalized.pickup, returnDate: normalized.ret, flightArrivalDate: trip.flightArrivalDate || normalized.pickup })
+                    setPickup(normalized.pickup)
+                    setRet(normalized.ret)
                   }} className="h-11 rounded-xl" /></Field>
                   <Field label="Pickup time *">
                     <div>
@@ -3213,7 +3266,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       </label>
                     </div>
                   </Field>
-                  <Field label="Return date *"><DateInput value={trip.returnDate} min={addDays(trip.pickupDate, 2)} onChange={(event) => { setTrip({ ...trip, returnDate: event.target.value }); setRet(event.target.value) }} className="h-11 rounded-xl" /></Field>
+                  <Field label="Return date *"><DateInput value={trip.returnDate} min={minimumReturnDate(trip.pickupDate)} onChange={(event) => { setTrip({ ...trip, returnDate: event.target.value }); setRet(event.target.value) }} className="h-11 rounded-xl" /></Field>
                   <Field label="Return time *">
                     <div>
                       <Select icon={Clock} aria-label="Return time *" value={trip.returnTime} onChange={(event) => setTrip({ ...trip, returnTime: event.target.value })} className="h-11 w-full rounded-xl">
@@ -3656,7 +3709,7 @@ function AboutPage() {
                   { icon: Heart, title: 'Family owned', desc: 'Direct care from a local Aruba team.' },
                   { icon: Sparkles, title: 'Prepared cars', desc: 'Clean, reliable vehicles before every pickup.' },
                   { icon: MapPin, title: 'Flexible pickup', desc: 'Airport, hotel, Airbnb, or office options.' },
-                  { icon: MessageCircle, title: 'Easy to reach', desc: 'Message us on WhatsApp for trip help.' },
+                  { icon: WhatsAppIcon, title: 'Easy to reach', desc: 'Message us on WhatsApp for trip help.' },
                 ].map((item) => (
                   <div key={item.title} className="flex gap-3 rounded-2xl bg-background p-4">
                     <item.icon className="mt-1 h-4 w-4 shrink-0" />
@@ -3795,7 +3848,7 @@ function ContactPage({ data }) {
         <div className="space-y-4">
           {[
             { icon: MapPin, label: 'Visit us', value: data.settings.address, href: data.settings.mapsUrl || googleMapsUrl, external: true },
-            { icon: MessageCircle, label: 'WhatsApp', value: data.settings.whatsapp || data.settings.phone, href: `https://wa.me/${(data.settings.whatsapp || data.settings.phone).replace(/\D/g, '')}`, external: true },
+            { icon: WhatsAppIcon, label: 'WhatsApp', value: data.settings.whatsapp || data.settings.phone, href: `https://wa.me/${(data.settings.whatsapp || data.settings.phone).replace(/\D/g, '')}`, external: true },
             { icon: Mail, label: 'Email', value: data.settings.email, href: `mailto:${data.settings.email}` },
             { icon: Clock, label: 'Hours', value: data.settings.hours },
           ].map((item) => (
@@ -4814,7 +4867,7 @@ function AdminBookings({ data }) {
   async function changePreferredLanguage(language) {
     if (!selected) return
     setPreferredLanguage(language)
-    setReason(rejectionTemplates[language][rejectionCategory])
+    setReason((data.templates || rejectionTemplates)[language][rejectionCategory])
     try {
       await data.saveBookingDetails(selected.id, { preferredLanguage: language, actor: data.session?.email })
       data.toast(`Preferred language changed to ${language}.`)
@@ -4825,7 +4878,7 @@ function AdminBookings({ data }) {
 
   function chooseRejectionCategory(category) {
     setRejectionCategory(category)
-    setReason(rejectionTemplates[preferredLanguage][category])
+    setReason((data.templates || rejectionTemplates)[preferredLanguage][category])
   }
 
   async function updateStatus(id, status, payload = {}) {
@@ -4924,7 +4977,6 @@ function AdminBookings({ data }) {
       <AdminPageHeader
         title="Bookings"
         description="Search, review, confirm, reject, and track every reservation request."
-        action={<div className="inline-flex w-fit rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground">{data.bookingsLoaded ? 'Synced with booking backend' : 'Using local booking cache'}</div>}
       />
       <div className="admin-status-filters flex gap-2 rounded-2xl border border-border bg-card p-2" aria-label="Booking status filters">
         {statuses.map((status) => (
@@ -4997,7 +5049,7 @@ function AdminBookings({ data }) {
                     <span className="block truncate">{booking.customerName}</span>
                     <span className="mt-1 block truncate text-xs text-muted-foreground">{booking.customerEmail}</span>
                     <span className="mt-1 flex items-center gap-1 truncate text-xs text-muted-foreground">
-                      {booking.customerWhatsapp ? <MessageCircle className="h-3 w-3 shrink-0" /> : <Phone className="h-3 w-3 shrink-0" />}
+                      {booking.customerWhatsapp ? <WhatsAppIcon className="h-3 w-3 shrink-0 text-[#25d366]" /> : <Phone className="h-3 w-3 shrink-0" />}
                       {booking.customerWhatsapp || booking.customerPhone || 'No phone provided'}
                     </span>
                   </td>
@@ -5054,7 +5106,7 @@ function AdminBookings({ data }) {
                     <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={() => {
                       const opening = decisionMode !== 'reject'
                       setDecisionMode(opening ? 'reject' : null)
-                      if (opening) setReason(rejectionTemplates[preferredLanguage][rejectionCategory])
+                      if (opening) setReason((data.templates || rejectionTemplates)[preferredLanguage][rejectionCategory])
                     }}>Reject request</Button>
                   </div>
                 </div>
@@ -5162,7 +5214,7 @@ function AdminBookings({ data }) {
               <section className="admin-note-section rounded-2xl border border-border bg-card p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold">Internal notes</h3>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"><StickyNote className="h-3 w-3" /> Not shared with customer</span>
+                  <span className="admin-internal-note-hint inline-flex items-center gap-1 text-xs text-muted-foreground"><StickyNote className="h-3 w-3" /> Not shared with customer</span>
                 </div>
                 <Textarea rows="4" value={internalNote} onChange={(event) => setInternalNote(event.target.value)} className="admin-note-textarea mt-3" placeholder="Vehicle assignment, rate adjustment, call notes, or anything the team needs to know." />
                 <div className="mt-3 flex justify-end"><Button className="rounded-full" variant="outline" disabled={savingNote} onClick={saveInternalNote}>{savingNote ? 'Saving...' : 'Save note'}</Button></div>
@@ -5187,13 +5239,15 @@ function AdminBookings({ data }) {
                 <Textarea rows="2" value={reason} onChange={(event) => setReason(event.target.value)} className="mt-2" placeholder="Optional reason..." />
               </div>
             )}
-            <div className="admin-modal-actions grid gap-2 border-t border-border pt-4 sm:flex sm:flex-wrap">
-              {selected.status === 'confirmed' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'active')}>Mark picked up</Button>}
-              {selected.status === 'confirmed' && <Button className="rounded-full" variant="outline" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'completed')}>Mark complete</Button>}
-              {selected.status === 'active' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'completed')}>Mark returned</Button>}
-              {['confirmed', 'active'].includes(selected.status) && <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={cancelBooking}>Cancel booking</Button>}
-              <Button className="rounded-full" disabled={savingStatus || deletingBooking} variant="destructive" onClick={() => setDeleteConfirmOpen(true)}><Trash2 className="h-4 w-4" /> Delete reservation</Button>
-              <Button variant="outline" className="rounded-full sm:ml-auto" onClick={closeSelected}>Close</Button>
+            <div className="admin-modal-actions flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-2 sm:flex-row">
+                {selected.status === 'confirmed' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'active')}>Mark picked up</Button>}
+                {['confirmed', 'active'].includes(selected.status) && <Button className="admin-success-button rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'completed')}>Mark complete</Button>}
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                {['confirmed', 'active'].includes(selected.status) && <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={cancelBooking}>Cancel booking</Button>}
+                <Button className="rounded-full" disabled={savingStatus || deletingBooking} variant="destructive" onClick={() => setDeleteConfirmOpen(true)}><Trash2 className="h-4 w-4" /> Delete reservation</Button>
+              </div>
             </div>
           </div>
         )}
@@ -5396,7 +5450,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
   async function changePreferredLanguage(language) {
     if (!selected) return
     setPreferredLanguage(language)
-    setReason(rejectionTemplates[language][rejectionCategory])
+    setReason((data.templates || rejectionTemplates)[language][rejectionCategory])
     try {
       await data.saveBookingDetails(selected.id, { preferredLanguage: language, actor: data.session?.email })
       data.toast(`Preferred language changed to ${language}.`)
@@ -5407,7 +5461,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
 
   function chooseRejectionCategory(category) {
     setRejectionCategory(category)
-    setReason(rejectionTemplates[preferredLanguage][category])
+    setReason((data.templates || rejectionTemplates)[preferredLanguage][category])
   }
 
   async function updateStatus(id, status, payload = {}) {
@@ -5513,7 +5567,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                   <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={() => {
                     const opening = decisionMode !== 'reject'
                     setDecisionMode(opening ? 'reject' : null)
-                    if (opening) setReason(rejectionTemplates[preferredLanguage][rejectionCategory])
+                    if (opening) setReason((data.templates || rejectionTemplates)[preferredLanguage][rejectionCategory])
                   }}>Reject request</Button>
                 </div>
               </div>
@@ -5621,7 +5675,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
             <section className="admin-note-section rounded-2xl border border-border bg-card p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-bold">Internal notes</h3>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"><StickyNote className="h-3 w-3" /> Not shared with customer</span>
+                <span className="admin-internal-note-hint inline-flex items-center gap-1 text-xs text-muted-foreground"><StickyNote className="h-3 w-3" /> Not shared with customer</span>
               </div>
               <Textarea rows="4" value={internalNote} onChange={(event) => setInternalNote(event.target.value)} className="admin-note-textarea mt-3" placeholder="Vehicle assignment, rate adjustment, call notes, or anything the team needs to know." />
               <div className="mt-3 flex justify-end"><Button className="rounded-full" variant="outline" disabled={savingNote} onClick={saveInternalNote}>{savingNote ? 'Saving...' : 'Save note'}</Button></div>
@@ -5646,13 +5700,15 @@ function AdminBookingActionModal({ selected, data, onClose }) {
               <Textarea rows="2" value={reason} onChange={(event) => setReason(event.target.value)} className="mt-2" placeholder="Optional reason..." />
             </div>
           )}
-          <div className="admin-modal-actions grid gap-2 border-t border-border pt-4 sm:flex sm:flex-wrap">
-            {selected.status === 'confirmed' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'active')}>Mark picked up</Button>}
-            {selected.status === 'confirmed' && <Button className="rounded-full" variant="outline" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'completed')}>Mark complete</Button>}
-            {selected.status === 'active' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'completed')}>Mark returned</Button>}
-            {['confirmed', 'active'].includes(selected.status) && <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={cancelBooking}>Cancel booking</Button>}
-            <Button className="rounded-full" disabled={savingStatus || deletingBooking} variant="destructive" onClick={() => setDeleteConfirmOpen(true)}><Trash2 className="h-4 w-4" /> Delete reservation</Button>
-            <Button variant="outline" className="rounded-full sm:ml-auto" onClick={closeModal}>Close</Button>
+          <div className="admin-modal-actions flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              {selected.status === 'confirmed' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'active')}>Mark picked up</Button>}
+              {['confirmed', 'active'].includes(selected.status) && <Button className="admin-success-button rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'completed')}>Mark complete</Button>}
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              {['confirmed', 'active'].includes(selected.status) && <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={cancelBooking}>Cancel booking</Button>}
+              <Button className="rounded-full" disabled={savingStatus || deletingBooking} variant="destructive" onClick={() => setDeleteConfirmOpen(true)}><Trash2 className="h-4 w-4" /> Delete reservation</Button>
+            </div>
           </div>
           </div>
         )}
@@ -5781,6 +5837,8 @@ function AdminCalendar({ data }) {
           <Legend color="admin-calendar-dot--pending" label="Requested" />
           <Legend color="admin-calendar-dot--confirmed" label="Confirmed" />
           <Legend color="admin-calendar-dot--active" label="Picked up" />
+          <Legend color="admin-calendar-dot--completed" label="Completed" />
+          <Legend color="admin-calendar-dot--cancelled" label="Rejected / cancelled" />
           <Legend color="admin-calendar-dot--blocked" label="Blocked / maintenance" />
         </div>
       </div>
@@ -5816,8 +5874,6 @@ function AdminCalendar({ data }) {
 }
 
 function CalendarWeek({ week, month, bookings, blocks, cars, onOpenBooking }) {
-  const weekStart = week.start
-  const weekEnd = new Date(week.start.getFullYear(), week.start.getMonth(), week.start.getDate() + 7)
   const events = [
     ...bookings.map((booking) => ({
       id: booking.id,
@@ -5837,56 +5893,43 @@ function CalendarWeek({ week, month, bookings, blocks, cars, onOpenBooking }) {
       title: `Blocked · ${cars.find((car) => car.id === block.carId)?.name || 'Vehicle'}${block.reason ? ` · ${block.reason}` : ''}`,
       block,
     })),
-  ]
-    .filter((event) => overlaps(dateValue(weekStart), dateValue(weekEnd), event.start, event.end))
-    .sort((a, b) => String(a.start).localeCompare(String(b.start)))
-
-  function segmentStyle(event) {
-    const eventStart = parseDateValue(event.start)
-    const eventEnd = parseDateValue(event.end)
-    const start = eventStart > weekStart ? eventStart : weekStart
-    const end = eventEnd < weekEnd ? eventEnd : weekEnd
-    const startIndex = Math.max(0, Math.round((start - weekStart) / 86400000))
-    const span = Math.max(1, Math.round((end - start) / 86400000))
-    return { gridColumn: `${startIndex + 1} / span ${span}` }
-  }
+  ].sort((a, b) => String(a.start).localeCompare(String(b.start)))
 
   return (
     <div className="admin-calendar-week">
       <div className="admin-calendar-days-grid">
-        {week.days.map((date) => (
-          <div key={dateValue(date)} className={classNames('admin-calendar-day-cell', date.getMonth() !== month && 'is-outside-month', dateValue(date) === todayISO() && 'is-today')}>
-            <span>{date.getDate()}</span>
-          </div>
-        ))}
-      </div>
-      <div className="admin-calendar-events-grid" style={{ gridTemplateRows: `repeat(${Math.max(2, events.length)}, 1.65rem)` }}>
-        {events.map((event, index) => {
-          const content = (
-            <span className="truncate">{event.title}</span>
-          )
-          if (event.type === 'booking') {
-            return (
-              <button
-                key={`${event.type}-${event.id}-${index}`}
-                type="button"
-                style={{ ...segmentStyle(event), gridRow: index + 1 }}
-                className={classNames('admin-calendar-event', `admin-calendar-event--${event.status}`)}
-                title={`${event.title} · ${formatDate(event.booking.pickupDate)} to ${formatDate(event.booking.returnDate)}`}
-                onClick={() => onOpenBooking(event.id)}
-              >
-                {content}
-              </button>
-            )
-          }
+        {week.days.map((date) => {
+          const day = dateValue(date)
+          const dayEvents = events.filter((event) => event.start <= day && event.end > day)
           return (
-            <div
-              key={`${event.type}-${event.id}-${index}`}
-              style={{ ...segmentStyle(event), gridRow: index + 1 }}
-              className="admin-calendar-event admin-calendar-event--blocked"
-              title={event.title}
-            >
-              {content}
+            <div key={day} className={classNames('admin-calendar-day-cell', date.getMonth() !== month && 'is-outside-month', day === todayISO() && 'is-today')}>
+              <div className="admin-calendar-day-heading">
+                <span>{date.getDate()}</span>
+                <small>{date.toLocaleDateString('en-US', { weekday: 'short' })}</small>
+              </div>
+              <div className="admin-calendar-day-events" aria-label={`${dayEvents.length} events on ${formatDate(day)}`}>
+                {dayEvents.map((event) => {
+                  const content = <span className="truncate">{event.title}</span>
+                  if (event.type === 'booking') {
+                    return (
+                      <button
+                        key={`${event.type}-${event.id}`}
+                        type="button"
+                        className={classNames('admin-calendar-event', `admin-calendar-event--${event.status}`)}
+                        title={`${event.title} · ${formatDate(event.booking.pickupDate)} to ${formatDate(event.booking.returnDate)}`}
+                        onClick={() => onOpenBooking(event.id)}
+                      >
+                        {content}
+                      </button>
+                    )
+                  }
+                  return (
+                    <div key={`${event.type}-${event.id}`} className="admin-calendar-event admin-calendar-event--blocked" title={event.title}>
+                      {content}
+                    </div>
+                  )
+                })}
+              </div>
             </div>
           )
         })}
@@ -5923,26 +5966,66 @@ function AdminCars({ data }) {
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(empty())
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const [imageDragActive, setImageDragActive] = useState(false)
+  const [savingRangeId, setSavingRangeId] = useState(null)
   function add() { setEditing(null); setForm(empty()); setOpen(true) }
   function edit(car) { setEditing(car); setForm({ ...empty(), ...car, dynamicPricing: Array.isArray(car.dynamicPricing) ? car.dynamicPricing : [] }); setOpen(true) }
-  async function save() {
+  function validateCar() {
     if (!form.name || form.pricePerDay <= 0) {
       data.toast('Name and price required.', 'error')
-      return
+      return false
     }
     if (form.dynamicPricing.some((range) => !range.startDate || !range.endDate || range.endDate < range.startDate || Number(range.pricePerDay) <= 0)) {
       data.toast('Complete each dynamic price range with valid dates and a price.', 'error')
-      return
+      return false
     }
+    return true
+  }
+  async function save({ close = true, message } = {}) {
+    if (!validateCar()) return false
+    const savedCar = editing
+      ? { ...form, id: editing.id, createdAt: editing.createdAt }
+      : { ...form, id: `c${Date.now()}`, createdAt: new Date().toISOString() }
     const nextCars = editing
-      ? data.cars.map((car) => car.id === editing.id ? { ...form, id: editing.id, createdAt: editing.createdAt } : car)
-      : [...data.cars, { ...form, id: `c${Date.now()}`, createdAt: new Date().toISOString() }]
+      ? data.cars.map((car) => car.id === editing.id ? savedCar : car)
+      : [...data.cars, savedCar]
     try {
       await data.saveSiteData({ cars: nextCars })
-      data.toast(editing ? 'Car updated.' : 'Car added.')
-      setOpen(false)
+      data.toast(message || (editing ? 'Car updated.' : 'Car added.'))
+      setEditing(savedCar)
+      setForm(savedCar)
+      if (close) setOpen(false)
+      return true
     } catch (error) {
       data.toast(error.message || 'Unable to save car.', 'error')
+      return false
+    }
+  }
+  async function saveRange(range) {
+    setSavingRangeId(range.id)
+    await save({ close: false, message: 'Dynamic price range saved.' })
+    setSavingRangeId(null)
+  }
+  async function selectImage(file) {
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type)) {
+      data.toast('Upload a JPG, PNG, WebP, or AVIF image.', 'error')
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      data.toast('Images must be 5 MB or smaller.', 'error')
+      return
+    }
+    setUploadingImage(true)
+    try {
+      const image = await uploadCarImage(file)
+      setForm((current) => ({ ...current, image }))
+      data.toast('Image uploaded. Save the car to publish it.')
+    } catch (error) {
+      data.toast(error.message || 'Unable to upload image.', 'error')
+    } finally {
+      setUploadingImage(false)
     }
   }
   return (
@@ -5978,50 +6061,112 @@ function AdminCars({ data }) {
         ))}
       </div>
       <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'Edit car' : 'Add car'} className="max-w-3xl">
-        <div className="admin-car-form grid gap-4 sm:grid-cols-2">
-          <Field label="Name"><Input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
-          <Field label="Category"><Select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} className="admin-form-select">{carCategories.map((category) => <option key={category}>{category}</option>)}</Select></Field>
-          <Field label="Image URL" full><Input value={form.image} onChange={(event) => setForm({ ...form, image: event.target.value })} placeholder="https://..." /></Field>
-          <Field label="Similar models" full><Input value={form.similarModels || ''} onChange={(event) => setForm({ ...form, similarModels: event.target.value })} placeholder="Kia Picanto, Nissan March or similar" /></Field>
-          <Field label="Transmission"><Select value={form.transmission} onChange={(event) => setForm({ ...form, transmission: event.target.value })} className="admin-form-select"><option>Automatic</option><option>Manual</option></Select></Field>
-          <Field label="Status"><Select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })} className="admin-form-select"><option value="active">Active</option><option value="disabled">Disabled</option></Select></Field>
-          <Field label="Seats"><Input type="number" value={form.seats} onChange={(event) => setForm({ ...form, seats: +event.target.value })} /></Field>
-          <Field label="Doors"><Input type="number" value={form.doors} onChange={(event) => setForm({ ...form, doors: +event.target.value })} /></Field>
-          <Field label="Price per day (USD)"><Input type="number" value={form.pricePerDay} onChange={(event) => setForm({ ...form, pricePerDay: +event.target.value })} /></Field>
-          <Field label="Hourly rate after grace (USD)"><Input type="number" min="0" value={form.hourlyRate} onChange={(event) => setForm({ ...form, hourlyRate: +event.target.value })} /></Field>
-          <Field label="Grace period (hours)"><Input type="number" min="0" value={form.gracePeriodHours} onChange={(event) => setForm({ ...form, gracePeriodHours: +event.target.value })} /></Field>
-          <Field label="Under 25 fee per day (USD)"><Input type="number" min="0" value={form.under25FeePerDay} onChange={(event) => setForm({ ...form, under25FeePerDay: +event.target.value })} disabled={!form.under25FeeEnabled} /></Field>
-          <div className="flex items-center gap-4 sm:col-span-2">
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.airCon} onChange={(event) => setForm({ ...form, airCon: event.target.checked })} /> Air conditioning</label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!form.featured} onChange={(event) => setForm({ ...form, featured: event.target.checked })} /> Featured on homepage</label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.under25FeeEnabled !== false} onChange={(event) => setForm({ ...form, under25FeeEnabled: event.target.checked })} /> Under 25 fee enabled</label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!form.soldOut} onChange={(event) => setForm({ ...form, soldOut: event.target.checked })} /> Sold out</label>
-          </div>
-          <div className="sm:col-span-2">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <div className="text-sm font-bold">Dynamic daily pricing</div>
-                <div className="text-xs text-muted-foreground">The default daily price is used outside these ranges.</div>
-              </div>
-              <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => setForm({
-                ...form,
-                dynamicPricing: [...form.dynamicPricing, { id: crypto.randomUUID(), startDate: '', endDate: '', pricePerDay: form.pricePerDay || 0 }],
-              })}><Plus className="h-3.5 w-3.5" /> Add new range</Button>
+        <div className="admin-car-form space-y-6">
+          <section className="admin-car-form-section">
+            <div className="admin-car-section-heading">
+              <h3>Vehicle details</h3>
+              <p>Customer-facing name, class, description, and vehicle features.</p>
             </div>
-            <div className="mt-3 space-y-3">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Name"><Input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
+              <Field label="Category"><Select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} className="admin-form-select">{carCategories.map((category) => <option key={category}>{category}</option>)}</Select></Field>
+              <Field label="Similar models" full><Input value={form.similarModels || ''} onChange={(event) => setForm({ ...form, similarModels: event.target.value })} placeholder="Kia Picanto, Nissan March or similar" /></Field>
+              <Field label="Description" full><Textarea rows="4" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
+              <Field label="Transmission"><Select value={form.transmission} onChange={(event) => setForm({ ...form, transmission: event.target.value })} className="admin-form-select"><option>Automatic</option><option>Manual</option></Select></Field>
+              <Field label="Status"><Select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })} className="admin-form-select"><option value="active">Active</option><option value="disabled">Disabled</option></Select></Field>
+              <Field label="Seats"><Input type="number" min="1" value={form.seats} onChange={(event) => setForm({ ...form, seats: +event.target.value })} /></Field>
+              <Field label="Doors"><Input type="number" min="1" value={form.doors} onChange={(event) => setForm({ ...form, doors: +event.target.value })} /></Field>
+              <div className="flex flex-wrap gap-x-5 gap-y-3 sm:col-span-2">
+                <label className="admin-checkbox"><input type="checkbox" checked={form.airCon} onChange={(event) => setForm({ ...form, airCon: event.target.checked })} /> Air conditioning</label>
+                <label className="admin-checkbox"><input type="checkbox" checked={!!form.featured} onChange={(event) => setForm({ ...form, featured: event.target.checked })} /> Featured on homepage</label>
+                <label className="admin-checkbox"><input type="checkbox" checked={!!form.soldOut} onChange={(event) => setForm({ ...form, soldOut: event.target.checked })} /> Sold out</label>
+              </div>
+            </div>
+          </section>
+
+          <section className="admin-car-form-section">
+            <div className="admin-car-section-heading">
+              <h3>Vehicle image</h3>
+              <p>Preview the current image or drag in a replacement (JPG, PNG, WebP, or AVIF up to 5 MB).</p>
+            </div>
+            <div
+              className={classNames('admin-car-image-uploader', imageDragActive && 'is-dragging')}
+              onDragEnter={(event) => { event.preventDefault(); setImageDragActive(true) }}
+              onDragOver={(event) => { event.preventDefault(); setImageDragActive(true) }}
+              onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setImageDragActive(false) }}
+              onDrop={(event) => {
+                event.preventDefault()
+                setImageDragActive(false)
+                selectImage(event.dataTransfer.files?.[0])
+              }}
+            >
+              <div className="admin-car-image-preview">
+                {form.image ? <img src={form.image} alt={`${form.name || 'Vehicle'} preview`} /> : <Car className="h-10 w-10 text-muted-foreground" />}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold">{uploadingImage ? 'Uploading image…' : 'Drop a new vehicle image here'}</div>
+                <p className="mt-1 text-sm text-muted-foreground">The current image stays in place until you save the car.</p>
+                <label className="button mt-3 inline-flex cursor-pointer rounded-full border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent">
+                  Choose image
+                  <input
+                    className="sr-only"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/avif"
+                    disabled={uploadingImage}
+                    onChange={(event) => selectImage(event.target.files?.[0])}
+                  />
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <section className="admin-car-form-section">
+            <div className="admin-car-section-heading">
+              <h3>Pricing</h3>
+              <p>Set the standard daily price and late-return pricing rules.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Price per day (USD)"><Input type="number" min="1" value={form.pricePerDay} onChange={(event) => setForm({ ...form, pricePerDay: +event.target.value })} /></Field>
+              <Field label="Under 25 fee per day (USD)">
+                <Input type="number" min="0" value={form.under25FeePerDay} onChange={(event) => setForm({ ...form, under25FeePerDay: +event.target.value })} disabled={!form.under25FeeEnabled} />
+                <label className="admin-checkbox mt-2"><input type="checkbox" checked={form.under25FeeEnabled !== false} onChange={(event) => setForm({ ...form, under25FeeEnabled: event.target.checked })} /> Apply under-25 fee</label>
+              </Field>
+              <Field label="Grace period (hours)"><Input type="number" min="0" value={form.gracePeriodHours} onChange={(event) => setForm({ ...form, gracePeriodHours: +event.target.value })} /></Field>
+              <Field label="Hourly rate after grace (USD)"><Input type="number" min="0" value={form.hourlyRate} onChange={(event) => setForm({ ...form, hourlyRate: +event.target.value })} /></Field>
+            </div>
+          </section>
+
+          <section className="admin-car-form-section">
+            <div className="admin-car-section-heading flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3>Dynamic daily pricing</h3>
+                <p>The default daily price is used outside these saved date ranges.</p>
+              </div>
+              <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => setForm((current) => ({
+                ...current,
+                dynamicPricing: [...(current.dynamicPricing || []), { id: `range-${Date.now()}`, startDate: '', endDate: '', pricePerDay: current.pricePerDay || 0 }],
+              }))}><Plus className="h-3.5 w-3.5" /> Add new range</Button>
+            </div>
+            <div className="mt-4 space-y-3">
+              {form.dynamicPricing.length === 0 && <div className="rounded-2xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">No special price ranges yet.</div>}
               {form.dynamicPricing.map((range, index) => (
-                <div key={range.id || index} className="grid gap-2 rounded-2xl border border-border bg-secondary/35 p-3 sm:grid-cols-[1fr_1fr_0.8fr_auto]">
-                  <DateInput value={range.startDate} onChange={(event) => setForm({ ...form, dynamicPricing: form.dynamicPricing.map((item, itemIndex) => itemIndex === index ? { ...item, startDate: event.target.value } : item) })} />
-                  <DateInput value={range.endDate} min={range.startDate} onChange={(event) => setForm({ ...form, dynamicPricing: form.dynamicPricing.map((item, itemIndex) => itemIndex === index ? { ...item, endDate: event.target.value } : item) })} />
-                  <Input type="number" min="1" aria-label="Custom daily price" value={range.pricePerDay} onChange={(event) => setForm({ ...form, dynamicPricing: form.dynamicPricing.map((item, itemIndex) => itemIndex === index ? { ...item, pricePerDay: +event.target.value } : item) })} />
-                  <Button type="button" variant="outline" size="icon" aria-label="Delete dynamic price range" onClick={() => setForm({ ...form, dynamicPricing: form.dynamicPricing.filter((_, itemIndex) => itemIndex !== index) })}><Trash2 className="h-4 w-4" /></Button>
+                <div key={range.id || index} className="admin-dynamic-price-row">
+                  <Field label="Start date"><DateInput value={range.startDate} onChange={(event) => setForm({ ...form, dynamicPricing: form.dynamicPricing.map((item, itemIndex) => itemIndex === index ? { ...item, startDate: event.target.value } : item) })} /></Field>
+                  <Field label="End date"><DateInput value={range.endDate} min={range.startDate} onChange={(event) => setForm({ ...form, dynamicPricing: form.dynamicPricing.map((item, itemIndex) => itemIndex === index ? { ...item, endDate: event.target.value } : item) })} /></Field>
+                  <Field label="Price per day (USD)"><Input type="number" min="1" value={range.pricePerDay} onChange={(event) => setForm({ ...form, dynamicPricing: form.dynamicPricing.map((item, itemIndex) => itemIndex === index ? { ...item, pricePerDay: +event.target.value } : item) })} /></Field>
+                  <div className="admin-dynamic-price-actions">
+                    <Button type="button" size="icon" aria-label="Save dynamic price range" disabled={savingRangeId === range.id} onClick={() => saveRange(range)}><Check className="h-4 w-4" /></Button>
+                    <Button type="button" variant="outline" size="icon" aria-label="Delete dynamic price range" onClick={() => setForm({ ...form, dynamicPricing: form.dynamicPricing.filter((_, itemIndex) => itemIndex !== index) })}><Trash2 className="h-4 w-4" /></Button>
+                  </div>
                 </div>
               ))}
             </div>
-          </div>
-          <Field label="Description" full><Textarea rows="3" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
+          </section>
         </div>
-        <div className="admin-car-form-actions mt-4 flex justify-end gap-2"><Button variant="outline" className="rounded-full" onClick={() => setOpen(false)}>Cancel</Button><Button className="rounded-full" onClick={save}>{editing ? 'Save changes' : 'Add car'}</Button></div>
+        <div className="admin-car-form-actions sticky -bottom-6 -mx-6 mt-6 flex justify-end gap-2 border-t border-border bg-card px-6 pb-1 pt-4">
+          <Button variant="outline" className="rounded-full" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button className="rounded-full" onClick={save} disabled={uploadingImage}>{editing ? 'Save changes' : 'Add car'}</Button>
+        </div>
       </Modal>
     </div>
   )
@@ -6117,9 +6262,13 @@ function AdminAddons({ data }) {
 
 function AdminSettings({ data }) {
   const [form, setForm] = useState(data.settings)
+  const [templateForm, setTemplateForm] = useState(data.templates || rejectionTemplates)
+  const [selectedTemplate, setSelectedTemplate] = useState(rejectionCategories[0])
+  const [templatesSaving, setTemplatesSaving] = useState(false)
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' })
   const [passwordSaving, setPasswordSaving] = useState(false)
   useEffect(() => setForm(data.settings), [data.settings])
+  useEffect(() => setTemplateForm(data.templates || rejectionTemplates), [data.templates])
   async function save() {
     try {
       await data.saveSiteData({ settings: form })
@@ -6148,6 +6297,17 @@ function AdminSettings({ data }) {
       setPasswordSaving(false)
     }
   }
+  async function saveTemplates() {
+    setTemplatesSaving(true)
+    try {
+      await data.saveSiteData({ templates: templateForm })
+      data.toast('English and Spanish templates saved.')
+    } catch (error) {
+      data.toast(error.message || 'Unable to save templates.', 'error')
+    } finally {
+      setTemplatesSaving(false)
+    }
+  }
   return (
     <div className="admin-page admin-settings-page space-y-6">
       <AdminPageHeader title="Settings" description="Company info shown across the public site." />
@@ -6161,6 +6321,55 @@ function AdminSettings({ data }) {
         <Field label="Hours" full><Input value={form.hours} onChange={(event) => setForm({ ...form, hours: event.target.value })} /></Field>
         <div className="sm:col-span-2 flex flex-wrap gap-2 pt-2"><Button onClick={save} className="rounded-full">Save settings</Button></div>
       </div>
+      <section className="admin-form-card rounded-3xl border border-border bg-card p-5 sm:p-8">
+        <div>
+          <h2 className="text-lg font-semibold">Edit templates</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Customize the customer-facing rejection message in both languages. The selected language is inserted automatically when rejecting a booking.</p>
+        </div>
+        <div className="admin-template-editor mt-6">
+          <div className="admin-template-list" role="tablist" aria-label="Rejection templates">
+            {rejectionCategories.map((category) => (
+              <button
+                key={category}
+                type="button"
+                role="tab"
+                aria-selected={selectedTemplate === category}
+                className={classNames('admin-template-list-button', selectedTemplate === category && 'is-active')}
+                onClick={() => setSelectedTemplate(category)}
+              >
+                <span>{category}</span>
+                <small>{rejectionCategoryLabels.Spanish[category]}</small>
+              </button>
+            ))}
+          </div>
+          <div className="admin-template-fields" role="tabpanel">
+            <Field label="English message">
+              <Textarea
+                rows="6"
+                value={templateForm.English?.[selectedTemplate] || ''}
+                onChange={(event) => setTemplateForm({
+                  ...templateForm,
+                  English: { ...templateForm.English, [selectedTemplate]: event.target.value },
+                })}
+              />
+            </Field>
+            <Field label="Spanish message">
+              <Textarea
+                rows="6"
+                value={templateForm.Spanish?.[selectedTemplate] || ''}
+                onChange={(event) => setTemplateForm({
+                  ...templateForm,
+                  Spanish: { ...templateForm.Spanish, [selectedTemplate]: event.target.value },
+                })}
+              />
+            </Field>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="outline" className="rounded-full" onClick={() => setTemplateForm(data.templates || rejectionTemplates)}>Reset unsaved edits</Button>
+              <Button type="button" className="rounded-full" onClick={saveTemplates} disabled={templatesSaving}>{templatesSaving ? 'Saving...' : 'Save templates'}</Button>
+            </div>
+          </div>
+        </div>
+      </section>
       <form onSubmit={savePassword} className="admin-form-card rounded-3xl border border-border bg-card p-8">
         <div className="flex items-start gap-3">
           <div className="rounded-2xl bg-primary/15 p-3"><ShieldCheck className="h-5 w-5" /></div>

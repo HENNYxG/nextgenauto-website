@@ -305,6 +305,12 @@ test('booking lifecycle analytics tracks created, accepted, and rejected without
     async trackBookingRequestAccepted(booking) {
       events.push({ type: 'accepted', id: booking.id, status: booking.status })
     },
+    async trackBookingPickedUp(booking) {
+      events.push({ type: 'picked_up', id: booking.id, status: booking.status })
+    },
+    async trackBookingCompleted(booking) {
+      events.push({ type: 'completed', id: booking.id, status: booking.status })
+    },
     async trackBookingRequestRejected() {
       throw new Error('GA unavailable')
     },
@@ -317,6 +323,8 @@ test('booking lifecycle analytics tracks created, accepted, and rejected without
   })
   await service.createBookingRequest(sampleBooking)
   await service.updateBookingStatus('abc123', { status: 'confirmed', actor: 'office@carsnextgen.com' })
+  await service.updateBookingStatus('abc123', { status: 'active', actor: 'office@carsnextgen.com' })
+  await service.updateBookingStatus('abc123', { status: 'completed', actor: 'office@carsnextgen.com' })
 
   const second = createBookingService({
     store: memoryStore(),
@@ -334,6 +342,8 @@ test('booking lifecycle analytics tracks created, accepted, and rejected without
   assert.deepEqual(events, [
     { type: 'created', id: 'abc123', status: 'pending' },
     { type: 'accepted', id: 'abc123', status: 'confirmed' },
+    { type: 'picked_up', id: 'abc123', status: 'active' },
+    { type: 'completed', id: 'abc123', status: 'completed' },
     { type: 'created', id: 'reject-me', status: 'pending' },
   ])
   assert.match(warnings[0], /Booking analytics failed: GA unavailable/)
@@ -924,6 +934,10 @@ test('worker site data persists admin catalog changes and sanitizes public outpu
           { id: 'hidden', name: 'Hidden car', status: 'disabled', pricePerDay: 999 },
         ],
         blocks: [{ id: 'b1', carId: 'c1', startDate: '2026-08-01', endDate: '2026-08-03', reason: 'Maintenance' }],
+        templates: {
+          English: { 'Vehicle unavailable': 'Custom English rejection.' },
+          Spanish: { 'Vehicle unavailable': 'Rechazo personalizado.' },
+        },
       },
     }),
   }), env)
@@ -934,9 +948,46 @@ test('worker site data persists admin catalog changes and sanitizes public outpu
   assert.equal(adminPatch.status, 200)
   assert.equal(adminBody.siteData.cars.find((car) => car.id === 'c1').pricePerDay, 41)
   assert.equal(adminBody.siteData.cars.some((car) => car.id === 'hidden'), true)
+  assert.equal(adminBody.siteData.templates.Spanish['Vehicle unavailable'], 'Rechazo personalizado.')
   assert.equal(publicRead.status, 200)
   assert.deepEqual(publicBody.siteData.cars.map((car) => car.id), ['c1'])
   assert.equal(publicBody.siteData.blocks[0].reason, undefined)
+  assert.equal(publicBody.siteData.templates, undefined)
+})
+
+test('worker stores authenticated car image uploads in R2 and serves them publicly', async () => {
+  const objects = new Map()
+  const env = {
+    DB: fakeD1(),
+    ADMIN_EMAIL: 'office@carsnextgen.com',
+    ADMIN_API_TOKEN: 'admin-token',
+    CAR_IMAGES: {
+      async put(key, body, options) {
+        objects.set(key, { body: new Uint8Array(body), httpMetadata: options.httpMetadata })
+      },
+      async get(key) {
+        const object = objects.get(key)
+        if (!object) return null
+        return { ...object, httpEtag: '"test-etag"' }
+      },
+    },
+  }
+  const uploaded = await worker.fetch(new Request('https://admin.carsnextgen.com/api/admin/car-images', {
+    method: 'POST',
+    headers: {
+      authorization: 'Bearer admin-token',
+      'content-type': 'image/webp',
+    },
+    body: new Uint8Array([82, 73, 70, 70]),
+  }), env)
+  const uploadBody = await uploaded.json()
+  const served = await worker.fetch(new Request(`https://carsnextgen.com${uploadBody.url}`), env)
+
+  assert.equal(uploaded.status, 201)
+  assert.match(uploadBody.url, /^\/car-images\/cars\//)
+  assert.equal(served.status, 200)
+  assert.equal(served.headers.get('content-type'), 'image/webp')
+  assert.equal(served.headers.get('cache-control'), 'public, max-age=31536000, immutable')
 })
 
 test('worker lets an authenticated admin change password into D1-backed hash', async () => {
@@ -1073,6 +1124,22 @@ test('worker serves public hosts without redirecting www to apex', async () => {
   assert.match(await apex.text(), /Public/)
   assert.equal(apex.headers.get('location'), null)
   assert.equal(www.headers.get('location'), null)
+})
+
+test('worker permanently redirects public HTTP documents to HTTPS', async () => {
+  const env = {
+    ASSETS: {
+      async fetch() {
+        return new Response('<!doctype html><title>Public</title>', {
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        })
+      },
+    },
+  }
+  const response = await worker.fetch(new Request('http://carsnextgen.com/es/cars'), env)
+
+  assert.equal(response.status, 301)
+  assert.equal(response.headers.get('location'), 'https://carsnextgen.com/es/cars')
 })
 
 test('worker serves dedicated Spanish documents and exposes a privacy-safe locale hint', async () => {

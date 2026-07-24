@@ -1,6 +1,6 @@
 import { cloneSiteData, defaultSiteData } from './siteDataDefaults.mjs'
 
-const siteDataKeys = ['cars', 'addons', 'blocks', 'settings']
+const siteDataKeys = ['cars', 'addons', 'blocks', 'settings', 'templates']
 
 export function nowIso() {
   return new Date().toISOString()
@@ -23,6 +23,12 @@ export function normalizeSiteData(input = {}) {
   if (Array.isArray(input.addons)) data.addons = input.addons
   if (Array.isArray(input.blocks)) data.blocks = input.blocks
   if (input.settings && typeof input.settings === 'object') data.settings = { ...data.settings, ...input.settings }
+  if (input.templates && typeof input.templates === 'object') {
+    data.templates = {
+      English: { ...data.templates.English, ...(input.templates.English || {}) },
+      Spanish: { ...data.templates.Spanish, ...(input.templates.Spanish || {}) },
+    }
+  }
   return data
 }
 

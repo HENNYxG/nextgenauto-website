@@ -76,6 +76,47 @@ async function readJson(request) {
   return request.json()
 }
 
+const allowedCarImageTypes = new Map([
+  ['image/jpeg', 'jpg'],
+  ['image/png', 'png'],
+  ['image/webp', 'webp'],
+  ['image/avif', 'avif'],
+])
+const maxCarImageBytes = 5 * 1024 * 1024
+
+async function uploadCarImage(request, env) {
+  if (!env.CAR_IMAGES) throw Object.assign(new Error('Car image storage is not configured.'), { statusCode: 503 })
+  const contentType = String(request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
+  const extension = allowedCarImageTypes.get(contentType)
+  if (!extension) throw Object.assign(new Error('Upload a JPG, PNG, WebP, or AVIF image.'), { statusCode: 415 })
+  const bytes = await request.arrayBuffer()
+  if (!bytes.byteLength) throw Object.assign(new Error('The uploaded image is empty.'), { statusCode: 400 })
+  if (bytes.byteLength > maxCarImageBytes) throw Object.assign(new Error('Images must be 5 MB or smaller.'), { statusCode: 413 })
+  const month = new Date().toISOString().slice(0, 7)
+  const key = `cars/${month}/${crypto.randomUUID()}.${extension}`
+  await env.CAR_IMAGES.put(key, bytes, {
+    httpMetadata: { contentType },
+    customMetadata: { uploadedBy: 'admin-dashboard' },
+  })
+  return `/car-images/${key}`
+}
+
+async function serveCarImage(request, env, pathname) {
+  if (!env.CAR_IMAGES || (request.method !== 'GET' && request.method !== 'HEAD')) return null
+  const key = decodeURIComponent(pathname.slice('/car-images/'.length))
+  if (!key.startsWith('cars/') || key.includes('..')) return null
+  const object = await env.CAR_IMAGES.get(key)
+  if (!object) return null
+  const headers = new Headers({
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'X-Content-Type-Options': 'nosniff',
+  })
+  if (typeof object.writeHttpMetadata === 'function') object.writeHttpMetadata(headers)
+  else if (object.httpMetadata?.contentType) headers.set('Content-Type', object.httpMetadata.contentType)
+  if (object.httpEtag) headers.set('ETag', object.httpEtag)
+  return new Response(request.method === 'HEAD' ? null : object.body, { headers })
+}
+
 async function handleApi(request, env) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(request, env) })
 
@@ -124,6 +165,12 @@ async function handleApi(request, env) {
       requireAdminHost()
       await requireAdminSession(request, env)
       return json(request, env, { messages: await fetchAdminMessagesFromN8n(env) })
+    }
+
+    if (url.pathname === '/api/admin/car-images' && request.method === 'POST') {
+      requireAdminHost()
+      await requireAdminSession(request, env)
+      return json(request, env, { url: await uploadCarImage(request, env) }, 201)
     }
 
     if (url.pathname === '/api/contact' && request.method === 'POST') {
@@ -330,9 +377,13 @@ function canonicalRedirectUrl(request, env = {}) {
     return changed ? url.toString() : null
   }
 
+  if (url.protocol !== 'https:') {
+    url.protocol = 'https:'
+    changed = true
+  }
+
   if (!isPublicHost(url.hostname, env) && !url.pathname.startsWith('/admin')) {
     url.hostname = hosts.canonical
-    url.protocol = 'https:'
     changed = true
   }
 
@@ -450,6 +501,15 @@ export default {
     if (redirectUrl) return Response.redirect(redirectUrl, 301)
 
     if (url.pathname.startsWith('/api/')) return handleApi(request, env)
+
+    if (url.pathname.startsWith('/car-images/')) {
+      const image = await serveCarImage(request, env, url.pathname)
+      if (image) return image
+      return new Response('Not found', {
+        status: 404,
+        headers: { 'Cache-Control': 'public, max-age=60', 'X-Robots-Tag': 'noindex' },
+      })
+    }
 
     const path = normalizedPath(url.pathname)
     const adminRequest = isAdminHost(url.hostname, env)

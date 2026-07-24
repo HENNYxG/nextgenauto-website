@@ -44,6 +44,7 @@
     "RESEND_FROM": "Next Gen Car Rental Aruba <reservations@carsnextgen.com>",
     "RESEND_REPLY_TO": "reservations@carsnextgen.com",
     "ADMIN_EMAIL": "office@carsnextgen.com",
+    "GA_MEASUREMENT_ID": "G-84PQG35QL5",
     "GA_DEBUG_MODE": "false"
   },
   "d1_databases": [
@@ -52,6 +53,12 @@
       "database_name": "nextgenauto-bookings",
       "database_id": "a8376e97-be83-4f98-87f0-e977b1c5b143",
       "migrations_dir": "./migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "CAR_IMAGES",
+      "bucket_name": "nextgenauto-car-images"
     }
   ]
 }

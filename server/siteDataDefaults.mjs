@@ -132,11 +132,29 @@ export const defaultSettings = {
     "Minimum age: 21 years. Valid driver's license held for at least 2 years required. Credit card in driver's name for security deposit. Fuel policy: full-to-full. Free cancellation up to 48 hours before pickup. Late returns charged at hourly rate. Off-road driving is not permitted. All vehicles include Basic Third-Party Liability; optional coverage upgrades are available at pickup.",
 }
 
+export const defaultRejectionTemplates = {
+  English: {
+    'Vehicle unavailable': 'Unfortunately, the selected vehicle is not available for your requested dates. Please contact us and we will be happy to help you choose another option.',
+    'Dates unavailable': 'Unfortunately, we cannot accommodate the requested pickup and return dates. Please contact us so we can help find alternative dates.',
+    'Driver requirement': 'We are unable to accept this request because the driver requirements for this rental have not been met. Please contact us if you would like to discuss another option.',
+    'Duplicate request': 'This request appears to duplicate another reservation request we already received. We have closed this duplicate and will continue with the original request.',
+    Other: 'Unfortunately, we are unable to accept this booking request. Please contact us and we will be happy to help with another option.',
+  },
+  Spanish: {
+    'Vehicle unavailable': 'Lamentablemente, el vehículo seleccionado no está disponible para las fechas solicitadas. Contáctenos y con gusto le ayudaremos a elegir otra opción.',
+    'Dates unavailable': 'Lamentablemente, no podemos aceptar las fechas de recogida y devolución solicitadas. Contáctenos para ayudarle a encontrar fechas alternativas.',
+    'Driver requirement': 'No podemos aceptar esta solicitud porque no se cumplen los requisitos del conductor para este alquiler. Contáctenos si desea analizar otra opción.',
+    'Duplicate request': 'Esta solicitud parece duplicar otra solicitud de reserva que ya recibimos. Cerramos este duplicado y continuaremos con la solicitud original.',
+    Other: 'Lamentablemente, no podemos aceptar esta solicitud de reserva. Contáctenos y con gusto le ayudaremos con otra opción.',
+  },
+}
+
 export const defaultSiteData = {
   cars: defaultCars,
   addons: defaultAddons,
   blocks: [],
   settings: defaultSettings,
+  templates: defaultRejectionTemplates,
 }
 
 export function cloneSiteData(value = defaultSiteData) {

@@ -40,6 +40,17 @@ export async function updateSiteData(siteData) {
   return body.siteData || null
 }
 
+export async function uploadCarImage(file) {
+  const response = await fetch('/api/admin/car-images', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': file.type },
+    body: file,
+  })
+  const body = await parseResponse(response)
+  return body.url
+}
+
 export async function createBookingRequest(booking) {
   const response = await fetch('/api/bookings', {
     method: 'POST',

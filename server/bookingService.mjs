@@ -204,6 +204,9 @@ export function createBookingService({ store, emailer, analytics, settings = {},
       return updated
     }
     const updated = await store.update(id, patch)
+    if (nextStatus === 'active') await trackLifecycle(analytics, 'trackBookingPickedUp', updated)
+    if (nextStatus === 'completed') await trackLifecycle(analytics, 'trackBookingCompleted', updated)
+    if (nextStatus === 'cancelled') await trackLifecycle(analytics, 'trackBookingCancelled', updated)
     return updated
   }
 

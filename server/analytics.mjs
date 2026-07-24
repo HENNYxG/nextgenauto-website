@@ -101,9 +101,15 @@ export function createServerAnalytics(env = {}, fetchImpl = globalThis.fetch) {
   return {
     enabled,
     trackBookingRequestCreated: (booking) => send('booking_request_created', booking),
-    trackBookingRequestAccepted: (booking) => send('booking_request_accepted', booking),
+    trackBookingRequestAccepted: async (booking) => {
+      await send('booking_request_accepted', booking)
+      return send('qualify_lead', booking, { lead_type: 'booking_request' })
+    },
     trackBookingRequestRejected: (booking) => send('booking_request_rejected', booking, {
       rejection_category: clean(booking?.rejectionCategory, { max: 80 }) || undefined,
     }),
+    trackBookingPickedUp: (booking) => send('booking_picked_up', booking),
+    trackBookingCompleted: (booking) => send('booking_completed', booking),
+    trackBookingCancelled: (booking) => send('booking_cancelled', booking),
   }
 }

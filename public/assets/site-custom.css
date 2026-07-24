@@ -59,17 +59,17 @@
   padding: 0.65rem 0.9rem 0.65rem 0.65rem;
   border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 9999px;
-  background: #128c4a;
+  background: #25d366;
   color: #fff;
-  box-shadow: 0 16px 38px rgba(18, 140, 74, 0.3);
+  box-shadow: 0 16px 38px rgba(37, 211, 102, 0.34);
   text-decoration: none;
   transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
 
 .whatsapp-widget:hover {
   transform: translateY(-2px);
-  background: #0f7d41;
-  box-shadow: 0 20px 44px rgba(18, 140, 74, 0.38);
+  background: #1fbd5a;
+  box-shadow: 0 20px 44px rgba(37, 211, 102, 0.42);
 }
 
 .whatsapp-widget-icon {
@@ -80,7 +80,7 @@
   height: 2.35rem;
   flex: 0 0 2.35rem;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.17);
+  background: rgba(9, 94, 47, 0.2);
 }
 
 .whatsapp-widget-copy {
@@ -772,6 +772,16 @@
   max-height: 84dvh;
 }
 
+.admin-booking-modal .select-trigger,
+.admin-booking-modal input,
+.admin-booking-modal select {
+  min-height: 2.75rem;
+}
+
+.admin-booking-modal .select-trigger {
+  padding-block: 0.6rem;
+}
+
 .admin-booking-vehicle-summary {
   align-items: center;
 }
@@ -779,6 +789,8 @@
 .admin-booking-detail-grid {
   grid-template-columns: minmax(0, 1.35fr) minmax(20rem, 0.85fr);
   align-items: start;
+  column-gap: 2rem;
+  row-gap: 1.5rem;
 }
 
 .admin-booking-notes-grid {
@@ -797,6 +809,16 @@
 
 .admin-note-section {
   align-self: start;
+}
+
+.admin-success-button {
+  border-color: #15803d !important;
+  background: #15803d !important;
+  color: #fff !important;
+}
+
+.admin-success-button:hover {
+  background: #166534 !important;
 }
 
 .admin-activity-item {
@@ -849,7 +871,6 @@
 }
 
 .admin-calendar-week {
-  position: relative;
   border-bottom: 1px solid var(--border);
 }
 
@@ -864,7 +885,10 @@
 }
 
 .admin-calendar-day-cell {
-  min-height: 8.75rem;
+  display: flex;
+  min-width: 0;
+  min-height: 11rem;
+  flex-direction: column;
   border-right: 1px solid var(--border);
   background: #fff;
   padding: 0.55rem 0.65rem;
@@ -893,25 +917,47 @@
   color: var(--background);
 }
 
-.admin-calendar-events-grid {
-  position: absolute;
-  inset: 2.45rem 0.45rem auto;
-  gap: 0.28rem 0;
-  pointer-events: none;
+.admin-calendar-day-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.admin-calendar-day-heading small {
+  display: none;
+  color: var(--muted-foreground);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.admin-calendar-day-events {
+  display: flex;
+  min-height: 0;
+  max-height: 8rem;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.28rem;
+  margin-top: 0.45rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 0.12rem;
+  scrollbar-width: thin;
 }
 
 .admin-calendar-event {
   display: flex;
+  width: 100%;
   min-width: 0;
-  height: 1.45rem;
+  min-height: 1.7rem;
+  flex: 0 0 auto;
   align-items: center;
   border: 1px solid transparent;
-  border-radius: 999px;
-  padding-inline: 0.55rem;
+  border-radius: 0.55rem;
+  padding: 0.34rem 0.45rem;
   font-size: 0.68rem;
   font-weight: 800;
-  line-height: 1;
-  pointer-events: auto;
+  line-height: 1.15;
   text-align: left;
   transition: filter 140ms ease, transform 140ms ease;
 }
@@ -965,6 +1011,14 @@
   background: #2dd4bf;
 }
 
+.admin-calendar-dot--completed {
+  background: #94a3b8;
+}
+
+.admin-calendar-dot--cancelled {
+  background: #fca5a5;
+}
+
 .admin-calendar-dot--blocked {
   background: #fca5a5;
 }
@@ -972,6 +1026,144 @@
 .admin-car-form .select-trigger {
   min-height: 2.75rem;
   padding-block: 0.55rem;
+}
+
+.admin-car-form-section {
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: rgba(248, 250, 252, 0.58);
+  padding: 1.15rem;
+}
+
+.admin-car-section-heading {
+  margin-bottom: 1rem;
+}
+
+.admin-car-section-heading h3 {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.admin-car-section-heading p {
+  margin-top: 0.2rem;
+  color: var(--muted-foreground);
+  font-size: 0.78rem;
+}
+
+.admin-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--foreground);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.admin-checkbox input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--primary);
+}
+
+.admin-car-image-uploader {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border: 1.5px dashed var(--border);
+  border-radius: 1.1rem;
+  background: #fff;
+  padding: 1rem;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.admin-car-image-uploader.is-dragging {
+  border-color: #eab308;
+  background: #fefce8;
+}
+
+.admin-car-image-preview {
+  display: flex;
+  width: 9rem;
+  height: 6rem;
+  flex: 0 0 9rem;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 0.9rem;
+  background: var(--secondary);
+}
+
+.admin-car-image-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.admin-dynamic-price-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: #fff;
+  padding: 0.9rem;
+}
+
+.admin-dynamic-price-row input,
+.admin-dynamic-price-row .date-picker-trigger {
+  min-height: 2.75rem;
+}
+
+.admin-dynamic-price-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.admin-template-editor {
+  display: grid;
+  grid-template-columns: minmax(12rem, 0.34fr) minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+.admin-template-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.admin-template-list-button {
+  border: 1px solid transparent;
+  border-radius: 0.9rem;
+  padding: 0.7rem 0.8rem;
+  color: var(--foreground);
+  text-align: left;
+}
+
+.admin-template-list-button span,
+.admin-template-list-button small {
+  display: block;
+}
+
+.admin-template-list-button span {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.admin-template-list-button small {
+  margin-top: 0.18rem;
+  color: var(--muted-foreground);
+  font-size: 0.7rem;
+}
+
+.admin-template-list-button.is-active {
+  border-color: var(--border);
+  background: var(--secondary);
+}
+
+.admin-template-fields {
+  display: grid;
+  gap: 1rem;
 }
 
 .admin-car-form .select-popover {
@@ -1358,18 +1550,27 @@
   }
 
   .admin-calendar-weekdays-grid {
-    font-size: 0.62rem;
-    letter-spacing: 0.055em;
+    display: none;
   }
 
-  .admin-calendar-weekdays-grid > div {
-    padding: 0.65rem 0.15rem;
+  .admin-calendar-days-grid {
+    grid-template-columns: 1fr;
   }
 
   .admin-calendar-day-cell {
-    min-height: 6.75rem;
-    padding: 0.45rem 0.35rem;
-    font-size: 0.72rem;
+    min-height: 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    padding: 0.75rem;
+    font-size: 0.78rem;
+  }
+
+  .admin-calendar-day-cell.is-outside-month {
+    display: none;
+  }
+
+  .admin-calendar-day-cell:last-child {
+    border-bottom: 0;
   }
 
   .admin-calendar-day-cell.is-today span {
@@ -1377,15 +1578,19 @@
     height: 1.45rem;
   }
 
-  .admin-calendar-events-grid {
-    inset: 2.15rem 0.22rem auto;
-    gap: 0.2rem 0;
+  .admin-calendar-day-heading small {
+    display: block;
+  }
+
+  .admin-calendar-day-events {
+    max-height: 12rem;
+    margin-top: 0.55rem;
   }
 
   .admin-calendar-event {
-    height: 1.25rem;
-    padding-inline: 0.35rem;
-    font-size: 0.56rem;
+    min-height: 2rem;
+    padding: 0.45rem 0.55rem;
+    font-size: 0.68rem;
   }
 
   .admin-calendar-month-controls {
@@ -1415,6 +1620,31 @@
     border-top: 1px solid var(--border);
     background: var(--card);
     padding: 0.85rem 1rem 1rem;
+  }
+
+  .admin-car-image-uploader {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .admin-car-image-preview {
+    width: 100%;
+    height: 8rem;
+    flex-basis: 8rem;
+  }
+
+  .admin-dynamic-price-row,
+  .admin-template-editor {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-dynamic-price-actions {
+    justify-content: flex-end;
+  }
+
+  .admin-template-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

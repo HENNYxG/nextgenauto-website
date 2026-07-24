@@ -132,6 +132,55 @@ const carSeo = {
   },
 }
 
+const carLocalGuidance = {
+  c1: {
+    en: 'A compact car is an easy match for couples and solo travelers who expect to spend time around Oranjestad, Eagle Beach, Palm Beach, and the main hotel areas. Its smaller footprint makes busy parking areas simpler, while the automatic transmission and air conditioning keep everyday island drives comfortable. Pack light when possible: this category prioritizes efficient size and easy handling over large-group luggage capacity.',
+    es: 'Un auto compacto es una opción práctica para parejas y viajeros solos que planean visitar Oranjestad, Eagle Beach, Palm Beach y las principales zonas hoteleras. Su tamaño facilita el estacionamiento en áreas concurridas, mientras que la transmisión automática y el aire acondicionado hacen más cómodos los recorridos diarios. Recomendamos viajar con equipaje ligero, ya que esta categoría prioriza la eficiencia y la facilidad de manejo.',
+  },
+  c2: {
+    en: 'The mid-size category balances easy island handling with more space for beach bags, shopping, and day-trip gear. It works well for two to four travelers who want a comfortable cabin without moving up to a larger vehicle. This is a practical all-around choice for routes between the airport, Oranjestad, the low-rise and high-rise hotel districts, and the paved roads serving Aruba’s popular beaches.',
+    es: 'La categoría mediana combina un manejo sencillo con más espacio para bolsos de playa, compras y artículos para excursiones. Es una opción cómoda para dos a cuatro viajeros que desean una cabina amplia sin pasar a un vehículo grande. Resulta práctica para recorrer las rutas entre el aeropuerto, Oranjestad, las zonas hoteleras y las carreteras pavimentadas que conectan las playas más visitadas de Aruba.',
+  },
+  c3: {
+    en: 'A full-size car gives families and adult travelers extra cabin comfort for longer days on the road. The larger interior is useful when your Aruba plan combines beach stops, restaurants, shopping, and hotel transfers in one day. It remains familiar to drive while offering more room than the compact and mid-size categories, making it a sensible option for guests who value passenger space over the higher seating position of an SUV.',
+    es: 'Un auto de tamaño completo ofrece más comodidad interior para familias y viajeros adultos durante días largos de recorrido. El espacio adicional es útil cuando el itinerario combina playas, restaurantes, compras y traslados al hotel. Sigue siendo fácil de conducir y brinda más amplitud que las categorías compacta y mediana, ideal para quienes priorizan el espacio de los pasajeros sobre la posición elevada de una SUV.',
+  },
+  c4: {
+    en: 'An SUV is well suited to travelers who prefer higher seating and flexible luggage room for airport transfers, beach equipment, or family day trips. It is intended for Aruba’s public paved-road network; off-road driving is not permitted under the rental terms. Choose this category for visibility, cabin flexibility, and comfortable island touring—not for trails. The automatic transmission keeps the driving experience straightforward from pickup onward.',
+    es: 'Una SUV es ideal para quienes prefieren una posición de conducción elevada y espacio flexible para equipaje, traslados al aeropuerto o artículos de playa. Está destinada a la red de carreteras públicas pavimentadas de Aruba; los términos de alquiler no permiten conducir fuera de carretera. Elige esta categoría por su visibilidad, versatilidad interior y comodidad para recorrer la isla, no para transitar por senderos.',
+  },
+  c5: {
+    en: 'The mini-van category is designed for families and groups that need up to nine seats in one vehicle. It can simplify airport and hotel coordination by keeping the group together, but passenger count and luggage volume should be considered together before booking. If every seat will be occupied, share the number of suitcases in the request so the team can confirm that the selected category fits the complete travel party.',
+    es: 'La categoría miniván está pensada para familias y grupos que necesitan hasta nueve asientos en un solo vehículo. Facilita la coordinación en el aeropuerto y el hotel al mantener al grupo unido, pero conviene considerar juntos el número de pasajeros y el volumen de equipaje. Si se ocuparán todos los asientos, indica cuántas maletas llevan para que el equipo confirme que la categoría es adecuada.',
+  },
+  c6: {
+    en: 'A Sprinter-style van is the largest passenger option in the fleet, with seating for groups of up to twelve. It is useful for extended families, wedding parties, and coordinated group arrivals. Large-vehicle parking and hotel loading areas deserve extra planning, so include the pickup location, passenger total, and luggage count in the booking request. The team can then review the route and confirm the most practical handoff arrangement.',
+    es: 'Una van tipo Sprinter es la opción de pasajeros más grande de la flota, con asientos para grupos de hasta doce personas. Es útil para familias numerosas, bodas y llegadas coordinadas. El estacionamiento y las zonas de carga requieren mayor planificación, por lo que debes incluir el lugar de recogida, el total de pasajeros y la cantidad de equipaje en la solicitud para organizar una entrega práctica.',
+  },
+}
+
+const sharedRentalGuidance = {
+  en: 'Next Gen Auto offers airport shuttle pickup, hotel or Airbnb delivery, and office pickup in Aruba. Booking requests start with a two-day selectable rental period; minimum charges and any optional delivery or after-hours costs are shown before the request is submitted. Basic Third-Party Liability, unlimited island mileage, and roadside help are described in the rental information. Availability is reviewed by the local team, and a request becomes a reservation only after a confirmation email is sent.',
+  es: 'Next Gen Auto ofrece recogida con traslado desde el aeropuerto, entrega en hotel o Airbnb y recogida en la oficina en Aruba. Las solicitudes permiten seleccionar desde dos días; los cargos mínimos y los costos opcionales de entrega u horario especial se muestran antes de enviar. La información del alquiler explica la responsabilidad civil básica, el kilometraje ilimitado en la isla y la asistencia en carretera. La reserva queda confirmada únicamente después de recibir el correo de confirmación.',
+}
+
+export function getCarSeoContent(carId, locale = 'en') {
+  const resolvedLocale = locale === 'es' ? 'es' : 'en'
+  const car = carSeo[carId]
+  if (!car) return null
+  return {
+    title: resolvedLocale === 'es' ? 'Consejos locales para conducir' : 'Local driving guidance',
+    guide: carLocalGuidance[carId][resolvedLocale],
+    rental: sharedRentalGuidance[resolvedLocale],
+    fleetTitle: resolvedLocale === 'es' ? 'Compara otras categorías de alquiler' : 'Compare other rental categories',
+    fleet: Object.entries(carSeo).map(([id, item]) => ({
+      id,
+      name: item.name[resolvedLocale],
+      path: localizedPath(carPath(id), resolvedLocale),
+    })),
+  }
+}
+
 const routeMeta = {
   en: {
     '/': {
@@ -455,7 +504,13 @@ export function renderStaticSeoBody(pathname) {
   const nav = localeInfo[locale].nav
   const pathFor = (path) => localizedPath(path, locale)
   const basePath = normalizePath(stripLocalePath(pathname))
+  const alternateLocale = locale === 'es' ? 'en' : 'es'
+  const alternateLanguage = alternateLocale === 'es' ? 'es-AW' : 'en-AW'
+  const alternatePath = localizedPath(basePath, alternateLocale)
   const extra = staticRouteContent(basePath, meta, locale)
+  const fleetLinks = Object.entries(carSeo).map(([id, car]) => (
+    `<a href="${pathFor(carPath(id))}">${escapeHtml(car.category[locale])}</a>`
+  )).join('\n      ')
   return `<div class="static-seo-shell">
   <header class="static-seo-header">
     <a href="${pathFor('/')}" aria-label="Next Gen Auto"><img src="/assets/next-gen-logo-wordmark.png" alt="Next Gen Auto" width="180" height="52"></a>
@@ -465,6 +520,9 @@ export function renderStaticSeoBody(pathname) {
       <a href="${pathFor('/about')}">${escapeHtml(nav.about)}</a>
       <a href="${pathFor('/contact')}">${escapeHtml(nav.contact)}</a>
       <a href="${pathFor('/booking')}">${escapeHtml(nav.booking)}</a>
+    </nav>
+    <nav class="static-seo-language" aria-label="${locale === 'es' ? 'Idioma' : 'Language'}">
+      <a href="${alternatePath}" hreflang="${alternateLanguage}" lang="${alternateLocale}">${locale === 'es' ? 'View in English' : 'Ver en español'}</a>
     </nav>
   </header>
   <main class="static-seo-main">
@@ -478,6 +536,8 @@ export function renderStaticSeoBody(pathname) {
       <a href="${pathFor('/faqs')}">${escapeHtml(nav.faqs)}</a>
       <a href="${pathFor('/rental-terms')}">${escapeHtml(nav.terms)}</a>
       <a href="${pathFor('/contact')}">${escapeHtml(nav.contact)}</a>
+      <h3>${locale === 'es' ? 'Categorías de vehículos' : 'Vehicle categories'}</h3>
+      ${fleetLinks}
     </nav>
   </main>
   <footer class="static-seo-footer">
@@ -529,6 +589,7 @@ function staticRouteContent(basePath, meta, locale) {
   }
   if (meta.carId) {
     const car = carSeo[meta.carId]
+    const guidance = getCarSeoContent(meta.carId, locale)
     return `<section>
       <img src="${car.image}" alt="${escapeAttribute(meta.imageAlt)}" width="1200" height="900">
       <h2>${locale === 'es' ? 'Detalles del vehículo' : 'Vehicle details'}</h2>
@@ -540,6 +601,11 @@ function staticRouteContent(basePath, meta, locale) {
       </ul>
       <p>USD $${car.price}/${locale === 'es' ? 'día' : 'day'}</p>
       <a href="${pathFor('/booking')}?car=${meta.carId}">${locale === 'es' ? 'Solicitar este vehículo' : 'Request this vehicle'}</a>
+      <h2>${escapeHtml(guidance.title)}</h2>
+      <p>${escapeHtml(guidance.guide)}</p>
+      <p>${escapeHtml(guidance.rental)}</p>
+      <h3>${escapeHtml(guidance.fleetTitle)}</h3>
+      <ul>${guidance.fleet.filter(({ id }) => id !== meta.carId).map((item) => `<li><a href="${item.path}">${escapeHtml(item.name)}</a></li>`).join('')}</ul>
     </section>`
   }
   if (basePath === '/faqs') {
@@ -565,6 +631,7 @@ function buildJsonLd(meta, canonicalUrl) {
   const locale = meta.locale || 'en'
   const language = localeInfo[locale].htmlLanguage
   const description = localeInfo[locale].siteDescription
+  const basePath = normalizePath(stripLocalePath(meta.canonicalPath))
   const graph = [
     {
       '@type': ['LocalBusiness', 'AutoRental'],
@@ -601,6 +668,7 @@ function buildJsonLd(meta, canonicalUrl) {
         { '@type': 'Airport', name: 'Queen Beatrix International Airport' },
       ],
       availableLanguage: ['English', 'Spanish', 'Dutch', 'Papiamento'],
+      knowsLanguage: ['en', 'es', 'nl', 'pap'],
       openingHoursSpecification: [{
         '@type': 'OpeningHoursSpecification',
         dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
@@ -671,6 +739,74 @@ function buildJsonLd(meta, canonicalUrl) {
       ],
     },
   ]
+
+  if (basePath === '/') {
+    graph.push({
+      '@type': 'Service',
+      '@id': `${canonicalOrigin}/#rental-service`,
+      name: locale === 'es' ? 'Alquiler de autos en Aruba' : 'Car rental service in Aruba',
+      serviceType: locale === 'es' ? 'Alquiler de autos, SUV, minivanes y vans' : 'Compact car, SUV, mini-van, and passenger van rentals',
+      description,
+      provider: { '@id': `${canonicalOrigin}/#localbusiness` },
+      areaServed: { '@type': 'Country', name: 'Aruba' },
+      availableChannel: {
+        '@type': 'ServiceChannel',
+        serviceUrl: originUrl(localizedPath('/booking', locale)),
+        servicePhone: {
+          '@type': 'ContactPoint',
+          telephone: '+297 742 8545',
+          contactType: 'reservations',
+          availableLanguage: ['English', 'Spanish'],
+        },
+      },
+      hasOfferCatalog: {
+        '@type': 'OfferCatalog',
+        name: locale === 'es' ? 'Flota de alquiler de Next Gen Auto' : 'Next Gen Auto rental fleet',
+        itemListElement: Object.entries(carSeo).map(([id, car]) => ({
+          '@type': 'Offer',
+          price: car.price,
+          priceCurrency: 'USD',
+          url: originUrl(localizedPath(carPath(id), locale)),
+          itemOffered: {
+            '@type': 'Car',
+            name: car.name[locale],
+            vehicleSeatingCapacity: car.seats,
+            vehicleTransmission: car.transmission[locale],
+          },
+        })),
+      },
+    })
+  }
+
+  if (basePath === '/cars') {
+    graph.push({
+      '@type': 'ItemList',
+      '@id': `${canonicalUrl}#fleet`,
+      name: locale === 'es' ? 'Autos de alquiler disponibles en Aruba' : 'Rental vehicle categories available in Aruba',
+      numberOfItems: Object.keys(carSeo).length,
+      itemListOrder: 'https://schema.org/ItemListOrderAscending',
+      itemListElement: Object.entries(carSeo).map(([id, car], index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        url: originUrl(localizedPath(carPath(id), locale)),
+        name: car.name[locale],
+        item: {
+          '@type': 'Product',
+          name: locale === 'es' ? `Alquiler de ${car.name.es} en Aruba` : `${car.name.en} rental in Aruba`,
+          image: `${canonicalOrigin}${car.image}`,
+          description: car.description[locale],
+          category: car.category[locale],
+          offers: {
+            '@type': 'Offer',
+            url: originUrl(localizedPath(carPath(id), locale)),
+            price: car.price,
+            priceCurrency: 'USD',
+            availability: 'https://schema.org/InStock',
+          },
+        },
+      })),
+    })
+  }
 
   graph.push({
     '@type': 'WebPage',
