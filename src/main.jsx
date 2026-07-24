@@ -4056,13 +4056,19 @@ function FaqPage() {
             </div>
           </section>
 
-          <section id="faq-contact" className="rental-terms-section rounded-3xl border border-border bg-secondary/40 p-6 sm:p-8">
-            <div className="max-w-2xl">
+          <section id="faq-contact" className="faq-contact-card rental-terms-section">
+            <div className="faq-contact-icon"><MessageCircle className="h-7 w-7" /></div>
+            <div className="faq-contact-copy">
               <h2 className="text-xl font-bold">Still have a question?</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Send us your trip dates and pickup plan. We will help you choose the right vehicle.</p>
-              <Link to="/contact" className="mt-5 inline-flex">
+              <p className="mt-1 text-sm text-white/70">Send us your trip dates and pickup plan. We will help you choose the right vehicle.</p>
+            </div>
+            <div className="faq-contact-actions">
+              <Link to="/contact" className="inline-flex">
                 <Button className="rounded-full font-semibold">Contact us <ArrowRight className="ml-1 h-4 w-4" /></Button>
               </Link>
+              <a href="https://wa.me/2977428545" target="_blank" rel="noreferrer" className="faq-contact-whatsapp" onClick={() => trackContactIntent('whatsapp', 'faq_contact_cta')}>
+                <WhatsAppIcon className="h-5 w-5" /> Message us
+              </a>
             </div>
           </section>
         </div>
@@ -4084,7 +4090,7 @@ function useActivePageSection(...sectionIds) {
           .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
         if (visible?.target?.id) setActiveSection(visible.target.id)
       },
-      { rootMargin: '-22% 0px -60% 0px', threshold: [0.05, 0.25, 0.6] },
+      { rootMargin: '-20% 0px -48% 0px', threshold: [0.05, 0.25, 0.6] },
     )
     sections.forEach((section) => observer.observe(section))
     return () => observer.disconnect()
