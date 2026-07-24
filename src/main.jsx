@@ -12,7 +12,7 @@ import {
 import { createMetaEventId, getMetaTrackingSnapshot } from './lib/metaPixel.js'
 import { localeFromPath, localizedPath, stripLocalePath, translatePublicDom, translateText } from './lib/i18n.js'
 import { isCarAvailable } from './lib/availability.js'
-import { earliestPickupDate, minimumReturnDate, normalizeRentalDates } from './lib/bookingDates.js'
+import { defaultReturnDate, earliestPickupDate, minimumReturnDate, normalizeRentalDates } from './lib/bookingDates.js'
 import { calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
 import { applySeo, carIdFromRoute, carPath, getCarSeoContent } from './seo.js'
 import {
@@ -35,6 +35,7 @@ import {
   Cog,
   DoorOpen,
   DollarSign,
+  Info as InfoIcon,
   ExternalLink,
   FileText,
   Heart,
@@ -924,14 +925,49 @@ function formatDateValue(value) {
   return date ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''
 }
 
-function navigate(to, { localeAware = true, replace = false } = {}) {
+function navigate(to, { localeAware = true, replace = false, scroll = true } = {}) {
   const isPublicInternal = String(to).startsWith('/') && !String(to).startsWith('/admin')
   const destination = localeAware && isPublicInternal
     ? localizedPath(to, localeFromPath(window.location.pathname))
     : to
   window.history[replace ? 'replaceState' : 'pushState']({}, '', destination)
   window.dispatchEvent(new PopStateEvent('popstate'))
-  window.scrollTo(0, 0)
+  if (scroll) window.scrollTo(0, 0)
+}
+
+let pageSectionScrollFrame = null
+
+function smoothScrollToPageSection(event, sectionId) {
+  event.preventDefault()
+  const section = document.getElementById(sectionId)
+  if (!section) return
+  const nextHash = `#${sectionId}`
+  if (window.location.hash !== nextHash) window.history.pushState({}, '', nextHash)
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const scrollMargin = Number(window.getComputedStyle(section).scrollMarginTop.replace('px', '')) || 0
+  const startY = window.scrollY
+  const targetY = Math.max(0, section.getBoundingClientRect().top + startY - scrollMargin)
+  if (pageSectionScrollFrame) window.cancelAnimationFrame(pageSectionScrollFrame)
+  if (reduceMotion) {
+    window.scrollTo(0, targetY)
+    return
+  }
+  const distance = targetY - startY
+  const duration = 560
+  const startedAt = window.performance.now()
+  const animate = (now) => {
+    const progress = Math.min(1, (now - startedAt) / duration)
+    const eased = progress < 0.5
+      ? 4 * progress * progress * progress
+      : 1 - Math.pow(-2 * progress + 2, 3) / 2
+    window.scrollTo(0, startY + distance * eased)
+    if (progress < 1) {
+      pageSectionScrollFrame = window.requestAnimationFrame(animate)
+    } else {
+      pageSectionScrollFrame = null
+    }
+  }
+  pageSectionScrollFrame = window.requestAnimationFrame(animate)
 }
 
 function useLocation() {
@@ -1533,7 +1569,7 @@ function PublicShell({ location, data }) {
   }, [locale, location.pathname, location.search])
 
   return (
-    <div key={locale} ref={shellRef} className="flex min-h-screen flex-col">
+    <div key={locale} ref={shellRef} className="public-locale-shell flex min-h-screen flex-col">
       <Header pathname={location.pathname} />
       <main className="flex-1">
         <PublicRoutes location={location} data={data} />
@@ -1680,25 +1716,28 @@ function LanguageSwitch({ pathname }) {
   const spanishPath = localizedPath(pathWithQuery, 'es')
   const dutchPath = localizedPath(pathWithQuery, 'nl')
 
-  function remember(nextLocale, event) {
+  function remember(nextLocale, destination, event) {
     if (nextLocale === locale) {
       event.preventDefault()
       return
     }
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
     localStorage.setItem('nga.languageChoice', nextLocale)
     document.cookie = `nga_language=${nextLocale}; Max-Age=31536000; Path=/; SameSite=Lax; Secure`
     trackEvent('language_switch', { from_language: locale, to_language: nextLocale })
+    navigate(destination, { localeAware: false })
   }
 
   return (
     <div className="language-switch" role="group" aria-label="Language">
-      <a href={englishPath} hrefLang="en-AW" lang="en" className={classNames('language-switch-option', locale === 'en' && 'is-active')} aria-current={locale === 'en' ? 'page' : undefined} onClick={(event) => remember('en', event)}>
+      <a href={englishPath} hrefLang="en-AW" lang="en" className={classNames('language-switch-option', locale === 'en' && 'is-active')} aria-current={locale === 'en' ? 'page' : undefined} onClick={(event) => remember('en', englishPath, event)}>
         <span aria-hidden="true">🇺🇸</span><span>EN</span>
       </a>
-      <a href={spanishPath} hrefLang="es-AW" lang="es" className={classNames('language-switch-option', locale === 'es' && 'is-active')} aria-current={locale === 'es' ? 'page' : undefined} onClick={(event) => remember('es', event)}>
+      <a href={spanishPath} hrefLang="es-AW" lang="es" className={classNames('language-switch-option', locale === 'es' && 'is-active')} aria-current={locale === 'es' ? 'page' : undefined} onClick={(event) => remember('es', spanishPath, event)}>
         <span aria-hidden="true">🇪🇸</span><span>ES</span>
       </a>
-      <a href={dutchPath} hrefLang="nl-AW" lang="nl" className={classNames('language-switch-option', locale === 'nl' && 'is-active')} aria-current={locale === 'nl' ? 'page' : undefined} onClick={(event) => remember('nl', event)}>
+      <a href={dutchPath} hrefLang="nl-AW" lang="nl" className={classNames('language-switch-option', locale === 'nl' && 'is-active')} aria-current={locale === 'nl' ? 'page' : undefined} onClick={(event) => remember('nl', dutchPath, event)}>
         <span aria-hidden="true">🇳🇱</span><span>NL</span>
       </a>
     </div>
@@ -1951,7 +1990,7 @@ function PublicRoutes({ location, data }) {
 function Home({ data }) {
   const featured = data.cars.filter((car) => car.status === 'active' && car.featured)
   const [pickup, setPickup] = useState(earliestPickupDate())
-  const [ret, setRet] = useState(minimumReturnDate(earliestPickupDate()))
+  const [ret, setRet] = useState(defaultReturnDate(earliestPickupDate()))
   const [location, setLocation] = useState(pickupLocationOptions[0])
   const [searchQuery, setSearchQuery] = useState(null)
   const days = dayCount(pickup, ret)
@@ -2263,8 +2302,8 @@ function RenterValueSection() {
             <div className="renter-value-side">
               <RenterRouteIllustration />
               <div className="special-pricing-callout rounded-2xl p-5">
-                <div className="flex min-h-36 flex-col gap-5 sm:items-start">
-                  <div>
+                <div className="special-pricing-content">
+                  <div className="special-pricing-copy">
                     <div className="special-pricing-kicker">Special rate</div>
                     <div className="text-xl font-bold">Special pricing is available.</div>
                     <p className="mt-1 text-sm leading-6">Weekend and monthly renters can message us directly on WhatsApp.</p>
@@ -2319,13 +2358,13 @@ function RenterRouteIllustration() {
 function BookingTrustPanel() {
   return (
     <section className="booking-benefits-card mt-6 rounded-3xl border border-border p-5 sm:p-6">
-      <div className="grid gap-5 lg:grid-cols-[0.85fr_1.6fr] lg:items-center">
-        <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-xs font-bold uppercase tracking-wider"><BadgeCheck className="h-3.5 w-3.5" /> Included benefits</span>
+      <div className="booking-benefits-layout">
+        <div className="booking-benefits-copy">
+          <span className="booking-benefits-badge inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider"><BadgeCheck className="h-3.5 w-3.5" /> Included benefits</span>
           <h3 className="text-xl font-bold">Before you choose dates</h3>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">These are included or clearly shown before your booking request is sent.</p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="booking-benefits-grid">
           {compactRenterValueReasons.map((item) => {
             const Icon = item.icon
             return (
@@ -2346,19 +2385,28 @@ function BookingTrustPanel() {
 
 function LongTermRateCard() {
   return (
-    <aside className="long-term-rate-card mt-6 rounded-3xl p-5 sm:flex sm:items-center sm:justify-between sm:gap-6 sm:p-6">
-      <div className="flex items-start gap-4">
+    <aside className="long-term-rate-card mt-6 rounded-3xl p-4 sm:px-5 sm:py-4">
+      <div className="long-term-rate-copy">
         <span className="long-term-rate-icon"><CalendarCheck className="h-6 w-6" /></span>
         <div>
           <span className="text-xs font-bold uppercase tracking-wider">Long-stay savings</span>
-          <h3 className="mt-1 text-lg font-bold">For long term booking, contact us for special rates.</h3>
+          <h3 className="mt-1 text-base font-bold">For long term booking, contact us for special rates.</h3>
           <p className="mt-1 text-sm opacity-80">Tell us your dates and preferred vehicle for a personalized monthly or extended-stay quote.</p>
         </div>
       </div>
-      <a href="https://wa.me/2977428545" target="_blank" rel="noreferrer" className="mt-4 inline-flex shrink-0 sm:mt-0" onClick={() => trackContactIntent('whatsapp', 'booking_long_term')}>
-        <Button type="button" variant="outline" className="rounded-full font-semibold">Message us <WhatsAppIcon className="ml-1 h-4 w-4" /></Button>
+      <a href="https://wa.me/2977428545" target="_blank" rel="noreferrer" className="long-term-rate-action rental-ready-whatsapp" onClick={() => trackContactIntent('whatsapp', 'booking_long_term')}>
+        <WhatsAppIcon className="h-5 w-5" /> Message us
       </a>
     </aside>
+  )
+}
+
+function BookingMinimumNotice({ className = '', children }) {
+  return (
+    <div className={classNames('booking-minimum-notice rounded-2xl px-4 py-3 text-sm', className)}>
+      <span className="booking-minimum-notice-icon" aria-hidden="true"><InfoIcon className="h-4 w-4" /></span>
+      <p>{children}</p>
+    </div>
   )
 }
 
@@ -3060,7 +3108,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       <div>
       {step === 1 && (
         <>
-          <section className="rounded-3xl border border-border bg-card p-8">
+          <section className="booking-date-card rounded-3xl border border-border bg-card p-8">
             <h2 className="text-2xl font-bold">When and where?</h2>
             <p className="mt-1 text-sm text-muted-foreground">Tell us your dates so we can show you what's available.</p>
               <div className="booking-dates-grid mt-6">
@@ -3077,9 +3125,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               <Field label="Return date" className="booking-return-date-field"><DateInput value={ret} min={minimumReturnDate(pickup)} onChange={(event) => setRet(event.target.value)} className="h-11 rounded-xl" /></Field>
             </div>
             {days === 2 && (
-              <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+              <BookingMinimumNotice className="mt-5">
                 A 2-day rental can be requested. Minimum pricing is 3 days for most vehicles and 4 days for Compact cars. Please contact us directly if you would like a shorter rental duration.
-              </div>
+              </BookingMinimumNotice>
             )}
             <div className="mt-8 flex items-center justify-between">
               <div className="text-sm text-muted-foreground">{days >= 2 ? `${days} day${days > 1 ? 's' : ''}` : 'Minimum rental duration is 2 days'}</div>
@@ -3392,9 +3440,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   </Field>
                 </div>
                 {quote.minimumChargeApplied && (
-                  <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                  <BookingMinimumNotice className="mt-4">
                     This {quote.actualRentalDays}-day request is priced at the {quote.chargedRentalDays}-day minimum for {selectedCar.name}. Please contact us directly if you would like a shorter rental duration.
-                  </div>
+                  </BookingMinimumNotice>
                 )}
                 <p className="mt-4 text-sm text-muted-foreground">
                   {trip.afterHoursPickup || trip.afterHoursDropoff ? 'After Hours Pickup/Dropoff is selected, so the checked time windows can use any available time.' : 'Standard pickup and return times are available from 8:00 AM to 6:00 PM.'}
@@ -3980,15 +4028,15 @@ function FaqPage() {
           <div className="rental-terms-toc">
             <p>On this page</p>
             <nav>
-              <a href="#pickup-instructions" className={classNames(activeSection === 'pickup-instructions' && 'is-active')} aria-current={activeSection === 'pickup-instructions' ? 'location' : undefined}>
+              <a href="#pickup-instructions" className={classNames(activeSection === 'pickup-instructions' && 'is-active')} aria-current={activeSection === 'pickup-instructions' ? 'location' : undefined} onClick={(event) => smoothScrollToPageSection(event, 'pickup-instructions')}>
                 <PlaneLanding className="h-5 w-5" />
                 <span>Pickup instructions</span>
               </a>
-              <a href="#frequently-asked-questions" className={classNames(activeSection === 'frequently-asked-questions' && 'is-active')} aria-current={activeSection === 'frequently-asked-questions' ? 'location' : undefined}>
+              <a href="#frequently-asked-questions" className={classNames(activeSection === 'frequently-asked-questions' && 'is-active')} aria-current={activeSection === 'frequently-asked-questions' ? 'location' : undefined} onClick={(event) => smoothScrollToPageSection(event, 'frequently-asked-questions')}>
                 <CircleHelp className="h-5 w-5" />
                 <span>FAQs</span>
               </a>
-              <a href="#faq-contact" className={classNames(activeSection === 'faq-contact' && 'is-active')} aria-current={activeSection === 'faq-contact' ? 'location' : undefined}>
+              <a href="#faq-contact" className={classNames(activeSection === 'faq-contact' && 'is-active')} aria-current={activeSection === 'faq-contact' ? 'location' : undefined} onClick={(event) => smoothScrollToPageSection(event, 'faq-contact')}>
                 <MessageCircle className="h-5 w-5" />
                 <span>Contact us</span>
               </a>
@@ -4028,11 +4076,8 @@ function FaqPage() {
               <aside className="luggage-service-card">
                 <div className="luggage-service-icon"><Package className="h-6 w-6" /></div>
                 <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-lg font-bold">Luggage ride service</h3>
-                    <span className="luggage-service-price">US $20</span>
-                  </div>
-                  <p className="mt-3 text-sm leading-6 text-white/75">If your luggage does not fit in the rental car, we offer a dedicated ride to transport your bags between the airport and your accommodation for an additional US $20.</p>
+                  <h3 className="text-lg font-bold">Luggage delivery service</h3>
+                  <p className="mt-2 text-sm leading-6">If your luggage does not fit in the rental car, we can transport your bags between the airport and your accommodation for just US $20.</p>
                 </div>
               </aside>
             </div>
@@ -4118,11 +4163,11 @@ function RentalTermsPage() {
           <div className="rental-terms-toc">
             <p>On this page</p>
             <nav>
-              <a href="#terms-conditions" className={classNames(activeSection === 'terms-conditions' && 'is-active')} aria-current={activeSection === 'terms-conditions' ? 'location' : undefined}>
+              <a href="#terms-conditions" className={classNames(activeSection === 'terms-conditions' && 'is-active')} aria-current={activeSection === 'terms-conditions' ? 'location' : undefined} onClick={(event) => smoothScrollToPageSection(event, 'terms-conditions')}>
                 <FileText className="h-5 w-5" />
                 <span>Terms & Conditions</span>
               </a>
-              <a href="#insurance" className={classNames(activeSection === 'insurance' && 'is-active')} aria-current={activeSection === 'insurance' ? 'location' : undefined}>
+              <a href="#insurance" className={classNames(activeSection === 'insurance' && 'is-active')} aria-current={activeSection === 'insurance' ? 'location' : undefined} onClick={(event) => smoothScrollToPageSection(event, 'insurance')}>
                 <ShieldCheck className="h-5 w-5" />
                 <span>Insurance</span>
               </a>
@@ -5957,6 +6002,7 @@ function AdminCalendar({ data }) {
   const [month, setMonth] = useState(new Date().getMonth())
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState({ startDate: '', endDate: '', reason: '' })
+  const [dayAgenda, setDayAgenda] = useState(null)
   const [selectedCalendarBookingId, setSelectedCalendarBookingId] = useState(null)
   const monthStart = useMemo(() => new Date(year, month, 1), [month, year])
   const monthEndExclusive = useMemo(() => new Date(year, month + 1, 1), [month, year])
@@ -6010,10 +6056,16 @@ function AdminCalendar({ data }) {
     <div className="admin-page admin-calendar-page space-y-6">
       <AdminPageHeader
         title="Availability calendar"
-        description="See bookings and block dates for maintenance."
+        description="Track every reservation across its full rental period."
         action={<Button className="rounded-full" disabled={carId === 'all'} onClick={() => setOpen(true)}><Plus className="mr-1 h-4 w-4" /> Block dates</Button>}
       />
-      <div className="admin-calendar-toolbar flex flex-wrap items-center gap-3 rounded-3xl border border-border bg-card p-4">
+      <div className="admin-calendar-toolbar flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-3">
+        <div className="admin-calendar-month-controls flex items-center gap-1.5">
+          <Button variant="outline" size="sm" onClick={() => { setYear(new Date().getFullYear()); setMonth(new Date().getMonth()) }}>Today</Button>
+          <Button variant="ghost" size="icon" aria-label="Previous month" onClick={() => move(-1)}><ArrowLeft className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" aria-label="Next month" onClick={() => move(1)}><ArrowRight className="h-4 w-4" /></Button>
+          <div className="admin-calendar-month-label min-w-36 px-2 font-semibold">{new Date(year, month).toLocaleString('en-US', { month: 'long', year: 'numeric' })}</div>
+        </div>
         <Select value={carId} onChange={(event) => setCarId(event.target.value)} className="admin-calendar-car-select">
           <option value="all">All car types</option>
           {liveCars.map((car) => <option key={car.id} value={car.id}>{car.name}</option>)}
@@ -6022,14 +6074,8 @@ function AdminCalendar({ data }) {
           <option value="all">All statuses</option>
           {statuses.filter((status) => status !== 'all').map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
         </Select>
-        <div className="admin-calendar-month-controls ml-auto flex items-center gap-2">
-          <Button variant="outline" size="icon" onClick={() => move(-1)}>‹</Button>
-          <div className="min-w-40 text-center font-semibold">{new Date(year, month).toLocaleString('en-US', { month: 'long', year: 'numeric' })}</div>
-          <Button variant="outline" size="icon" onClick={() => move(1)}>›</Button>
-          <Button variant="ghost" size="sm" onClick={() => { setYear(new Date().getFullYear()); setMonth(new Date().getMonth()) }}>Today</Button>
-        </div>
       </div>
-      <div className="overflow-hidden rounded-3xl border border-border bg-card">
+      <div className="admin-calendar-shell overflow-hidden rounded-2xl border border-border bg-card">
         <div className="admin-calendar-month">
           <div className="admin-calendar-weekdays-grid">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div key={day} className="px-3 py-3 text-center">{day}</div>)}
@@ -6043,10 +6089,11 @@ function AdminCalendar({ data }) {
               blocks={carBlocks}
               cars={data.cars}
               onOpenBooking={setSelectedCalendarBookingId}
+              onOpenDay={setDayAgenda}
             />
           ))}
         </div>
-        <div className="flex flex-wrap gap-4 border-t border-border p-4 text-xs text-muted-foreground">
+        <div className="admin-calendar-legend flex flex-wrap gap-3 border-t border-border px-3 py-2.5 text-xs text-muted-foreground">
           <Legend color="admin-calendar-dot--pending" label="Requested" />
           <Legend color="admin-calendar-dot--confirmed" label="Confirmed" />
           <Legend color="admin-calendar-dot--active" label="Picked up" />
@@ -6081,12 +6128,52 @@ function AdminCalendar({ data }) {
           <Button className="rounded-full" onClick={addBlock}>Add block</Button>
         </div>
       </Modal>
+      <Modal open={!!dayAgenda} onClose={() => setDayAgenda(null)} title={dayAgenda ? `Schedule · ${formatDate(dayAgenda.day)}` : ''} className="admin-calendar-agenda-modal max-w-lg">
+        {dayAgenda && (
+          <div className="admin-calendar-agenda-list">
+            {dayAgenda.events.map((event) => {
+              const dates = event.type === 'booking'
+                ? `${formatCompactDate(event.booking.pickupDate)} → ${formatCompactDate(event.booking.returnDate)}`
+                : `${formatCompactDate(event.block.startDate)} → ${formatCompactDate(event.block.endDate)}`
+              const content = (
+                <>
+                  <span className={classNames('admin-calendar-agenda-dot', `admin-calendar-dot--${event.status === 'rejected' ? 'cancelled' : event.status}`)} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-bold">{event.title}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{dates}</span>
+                  </span>
+                  {event.type === 'booking' && <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
+                </>
+              )
+              if (event.type === 'booking') {
+                return (
+                  <button
+                    key={`${event.type}-${event.id}`}
+                    type="button"
+                    className="admin-calendar-agenda-item"
+                    onClick={() => {
+                      setDayAgenda(null)
+                      setSelectedCalendarBookingId(event.id)
+                    }}
+                  >
+                    {content}
+                  </button>
+                )
+              }
+              return <div key={`${event.type}-${event.id}`} className="admin-calendar-agenda-item">{content}</div>
+            })}
+          </div>
+        )}
+      </Modal>
       <AdminBookingActionModal selected={selectedCalendarBooking} data={data} onClose={() => setSelectedCalendarBookingId(null)} />
     </div>
   )
 }
 
-function CalendarWeek({ week, month, bookings, blocks, cars, onOpenBooking }) {
+function CalendarWeek({ week, month, bookings, blocks, cars, onOpenBooking, onOpenDay }) {
+  const maxVisibleLanes = 4
+  const weekStart = dateValue(week.days[0])
+  const weekEnd = addDays(dateValue(week.days[6]), 1)
   const events = [
     ...bookings.map((booking) => ({
       id: booking.id,
@@ -6108,44 +6195,122 @@ function CalendarWeek({ week, month, bookings, blocks, cars, onOpenBooking }) {
     })),
   ].sort((a, b) => String(a.start).localeCompare(String(b.start)))
 
+  const laneRanges = []
+  const segments = events
+    .filter((event) => overlaps(weekStart, weekEnd, event.start, event.end))
+    .map((event) => {
+      const segmentStart = event.start < weekStart ? weekStart : event.start
+      const segmentEnd = event.end > weekEnd ? weekEnd : event.end
+      return {
+        ...event,
+        segmentStart,
+        segmentEnd,
+        startColumn: dayCount(weekStart, segmentStart) + 1,
+        span: Math.max(1, dayCount(segmentStart, segmentEnd)),
+        continuesBefore: event.start < weekStart,
+        continuesAfter: event.end > weekEnd,
+      }
+    })
+    .sort((a, b) => a.startColumn - b.startColumn || b.span - a.span || String(a.title).localeCompare(String(b.title)))
+    .map((event) => {
+      let lane = laneRanges.findIndex((ranges) => ranges.every((range) => event.segmentEnd <= range.start || event.segmentStart >= range.end))
+      if (lane === -1) {
+        lane = laneRanges.length
+        laneRanges.push([])
+      }
+      laneRanges[lane].push({ start: event.segmentStart, end: event.segmentEnd })
+      return { ...event, lane }
+    })
+  const visibleSegments = segments.filter((event) => event.lane < maxVisibleLanes)
+  const hiddenDays = week.days
+    .map((date, columnIndex) => {
+      const day = dateValue(date)
+      const nextDay = addDays(day, 1)
+      const hiddenCount = segments.filter((event) => event.lane >= maxVisibleLanes && overlaps(day, nextDay, event.segmentStart, event.segmentEnd)).length
+      if (!hiddenCount) return null
+      return {
+        day,
+        column: columnIndex + 1,
+        hiddenCount,
+        events: events.filter((event) => overlaps(day, nextDay, event.start, event.end)),
+      }
+    })
+    .filter(Boolean)
+  const visibleRowCount = Math.min(maxVisibleLanes, Math.max(1, laneRanges.length)) + (hiddenDays.length ? 1 : 0)
+
   return (
-    <div className="admin-calendar-week">
+    <div className="admin-calendar-week" style={{ '--calendar-event-rows': visibleRowCount }}>
       <div className="admin-calendar-days-grid">
         {week.days.map((date) => {
           const day = dateValue(date)
           const dayEvents = events.filter((event) => event.start <= day && event.end > day)
           return (
-            <div key={day} className={classNames('admin-calendar-day-cell', date.getMonth() !== month && 'is-outside-month', day === todayISO() && 'is-today')}>
+            <div
+              key={day}
+              className={classNames('admin-calendar-day-cell', date.getMonth() !== month && 'is-outside-month', day === todayISO() && 'is-today')}
+              aria-label={`${formatDate(day)} · ${dayEvents.length} ${dayEvents.length === 1 ? 'event' : 'events'}`}
+            >
               <div className="admin-calendar-day-heading">
                 <span>{date.getDate()}</span>
-                <small>{date.toLocaleDateString('en-US', { weekday: 'short' })}</small>
-              </div>
-              <div className="admin-calendar-day-events" aria-label={`${dayEvents.length} events on ${formatDate(day)}`}>
-                {dayEvents.map((event) => {
-                  const content = <span className="truncate">{event.title}</span>
-                  if (event.type === 'booking') {
-                    return (
-                      <button
-                        key={`${event.type}-${event.id}`}
-                        type="button"
-                        className={classNames('admin-calendar-event', `admin-calendar-event--${event.status}`)}
-                        title={`${event.title} · ${formatDate(event.booking.pickupDate)} to ${formatDate(event.booking.returnDate)}`}
-                        onClick={() => onOpenBooking(event.id)}
-                      >
-                        {content}
-                      </button>
-                    )
-                  }
-                  return (
-                    <div key={`${event.type}-${event.id}`} className="admin-calendar-event admin-calendar-event--blocked" title={event.title}>
-                      {content}
-                    </div>
-                  )
-                })}
               </div>
             </div>
           )
         })}
+      </div>
+      <div className="admin-calendar-events-grid">
+        {visibleSegments.map((event) => {
+          const eventTitle = event.type === 'booking'
+            ? `${event.title} · ${formatDate(event.booking.pickupDate)} to ${formatDate(event.booking.returnDate)}`
+            : `${event.title} · ${formatDate(event.block.startDate)} to ${formatDate(event.block.endDate)}`
+          const content = (
+            <>
+              <span className="admin-calendar-event-marker" aria-hidden="true" />
+              <span className="admin-calendar-event-title">{event.title}</span>
+            </>
+          )
+          const eventClassName = classNames(
+            'admin-calendar-event',
+            `admin-calendar-event--${event.status}`,
+            event.continuesBefore && 'continues-before',
+            event.continuesAfter && 'continues-after',
+          )
+          const eventStyle = {
+            gridColumn: `${event.startColumn} / span ${event.span}`,
+            gridRow: event.lane + 1,
+          }
+          if (event.type === 'booking') {
+            return (
+              <button
+                key={`${event.type}-${event.id}`}
+                type="button"
+                className={eventClassName}
+                style={eventStyle}
+                title={eventTitle}
+                aria-label={`Open ${eventTitle}`}
+                onClick={() => onOpenBooking(event.id)}
+              >
+                {content}
+              </button>
+            )
+          }
+          return (
+            <div key={`${event.type}-${event.id}`} className={eventClassName} style={eventStyle} title={eventTitle}>
+              {content}
+            </div>
+          )
+        })}
+        {hiddenDays.map(({ day, column, hiddenCount, events: dayEvents }) => (
+          <button
+            key={`more-${day}`}
+            type="button"
+            className="admin-calendar-more-button"
+            style={{ gridColumn: column, gridRow: maxVisibleLanes + 1 }}
+            aria-label={`Show ${hiddenCount} more ${hiddenCount === 1 ? 'event' : 'events'} on ${formatDate(day)}`}
+            onClick={() => onOpenDay({ day, events: dayEvents })}
+          >
+            +{hiddenCount} more
+          </button>
+        ))}
       </div>
     </div>
   )

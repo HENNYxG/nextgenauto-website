@@ -36,12 +36,16 @@ export function minimumReturnDate(pickup) {
   return addIsoDays(pickup, 2)
 }
 
+export function defaultReturnDate(pickup) {
+  return addIsoDays(pickup, 3)
+}
+
 export function normalizeRentalDates({ pickup, ret, today }) {
   const earliestPickup = earliestPickupDate(today)
   const nextPickup = !pickup || pickup < earliestPickup ? earliestPickup : pickup
   const earliestReturn = minimumReturnDate(nextPickup)
   return {
     pickup: nextPickup,
-    ret: !ret || ret < earliestReturn ? earliestReturn : ret,
+    ret: !ret || ret < earliestReturn ? defaultReturnDate(nextPickup) : ret,
   }
 }

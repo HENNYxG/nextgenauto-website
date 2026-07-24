@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  defaultReturnDate,
   earliestPickupDate,
   normalizeRentalDates,
   minimumReturnDate,
@@ -15,6 +16,21 @@ test('return date is at least two days after pickup', () => {
   assert.equal(minimumReturnDate('2026-07-26'), '2026-07-28')
 })
 
+test('return date defaults to three days after pickup', () => {
+  assert.equal(defaultReturnDate('2026-07-26'), '2026-07-29')
+  assert.deepEqual(
+    normalizeRentalDates({
+      pickup: '2026-07-26',
+      ret: '',
+      today: '2026-07-24',
+    }),
+    {
+      pickup: '2026-07-26',
+      ret: '2026-07-29',
+    },
+  )
+})
+
 test('changing pickup automatically moves an invalid return date', () => {
   assert.deepEqual(
     normalizeRentalDates({
@@ -24,7 +40,7 @@ test('changing pickup automatically moves an invalid return date', () => {
     }),
     {
       pickup: '2026-08-10',
-      ret: '2026-08-12',
+      ret: '2026-08-13',
     },
   )
 })

@@ -15,6 +15,20 @@
   opacity: 0;
 }
 
+.public-locale-shell {
+  animation: locale-content-reveal 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes locale-content-reveal {
+  from {
+    opacity: 0.94;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
 .language-switch {
   display: inline-flex;
   align-items: center;
@@ -113,7 +127,7 @@
 .whatsapp-widget {
   position: fixed;
   right: 0.75rem;
-  bottom: 0.5rem;
+  bottom: max(0.15rem, env(safe-area-inset-bottom));
   z-index: 45;
   display: inline-flex;
   align-items: center;
@@ -122,9 +136,9 @@
   padding: 0.65rem 0.9rem 0.65rem 0.65rem;
   border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 9999px;
-  background: #25d366;
+  background: #0b846c;
   color: #fff;
-  box-shadow: 0 16px 38px rgba(37, 211, 102, 0.34);
+  box-shadow: 0 16px 38px rgba(11, 132, 108, 0.32);
   text-decoration: none;
   transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
@@ -135,8 +149,8 @@
 
 .whatsapp-widget:hover {
   transform: translateY(-2px);
-  background: #1fbd5a;
-  box-shadow: 0 20px 44px rgba(37, 211, 102, 0.42);
+  background: #09745f;
+  box-shadow: 0 20px 44px rgba(11, 132, 108, 0.4);
 }
 
 .whatsapp-widget-icon {
@@ -147,7 +161,7 @@
   height: 2.35rem;
   flex: 0 0 2.35rem;
   border-radius: 9999px;
-  background: rgba(9, 94, 47, 0.2);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .whatsapp-widget-copy {
@@ -166,15 +180,49 @@
 }
 
 .booking-benefits-card {
+  color: #111827;
   background:
-    radial-gradient(circle at 8% 5%, rgba(255, 212, 59, 0.24), transparent 36%),
-    linear-gradient(135deg, rgba(248, 250, 252, 0.98), rgba(255, 255, 255, 0.98));
-  box-shadow: 0 14px 40px rgba(15, 23, 42, 0.06);
+    radial-gradient(circle at 5% 15%, rgba(255, 212, 59, 0.2), transparent 34%),
+    linear-gradient(100deg, #fffbe2 0%, #fffdf4 34%, #fff 72%);
+  border-color: rgba(209, 213, 219, 0.76);
+  box-shadow: 0 14px 36px rgba(94, 72, 0, 0.06);
+}
+
+.booking-benefits-layout {
+  display: grid;
+  gap: 1.75rem;
+}
+
+.booking-benefits-copy {
+  display: grid;
+  justify-items: start;
+  gap: 0.7rem;
+}
+
+.booking-benefits-copy h3 {
+  margin-top: 0.1rem;
+}
+
+.booking-benefits-badge {
+  background: var(--primary);
+  color: #111827;
+}
+
+.booking-benefits-copy .text-muted-foreground,
+.booking-benefit-item .text-muted-foreground {
+  color: #6b7280;
+}
+
+.booking-benefits-grid {
+  display: grid;
+  gap: 0.9rem;
 }
 
 .booking-benefit-item {
-  border: 1px solid rgba(15, 23, 42, 0.07);
-  box-shadow: 0 7px 18px rgba(15, 23, 42, 0.045);
+  min-height: 4.65rem;
+  border: 1px solid rgba(209, 213, 219, 0.66);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.045);
 }
 
 .booking-benefit-icon {
@@ -190,33 +238,82 @@
 }
 
 .long-term-rate-card {
-  border: 1px solid rgba(255, 212, 59, 0.45);
+  display: grid;
+  align-items: center;
+  gap: 1rem;
+  overflow: hidden;
+  border: 1px solid rgba(255, 212, 59, 0.42);
   background:
-    radial-gradient(circle at 100% 0%, rgba(255, 212, 59, 0.26), transparent 34%),
+    radial-gradient(circle at 92% 10%, rgba(255, 212, 59, 0.2), transparent 34%),
     #111827;
   color: #fff;
-  box-shadow: 0 18px 46px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.16);
+}
+
+.long-term-rate-copy {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.long-term-rate-action {
+  display: inline-flex;
+  justify-self: end;
+  align-self: center;
 }
 
 .long-term-rate-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 3rem;
-  height: 3rem;
-  flex: 0 0 3rem;
-  border-radius: 1rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 2.5rem;
+  border-radius: 0.85rem;
   background: var(--primary);
   color: #111827;
 }
 
-.long-term-rate-card a button {
-  color: #111827;
+.booking-minimum-notice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.6rem;
+  border: 1px solid rgba(221, 181, 29, 0.2);
+  background: #fffbea;
+  color: #625d4d;
+  font-weight: 500;
+  line-height: 1.55;
+  box-shadow: none;
+}
+
+.booking-minimum-notice-icon {
+  display: inline-flex;
+  width: 1.35rem;
+  height: 1.35rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.14rem;
+  color: #8a762b;
+}
+
+.booking-date-card {
+  background: #fff;
+  box-shadow:
+    0 16px 38px rgba(94, 72, 0, 0.065),
+    0 4px 12px rgba(15, 23, 42, 0.035);
 }
 
 .rental-terms-cta {
-  align-self: flex-start;
+  display: inline-flex;
+  align-self: stretch;
   width: max-content;
+}
+
+.rental-terms-cta button,
+.rental-ready-whatsapp {
+  min-height: 2.75rem;
 }
 
 .pickup-instructions-header {
@@ -316,34 +413,26 @@
 }
 
 .luggage-service-card {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
   gap: 1rem;
-  padding: 1.5rem;
+  padding: 1.25rem 1.35rem;
+  border: 1px solid #dce9e1;
   border-radius: 1.5rem;
-  background:
-    radial-gradient(circle at 100% 0%, rgba(37, 211, 102, 0.16), transparent 36%),
-    #111827;
-  color: #fff;
+  background: #f7faf8;
+  color: #111827;
 }
 
 .luggage-service-icon {
-  width: 3rem;
-  height: 3rem;
-  background: var(--primary);
-  color: #111827;
+  width: 2.75rem;
+  height: 2.75rem;
+  background: #e1f0e8;
+  color: #075e54;
 }
 
-.luggage-service-price {
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.65rem;
-  padding: 0.25rem 0.6rem;
-  border-radius: 9999px;
-  background: var(--primary);
-  color: #111827;
-  font-size: 0.72rem;
-  font-weight: 800;
+.luggage-service-card p {
+  color: #5f6b65;
 }
 
 .rental-terms-layout {
@@ -389,6 +478,12 @@
   font-size: 0.9rem;
   font-weight: 700;
   transition: color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .public-locale-shell {
+    animation: none;
+  }
 }
 
 .rental-terms-toc a:hover,
@@ -481,7 +576,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   padding: 0.55rem 1rem;
   border: 1px solid rgba(37, 211, 102, 0.62);
   border-radius: 9999px;
@@ -590,7 +685,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   padding: 0.55rem 1rem;
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 9999px;
@@ -611,8 +706,19 @@
   }
 
   .pickup-instructions-grid {
-    grid-template-columns: minmax(0, 1.35fr) minmax(17rem, 0.65fr);
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .luggage-service-card {
+    align-items: center;
+  }
+
+  .booking-benefits-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .long-term-rate-card {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .term-reading-grid {
@@ -654,6 +760,11 @@
   .faq-contact-actions {
     grid-column: 3;
     justify-content: flex-end;
+  }
+
+  .rental-ready-actions {
+    flex-wrap: nowrap;
+    align-self: center;
   }
 
   .rental-terms-sidebar {
@@ -736,7 +847,7 @@
 
   .whatsapp-widget {
     right: 0.5rem;
-    bottom: 0.5rem;
+    bottom: max(0.15rem, env(safe-area-inset-bottom));
     padding-right: 0.65rem;
   }
 
@@ -750,9 +861,52 @@
     transform: translateY(0.75rem);
   }
 
-  .pickup-instructions-header,
-  .luggage-service-card {
+  .pickup-instructions-header {
     flex-direction: column;
+  }
+
+  .luggage-service-card {
+    gap: 0.75rem;
+    padding: 1rem;
+  }
+
+  .luggage-service-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .luggage-service-card h3 {
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+
+  .long-term-rate-card {
+    gap: 0.7rem;
+    padding: 0.875rem;
+  }
+
+  .long-term-rate-copy {
+    gap: 0.7rem;
+  }
+
+  .long-term-rate-copy p {
+    display: none;
+  }
+
+  .long-term-rate-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+    flex-basis: 2.25rem;
+  }
+
+  .long-term-rate-action {
+    justify-self: start;
+    margin-left: 2.95rem;
+  }
+
+  .booking-minimum-notice {
+    gap: 0.5rem;
+    padding: 0.65rem 0.75rem;
   }
 
   .rental-ready-card {
@@ -1378,8 +1532,8 @@
 }
 
 .admin-calendar-toolbar > .select-shell {
-  flex: 1 1 18rem;
-  max-width: 26rem;
+  flex: 0 1 16rem;
+  max-width: 19rem;
 }
 
 .admin-calendar-car-select,
@@ -1387,30 +1541,47 @@
   min-height: 2.75rem;
 }
 
+.admin-calendar-month-controls {
+  margin-right: auto;
+}
+
+.admin-calendar-month-label {
+  white-space: nowrap;
+}
+
 .admin-calendar-month {
   overflow-x: auto;
+  scrollbar-width: thin;
 }
 
 .admin-calendar-weekdays-grid,
 .admin-calendar-week {
   width: 100%;
-  min-width: 58rem;
+  min-width: 48rem;
 }
 
 .admin-calendar-weekdays-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   border-bottom: 1px solid var(--border);
-  background: var(--secondary);
+  background: #f8fafc;
   color: var(--muted-foreground);
-  font-size: 0.75rem;
+  font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
+.admin-calendar-weekdays-grid > div {
+  padding-block: 0.55rem;
+}
+
 .admin-calendar-week {
+  --calendar-event-rows: 1;
+  position: relative;
+  min-height: max(6.25rem, calc(2.55rem + (var(--calendar-event-rows) * 1.45rem)));
   border-bottom: 1px solid var(--border);
+  background: #fff;
 }
 
 .admin-calendar-week:last-child {
@@ -1423,16 +1594,30 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 
+.admin-calendar-days-grid {
+  position: absolute;
+  inset: 0;
+}
+
+.admin-calendar-events-grid {
+  position: relative;
+  z-index: 1;
+  grid-auto-rows: 1.2rem;
+  gap: 0.22rem 0;
+  min-height: inherit;
+  padding: 2.15rem 0.25rem 0.5rem;
+  pointer-events: none;
+}
+
 .admin-calendar-day-cell {
   display: flex;
   min-width: 0;
-  min-height: 11rem;
   flex-direction: column;
   border-right: 1px solid var(--border);
   background: #fff;
-  padding: 0.55rem 0.65rem;
+  padding: 0.45rem 0.55rem;
   color: var(--foreground);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 700;
 }
 
@@ -1441,14 +1626,14 @@
 }
 
 .admin-calendar-day-cell.is-outside-month {
-  background: var(--secondary);
+  background: #f8fafc;
   color: var(--muted-foreground);
 }
 
-.admin-calendar-day-cell.is-today span {
+.admin-calendar-day-cell.is-today .admin-calendar-day-heading span {
   display: inline-flex;
-  min-width: 1.65rem;
-  height: 1.65rem;
+  width: 1.45rem;
+  height: 1.45rem;
   align-items: center;
   justify-content: center;
   border-radius: 999px;
@@ -1459,73 +1644,138 @@
 .admin-calendar-day-heading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 0.5rem;
-}
-
-.admin-calendar-day-heading small {
-  display: none;
-  color: var(--muted-foreground);
-  font-size: 0.68rem;
-  font-weight: 700;
-}
-
-.admin-calendar-day-events {
-  display: flex;
-  min-height: 0;
-  max-height: 8rem;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 0.28rem;
-  margin-top: 0.45rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-right: 0.12rem;
-  scrollbar-width: thin;
 }
 
 .admin-calendar-event {
   display: flex;
   width: 100%;
   min-width: 0;
-  min-height: 1.7rem;
-  flex: 0 0 auto;
+  height: 1.2rem;
   align-items: center;
-  border: 1px solid transparent;
-  border-radius: 0.55rem;
-  padding: 0.34rem 0.45rem;
-  font-size: 0.68rem;
+  gap: 0.3rem;
+  border: 0;
+  border-radius: 0.3rem;
+  padding: 0 0.42rem;
+  font-size: 0.62rem;
   font-weight: 800;
-  line-height: 1.15;
+  line-height: 1;
   text-align: left;
-  transition: filter 140ms ease, transform 140ms ease;
+  pointer-events: auto;
+  transition: filter 140ms ease, box-shadow 140ms ease;
 }
 
 .admin-calendar-event:hover {
-  filter: brightness(0.98);
-  transform: translateY(-1px);
+  z-index: 2;
+  filter: brightness(0.96);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+}
+
+.admin-calendar-event.continues-before {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  padding-left: 0.22rem;
+}
+
+.admin-calendar-event.continues-after {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  padding-right: 0.22rem;
+}
+
+.admin-calendar-event-marker {
+  width: 0.34rem;
+  height: 0.34rem;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.8;
+}
+
+.admin-calendar-event-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-calendar-more-button {
+  display: flex;
+  min-width: 0;
+  height: 1.2rem;
+  align-items: center;
+  border-radius: 0.3rem;
+  padding: 0 0.4rem;
+  color: var(--muted-foreground);
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: auto;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.admin-calendar-more-button:hover {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+
+.admin-calendar-agenda-list {
+  display: grid;
+  gap: 0.45rem;
+  max-height: min(64vh, 34rem);
+  overflow-y: auto;
+  padding-right: 0.2rem;
+  scrollbar-width: thin;
+}
+
+.admin-calendar-agenda-item {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.9rem;
+  background: var(--card);
+  padding: 0.7rem 0.8rem;
+  color: var(--foreground);
+  font-size: 0.78rem;
+  text-align: left;
+}
+
+button.admin-calendar-agenda-item {
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+button.admin-calendar-agenda-item:hover {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  background: color-mix(in srgb, var(--primary) 4%, var(--card));
+}
+
+.admin-calendar-agenda-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  flex: 0 0 auto;
+  border-radius: 999px;
 }
 
 .admin-calendar-event--pending {
-  border-color: #f59e0b;
   background: #fef3c7;
   color: #78350f;
 }
 
 .admin-calendar-event--confirmed {
-  border-color: #60a5fa;
   background: #dbeafe;
   color: #1e3a8a;
 }
 
 .admin-calendar-event--active {
-  border-color: #2dd4bf;
   background: #ccfbf1;
   color: #134e4a;
 }
 
 .admin-calendar-event--completed {
-  border-color: var(--border);
   background: var(--secondary);
   color: var(--muted-foreground);
 }
@@ -1533,7 +1783,6 @@
 .admin-calendar-event--rejected,
 .admin-calendar-event--cancelled,
 .admin-calendar-event--blocked {
-  border-color: #fca5a5;
   background: #fee2e2;
   color: #7f1d1d;
 }
@@ -1863,6 +2112,23 @@
   }
 }
 
+@media (max-width: 1023px) {
+  .admin-calendar-month-controls {
+    width: 100%;
+    margin-right: 0;
+  }
+
+  .admin-calendar-toolbar > .select-shell {
+    flex: 1 1 calc(50% - 0.4rem);
+    max-width: none;
+  }
+
+  .admin-calendar-weekdays-grid,
+  .admin-calendar-week {
+    min-width: 0;
+  }
+}
+
 @media (max-width: 640px) {
   .public-header-logo {
     gap: 0.15rem;
@@ -2076,6 +2342,7 @@
   }
 
   .admin-calendar-toolbar > .select-shell {
+    flex-basis: 100%;
     max-width: none;
   }
 
@@ -2089,51 +2356,61 @@
   }
 
   .admin-calendar-weekdays-grid {
-    display: none;
-  }
-
-  .admin-calendar-days-grid {
-    grid-template-columns: 1fr;
+    display: grid;
+    font-size: 0.58rem;
   }
 
   .admin-calendar-day-cell {
-    min-height: 0;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-    padding: 0.75rem;
-    font-size: 0.78rem;
+    display: flex;
+    border-right: 1px solid var(--border);
+    border-bottom: 0;
+    padding: 0.32rem 0.28rem;
+    font-size: 0.64rem;
   }
 
   .admin-calendar-day-cell.is-outside-month {
-    display: none;
+    display: flex;
   }
 
   .admin-calendar-day-cell:last-child {
-    border-bottom: 0;
+    border-right: 0;
   }
 
-  .admin-calendar-day-cell.is-today span {
-    min-width: 1.45rem;
-    height: 1.45rem;
+  .admin-calendar-day-cell.is-today .admin-calendar-day-heading span {
+    width: 1.25rem;
+    height: 1.25rem;
   }
 
-  .admin-calendar-day-heading small {
-    display: block;
+  .admin-calendar-week {
+    min-height: max(5.6rem, calc(2.2rem + (var(--calendar-event-rows) * 1.32rem)));
   }
 
-  .admin-calendar-day-events {
-    max-height: 12rem;
-    margin-top: 0.55rem;
+  .admin-calendar-events-grid {
+    grid-auto-rows: 1.08rem;
+    padding: 1.85rem 0.15rem 0.35rem;
   }
 
   .admin-calendar-event {
-    min-height: 2rem;
-    padding: 0.45rem 0.55rem;
-    font-size: 0.68rem;
+    height: 1.08rem;
+    gap: 0.18rem;
+    padding-inline: 0.25rem;
+    font-size: 0.54rem;
+  }
+
+  .admin-calendar-event-marker {
+    width: 0.25rem;
+    height: 0.25rem;
+  }
+
+  .admin-calendar-more-button {
+    height: 1.08rem;
+    padding-inline: 0.24rem;
+    font-size: 0.52rem;
   }
 
   .admin-calendar-month-controls {
     width: 100%;
+    margin-right: 0;
     margin-left: 0;
     justify-content: space-between;
   }
@@ -2486,6 +2763,14 @@
   text-align: right;
 }
 
+.booking-price-list .summary-row {
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+
+.booking-price-list .summary-row dd {
+  white-space: nowrap;
+}
+
 .booking-summary-total {
   align-items: baseline;
 }
@@ -2530,7 +2815,7 @@
 
 @media (min-width: 1024px) {
   .booking-checkout-grid {
-    grid-template-columns: minmax(0, 1.72fr) minmax(21rem, 0.95fr) !important;
+    grid-template-columns: minmax(0, 1.62fr) minmax(22.5rem, 0.98fr) !important;
   }
 
   .booking-confirmed-grid {
@@ -2936,10 +3221,37 @@
 }
 
 .special-pricing-callout {
+  position: relative;
+  overflow: hidden;
   background: var(--foreground);
   color: var(--background);
   border: 1px solid var(--foreground);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.special-pricing-callout::after {
+  content: "";
+  position: absolute;
+  right: -2.5rem;
+  bottom: -3rem;
+  width: 9rem;
+  height: 9rem;
+  border-radius: 9999px;
+  background: rgba(7, 94, 84, 0.38);
+  filter: blur(2px);
+  pointer-events: none;
+}
+
+.special-pricing-content {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+}
+
+.special-pricing-copy {
+  max-width: 19rem;
 }
 
 .special-pricing-icon {
@@ -2977,7 +3289,8 @@
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
-  align-self: flex-end;
+  justify-self: start;
+  align-self: start;
   min-height: 2.55rem;
   border-radius: 999px;
   background: var(--primary);
