@@ -925,6 +925,10 @@ function buildJsonLd(meta, canonicalUrl) {
           name: byLocale(locale, { en: `${car.name.en} rental in Aruba`, es: `Alquiler de ${car.name.es} en Aruba`, nl: `${car.name.nl} huren op Aruba` }),
           image: `${canonicalOrigin}${car.image}`,
           description: car.description[locale],
+          brand: {
+            '@type': 'Brand',
+            name: brandName,
+          },
           category: car.category[locale],
           offers: {
             '@type': 'Offer',
