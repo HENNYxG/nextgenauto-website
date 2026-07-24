@@ -16,18 +16,49 @@ function required(value) {
   return value !== undefined && value !== null && String(value).trim() !== ''
 }
 
-async function trackLifecycle(analytics, method, booking) {
+async function trackLifecycle(analytics, method, booking, context) {
   if (!analytics?.[method]) return
   try {
-    await analytics[method](booking)
+    await analytics[method](booking, context)
   } catch (error) {
     console.warn(`Booking analytics failed: ${error.message}`)
+  }
+}
+
+function cleanTrackingValue(value, max = 200) {
+  return String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max)
+}
+
+function normalizeMetaTracking(value) {
+  if (!value || typeof value !== 'object' || value.consent !== true) return null
+  const eventId = cleanTrackingValue(value.eventId, 120)
+  if (!eventId || !/^[A-Za-z0-9._:-]+$/.test(eventId)) return null
+  let eventSourceUrl = 'https://carsnextgen.com/booking'
+  try {
+    const parsed = new URL(value.eventSourceUrl)
+    if (parsed.protocol === 'https:' && ['carsnextgen.com', 'www.carsnextgen.com'].includes(parsed.hostname)) {
+      eventSourceUrl = `${parsed.origin}${parsed.pathname}`.slice(0, 500)
+    }
+  } catch {
+    // Use the canonical booking URL when the supplied source is absent or invalid.
+  }
+  const fbp = cleanTrackingValue(value.fbp)
+  const fbc = cleanTrackingValue(value.fbc)
+  return {
+    consent: true,
+    eventId,
+    eventSourceUrl,
+    ...(fbp.startsWith('fb.') ? { fbp } : {}),
+    ...(fbc.startsWith('fb.') ? { fbc } : {}),
+    clientIp: cleanTrackingValue(value.clientIp, 80),
+    clientUserAgent: cleanTrackingValue(value.clientUserAgent, 500),
   }
 }
 
 export function createBookingService({ store, emailer, analytics, settings = {}, getSiteData, now = () => new Date(), uuid = () => crypto.randomUUID() }) {
   async function createBookingRequest(payload) {
     const input = payload?.booking || payload
+    const metaTracking = normalizeMetaTracking(payload?.tracking)
     if (!input || typeof input !== 'object') throw Object.assign(new Error('Booking payload is required.'), { statusCode: 400 })
     const missing = ['carId', 'pickupDate', 'returnDate', 'customerName', 'customerEmail', 'passengerCount', 'luggageCount', 'paymentMethod', 'preferredLanguage'].filter((key) => !required(input[key]))
     if (missing.length > 0) throw Object.assign(new Error(`Missing required booking fields: ${missing.join(', ')}`), { statusCode: 400 })
@@ -114,6 +145,10 @@ export function createBookingService({ store, emailer, analytics, settings = {},
       createdAt,
       updatedAt: createdAt,
       source: input.source || 'website',
+      ...(metaTracking ? {
+        metaMarketingConsent: true,
+        metaLeadEventId: metaTracking.eventId,
+      } : {}),
       events: [
         ...(Array.isArray(input.events) ? input.events : []),
         { type: 'request_received', at: createdAt },
@@ -132,7 +167,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
       emailState,
       events: [...booking.events, { type: 'request_received_emails_queued', at: now().toISOString() }],
     })
-    await trackLifecycle(analytics, 'trackBookingRequestCreated', saved)
+    await trackLifecycle(analytics, 'trackBookingRequestCreated', saved, metaTracking)
     return saved
   }
 

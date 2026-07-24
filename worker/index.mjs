@@ -199,7 +199,17 @@ async function handleApi(request, env) {
         const session = await getAdminSession(request, env)
         return json(request, env, { bookings: session ? bookings : toAvailabilityBookings(bookings) })
       }
-      if (request.method === 'POST') return json(request, env, { booking: await service(env).createBookingRequest(await readJson(request)) }, 201)
+      if (request.method === 'POST') {
+        const payload = await readJson(request)
+        if (payload?.tracking && typeof payload.tracking === 'object') {
+          payload.tracking = {
+            ...payload.tracking,
+            clientIp: request.headers.get('CF-Connecting-IP') || '',
+            clientUserAgent: request.headers.get('User-Agent') || '',
+          }
+        }
+        return json(request, env, { booking: await service(env).createBookingRequest(payload) }, 201)
+      }
     }
 
     if (bookingMatch) {
@@ -463,7 +473,7 @@ async function withNoindexHeaders(response, headers, status = response.status) {
   })
 }
 
-async function withVisitorCountryMeta(response, request, headers = {}) {
+async function withRuntimeMeta(response, request, env, headers = {}) {
   const contentType = response.headers.get('content-type') || ''
   if (!contentType.includes('text/html') || request.method === 'HEAD') {
     return withHeaders(response, headers)
@@ -476,11 +486,20 @@ async function withVisitorCountryMeta(response, request, headers = {}) {
   vary.add('CF-IPCountry')
   nextHeaders.set('Vary', [...vary].join(', '))
 
-  const meta = `<meta name="nga-country" content="${country}" />`
+  const countryMeta = `<meta name="nga-country" content="${country}" />`
+  const pixelId = /^\d{5,40}$/.test(String(env.META_DATASET_ID || env.META_PIXEL_ID || ''))
+    ? String(env.META_DATASET_ID || env.META_PIXEL_ID)
+    : ''
+  const pixelMeta = pixelId ? `\n    <meta name="nga-meta-pixel-id" content="${pixelId}" />` : ''
   const html = await response.text()
-  const body = /<meta\s+name=["']nga-country["'][^>]*>/i.test(html)
-    ? html.replace(/<meta\s+name=["']nga-country["'][^>]*>/i, meta)
-    : html.replace(/<head([^>]*)>/i, `<head$1>\n    ${meta}`)
+  let body = /<meta\s+name=["']nga-country["'][^>]*>/i.test(html)
+    ? html.replace(/<meta\s+name=["']nga-country["'][^>]*>/i, countryMeta)
+    : html.replace(/<head([^>]*)>/i, `<head$1>\n    ${countryMeta}`)
+  if (pixelMeta) {
+    body = /<meta\s+name=["']nga-meta-pixel-id["'][^>]*>/i.test(body)
+      ? body.replace(/<meta\s+name=["']nga-meta-pixel-id["'][^>]*>/i, pixelMeta.trim())
+      : body.replace(/<head([^>]*)>/i, `<head$1>${pixelMeta}`)
+  }
   return new Response(body, {
     status: response.status,
     statusText: response.statusText,
@@ -547,7 +566,7 @@ export default {
       headers['X-Robots-Tag'] = 'noindex, nofollow'
       if (request.method !== 'HEAD') return withNoindexHeaders(response, headers)
     }
-    if (publicDocumentAsset) return withVisitorCountryMeta(response, request, headers)
+    if (publicDocumentAsset) return withRuntimeMeta(response, request, env, headers)
     return withHeaders(response, headers)
   },
 }

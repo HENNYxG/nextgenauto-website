@@ -167,3 +167,51 @@ test('Consent Mode loads measurement with denied defaults in consent-required re
   assert.equal(consentCall[2].ad_personalization, 'denied')
   assert.ok(globalThis.dataLayer.some((entry) => entry[0] === 'event' && entry[1] === 'page_view'))
 })
+
+test('new Aruba visitors load GA with analytics and advertising approved by default', async (t) => {
+  resetBrowserGlobals()
+  t.after(resetBrowserGlobals)
+
+  const appendedScripts = []
+  globalThis.NGA_GA_MEASUREMENT_ID = 'G-DEFAULTGRANTED'
+  globalThis.location = {
+    hostname: 'carsnextgen.com',
+    href: 'https://carsnextgen.com/',
+    pathname: '/',
+    search: '',
+  }
+  globalThis.localStorage = {
+    getItem() {
+      return null
+    },
+    setItem() {},
+  }
+  globalThis.document = {
+    title: 'Next Gen Auto',
+    cookie: '',
+    referrer: '',
+    querySelector(selector) {
+      if (selector === 'meta[name="nga-country"]') return { content: 'AW' }
+      return null
+    },
+    createElement(tagName) {
+      return { tagName }
+    },
+    head: {
+      appendChild(node) {
+        appendedScripts.push(node)
+      },
+    },
+  }
+
+  const analytics = await importAnalytics()
+  analytics.trackPageView('/', '')
+
+  assert.equal(analytics.hasAnalyticsConsent(), true)
+  assert.equal(appendedScripts.length, 1)
+  const consentCall = globalThis.dataLayer.find((entry) => entry[0] === 'consent' && entry[1] === 'default')
+  assert.equal(consentCall[2].analytics_storage, 'granted')
+  assert.equal(consentCall[2].ad_storage, 'granted')
+  assert.equal(consentCall[2].ad_user_data, 'granted')
+  assert.equal(consentCall[2].ad_personalization, 'granted')
+})

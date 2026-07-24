@@ -1,3 +1,5 @@
+import { createMetaConversions } from './metaConversions.mjs'
+
 const collectEndpoint = 'https://www.google-analytics.com/mp/collect'
 
 function clean(value, { max = 100 } = {}) {
@@ -76,10 +78,12 @@ export function createServerAnalytics(env = {}, fetchImpl = globalThis.fetch) {
   const measurementId = clean(env.GA_MEASUREMENT_ID || env.VITE_GA_MEASUREMENT_ID)
   const apiSecret = clean(env.GA_API_SECRET)
   const debugMode = env.GA_DEBUG_MODE === 'true'
-  const enabled = Boolean(measurementId && apiSecret && fetchImpl)
+  const gaEnabled = Boolean(measurementId && apiSecret && fetchImpl)
+  const meta = createMetaConversions(env, fetchImpl)
+  const enabled = gaEnabled || meta.enabled
 
-  async function send(name, booking, extra = {}) {
-    if (!enabled) return { skipped: true, reason: 'not_configured' }
+  async function sendGa(name, booking, extra = {}) {
+    if (!gaEnabled) return { skipped: true, reason: 'not_configured' }
     const clientId = clean(booking?.analyticsClientId || booking?.clientId || 'server.nextgenauto', { max: 120 })
     const params = compactParams({
       ...bookingParams(booking, extra),
@@ -98,18 +102,35 @@ export function createServerAnalytics(env = {}, fetchImpl = globalThis.fetch) {
     return { sent: true, status: response.status }
   }
 
+  async function fanOut(...operations) {
+    const results = await Promise.allSettled(operations)
+    const failed = results.find((result) => result.status === 'rejected')
+    if (failed) throw failed.reason
+    return results.map((result) => result.value).find((result) => result?.sent)
+      || results[0]?.value
+      || { skipped: true, reason: 'not_configured' }
+  }
+
   return {
     enabled,
-    trackBookingRequestCreated: (booking) => send('booking_request_created', booking),
+    trackBookingRequestCreated: (booking, tracking) => fanOut(
+      sendGa('booking_request_created', booking),
+      meta.trackBookingRequestCreated(booking, tracking),
+    ),
     trackBookingRequestAccepted: async (booking) => {
-      await send('booking_request_accepted', booking)
-      return send('qualify_lead', booking, { lead_type: 'booking_request' })
+      return fanOut(
+        (async () => {
+          await sendGa('booking_request_accepted', booking)
+          return sendGa('qualify_lead', booking, { lead_type: 'booking_request' })
+        })(),
+        meta.trackBookingRequestAccepted(booking),
+      )
     },
-    trackBookingRequestRejected: (booking) => send('booking_request_rejected', booking, {
+    trackBookingRequestRejected: (booking) => sendGa('booking_request_rejected', booking, {
       rejection_category: clean(booking?.rejectionCategory, { max: 80 }) || undefined,
     }),
-    trackBookingPickedUp: (booking) => send('booking_picked_up', booking),
-    trackBookingCompleted: (booking) => send('booking_completed', booking),
-    trackBookingCancelled: (booking) => send('booking_cancelled', booking),
+    trackBookingPickedUp: (booking) => sendGa('booking_picked_up', booking),
+    trackBookingCompleted: (booking) => sendGa('booking_completed', booking),
+    trackBookingCancelled: (booking) => sendGa('booking_cancelled', booking),
   }
 }

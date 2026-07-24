@@ -2,7 +2,14 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { createRoot } from 'react-dom/client'
 import { adminLogin, adminLogout, changeAdminPassword, createBookingRequest, deleteBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
-import { consentDefaults, consentStorageKey, isConsentRequiredCountry } from './lib/consent.js'
+import {
+  consentChoiceFromPreferences,
+  consentDefaults,
+  consentStorageKey,
+  effectiveConsentLabel,
+  isConsentRequiredCountry,
+} from './lib/consent.js'
+import { createMetaEventId, getMetaTrackingSnapshot } from './lib/metaPixel.js'
 import { localeFromPath, localizedPath, stripLocalePath, translatePublicDom, translateText } from './lib/i18n.js'
 import { isCarAvailable } from './lib/availability.js'
 import { earliestPickupDate, minimumReturnDate, normalizeRentalDates } from './lib/bookingDates.js'
@@ -348,7 +355,7 @@ const privacyPolicySections = [
   },
   {
     title: 'Advertising measurement',
-    body: 'Advertising measurement and audience features use the marketing preference shown in cookie settings. Where prior consent is required, advertising storage, user data, and personalization remain denied until you accept. We do not currently load a Meta/Facebook Pixel on this website.',
+    body: 'Advertising measurement and audience features use the marketing preference shown in cookie settings. Where prior consent is required, the Meta Pixel and Conversions API remain disabled until you accept. When permitted, we share website events with Meta for measurement, retargeting, and ad optimization. For a submitted booking request, email or phone may be normalized and SHA-256 hashed on our server for conversion matching; browser and server events use a shared identifier to prevent double-counting. You can withdraw marketing consent at any time.',
   },
   {
     title: 'Legal basis and consent',
@@ -1387,8 +1394,8 @@ function App() {
     setTimeout(() => setToasts((items) => items.filter((item) => item.id !== id)), 2800)
   }
 
-  async function saveBookingRequest(booking) {
-    const saved = await createBookingRequest(booking)
+  async function saveBookingRequest(booking, tracking = null) {
+    const saved = await createBookingRequest(booking, tracking)
     setBookings((items) => [saved, ...items.filter((item) => item.id !== saved.id)])
     return saved
   }
@@ -1587,7 +1594,14 @@ function CookieConsent({ locale = 'en' }) {
             <input type="checkbox" checked={marketing} onChange={(event) => setMarketing(event.target.checked)} className="h-4 w-4 accent-primary" />
           </label>
           <div className="sm:col-span-3 flex justify-end">
-            <Button type="button" size="sm" className="rounded-full" onClick={() => save(analytics && marketing ? 'accepted' : 'rejected')}>{t('Save preferences')}</Button>
+            <Button
+              type="button"
+              size="sm"
+              className="rounded-full"
+              onClick={() => save(consentChoiceFromPreferences({ analytics, marketing }))}
+            >
+              {t('Save preferences')}
+            </Button>
           </div>
         </div>
       )}
@@ -2988,7 +3002,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       attribution: getAttributionSnapshot() || undefined,
     }
     try {
-      const saved = await data.saveBookingRequest(booking)
+      const metaEventId = createMetaEventId('booking-lead')
+      const metaTracking = getMetaTrackingSnapshot({ eventId: metaEventId })
+      const saved = await data.saveBookingRequest(booking, metaTracking)
       trackEvent('generate_lead', {
         booking_id: saved.id,
         vehicle_id: saved.carId,
@@ -3002,7 +3018,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         addon_count: saved.addons?.length || 0,
         value: saved.totalPrice,
         currency: 'USD',
-      })
+      }, { eventId: metaEventId })
       data.toast('Booking received. Final confirmation will be emailed within 24 hours.')
       navigate(`/booking/confirmed?id=${saved.id}`)
     } catch (error) {
@@ -4023,7 +4039,14 @@ function RentalTermsPage() {
 }
 
 function PrivacyPolicyPage() {
-  const [choice, setChoice] = useState(() => localStorage.getItem(consentStorageKey) || 'not set')
+  const country = document.querySelector('meta[name="nga-country"]')?.content || ''
+  const [choice, setChoice] = useState(() => localStorage.getItem(consentStorageKey) || '')
+
+  useEffect(() => {
+    const syncChoice = () => setChoice(localStorage.getItem(consentStorageKey) || '')
+    window.addEventListener('nga:analytics-consent-changed', syncChoice)
+    return () => window.removeEventListener('nga:analytics-consent-changed', syncChoice)
+  }, [])
 
   function saveChoice(nextChoice) {
     localStorage.setItem(consentStorageKey, nextChoice)
@@ -4047,7 +4070,10 @@ function PrivacyPolicyPage() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-xl font-bold">Cookie consent</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Current non-essential cookie preference: <span className="font-semibold text-foreground">{choice}</span></p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Current non-essential cookie preference:{' '}
+              <span className="font-semibold text-foreground">{effectiveConsentLabel({ country, choice })}</span>
+            </p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button type="button" className="rounded-full" onClick={() => saveChoice('accepted')}>Accept analytics & marketing</Button>

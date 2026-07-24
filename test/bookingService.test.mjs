@@ -227,6 +227,42 @@ test('creating a booking persists pending request and queues customer/team recei
   assert.match(sent[0].payload.teamEmail.html, /New booking request/)
 })
 
+test('booking creation forwards consented Meta context without storing network identifiers', async () => {
+  const analyticsCalls = []
+  const service = createBookingService({
+    store: memoryStore(),
+    emailer: recordingEmailer([]),
+    analytics: {
+      async trackBookingRequestCreated(booking, tracking) {
+        analyticsCalls.push({ booking, tracking })
+      },
+    },
+    now: () => new Date('2026-07-03T12:00:00.000Z'),
+  })
+
+  const saved = await service.createBookingRequest({
+    booking: sampleBooking,
+    tracking: {
+      consent: true,
+      eventId: 'booking-lead-event-123',
+      fbp: 'fb.1.1720000000.123456789',
+      fbc: 'fb.1.1720000000.click-id',
+      eventSourceUrl: 'https://carsnextgen.com/booking?private=value',
+      clientIp: '203.0.113.10',
+      clientUserAgent: 'Meta test agent',
+    },
+  })
+
+  assert.equal(saved.metaMarketingConsent, true)
+  assert.equal(saved.metaLeadEventId, 'booking-lead-event-123')
+  assert.equal(saved.fbp, undefined)
+  assert.equal(saved.fbc, undefined)
+  assert.equal(saved.clientIp, undefined)
+  assert.equal(saved.clientUserAgent, undefined)
+  assert.equal(analyticsCalls[0].tracking.fbp, 'fb.1.1720000000.123456789')
+  assert.equal(analyticsCalls[0].tracking.eventSourceUrl, 'https://carsnextgen.com/booking')
+})
+
 test('server rejects short rentals and sold-out cars, then replaces browser totals with an authoritative quote', async () => {
   const car = {
     id: 'c2',
@@ -1194,6 +1230,7 @@ test('worker permanently redirects public HTTP documents to HTTPS', async () => 
 test('worker serves dedicated Spanish documents and exposes a privacy-safe locale hint', async () => {
   const requestedAssets = []
   const env = {
+    META_DATASET_ID: '987654321098765',
     ASSETS: {
       async fetch(request) {
         requestedAssets.push(new URL(request.url).pathname)
@@ -1216,6 +1253,7 @@ test('worker serves dedicated Spanish documents and exposes a privacy-safe local
   assert.equal(spanishPage.status, 200)
   assert.equal(requestedAssets[0], '/es/booking/index.html')
   assert.match(spanishHtml, /<meta name="nga-country" content="MX" \/>/)
+  assert.match(spanishHtml, /<meta name="nga-meta-pixel-id" content="987654321098765" \/>/)
   assert.equal(spanishPage.headers.get('vary')?.includes('CF-IPCountry'), true)
   assert.deepEqual(localeBody, { country: 'MX', suggestedLanguage: 'es' })
 })

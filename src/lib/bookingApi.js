@@ -51,12 +51,12 @@ export async function uploadCarImage(file) {
   return body.url
 }
 
-export async function createBookingRequest(booking) {
+export async function createBookingRequest(booking, tracking = null) {
   const response = await fetch('/api/bookings', {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ booking }),
+    body: JSON.stringify({ booking, ...(tracking ? { tracking } : {}) }),
   })
   const body = await parseResponse(response)
   return body.booking

@@ -45,7 +45,9 @@
     "RESEND_REPLY_TO": "reservations@carsnextgen.com",
     "ADMIN_EMAIL": "office@carsnextgen.com",
     "GA_MEASUREMENT_ID": "G-84PQG35QL5",
-    "GA_DEBUG_MODE": "false"
+    "GA_DEBUG_MODE": "false",
+    "META_DATASET_ID": "1012216011728766",
+    "META_GRAPH_API_VERSION": "v25.0"
   },
   "d1_databases": [
     {

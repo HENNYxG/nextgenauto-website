@@ -15,11 +15,13 @@ import {
 } from './adminAuth.mjs'
 import { toAvailabilityBookings } from './publicBookings.mjs'
 import { submitContactMessage } from './contactService.mjs'
+import { createServerAnalytics } from './analytics.mjs'
 
 function service() {
   return createBookingService({
     store: createBookingStore(process.env),
     emailer: createEmailer(process.env),
+    analytics: createServerAnalytics(process.env),
     settings: createSettingsFromEnv(process.env),
     getSiteData: () => siteDataStore().getAll(),
   })
@@ -184,7 +186,15 @@ export async function handleBookingsCollection(req, res) {
       return
     }
     if (req.method === 'POST') {
-      const booking = await service().createBookingRequest(await readJson(req))
+      const payload = await readJson(req)
+      if (payload?.tracking && typeof payload.tracking === 'object') {
+        payload.tracking = {
+          ...payload.tracking,
+          clientIp: req.socket?.remoteAddress || '',
+          clientUserAgent: req.headers['user-agent'] || '',
+        }
+      }
+      const booking = await service().createBookingRequest(payload)
       sendJson(res, 201, { booking })
       return
     }

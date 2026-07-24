@@ -1,4 +1,5 @@
 import { consentDefaults, consentStorageKey, normalizeConsentChoice } from './consent.js'
+import { notifyMetaConsentChanged, trackMetaEvent, trackMetaPageView } from './metaPixel.js'
 
 const viteEnv = import.meta.env || {}
 const measurementId = viteEnv.VITE_GA_MEASUREMENT_ID || globalThis.NGA_GA_MEASUREMENT_ID || 'G-84PQG35QL5'
@@ -237,6 +238,7 @@ function ensureGtag(pathname) {
 
 export function trackPageView(pathname, search = '') {
   captureAttribution(pathname, search)
+  trackMetaPageView(pathname)
   if (!ensureGtag(pathname)) return
   const attribution = attributionEventParams()
   globalThis.gtag('config', measurementId, {
@@ -252,8 +254,9 @@ export function trackPageView(pathname, search = '') {
   })
 }
 
-export function trackEvent(name, params = {}) {
+export function trackEvent(name, params = {}, options = {}) {
   const pathname = globalThis.location?.pathname || ''
+  trackMetaEvent(name, params, options)
   if (!ensureGtag(pathname)) return
   globalThis.gtag('event', name, {
     ...attributionEventParams(),
@@ -266,5 +269,6 @@ export function notifyAnalyticsConsentChanged() {
   if (ensureGtag(pathname)) {
     globalThis.gtag('consent', 'update', currentConsentDefaults())
   }
+  notifyMetaConsentChanged()
   globalThis.dispatchEvent(new CustomEvent('nga:analytics-consent-changed'))
 }
