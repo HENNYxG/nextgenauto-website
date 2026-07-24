@@ -118,3 +118,52 @@ test('public analytics stores attribution and enriches lead events after consent
   assert.equal(snapshot.last_touch.medium, 'cpc')
   assert.equal(snapshot.last_touch.landing_query_keys.includes('utm_source'), true)
 })
+
+test('Consent Mode loads measurement with denied defaults in consent-required regions', async (t) => {
+  resetBrowserGlobals()
+  t.after(resetBrowserGlobals)
+
+  const appendedScripts = []
+  globalThis.NGA_GA_MEASUREMENT_ID = 'G-CONSENTMODE'
+  globalThis.location = {
+    hostname: 'carsnextgen.com',
+    href: 'https://carsnextgen.com/es',
+    pathname: '/es',
+    search: '',
+  }
+  globalThis.localStorage = {
+    getItem() {
+      return null
+    },
+  }
+  globalThis.document = {
+    title: 'Alquiler de autos en Aruba',
+    cookie: '',
+    referrer: '',
+    querySelector(selector) {
+      if (selector === 'meta[name="nga-country"]') return { content: 'ES' }
+      return null
+    },
+    createElement(tagName) {
+      return { tagName }
+    },
+    head: {
+      appendChild(node) {
+        appendedScripts.push(node)
+      },
+    },
+  }
+
+  const analytics = await importAnalytics()
+  analytics.trackPageView('/es', '')
+
+  assert.equal(analytics.hasAnalyticsConsent(), false)
+  assert.equal(appendedScripts.length, 1)
+  const consentCall = globalThis.dataLayer.find((entry) => entry[0] === 'consent' && entry[1] === 'default')
+  assert.ok(consentCall)
+  assert.equal(consentCall[2].analytics_storage, 'denied')
+  assert.equal(consentCall[2].ad_storage, 'denied')
+  assert.equal(consentCall[2].ad_user_data, 'denied')
+  assert.equal(consentCall[2].ad_personalization, 'denied')
+  assert.ok(globalThis.dataLayer.some((entry) => entry[0] === 'event' && entry[1] === 'page_view'))
+})

@@ -18,6 +18,17 @@ export async function fetchSiteData() {
   return body.siteData || null
 }
 
+export async function sendContactMessage(message) {
+  const response = await fetch('/api/contact', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(message),
+  })
+  await parseResponse(response)
+  return true
+}
+
 export async function updateSiteData(siteData) {
   const response = await fetch('/api/site-data', {
     method: 'PATCH',
@@ -57,6 +68,17 @@ export async function updateBookingInternalNote(id, internalNote) {
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'internal_note', internalNote }),
+  })
+  const body = await parseResponse(response)
+  return body.booking
+}
+
+export async function updateBookingDetails(id, payload) {
+  const response = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'booking_details', ...payload }),
   })
   const body = await parseResponse(response)
   return body.booking

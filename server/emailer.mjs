@@ -5,6 +5,15 @@ function compact(value) {
   return String(value ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+}
+
 function extractEmail(value) {
   const text = compact(value)
   const match = text.match(/<([^<>]+)>$/)
@@ -67,6 +76,7 @@ export function createEmailer(env = process.env) {
   const from = env.RESEND_FROM || `Next Gen Car Rental Aruba <${defaultSenderEmail}>`
   const replyTo = env.RESEND_REPLY_TO || defaultSenderEmail
   const teamTo = recipients(env.BOOKING_TEAM_EMAIL || defaultTeamEmail)
+  const contactTo = recipients(env.CONTACT_TEAM_EMAIL || defaultEmail)
   const emailOverrideAllowed = !production || env.ALLOW_EMAIL_TO_OVERRIDE === 'true' || env.EMAIL_DELIVERY_MODE === 'override'
   const hasOverrideTo = emailOverrideAllowed && compact(env.EMAIL_TO_OVERRIDE) !== ''
   const overrideTo = recipients(env.EMAIL_TO_OVERRIDE)
@@ -83,6 +93,7 @@ export function createEmailer(env = process.env) {
     if (!isValidEmail(from)) throw configurationError('RESEND_FROM must use a verified email address.')
     if (!isValidEmail(replyTo)) throw configurationError('RESEND_REPLY_TO must be a valid email address.')
     if (teamTo.length === 0) throw configurationError('BOOKING_TEAM_EMAIL must include at least one valid recipient.')
+    if (contactTo.length === 0) throw configurationError('CONTACT_TEAM_EMAIL must include at least one valid recipient.')
   }
 
   async function wait(ms) {
@@ -206,6 +217,25 @@ export function createEmailer(env = process.env) {
         text: rejectionEmail.text,
         tags: [{ name: 'category', value: 'booking_rejected' }],
         idempotencyKey: `booking-rejected/${booking.id}`,
+      })
+    },
+    async sendContactMessage(message) {
+      const name = compact(`${message.firstName} ${message.lastName}`)
+      const subject = `Website contact from ${name}`
+      const html = `
+        <h1>New website contact</h1>
+        <p><strong>Name:</strong> ${escapeHtml(name)}</p>
+        <p><strong>Email:</strong> ${escapeHtml(message.email)}</p>
+        <p><strong>${escapeHtml(message.contactMethod)}:</strong> ${escapeHtml(message.phone)}</p>
+        <p><strong>Message:</strong><br>${escapeHtml(message.message)}</p>
+      `
+      const text = `New website contact\n\nName: ${name}\nEmail: ${message.email}\n${message.contactMethod}: ${message.phone}\n\nMessage:\n${message.message}\n`
+      return sendEmail({
+        to: contactTo,
+        subject,
+        html,
+        text,
+        tags: [{ name: 'category', value: 'website_contact' }],
       })
     },
   }

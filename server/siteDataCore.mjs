@@ -8,7 +8,18 @@ export function nowIso() {
 
 export function normalizeSiteData(input = {}) {
   const data = cloneSiteData(defaultSiteData)
-  if (Array.isArray(input.cars)) data.cars = input.cars
+  if (Array.isArray(input.cars)) {
+    data.cars = input.cars.map((car) => ({
+      hourlyRate: 10,
+      gracePeriodHours: 2,
+      under25FeeEnabled: true,
+      under25FeePerDay: 18,
+      soldOut: false,
+      dynamicPricing: [],
+      ...car,
+      dynamicPricing: Array.isArray(car?.dynamicPricing) ? car.dynamicPricing : [],
+    }))
+  }
   if (Array.isArray(input.addons)) data.addons = input.addons
   if (Array.isArray(input.blocks)) data.blocks = input.blocks
   if (input.settings && typeof input.settings === 'object') data.settings = { ...data.settings, ...input.settings }

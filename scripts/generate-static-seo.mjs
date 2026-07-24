@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { getSeoHead, getSitemapXml, indexedSeoPaths } from '../src/seo.js'
+import { getSeoHead, getSitemapXml, indexedSeoPaths, renderStaticSeoBody } from '../src/seo.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const distDir = path.join(root, 'dist')
@@ -25,7 +25,7 @@ function renderRouteHtml(template, routePath) {
   const head = getSeoHead(routePath)
   let html = template
 
-  html = html.replace(/<html lang="[^"]*">/, '<html lang="en-AW">')
+  html = html.replace(/<html lang="[^"]*">/, `<html lang="${escapeAttribute(head.language)}">`)
   html = replaceOrInsert(html, /<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(head.title)}</title>`)
   html = upsertMetaName(html, 'description', head.description)
   html = upsertMetaName(html, 'robots', head.robots)
@@ -35,6 +35,8 @@ function renderRouteHtml(template, routePath) {
   html = upsertMetaProperty(html, 'og:title', head.openGraph.title)
   html = upsertMetaProperty(html, 'og:description', head.openGraph.description)
   html = upsertMetaProperty(html, 'og:url', head.openGraph.url)
+  html = upsertMetaProperty(html, 'og:locale', head.openGraph.locale)
+  html = upsertMetaProperty(html, 'og:locale:alternate', head.openGraph.localeAlternate)
   html = upsertMetaProperty(html, 'og:image', head.openGraph.image)
   html = upsertMetaProperty(html, 'og:image:width', head.openGraph.imageWidth)
   html = upsertMetaProperty(html, 'og:image:height', head.openGraph.imageHeight)
@@ -48,8 +50,9 @@ function renderRouteHtml(template, routePath) {
   if (googleSiteVerification) {
     html = upsertMetaName(html, 'google-site-verification', googleSiteVerification)
   }
-  html = upsertAlternate(html, 'en-AW', head.canonical)
-  html = upsertAlternate(html, 'x-default', head.canonical)
+  Object.entries(head.alternates).forEach(([language, href]) => {
+    html = upsertAlternate(html, language, href)
+  })
 
   const jsonLd = `<script type="application/ld+json" data-seo-jsonld="true">${escapeScriptJson(head.jsonLd)}</script>`
   if (html.includes('data-seo-jsonld="true"')) {
@@ -57,6 +60,11 @@ function renderRouteHtml(template, routePath) {
   } else {
     html = html.replace('</head>', `    ${jsonLd}\n  </head>`)
   }
+
+  html = html.replace(
+    /<div id="root"><\/div>/,
+    `<div id="root">${renderStaticSeoBody(routePath)}</div>`,
+  )
 
   return html
 }

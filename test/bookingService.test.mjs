@@ -31,6 +31,10 @@ const sampleBooking = {
   customerPhone: '+1 555 123 4567',
   customerWhatsapp: '+1 555 123 4567',
   driverAge: '34',
+  passengerCount: 2,
+  luggageCount: 1,
+  paymentMethod: 'Credit',
+  preferredLanguage: 'English',
   flightNumber: 'AA 1021',
   airline: 'American Airlines',
   flightArrivalDate: '2026-08-10',
@@ -223,6 +227,73 @@ test('creating a booking persists pending request and queues customer/team recei
   assert.match(sent[0].payload.teamEmail.html, /New booking request/)
 })
 
+test('server rejects short rentals and sold-out cars, then replaces browser totals with an authoritative quote', async () => {
+  const car = {
+    id: 'c2',
+    name: 'Mid-Size',
+    category: 'Mid-Size',
+    status: 'active',
+    soldOut: false,
+    pricePerDay: 55,
+    hourlyRate: 10,
+    gracePeriodHours: 2,
+    under25FeeEnabled: true,
+    under25FeePerDay: 18,
+    dynamicPricing: [],
+  }
+  const makeService = (overrides = {}) => createBookingService({
+    store: memoryStore(),
+    emailer: recordingEmailer([]),
+    getSiteData: async () => ({ cars: [{ ...car, ...overrides }] }),
+    now: () => new Date('2026-07-03T12:00:00.000Z'),
+  })
+
+  await assert.rejects(
+    makeService().createBookingRequest({
+      ...sampleBooking,
+      id: 'too-short',
+      carId: 'c2',
+      pickupDate: '2026-08-10',
+      returnDate: '2026-08-11',
+    }),
+    /at least 2 days/i,
+  )
+  await assert.rejects(
+    makeService({ soldOut: true }).createBookingRequest({
+      ...sampleBooking,
+      id: 'sold-out',
+      carId: 'c2',
+    }),
+    /sold out/i,
+  )
+
+  const saved = await makeService().createBookingRequest({
+    ...sampleBooking,
+    id: 'server-quote',
+    carId: 'c2',
+    pickupDate: '2026-08-10',
+    pickupTime: '08:00',
+    returnDate: '2026-08-12',
+    returnTime: '11:00',
+    returnLocation: 'Hotel/Airbnb Pick-up',
+    driverAge: 24,
+    subtotalPrice: 1,
+    estimatedTax: 0,
+    totalPrice: 1,
+  })
+
+  assert.equal(saved.actualRentalDays, 2)
+  assert.equal(saved.chargedRentalDays, 3)
+  assert.equal(saved.carTotal, 165)
+  assert.equal(saved.hourlyTotal, 10)
+  assert.equal(saved.hotelPickupFee, 15)
+  assert.equal(saved.under25FeeTotal, 54)
+  assert.equal(saved.subtotalPrice, 244)
+  assert.equal(saved.estimatedTax, 17.08)
+  assert.equal(saved.totalPrice, 261.08)
+  assert.ok(saved.pricingLineItems.some((item) => item.type === 'free_hours'))
+})
+
 test('booking lifecycle analytics tracks created, accepted, and rejected without blocking booking flow', async (t) => {
   const events = []
   const warnings = []
@@ -282,7 +353,7 @@ test('confirming a booking stores acceptance metadata and sends confirmation ema
   assert.equal(confirmed.status, 'confirmed')
   assert.equal(confirmed.acceptedBy, 'office@carsnextgen.com')
   assert.equal(sent.at(-1).type, 'confirmed')
-  assert.match(sent.at(-1).payload.confirmationEmail.html, /Booking confirmed/)
+  assert.match(sent.at(-1).payload.confirmationEmail.html, /Booking request accepted/)
 })
 
 test('decision email failure leaves booking pending for retry', async () => {
@@ -375,13 +446,107 @@ test('confirmed and rejected emails keep pricing and customer-facing decision co
     rejectionReason: 'The compact class is already booked for your selected dates.',
   })
 
-  assert.match(confirmed.html, /Booking confirmed/)
-  assert.match(confirmed.html, /Please bring a valid driver license/)
+  assert.match(confirmed.html, /Booking request accepted/)
+  assert.match(confirmed.html, /Next steps to confirm your reservation/)
   assert.match(confirmed.html, /Pricing breakdown/)
   assert.match(rejected.html, /Booking request update/)
   assert.match(rejected.html, /Reason/)
   assert.match(rejected.html, /compact class is already booked/)
   assert.match(rejected.html, /Pricing breakdown/)
+})
+
+test('customer emails use the horizontal logo, include new booking fields, and show server pricing line items', () => {
+  const booking = {
+    ...sampleBooking,
+    preferredLanguage: 'English',
+    paymentMethod: 'Credit',
+    passengerCount: 3,
+    luggageCount: 2,
+    pickupAccommodationName: 'Ocean View Resort',
+    pickupAccommodationAddress: 'J.E. Irausquin Blvd 1',
+    returnAccommodationName: 'Palm Beach Airbnb',
+    returnAccommodationAddress: 'Palm Beach 10',
+    pricingLineItems: [
+      { type: 'free_hours', label: '2 hours → FREE', total: 0 },
+      { type: 'paid_hours', label: '3 hours × $10', total: 30 },
+      { type: 'hotel_pickup', label: 'Hotel/AirBnb Pick Up', total: 15 },
+      { type: 'under_25', label: 'Under 25 fee (4 days × $18)', total: 72 },
+    ],
+  }
+  const received = renderBookingReceivedCustomerEmail(booking)
+  const confirmed = renderBookingConfirmedEmail(booking)
+
+  assert.match(received.html, /<img[^>]+next-gen-logo-wordmark\.png/)
+  assert.doesNotMatch(received.html, />Next Gen Car Rental Aruba<\/div>/)
+  assert.match(received.html, /Passengers/)
+  assert.match(received.html, />3</)
+  assert.match(received.html, /Luggage/)
+  assert.match(received.html, /Payment method/)
+  assert.match(received.html, /Preferred language/)
+  assert.match(received.html, /Pickup Hotel\/Airbnb name/)
+  assert.match(received.html, /Return Hotel\/Airbnb address/)
+  assert.match(received.html, /2 hours → FREE/)
+  assert.match(received.html, /3 hours × \$10/)
+  assert.match(received.html, /Hotel\/AirBnb Pick Up/)
+  assert.match(received.html, /Under 25 fee/)
+  assert.match(confirmed.html, /Next steps to confirm your reservation/i)
+  assert.match(confirmed.html, /will not be confirmed until this email is completed/i)
+  assert.match(confirmed.html, /WhatsApp/i)
+})
+
+test('Spanish preference renders the complete customer email lifecycle in Spanish', () => {
+  const booking = {
+    ...sampleBooking,
+    preferredLanguage: 'Spanish',
+    paymentMethod: 'Cash',
+    passengerCount: 2,
+    luggageCount: 1,
+    rejectionReason: 'El vehículo seleccionado no está disponible para estas fechas.',
+  }
+  const received = renderBookingReceivedCustomerEmail(booking)
+  const confirmed = renderBookingConfirmedEmail(booking)
+  const rejected = renderBookingRejectedEmail(booking)
+
+  assert.match(received.subject, /Solicitud de reserva recibida/)
+  assert.match(received.html, /Esta no es la confirmación de su reserva/)
+  assert.match(received.html, /Recogida y devolución/)
+  assert.match(received.html, /Información del cliente/)
+  assert.match(received.html, /Desglose de precios/)
+  assert.doesNotMatch(received.html, /Pickup and return|Customer information|Pricing breakdown|Unsubscribe/)
+  assert.match(confirmed.subject, /Solicitud de reserva aceptada/)
+  assert.match(confirmed.html, /Próximos pasos para confirmar su reserva/)
+  assert.match(rejected.subject, /Actualización de la solicitud de reserva/)
+  assert.match(rejected.html, /Motivo/)
+  assert.doesNotMatch(rejected.html, /Booking request update|Reason:/)
+})
+
+test('admin can change preferred language before making a decision', async () => {
+  const sent = []
+  const store = memoryStore()
+  const service = createBookingService({
+    store,
+    emailer: recordingEmailer(sent),
+    now: () => new Date('2026-07-03T12:00:00.000Z'),
+  })
+  await service.createBookingRequest(sampleBooking)
+
+  const updated = await service.updateBookingDetails(sampleBooking.id, {
+    preferredLanguage: 'Spanish',
+    actor: 'office@carsnextgen.com',
+  })
+  assert.equal(updated.preferredLanguage, 'Spanish')
+  assert.deepEqual(updated.events.at(-1), {
+    type: 'booking_details_updated',
+    at: '2026-07-03T12:00:00.000Z',
+    by: 'office@carsnextgen.com',
+  })
+
+  const confirmed = await service.updateBookingStatus(sampleBooking.id, {
+    status: 'confirmed',
+    actor: 'office@carsnextgen.com',
+  })
+  assert.equal(confirmed.preferredLanguage, 'Spanish')
+  assert.match(sent.at(-1).payload.confirmationEmail.subject, /Solicitud de reserva aceptada/)
 })
 
 test('email template normalizes control characters and invalid display values', () => {
@@ -466,6 +631,59 @@ test('production emailer routes customers directly and admin notifications to re
   assert.equal(calls[0].body.reply_to, 'reservations@carsnextgen.com')
   assert.equal(calls[1].body.from, 'Next Gen Car Rental Aruba <reservations@carsnextgen.com>')
   assert.equal(calls[1].body.reply_to, 'reservations@carsnextgen.com')
+})
+
+test('contact messages are delivered to office@carsnextgen.com with the submitted reply-to details', async (t) => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push({ url, body: JSON.parse(options.body) })
+    return new Response(JSON.stringify({ id: 'contact_email_1' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  })
+  const emailer = createEmailer({
+    ENVIRONMENT: 'production',
+    RESEND_API_KEY: 're_test_key',
+    RESEND_FROM: 'Next Gen Car Rental Aruba <reservations@carsnextgen.com>',
+    RESEND_REPLY_TO: 'reservations@carsnextgen.com',
+    BOOKING_TEAM_EMAIL: 'reservations@carsnextgen.com',
+  })
+
+  await emailer.sendContactMessage({
+    firstName: 'Test',
+    lastName: 'Visitor',
+    email: 'visitor@example.com',
+    phone: '+297 555 1234',
+    contactMethod: 'WhatsApp',
+    message: 'I would like help choosing a car.',
+  })
+
+  assert.deepEqual(calls[0].body.to, ['office@carsnextgen.com'])
+  assert.match(calls[0].body.subject, /Website contact from Test Visitor/)
+  assert.match(calls[0].body.html, /visitor@example\.com/)
+  assert.match(calls[0].body.html, /WhatsApp/)
+})
+
+test('worker contact endpoint validates input and accepts a complete website message', async () => {
+  const invalid = await worker.fetch(new Request('https://carsnextgen.com/api/contact', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ firstName: 'Only' }),
+  }), { RESEND_DRY_RUN: 'true' })
+  const valid = await worker.fetch(new Request('https://carsnextgen.com/api/contact', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      firstName: 'Test',
+      lastName: 'Visitor',
+      email: 'visitor@example.com',
+      phone: '+297 555 1234',
+      contactMethod: 'Phone',
+      message: 'Please call me about a rental.',
+    }),
+  }), { RESEND_DRY_RUN: 'true' })
+
+  assert.equal(invalid.status, 400)
+  assert.equal(valid.status, 202)
+  assert.deepEqual(await valid.json(), { ok: true })
 })
 
 test('production email override only applies when explicitly enabled', async (t) => {
@@ -855,6 +1073,35 @@ test('worker serves public hosts without redirecting www to apex', async () => {
   assert.match(await apex.text(), /Public/)
   assert.equal(apex.headers.get('location'), null)
   assert.equal(www.headers.get('location'), null)
+})
+
+test('worker serves dedicated Spanish documents and exposes a privacy-safe locale hint', async () => {
+  const requestedAssets = []
+  const env = {
+    ASSETS: {
+      async fetch(request) {
+        requestedAssets.push(new URL(request.url).pathname)
+        return new Response('<!doctype html><html><head></head><body>Español</body></html>', {
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        })
+      },
+    },
+  }
+
+  const spanishPage = await worker.fetch(new Request('https://carsnextgen.com/es/booking', {
+    headers: { accept: 'text/html', 'CF-IPCountry': 'MX' },
+  }), env)
+  const spanishHtml = await spanishPage.text()
+  const locale = await worker.fetch(new Request('https://carsnextgen.com/api/locale', {
+    headers: { 'CF-IPCountry': 'MX', 'accept-language': 'es-MX,es;q=0.9,en;q=0.7' },
+  }), env)
+  const localeBody = await locale.json()
+
+  assert.equal(spanishPage.status, 200)
+  assert.equal(requestedAssets[0], '/es/booking/index.html')
+  assert.match(spanishHtml, /<meta name="nga-country" content="MX" \/>/)
+  assert.equal(spanishPage.headers.get('vary')?.includes('CF-IPCountry'), true)
+  assert.deepEqual(localeBody, { country: 'MX', suggestedLanguage: 'es' })
 })
 
 test('worker hides internal server errors from public API responses', async () => {

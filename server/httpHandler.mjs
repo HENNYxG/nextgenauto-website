@@ -14,12 +14,14 @@ import {
   requireAdminSession,
 } from './adminAuth.mjs'
 import { toAvailabilityBookings } from './publicBookings.mjs'
+import { submitContactMessage } from './contactService.mjs'
 
 function service() {
   return createBookingService({
     store: createBookingStore(process.env),
     emailer: createEmailer(process.env),
     settings: createSettingsFromEnv(process.env),
+    getSiteData: () => siteDataStore().getAll(),
   })
 }
 
@@ -137,6 +139,20 @@ export async function handleAdminMessages(req, res) {
   }
 }
 
+export async function handleContact(req, res) {
+  try {
+    if (req.method !== 'POST') {
+      res.setHeader('Allow', 'POST')
+      sendJson(res, 405, { error: 'Method not allowed.' })
+      return
+    }
+    await submitContactMessage(await readJson(req), createEmailer(process.env))
+    sendJson(res, 202, { ok: true })
+  } catch (error) {
+    handleError(res, error)
+  }
+}
+
 export async function handleSiteData(req, res) {
   try {
     if (req.method === 'GET') {
@@ -184,9 +200,12 @@ export async function handleBookingItem(req, res, id) {
     if (req.method === 'PATCH') {
       await requireAdminSession(toAuthRequest(req), process.env)
       const payload = await readJson(req)
+      const bookingService = service()
       const booking = payload?.action === 'internal_note'
-        ? await service().updateBookingInternalNote(id, payload)
-        : await service().updateBookingStatus(id, payload)
+        ? await bookingService.updateBookingInternalNote(id, payload)
+        : payload?.action === 'booking_details'
+          ? await bookingService.updateBookingDetails(id, payload)
+          : await bookingService.updateBookingStatus(id, payload)
       sendJson(res, 200, { booking })
       return
     }

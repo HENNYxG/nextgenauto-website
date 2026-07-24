@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const distDir = path.join(root, 'dist')
 const requiredSchemaTypes = new Set(['LocalBusiness', 'AutoRental', 'Organization', 'WebSite', 'WebPage'])
-const vehicleRoutePattern = /^\/cars\/[^/]+$/
+const vehicleRoutePattern = /^(?:\/es)?\/cars\/[^/]+$/
 
 const htmlFiles = await findHtmlFiles(distDir)
 const problems = []
@@ -19,7 +19,10 @@ for (const file of htmlFiles) {
   const canonical = matchOne(html, /<link rel="canonical" href="([^"]*)"/i)
   const robots = matchOne(html, /<meta name="robots" content="([^"]*)"/i)
   const hreflangEnAw = matchOne(html, /<link rel="alternate" hreflang="en-AW" href="([^"]*)"/i)
+  const hreflangEsAw = matchOne(html, /<link rel="alternate" hreflang="es-AW" href="([^"]*)"/i)
   const hreflangDefault = matchOne(html, /<link rel="alternate" hreflang="x-default" href="([^"]*)"/i)
+  const htmlLanguage = matchOne(html, /<html lang="([^"]*)"/i)
+  const staticHeading = matchOne(html, /<div id="root">[\s\S]*?<h1>([\s\S]*?)<\/h1>/i)
   const jsonLdBlocks = [...html.matchAll(/<script\b(?=[^>]*type="application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/gi)]
     .map((match) => match[1])
 
@@ -36,15 +39,22 @@ for (const file of htmlFiles) {
   if (!description) problems.push(`${route}: missing meta description`)
   if (!canonical) problems.push(`${route}: missing canonical link`)
   if (!hreflangEnAw) problems.push(`${route}: missing en-AW hreflang`)
+  if (!hreflangEsAw) problems.push(`${route}: missing es-AW hreflang`)
   if (!hreflangDefault) problems.push(`${route}: missing x-default hreflang`)
-  if (canonical && hreflangEnAw && hreflangEnAw !== canonical) problems.push(`${route}: en-AW hreflang does not match canonical`)
-  if (canonical && hreflangDefault && hreflangDefault !== canonical) problems.push(`${route}: x-default hreflang does not match canonical`)
+  const expectedEnglishUrl = `https://carsnextgen.com${route.startsWith('/es') ? route.slice(3) || '/' : route}`
+  const expectedSpanishUrl = `https://carsnextgen.com${route.startsWith('/es') ? route : route === '/' ? '/es' : `/es${route}`}`
+  if (hreflangEnAw && hreflangEnAw !== expectedEnglishUrl) problems.push(`${route}: incorrect en-AW hreflang`)
+  if (hreflangEsAw && hreflangEsAw !== expectedSpanishUrl) problems.push(`${route}: incorrect es-AW hreflang`)
+  if (hreflangDefault && hreflangDefault !== expectedEnglishUrl) problems.push(`${route}: incorrect x-default hreflang`)
+  if (htmlLanguage !== (route.startsWith('/es') ? 'es-AW' : 'en-AW')) problems.push(`${route}: incorrect HTML language`)
+  if (!staticHeading) problems.push(`${route}: missing crawlable static heading`)
+  if (!html.includes('class="static-seo-related"')) problems.push(`${route}: missing crawlable internal links`)
   if (!robots) problems.push(`${route}: missing robots meta`)
   if (!jsonLdBlocks.length) problems.push(`${route}: missing JSON-LD`)
   for (const type of requiredSchemaTypes) {
     if (!schemaTypes.has(type)) problems.push(`${route}: missing ${type} schema`)
   }
-  if (route === '/faqs' && !schemaTypes.has('FAQPage')) problems.push('/faqs: missing FAQPage schema')
+  if ((route === '/faqs' || route === '/es/faqs') && !schemaTypes.has('FAQPage')) problems.push(`${route}: missing FAQPage schema`)
   if (vehicleRoutePattern.test(route)) {
     if (!schemaTypes.has('Product')) problems.push(`${route}: missing Product schema`)
     if (!schemaTypes.has('Offer')) problems.push(`${route}: missing Offer schema`)

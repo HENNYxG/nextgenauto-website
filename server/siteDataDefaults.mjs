@@ -95,7 +95,15 @@ export const defaultCars = [
     featured: true,
     createdAt: '2026-06-28T18:26:13.704Z',
   },
-]
+].map((car) => ({
+  ...car,
+  hourlyRate: 10,
+  gracePeriodHours: 2,
+  under25FeeEnabled: true,
+  under25FeePerDay: 18,
+  soldOut: false,
+  dynamicPricing: [],
+}))
 
 export const defaultAddons = [
   {

@@ -4,6 +4,7 @@ import {
   renderBookingReceivedTeamEmail,
   renderBookingRejectedEmail,
 } from './emailTemplates.mjs'
+import { calculateRentalQuote, validateRentalDates } from '../src/lib/rentalPricing.js'
 
 const allowedStatuses = new Set(['pending', 'confirmed', 'active', 'completed', 'cancelled', 'rejected'])
 
@@ -24,18 +25,90 @@ async function trackLifecycle(analytics, method, booking) {
   }
 }
 
-export function createBookingService({ store, emailer, analytics, settings = {}, now = () => new Date(), uuid = () => crypto.randomUUID() }) {
+export function createBookingService({ store, emailer, analytics, settings = {}, getSiteData, now = () => new Date(), uuid = () => crypto.randomUUID() }) {
   async function createBookingRequest(payload) {
     const input = payload?.booking || payload
     if (!input || typeof input !== 'object') throw Object.assign(new Error('Booking payload is required.'), { statusCode: 400 })
-    const missing = ['carId', 'pickupDate', 'returnDate', 'customerName', 'customerEmail'].filter((key) => !required(input[key]))
+    const missing = ['carId', 'pickupDate', 'returnDate', 'customerName', 'customerEmail', 'passengerCount', 'luggageCount', 'paymentMethod', 'preferredLanguage'].filter((key) => !required(input[key]))
     if (missing.length > 0) throw Object.assign(new Error(`Missing required booking fields: ${missing.join(', ')}`), { statusCode: 400 })
+    const dateValidation = validateRentalDates(input.pickupDate, input.returnDate)
+    if (!dateValidation.valid) throw Object.assign(new Error('Rental duration must be at least 2 days.'), { statusCode: 400 })
+    if (!Number.isInteger(Number(input.passengerCount)) || Number(input.passengerCount) < 1) {
+      throw Object.assign(new Error('Passenger count must be at least 1.'), { statusCode: 400 })
+    }
+    if (!Number.isInteger(Number(input.luggageCount)) || Number(input.luggageCount) < 0) {
+      throw Object.assign(new Error('Luggage count must be 0 or more.'), { statusCode: 400 })
+    }
+    if (!['Cash', 'Credit'].includes(input.paymentMethod)) {
+      throw Object.assign(new Error('Payment method must be Cash or Credit.'), { statusCode: 400 })
+    }
+    if (!['English', 'Spanish'].includes(input.preferredLanguage)) {
+      throw Object.assign(new Error('Preferred language must be English or Spanish.'), { statusCode: 400 })
+    }
     emailer.assertReady?.()
 
     const id = normalizeId(input.id) || uuid().replaceAll('-', '').slice(0, 12)
     const createdAt = input.createdAt || now().toISOString()
+    let authoritativePricing = {}
+    if (getSiteData) {
+      const siteData = await getSiteData()
+      const car = siteData?.cars?.find((item) => item.id === input.carId)
+      if (!car || car.status !== 'active') throw Object.assign(new Error('Selected vehicle is not available.'), { statusCode: 400 })
+      if (car.soldOut) throw Object.assign(new Error('Selected vehicle is sold out. Please contact us to reserve.'), { statusCode: 409 })
+      const addonDetails = (Array.isArray(input.addons) ? input.addons : []).map((addonId) => {
+        const addon = siteData?.addons?.find((item) => item.id === addonId)
+        if (!addon) return null
+        const quantity = Math.max(1, Number(input.addonQuantities?.[addonId]) || 1)
+        const total = addon.id === 'after-hours'
+          ? Number(addon.pricePerDay || 0)
+          : Number(addon.pricePerDay || 0) * dateValidation.rentalDays * quantity
+        return {
+          id: addon.id,
+          name: addon.name,
+          label: addon.id === 'after-hours' ? addon.name : `${addon.name}${quantity > 1 ? ` x${quantity}` : ''} (${dateValidation.rentalDays} day${dateValidation.rentalDays === 1 ? '' : 's'})`,
+          quantity,
+          pricePerDay: Number(addon.pricePerDay || 0),
+          total,
+        }
+      }).filter(Boolean)
+      const quote = calculateRentalQuote({
+        car,
+        pickupDate: input.pickupDate,
+        pickupTime: input.pickupTime,
+        returnDate: input.returnDate,
+        returnTime: input.returnTime,
+        returnLocation: input.returnLocation,
+        driverAge: input.driverAge,
+        addonDetails,
+      })
+      authoritativePricing = {
+        vehiclePricePerDay: Number(car.pricePerDay),
+        days: quote.actualRentalDays,
+        actualRentalDays: quote.actualRentalDays,
+        chargedRentalDays: quote.chargedRentalDays,
+        minimumChargeApplied: quote.minimumChargeApplied,
+        dailyRates: quote.dailyRates,
+        carTotal: quote.vehicleDaysTotal,
+        hourlyRate: quote.hourlyRate,
+        gracePeriodHours: quote.gracePeriodHours,
+        freeGraceHours: quote.freeGraceHours,
+        billableExtraHours: quote.billableExtraHours,
+        hourlyTotal: quote.hourlyTotal,
+        hourlyDailyMaximumApplied: quote.hourlyDailyMaximumApplied,
+        hotelPickupFee: quote.hotelPickupFee,
+        under25FeePerDay: quote.under25FeePerDay,
+        under25FeeTotal: quote.under25FeeTotal,
+        addonDetails,
+        addonTotalPrice: quote.addonTotal,
+        pricingLineItems: quote.lineItems,
+        subtotalPrice: quote.subtotal,
+        estimatedTax: quote.estimatedTax,
+        totalPrice: quote.total,
+      }
+    }
     const booking = {
       ...input,
+      ...authoritativePricing,
       id,
       status: 'pending',
       createdAt,
@@ -101,6 +174,10 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     if (nextStatus === 'cancelled') {
       patch.cancelledReason = payload.cancelledReason || payload.rejectionReason || ''
     }
+    if (nextStatus === 'completed') {
+      patch.completedAt = at
+      patch.completedBy = payload.actor || 'admin'
+    }
 
     if (nextStatus === 'confirmed') {
       const decisionBooking = { ...current, ...patch }
@@ -146,6 +223,24 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     return store.update(id, patch)
   }
 
+  async function updateBookingDetails(id, payload = {}) {
+    const current = await store.get(id)
+    if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    const preferredLanguage = payload.preferredLanguage
+    if (!['English', 'Spanish'].includes(preferredLanguage)) {
+      throw Object.assign(new Error('Preferred language must be English or Spanish.'), { statusCode: 400 })
+    }
+    const at = now().toISOString()
+    return store.update(id, {
+      preferredLanguage,
+      updatedAt: at,
+      events: [
+        ...(Array.isArray(current.events) ? current.events : []),
+        { type: 'booking_details_updated', at, by: payload.actor || 'admin' },
+      ],
+    })
+  }
+
   async function deleteBooking(id) {
     const current = await store.get(id)
     if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
@@ -154,5 +249,5 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     return deleted
   }
 
-  return { createBookingRequest, listBookings, updateBookingStatus, updateBookingInternalNote, deleteBooking }
+  return { createBookingRequest, listBookings, updateBookingStatus, updateBookingInternalNote, updateBookingDetails, deleteBooking }
 }

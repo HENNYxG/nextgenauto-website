@@ -1,8 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { adminLogin, adminLogout, changeAdminPassword, createBookingRequest, deleteBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, updateBookingInternalNote, updateBookingRequestStatus, updateSiteData } from './lib/bookingApi.js'
+import { adminLogin, adminLogout, changeAdminPassword, createBookingRequest, deleteBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRequestStatus, updateSiteData } from './lib/bookingApi.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
+import { consentDefaults, consentStorageKey, isConsentRequiredCountry } from './lib/consent.js'
+import { localeFromPath, localizedPath, stripLocalePath, translatePublicDom, translateText } from './lib/i18n.js'
 import { isCarAvailable } from './lib/availability.js'
+import { calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
 import { applySeo, carIdFromRoute, carPath } from './seo.js'
 import {
   Armchair,
@@ -39,6 +42,7 @@ import {
   Pencil,
   PlaneLanding,
   PlaneTakeoff,
+  Phone,
   Plus,
   RefreshCw,
   Settings,
@@ -323,7 +327,7 @@ const insuranceTerms = [
 const privacyPolicySections = [
   {
     title: 'Who we are',
-    body: 'Next Gen Auto is a car rental business in Aruba. This policy explains how we collect, use, store, and protect personal information when you browse the website, contact us, or submit a booking request.',
+    body: 'Next Gen Vacations and More VBA operates Next Gen Auto, a car rental business in Aruba. This policy explains how we collect, use, store, and protect personal information when you browse the website, contact us, or submit a booking request.',
   },
   {
     title: 'Information you provide',
@@ -339,11 +343,11 @@ const privacyPolicySections = [
   },
   {
     title: 'Google Analytics',
-    body: 'If analytics is enabled and you accept non-essential cookies, we may use Google Analytics to understand how visitors use the website, which pages are viewed, device and browser information, approximate location, traffic source, and booking-flow performance. Analytics helps improve the site and marketing decisions.',
+    body: 'We use Google Analytics with Google Consent Mode to understand visits, page views, device and browser information, approximate location, traffic sources, and booking-flow performance. Where prior consent is required, analytics storage remains denied until you accept; limited cookieless measurement may still be sent. You can opt out through cookie preferences.',
   },
   {
-    title: 'Meta/Facebook Pixel',
-    body: 'If marketing tracking is enabled and you accept non-essential cookies, we may use the Meta/Facebook Pixel to measure ad performance, understand conversions, and build or improve advertising audiences. Meta may process data according to its own privacy terms.',
+    title: 'Advertising measurement',
+    body: 'Advertising measurement and audience features use the marketing preference shown in cookie settings. Where prior consent is required, advertising storage, user data, and personalization remain denied until you accept. We do not currently load a Meta/Facebook Pixel on this website.',
   },
   {
     title: 'Legal basis and consent',
@@ -441,6 +445,32 @@ const bookingStepLabels = {
   5: 'Trip details',
 }
 const rejectionCategories = ['Vehicle unavailable', 'Dates unavailable', 'Driver requirement', 'Duplicate request', 'Other']
+const rejectionTemplates = {
+  English: {
+    'Vehicle unavailable': 'Unfortunately, the selected vehicle is not available for your requested dates. Please contact us and we will be happy to help you choose another option.',
+    'Dates unavailable': 'Unfortunately, we cannot accommodate the requested pickup and return dates. Please contact us so we can help find alternative dates.',
+    'Driver requirement': 'We are unable to accept this request because the driver requirements for this rental have not been met. Please contact us if you would like to discuss another option.',
+    'Duplicate request': 'This request appears to duplicate another reservation request we already received. We have closed this duplicate and will continue with the original request.',
+    Other: 'Unfortunately, we are unable to accept this booking request. Please contact us and we will be happy to help with another option.',
+  },
+  Spanish: {
+    'Vehicle unavailable': 'Lamentablemente, el vehículo seleccionado no está disponible para las fechas solicitadas. Contáctenos y con gusto le ayudaremos a elegir otra opción.',
+    'Dates unavailable': 'Lamentablemente, no podemos aceptar las fechas de recogida y devolución solicitadas. Contáctenos para ayudarle a encontrar fechas alternativas.',
+    'Driver requirement': 'No podemos aceptar esta solicitud porque no se cumplen los requisitos del conductor para este alquiler. Contáctenos si desea analizar otra opción.',
+    'Duplicate request': 'Esta solicitud parece duplicar otra solicitud de reserva que ya recibimos. Cerramos este duplicado y continuaremos con la solicitud original.',
+    Other: 'Lamentablemente, no podemos aceptar esta solicitud de reserva. Contáctenos y con gusto le ayudaremos con otra opción.',
+  },
+}
+const rejectionCategoryLabels = {
+  English: Object.fromEntries(rejectionCategories.map((category) => [category, category])),
+  Spanish: {
+    'Vehicle unavailable': 'Vehículo no disponible',
+    'Dates unavailable': 'Fechas no disponibles',
+    'Driver requirement': 'Requisito del conductor',
+    'Duplicate request': 'Solicitud duplicada',
+    Other: 'Otro',
+  },
+}
 const pickupLocationOptions = [
   'Aruba Airport (AUA) (Shuttle)',
   'Hotel/Airbnb Drop Off',
@@ -856,8 +886,12 @@ function formatDateValue(value) {
   return date ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''
 }
 
-function navigate(to) {
-  window.history.pushState({}, '', to)
+function navigate(to, { localeAware = true, replace = false } = {}) {
+  const isPublicInternal = String(to).startsWith('/') && !String(to).startsWith('/admin')
+  const destination = localeAware && isPublicInternal
+    ? localizedPath(to, localeFromPath(window.location.pathname))
+    : to
+  window.history[replace ? 'replaceState' : 'pushState']({}, '', destination)
   window.dispatchEvent(new PopStateEvent('popstate'))
   window.scrollTo(0, 0)
 }
@@ -1328,7 +1362,7 @@ function App() {
 
   function toast(message, type = 'success') {
     const id = crypto.randomUUID()
-    setToasts((items) => [...items, { id, message, type }])
+    setToasts((items) => [...items, { id, message: translateText(message, localeFromPath(window.location.pathname)), type }])
     setTimeout(() => setToasts((items) => items.filter((item) => item.id !== id)), 2800)
   }
 
@@ -1350,6 +1384,12 @@ function App() {
     return saved
   }
 
+  async function saveBookingDetails(id, payload) {
+    const saved = await updateBookingDetails(id, payload)
+    setBookings((items) => items.map((item) => item.id === id ? saved : item))
+    return saved
+  }
+
   async function deleteBooking(id) {
     const deleted = await deleteBookingRequest(id)
     setBookings((items) => items.filter((item) => item.id !== id))
@@ -1362,12 +1402,39 @@ function App() {
     return saved
   }
 
-  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, session, setSession, toast, saveBookingRequest, updateBookingStatus, saveBookingNote, deleteBooking, saveSiteData, siteDataLoaded, bookingsLoaded }
+  async function refreshAdminData() {
+    if (!isAdmin || !session || location.pathname === '/admin/messages') return
+    const [remoteSiteData, remoteBookings] = await Promise.all([fetchSiteData(), fetchBookingRequests()])
+    applyRemoteSiteData(remoteSiteData)
+    setBookings(remoteBookings)
+    setSiteDataLoaded(true)
+    setBookingsLoaded(true)
+  }
+
+  useEffect(() => {
+    if (!isAdmin || !session || location.pathname === '/admin/messages') return undefined
+    let cancelled = false
+    const refresh = () => {
+      if (cancelled) return
+      refreshAdminData().catch((error) => console.warn('Admin live refresh unavailable:', error))
+    }
+    refresh()
+    const interval = window.setInterval(refresh, 15000)
+    const onFocus = () => refresh()
+    window.addEventListener('focus', onFocus)
+    return () => {
+      cancelled = true
+      window.clearInterval(interval)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [isAdmin, session, location.pathname])
+
+  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, session, setSession, toast, saveBookingRequest, updateBookingStatus, saveBookingNote, saveBookingDetails, deleteBooking, saveSiteData, refreshAdminData, siteDataLoaded, bookingsLoaded }
 
   return (
     <>
       {isAdmin ? <AdminApp location={location} data={data} /> : <PublicShell location={location} data={data} />}
-      {!isAdmin && <CookieConsent />}
+      {!isAdmin && <CookieConsent locale={localeFromPath(location.pathname)} />}
       <section aria-label="Notifications alt+T" tabIndex="-1" aria-live="polite" aria-relevant="additions text" aria-atomic="false" />
       <div className="fixed right-4 top-4 z-[60] space-y-2">
         {toasts.map((toast) => (
@@ -1381,72 +1448,149 @@ function App() {
 }
 
 function PublicShell({ location, data }) {
+  const shellRef = useRef(null)
+  const locale = localeFromPath(location.pathname)
+
+  useLayoutEffect(() => {
+    const root = shellRef.current
+    if (!root || locale !== 'es') return undefined
+    const observerOptions = { childList: true, subtree: true, characterData: true }
+    const observer = new MutationObserver((mutations) => {
+      observer.disconnect()
+      mutations.forEach((mutation) => {
+        const target = mutation.target?.nodeType === 1 ? mutation.target : mutation.target?.parentElement
+        translatePublicDom(target || root, locale)
+      })
+      observer.observe(root, observerOptions)
+    })
+    translatePublicDom(root, locale)
+    observer.observe(root, observerOptions)
+    return () => observer.disconnect()
+  }, [locale, location.pathname])
+
+  useEffect(() => {
+    if (locale === 'es') return undefined
+    if (localStorage.getItem('nga.languageChoice')) return undefined
+    if (sessionStorage.getItem('nga.geoLanguageChecked')) return undefined
+    sessionStorage.setItem('nga.geoLanguageChecked', 'true')
+    let cancelled = false
+    fetch('/api/locale')
+      .then((response) => response.ok ? response.json() : null)
+      .then((result) => {
+        if (cancelled || result?.suggestedLanguage !== 'es') return
+        const destination = localizedPath(`${location.pathname}${location.search}`, 'es')
+        trackEvent('language_auto_selected', { language: 'es', country: result.country || '' })
+        navigate(destination, { localeAware: false, replace: true })
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [locale, location.pathname, location.search])
+
   return (
-    <div className="flex min-h-screen flex-col">
+    <div key={locale} ref={shellRef} className="flex min-h-screen flex-col">
       <Header pathname={location.pathname} />
       <main className="flex-1">
         <PublicRoutes location={location} data={data} />
       </main>
       <Footer settings={data.settings} />
+      <WhatsAppWidget />
     </div>
   )
 }
 
-function CookieConsent() {
-  const [choice, setChoice] = useState(() => localStorage.getItem('nga.cookieConsent'))
+function CookieConsent({ locale = 'en' }) {
+  const [choice, setChoice] = useState(() => localStorage.getItem(consentStorageKey))
+  const [managing, setManaging] = useState(false)
+  const country = document.querySelector('meta[name="nga-country"]')?.content || ''
+  const consentRequired = isConsentRequiredCountry(country)
+  const initialGranted = consentDefaults({ country, choice }).analytics_storage === 'granted'
+  const [analytics, setAnalytics] = useState(initialGranted)
+  const [marketing, setMarketing] = useState(initialGranted)
+  const t = (value) => translateText(value, locale)
+
+  useEffect(() => {
+    document.body.classList.toggle('cookie-notice-visible', !choice)
+    return () => document.body.classList.remove('cookie-notice-visible')
+  }, [choice])
+
   if (choice) return null
 
   function save(nextChoice) {
-    localStorage.setItem('nga.cookieConsent', nextChoice)
+    localStorage.setItem(consentStorageKey, nextChoice)
     localStorage.setItem('nga.cookieConsent.updatedAt', new Date().toISOString())
     setChoice(nextChoice)
     notifyAnalyticsConsentChanged()
   }
 
   return (
-    <div className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-4xl rounded-3xl border border-border bg-card p-5 shadow-2xl sm:p-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h2 className="text-lg font-bold">Cookie preferences</h2>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            We use necessary storage to run the site. With your consent, we may also use Google Analytics and the Meta/Facebook Pixel to understand visits, measure bookings, and improve ads.
+    <aside className="cookie-notice fixed inset-x-3 bottom-3 z-50 mx-auto max-w-3xl rounded-2xl border border-border bg-card p-3 shadow-2xl sm:px-4" aria-label={t('Cookie preferences')}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs leading-5 text-muted-foreground">
+            {consentRequired
+              ? (locale === 'es' ? 'Usamos cookies necesarias. Selecciona Aceptar para permitir cookies de analítica y marketing, o Administrar para cambiar tus preferencias.' : 'We use necessary cookies. Choose OK to allow analytics and marketing cookies, or Manage to change your preferences.')
+              : (locale === 'es' ? 'Al usar este sitio aceptas las cookies necesarias, de analítica y marketing. Selecciona Administrar para desactivarlas.' : 'By using this site, you accept necessary, analytics, and marketing cookies. Choose Manage to opt out.')}
+            {' '}<Link to="/privacy-policy" className="font-semibold text-foreground underline underline-offset-2">{t('Privacy Policy')}</Link>
           </p>
-          <Link to="/privacy-policy" className="mt-3 inline-flex text-sm font-semibold hover:text-foreground">
-            Read our privacy policy
-          </Link>
         </div>
-        <div className="flex shrink-0 flex-col gap-2 sm:min-w-44">
-          <Button type="button" className="rounded-full" onClick={() => save('accepted')}>Accept all</Button>
-          <Button type="button" variant="outline" className="rounded-full" onClick={() => save('rejected')}>Reject non-essential</Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button type="button" size="sm" variant="outline" className="rounded-full" onClick={() => setManaging((value) => !value)}>{t('Manage')}</Button>
+          <Button type="button" size="sm" className="rounded-full" onClick={() => save('accepted')}>{t('OK')}</Button>
+          <button type="button" className="rounded-full p-2 text-muted-foreground hover:bg-secondary" aria-label={t('Dismiss')} onClick={() => save(consentRequired ? 'rejected' : 'accepted')}>
+            <X className="h-4 w-4" />
+          </button>
         </div>
       </div>
-    </div>
+      {managing && (
+        <div className="mt-3 grid gap-2 border-t border-border pt-3 text-xs sm:grid-cols-3">
+          <label className="flex items-center justify-between gap-3 rounded-xl bg-secondary/60 px-3 py-2">
+            <span>{t('Necessary cookies')} <small className="block text-muted-foreground">{t('Always active')}</small></span>
+            <input type="checkbox" checked disabled className="h-4 w-4 accent-primary" />
+          </label>
+          <label className="flex items-center justify-between gap-3 rounded-xl bg-secondary/60 px-3 py-2">
+            <span>{t('Analytics cookies')}</span>
+            <input type="checkbox" checked={analytics} onChange={(event) => setAnalytics(event.target.checked)} className="h-4 w-4 accent-primary" />
+          </label>
+          <label className="flex items-center justify-between gap-3 rounded-xl bg-secondary/60 px-3 py-2">
+            <span>{t('Marketing cookies')}</span>
+            <input type="checkbox" checked={marketing} onChange={(event) => setMarketing(event.target.checked)} className="h-4 w-4 accent-primary" />
+          </label>
+          <div className="sm:col-span-3 flex justify-end">
+            <Button type="button" size="sm" className="rounded-full" onClick={() => save(analytics && marketing ? 'accepted' : 'rejected')}>{t('Save preferences')}</Button>
+          </div>
+        </div>
+      )}
+    </aside>
   )
 }
 
 function Link({ to, className = '', children, onClick, ...props }) {
+  const isPublicInternal = String(to).startsWith('/') && !String(to).startsWith('/admin')
+  const resolvedTo = isPublicInternal ? localizedPath(to, localeFromPath(window.location.pathname)) : to
   return (
     <a
-      href={to}
+      href={resolvedTo}
       className={className}
       onClick={(event) => {
         onClick?.(event)
         if (event.defaultPrevented) return
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
         trackEvent('navigation_click', {
-          link_url: to,
+          link_url: resolvedTo,
           link_text: analyticsLabel(event.currentTarget.textContent),
           source_path: window.location.pathname,
-          destination_path: to.split('?')[0],
+          destination_path: resolvedTo.split('?')[0],
         })
-        if (to.startsWith('/booking')) {
+        if (stripLocalePath(resolvedTo).startsWith('/booking')) {
           trackEvent('book_now_click', {
-            link_url: to,
+            link_url: resolvedTo,
             source_path: window.location.pathname,
           })
         }
         event.preventDefault()
-        navigate(to)
+        navigate(resolvedTo)
       }}
       {...props}
     >
@@ -1470,9 +1614,34 @@ function BrandLogo({ compact = false, tight = false, markOnly = false, className
   )
 }
 
+function LanguageSwitch({ pathname }) {
+  const locale = localeFromPath(pathname)
+
+  function choose(nextLocale) {
+    if (nextLocale === locale) return
+    localStorage.setItem('nga.languageChoice', nextLocale)
+    document.cookie = `nga_language=${nextLocale}; Max-Age=31536000; Path=/; SameSite=Lax; Secure`
+    const destination = localizedPath(`${window.location.pathname}${window.location.search}`, nextLocale)
+    trackEvent('language_switch', { from_language: locale, to_language: nextLocale })
+    navigate(destination, { localeAware: false })
+  }
+
+  return (
+    <div className="language-switch" role="group" aria-label="Language">
+      <button type="button" className={classNames('language-switch-option', locale === 'en' && 'is-active')} aria-pressed={locale === 'en'} onClick={() => choose('en')}>
+        <span aria-hidden="true">🇺🇸</span><span>EN</span>
+      </button>
+      <button type="button" className={classNames('language-switch-option', locale === 'es' && 'is-active')} aria-pressed={locale === 'es'} onClick={() => choose('es')}>
+        <span aria-hidden="true">🇪🇸</span><span>ES</span>
+      </button>
+    </div>
+  )
+}
+
 function Header({ pathname }) {
   const [open, setOpen] = useState(false)
   const [aboutOpen, setAboutOpen] = useState(false)
+  const routePathname = stripLocalePath(pathname)
   const desktopLinks = [
     ['/', 'Home'],
     ['/cars', 'Fleet'],
@@ -1489,7 +1658,7 @@ function Header({ pathname }) {
     ...aboutLinks,
     ['/contact', 'Contact'],
   ]
-  const aboutActive = aboutLinks.some(([to]) => pathname.startsWith(to))
+  const aboutActive = aboutLinks.some(([to]) => routePathname.startsWith(to))
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-background/85 backdrop-blur-xl">
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -1498,7 +1667,7 @@ function Header({ pathname }) {
         </Link>
         <nav className="hidden items-center gap-1 md:flex">
           {desktopLinks.slice(0, 2).map(([to, label]) => {
-            const active = to === '/' ? pathname === '/' : pathname.startsWith(to)
+            const active = to === '/' ? routePathname === '/' : routePathname.startsWith(to)
             return (
               <Link
                 key={to}
@@ -1534,7 +1703,7 @@ function Header({ pathname }) {
               <div className="absolute left-0 top-full z-50 pt-3" style={{ minWidth: '12rem' }}>
                 <div className="rounded-2xl border border-border bg-card p-2 shadow-xl">
                   {aboutLinks.map(([to, label]) => {
-                    const active = pathname.startsWith(to)
+                    const active = routePathname.startsWith(to)
                     return (
                       <Link
                         key={to}
@@ -1555,7 +1724,7 @@ function Header({ pathname }) {
             )}
           </div>
           {desktopLinks.slice(2).map(([to, label]) => {
-            const active = pathname.startsWith(to)
+            const active = routePathname.startsWith(to)
             return (
               <Link
                 key={to}
@@ -1571,6 +1740,7 @@ function Header({ pathname }) {
           })}
         </nav>
         <div className="flex items-center gap-2">
+          <LanguageSwitch pathname={pathname} />
           <Link to="/booking" className="hidden sm:block">
             <Button size="lg" className="h-11 rounded-full px-7 text-base font-semibold shadow-sm">Book Now</Button>
           </Link>
@@ -1647,7 +1817,7 @@ function Footer({ settings }) {
       </div>
       <div className="border-t border-border">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
-          <p>© 2026 Next Gen Auto. All rights reserved.</p>
+          <p>© 2026 Next Gen Auto · Next Gen Vacations and More VBA. All rights reserved.</p>
           <p>Made in Aruba 🇦🇼</p>
         </div>
       </div>
@@ -1655,13 +1825,36 @@ function Footer({ settings }) {
   )
 }
 
+function WhatsAppWidget() {
+  return (
+    <a
+      className="whatsapp-widget"
+      href="https://wa.me/2977428545"
+      target="_blank"
+      rel="noreferrer"
+      aria-label="Chat on WhatsApp"
+      onClick={() => {
+        trackContactIntent('whatsapp', 'floating_widget')
+        trackEvent('whatsapp_booking_click', { placement: 'floating_widget' })
+      }}
+    >
+      <span className="whatsapp-widget-icon" aria-hidden="true"><MessageCircle className="h-5 w-5" /></span>
+      <span className="whatsapp-widget-copy">
+        <strong>Message us for instant booking</strong>
+        <small>WhatsApp · +297 742 8545</small>
+      </span>
+    </a>
+  )
+}
+
 function PublicRoutes({ location, data }) {
-  const { pathname } = location
+  const pathname = stripLocalePath(location.pathname)
+  const localizedLocation = { ...location, pathname }
   if (pathname === '/') return <Home data={data} />
   if (pathname === '/cars') return <CarsPage data={data} />
   if (pathname.startsWith('/cars/')) return <CarDetail id={carIdFromRoute(decodeURIComponent(pathname.split('/')[2] || ''))} data={data} />
-  if (pathname === '/booking') return <BookingPage location={location} data={data} />
-  if (pathname === '/booking/confirmed') return <BookingConfirmed location={location} data={data} />
+  if (pathname === '/booking') return <BookingPage location={localizedLocation} data={data} />
+  if (pathname === '/booking/confirmed') return <BookingConfirmed location={localizedLocation} data={data} />
   if (pathname === '/about') return <AboutPage />
   if (pathname === '/contact') return <ContactPage data={data} />
   if (pathname === '/faqs') return <FaqPage />
@@ -1892,6 +2085,24 @@ function Field({ label, id, children, full, error, hint, className = '' }) {
   )
 }
 
+function PillChoice({ value, options, onChange, label }) {
+  return (
+    <div className="grid grid-cols-2 rounded-full border border-input bg-secondary/50 p-1" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={value === option}
+          className={classNames('rounded-full px-3 py-2 text-sm font-semibold transition-colors', value === option ? 'bg-foreground text-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}
+          onClick={() => onChange(option)}
+        >
+          {option}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function FeatureStripItem({ icon: Icon, title, desc }) {
   return (
     <div className="flex items-start gap-4">
@@ -2018,9 +2229,10 @@ function RenterRouteIllustration() {
 
 function BookingTrustPanel() {
   return (
-    <section className="mt-6 rounded-3xl border border-border bg-secondary/35 p-5 sm:p-6">
+    <section className="booking-benefits-card mt-6 rounded-3xl border border-border p-5 sm:p-6">
       <div className="grid gap-5 lg:grid-cols-[0.85fr_1.6fr] lg:items-center">
         <div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-xs font-bold uppercase tracking-wider"><BadgeCheck className="h-3.5 w-3.5" /> Included benefits</span>
           <h3 className="text-xl font-bold">Before you choose dates</h3>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">These are included or clearly shown before your booking request is sent.</p>
         </div>
@@ -2028,8 +2240,8 @@ function BookingTrustPanel() {
           {compactRenterValueReasons.map((item) => {
             const Icon = item.icon
             return (
-              <div key={item.title} className="flex items-center gap-3 rounded-2xl bg-background px-4 py-3">
-                <Icon className="h-4 w-4 shrink-0" />
+              <div key={item.title} className="booking-benefit-item flex items-center gap-3 rounded-2xl bg-background px-4 py-3">
+                <span className="booking-benefit-icon"><Icon className="h-4 w-4 shrink-0" /></span>
                 <div>
                   <div className="text-sm font-semibold">{item.title}</div>
                   <div className="text-xs text-muted-foreground">{item.rank === 1 ? 'No mileage limit around Aruba.' : item.rank === 2 ? 'Pricing stays visible.' : item.rank === 3 ? 'Basic liability is included.' : 'Pickup options stay flexible.'}</div>
@@ -2040,6 +2252,24 @@ function BookingTrustPanel() {
         </div>
       </div>
     </section>
+  )
+}
+
+function LongTermRateCard() {
+  return (
+    <aside className="long-term-rate-card mt-6 rounded-3xl p-5 sm:flex sm:items-center sm:justify-between sm:gap-6 sm:p-6">
+      <div className="flex items-start gap-4">
+        <span className="long-term-rate-icon"><CalendarCheck className="h-6 w-6" /></span>
+        <div>
+          <span className="text-xs font-bold uppercase tracking-wider">Long-stay savings</span>
+          <h3 className="mt-1 text-lg font-bold">For long term booking, contact us for special rates.</h3>
+          <p className="mt-1 text-sm opacity-80">Tell us your dates and preferred vehicle for a personalized monthly or extended-stay quote.</p>
+        </div>
+      </div>
+      <a href="https://wa.me/2977428545" target="_blank" rel="noreferrer" className="mt-4 inline-flex shrink-0 sm:mt-0" onClick={() => trackContactIntent('whatsapp', 'booking_long_term')}>
+        <Button type="button" variant="outline" className="rounded-full font-semibold">Message us <MessageCircle className="ml-1 h-4 w-4" /></Button>
+      </a>
+    </aside>
   )
 }
 
@@ -2083,10 +2313,13 @@ function CarCard({ car }) {
         </div>
         <div className="fleet-card-footer mt-auto flex items-end justify-between gap-3 pt-5">
           <div className="fleet-card-price font-bold text-foreground">${car.pricePerDay}<span className="text-xs font-normal text-muted-foreground sm:text-sm">/day</span></div>
-          <Link to={`/booking?car=${car.id}`} onClick={stopCardNavigation} className="shrink-0">
-            <Button className="fleet-card-reserve rounded-full font-semibold">Reserve</Button>
-          </Link>
+          {car.soldOut ? <span className="font-bold text-red-700">Sold out</span> : (
+            <Link to={`/booking?car=${car.id}`} onClick={stopCardNavigation} className="shrink-0">
+              <Button className="fleet-card-reserve rounded-full font-semibold">Reserve</Button>
+            </Link>
+          )}
         </div>
+        {car.soldOut && <p className="mt-2 text-sm font-medium">To reserve please contact us</p>}
       </div>
     </div>
   )
@@ -2158,9 +2391,16 @@ function CarDetail({ id, data }) {
           <div className="mt-8 rounded-3xl border-2 border-primary bg-accent/30 p-6">
             <div className="text-sm text-muted-foreground">From</div>
             <div className="mt-1 text-4xl font-bold">${car.pricePerDay}<span className="text-base font-normal text-muted-foreground"> /day</span></div>
-            <Link to={`/booking?car=${car.id}`} className="mt-5 block">
-              <Button size="lg" className="w-full rounded-full text-base font-semibold">Reserve this car <ArrowRight className="ml-1 h-4 w-4" /></Button>
-            </Link>
+            {car.soldOut ? (
+              <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-center">
+                <div className="font-bold text-red-700">Sold out</div>
+                <div className="mt-1 text-sm font-medium">To reserve please contact us</div>
+              </div>
+            ) : (
+              <Link to={`/booking?car=${car.id}`} className="mt-5 block">
+                <Button size="lg" className="w-full rounded-full text-base font-semibold">Reserve this car <ArrowRight className="ml-1 h-4 w-4" /></Button>
+              </Link>
+            )}
           </div>
           <div className="mt-8">
             <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Available add-ons</h3>
@@ -2218,6 +2458,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     flightArrivalTime: '',
     flightNumber: '',
     airline: '',
+    passengerCount: '',
+    luggageCount: '',
+    paymentMethod: 'Cash',
+    preferredLanguage: localeFromPath(window.location.pathname) === 'es' ? 'Spanish' : 'English',
+    pickupAccommodationName: '',
+    pickupAccommodationAddress: '',
+    returnAccommodationName: '',
+    returnAccommodationAddress: '',
   })
   const [submitting, setSubmitting] = useState(false)
   const [reviewOpen, setReviewOpen] = useState(false)
@@ -2228,11 +2476,37 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const noVehicleTrackedKeyRef = useRef('')
   const days = dayCount(pickup, ret)
   const selectedCar = activeCars.find((car) => car.id === carId)
-  const addonPrice = selectedAddons.reduce((total, id) => total + addonTotal(data.addons.find((addon) => addon.id === id), days, addonQuantities[id] || 1), 0)
-  const total = (selectedCar ? selectedCar.pricePerDay : 0) * days + addonPrice
-  const tax = estimatedTax(total)
-  const grandTotal = totalWithTax(total)
-  const available = activeCars.filter((car) => isCarAvailable(car.id, pickup, ret, data.bookings, data.blocks))
+  const selectedAddonQuoteDetails = selectedAddons.map((id) => {
+    const addon = data.addons.find((item) => item.id === id)
+    if (!addon) return null
+    const quantity = addonQuantities[id] || 1
+    return {
+      id: addon.id,
+      name: addon.name,
+      label: addon.id === afterHoursAddon.id ? addon.name : `${addonDisplayName(addon, quantity)} (${days} day${days === 1 ? '' : 's'})`,
+      quantity,
+      pricePerDay: addon.pricePerDay,
+      total: addonTotal(addon, days, quantity),
+    }
+  }).filter(Boolean)
+  const quote = calculateRentalQuote({
+    car: selectedCar,
+    pickupDate: trip.pickupDate || pickup,
+    pickupTime: trip.pickupTime,
+    returnDate: trip.returnDate || ret,
+    returnTime: trip.returnTime,
+    returnLocation: trip.returnLocation,
+    driverAge: customer.driverAge,
+    addonDetails: selectedAddonQuoteDetails,
+  })
+  const total = selectedCar ? quote.subtotal : 0
+  const tax = selectedCar ? quote.estimatedTax : 0
+  const grandTotal = selectedCar ? quote.total : 0
+  const available = activeCars.filter((car) => !car.soldOut && isCarAvailable(car.id, pickup, ret, data.bookings, data.blocks))
+  const selectionCars = activeCars.filter((car) => car.soldOut || isCarAvailable(car.id, pickup, ret, data.bookings, data.blocks))
+  const needsFlightDetails = /airport|office walk-in|rental office/i.test(trip.pickupLocation)
+  const needsPickupAccommodation = /hotel\/airbnb/i.test(trip.pickupLocation)
+  const needsReturnAccommodation = /hotel\/airbnb/i.test(trip.returnLocation)
   const whatsappCountry = customer.whatsappCountry || 'AW'
   const phoneCountry = customer.phoneCountry || 'AW'
   const whatsappDigits = phoneDigitsFor(whatsappCountry)
@@ -2413,13 +2687,13 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   function continueFromDates() {
-    if (days < 1) {
+    if (!validateRentalDates(pickup, ret).valid) {
       trackEvent('booking_validation_failed', bookingAnalyticsParams({
         step: 1,
         step_name: bookingStepLabels[1],
         reason: 'invalid_dates',
       }))
-      data.toast('Select valid pickup and return dates.', 'error')
+      data.toast('The return date must be at least 2 days after pickup.', 'error')
       return
     }
     setTrip((current) => ({
@@ -2512,13 +2786,21 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       data.toast('Pickup and return details are required.', 'error')
       return false
     }
-    if (dayCount(trip.pickupDate, trip.returnDate) < 1) {
+    if (!validateRentalDates(trip.pickupDate, trip.returnDate).valid) {
       trackEvent('booking_validation_failed', bookingAnalyticsParams({
         step: 5,
         step_name: bookingStepLabels[5],
         reason: 'trip_dates_invalid',
       }))
-      data.toast('Return date must be after pickup date.', 'error')
+      data.toast('Return date must be at least 2 days after pickup.', 'error')
+      return false
+    }
+    if (!Number.isInteger(Number(trip.passengerCount)) || Number(trip.passengerCount) < 1) {
+      data.toast('Number of passengers is required.', 'error')
+      return false
+    }
+    if (!Number.isInteger(Number(trip.luggageCount)) || Number(trip.luggageCount) < 0) {
+      data.toast('Number of luggage items is required.', 'error')
       return false
     }
     return true
@@ -2559,21 +2841,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     }
     setReviewOpen(false)
     setSubmitting(true)
-    const addonDetails = selectedAddons.map((id) => {
-      const addon = data.addons.find((item) => item.id === id)
-      if (!addon) return null
-      const quantity = addonQuantities[id] || 1
-      return {
-        id: addon.id,
-        name: addon.name,
-        label: addon.id === afterHoursAddon.id ? addon.name : `${addonDisplayName(addon, quantity)} (${days} day${days === 1 ? '' : 's'})`,
-        quantity,
-        pricePerDay: addon.pricePerDay,
-        total: addonTotal(addon, days, quantity),
-      }
-    }).filter(Boolean)
-    const carTotal = selectedCar.pricePerDay * days
-    const addonTotalPrice = addonDetails.reduce((sum, addon) => sum + addon.total, 0)
+    const addonDetails = selectedAddonQuoteDetails
+    const carTotal = quote.vehicleDaysTotal
+    const addonTotalPrice = quote.addonTotal
     const booking = {
       id: crypto.randomUUID().slice(0, 12),
       carId: selectedCar.id,
@@ -2603,10 +2873,31 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       flightArrivalTime: trip.flightArrivalTime || undefined,
       flightNumber: trip.flightNumber || undefined,
       airline: trip.airline || undefined,
-      days,
+      passengerCount: Number(trip.passengerCount),
+      luggageCount: Number(trip.luggageCount),
+      paymentMethod: trip.paymentMethod,
+      preferredLanguage: trip.preferredLanguage,
+      pickupAccommodationName: needsPickupAccommodation ? trip.pickupAccommodationName || undefined : undefined,
+      pickupAccommodationAddress: needsPickupAccommodation ? trip.pickupAccommodationAddress || undefined : undefined,
+      returnAccommodationName: needsReturnAccommodation ? trip.returnAccommodationName || undefined : undefined,
+      returnAccommodationAddress: needsReturnAccommodation ? trip.returnAccommodationAddress || undefined : undefined,
+      days: quote.actualRentalDays,
+      actualRentalDays: quote.actualRentalDays,
+      chargedRentalDays: quote.chargedRentalDays,
+      minimumChargeApplied: quote.minimumChargeApplied,
       carTotal,
+      hourlyRate: quote.hourlyRate,
+      gracePeriodHours: quote.gracePeriodHours,
+      freeGraceHours: quote.freeGraceHours,
+      billableExtraHours: quote.billableExtraHours,
+      hourlyTotal: quote.hourlyTotal,
+      hourlyDailyMaximumApplied: quote.hourlyDailyMaximumApplied,
+      hotelPickupFee: quote.hotelPickupFee,
+      under25FeePerDay: quote.under25FeePerDay,
+      under25FeeTotal: quote.under25FeeTotal,
       addonTotalPrice,
       addonDetails,
+      pricingLineItems: quote.lineItems,
       subtotalPrice: total,
       estimatedTax: tax,
       totalPrice: grandTotal,
@@ -2663,24 +2954,34 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   {pickupLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
                 </Select>
               </Field>
-              <Field label="Pick-up date" className="booking-pickup-date-field"><DateInput value={pickup} min={addDays(todayISO(), 1)} onChange={(event) => setPickup(event.target.value)} className="h-11 rounded-xl" /></Field>
-              <Field label="Return date" className="booking-return-date-field"><DateInput value={ret} min={pickup} onChange={(event) => setRet(event.target.value)} className="h-11 rounded-xl" /></Field>
+              <Field label="Pick-up date" className="booking-pickup-date-field"><DateInput value={pickup} min={addDays(todayISO(), 1)} onChange={(event) => {
+                const nextPickup = event.target.value
+                setPickup(nextPickup)
+                if (ret < addDays(nextPickup, 2)) setRet(addDays(nextPickup, 2))
+              }} className="h-11 rounded-xl" /></Field>
+              <Field label="Return date" className="booking-return-date-field"><DateInput value={ret} min={addDays(pickup, 2)} onChange={(event) => setRet(event.target.value)} className="h-11 rounded-xl" /></Field>
             </div>
+            {days === 2 && (
+              <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                A 2-day rental can be requested. Minimum pricing is 3 days for most vehicles and 4 days for Compact cars. Please contact us directly if you would like a shorter rental duration.
+              </div>
+            )}
             <div className="mt-8 flex items-center justify-between">
-              <div className="text-sm text-muted-foreground">{days > 0 ? `${days} day${days > 1 ? 's' : ''}` : 'Select valid dates'}</div>
-              <Button size="lg" className="rounded-full" disabled={days < 1} onClick={continueFromDates}>Continue <ArrowRight className="ml-1 h-4 w-4" /></Button>
+              <div className="text-sm text-muted-foreground">{days >= 2 ? `${days} day${days > 1 ? 's' : ''}` : 'Minimum rental duration is 2 days'}</div>
+              <Button size="lg" className="rounded-full" disabled={days < 2} onClick={continueFromDates}>Continue <ArrowRight className="ml-1 h-4 w-4" /></Button>
             </div>
           </section>
+          <LongTermRateCard />
           <BookingTrustPanel />
         </>
       )}
       {step === 2 && (
         <section>
           <h2 className="text-2xl font-bold">Pick a car</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{available.length} of {activeCars.length} cars available for your dates.</p>
+          <p className="mt-1 text-sm text-muted-foreground">{translateText(`${available.length} of ${activeCars.length} cars available for your dates.`, localeFromPath(window.location.pathname))}</p>
           <div className="booking-car-grid mt-6 grid gap-3 sm:gap-4">
-            {available.map((car) => (
-              <button key={car.id} aria-label={`Select ${car.name}: ${car.similarModels}`} onClick={() => chooseCar(car.id)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border', carSelectionPulse === car.id && 'is-just-selected')}>
+            {selectionCars.map((car) => (
+              <button key={car.id} disabled={!!car.soldOut} aria-label={car.soldOut ? `${car.name} is sold out` : `Select ${car.name}: ${car.similarModels}`} onClick={() => chooseCar(car.id)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border', carSelectionPulse === car.id && 'is-just-selected', car.soldOut && 'cursor-not-allowed opacity-70')}>
                 <div className="car-select-image w-full overflow-hidden rounded-2xl bg-secondary p-2">
                   <img src={car.image} alt={car.name} className="h-full w-full object-contain" />
                 </div>
@@ -2694,11 +2995,17 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     <span className="flex items-center gap-1"><Users className="h-3 w-3" />{car.seats}</span>
                     <span className="flex items-center gap-1"><Cog className="h-3 w-3" />{car.transmission}</span>
                   </div>
-                  <div className="mt-2 text-xl font-bold">${car.pricePerDay}<span className="text-xs font-normal text-muted-foreground">/day</span></div>
+                  <div className="mt-2 text-xl font-bold">${dailyRateForDate(car, pickup)}<span className="text-xs font-normal text-muted-foreground">/day</span></div>
+                  {car.soldOut && (
+                    <div className="mt-3">
+                      <div className="font-bold text-red-700">Sold out</div>
+                      <div className="mt-1 text-sm font-medium text-foreground">To reserve please contact us</div>
+                    </div>
+                  )}
                 </div>
               </button>
             ))}
-            {available.length === 0 && <p className="col-span-full py-12 text-center text-muted-foreground">No cars available for the selected dates.</p>}
+            {selectionCars.length === 0 && <p className="col-span-full py-12 text-center text-muted-foreground">No cars available for the selected dates.</p>}
           </div>
           <BookingNav onBack={() => setStep(1)} onNext={() => {
             trackStepCompleted(2, {
@@ -2713,7 +3020,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       {step === 3 && (
         <section>
           <h2 className="text-2xl font-bold">Add-ons</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Optional extras for your reservation.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Optional extras for your reservation. <strong>Subject to availability</strong></p>
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             {bookingAddons.map((addon) => {
               const checked = selectedAddons.includes(addon.id)
@@ -2871,7 +3178,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               </Link>
             </div>
           </div>
-          <BookingSummary selectedCar={selectedCar} data={data} days={days} total={total} selectedAddons={selectedAddons} addonQuantities={addonQuantities} pickup={pickup} ret={ret} pickupLocation={pickupLocation} />
+          <BookingSummary selectedCar={selectedCar} quote={quote} pickup={pickup} ret={ret} pickupLocation={pickupLocation} />
           </div>
           <BookingNav onBack={() => setStep(3)} onNext={continueFromCustomer} />
         </section>
@@ -2883,7 +3190,13 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               <div className="rounded-3xl border border-border bg-card p-8">
                 <h2 className="text-2xl font-bold">Trip details</h2>
                 <div className="booking-trip-details-grid mt-6 grid gap-4 sm:grid-cols-2">
-                  <Field label="Pickup date *"><DateInput value={trip.pickupDate} min={addDays(todayISO(), 1)} onChange={(event) => { setTrip({ ...trip, pickupDate: event.target.value, flightArrivalDate: trip.flightArrivalDate || event.target.value }); setPickup(event.target.value) }} className="h-11 rounded-xl" /></Field>
+                  <Field label="Pickup date *"><DateInput value={trip.pickupDate} min={addDays(todayISO(), 1)} onChange={(event) => {
+                    const nextPickup = event.target.value
+                    const nextReturn = trip.returnDate < addDays(nextPickup, 2) ? addDays(nextPickup, 2) : trip.returnDate
+                    setTrip({ ...trip, pickupDate: nextPickup, returnDate: nextReturn, flightArrivalDate: trip.flightArrivalDate || nextPickup })
+                    setPickup(nextPickup)
+                    setRet(nextReturn)
+                  }} className="h-11 rounded-xl" /></Field>
                   <Field label="Pickup time *">
                     <div>
                       <Select icon={Clock} aria-label="Pickup time *" value={trip.pickupTime} onChange={(event) => setTrip({ ...trip, pickupTime: event.target.value })} className="h-11 w-full rounded-xl">
@@ -2900,12 +3213,15 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       </label>
                     </div>
                   </Field>
-                  <Field label="Return date *"><DateInput value={trip.returnDate} min={trip.pickupDate} onChange={(event) => { setTrip({ ...trip, returnDate: event.target.value }); setRet(event.target.value) }} className="h-11 rounded-xl" /></Field>
+                  <Field label="Return date *"><DateInput value={trip.returnDate} min={addDays(trip.pickupDate, 2)} onChange={(event) => { setTrip({ ...trip, returnDate: event.target.value }); setRet(event.target.value) }} className="h-11 rounded-xl" /></Field>
                   <Field label="Return time *">
                     <div>
                       <Select icon={Clock} aria-label="Return time *" value={trip.returnTime} onChange={(event) => setTrip({ ...trip, returnTime: event.target.value })} className="h-11 w-full rounded-xl">
                         {returnTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </Select>
+                      <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold leading-5 text-amber-950">
+                        Please give the time you will return the car, NOT your flight departure time.
+                      </div>
                       <label className="mt-3 flex items-center gap-2 text-sm font-medium text-foreground">
                         <input
                           type="checkbox"
@@ -2922,27 +3238,56 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       {pickupLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
                     </Select>
                   </Field>
-                  <Field label="Drop-off location *" className="booking-trip-location-field">
+                  <Field label="Return location *" className="booking-trip-location-field">
                     <Select icon={MapPin} value={trip.returnLocation} onChange={(event) => setTrip({ ...trip, returnLocation: event.target.value })} className="h-11 w-full rounded-xl">
                       {dropoffLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
                     </Select>
                   </Field>
-                  <Field label="Flight arrival date"><DateInput value={trip.flightArrivalDate} onChange={(event) => setTrip({ ...trip, flightArrivalDate: event.target.value })} className="h-11 rounded-xl" /></Field>
-                  <Field label="Flight arrival time">
-                    <Select icon={PlaneLanding} value={trip.flightArrivalTime} onChange={(event) => setTrip({ ...trip, flightArrivalTime: event.target.value })} className="h-11 w-full rounded-xl">
-                      <option value="">Select time</option>
-                      {flightTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                    </Select>
+                  {needsPickupAccommodation && (
+                    <>
+                      <Field label="Pickup Hotel/Airbnb name"><Input value={trip.pickupAccommodationName} onChange={(event) => setTrip({ ...trip, pickupAccommodationName: event.target.value })} maxLength="180" className="h-11 rounded-xl" /></Field>
+                      <Field label="Pickup Hotel/Airbnb address"><Input value={trip.pickupAccommodationAddress} onChange={(event) => setTrip({ ...trip, pickupAccommodationAddress: event.target.value })} maxLength="240" className="h-11 rounded-xl" /></Field>
+                    </>
+                  )}
+                  {needsReturnAccommodation && (
+                    <>
+                      <Field label="Return Hotel/Airbnb name"><Input value={trip.returnAccommodationName} onChange={(event) => setTrip({ ...trip, returnAccommodationName: event.target.value })} maxLength="180" className="h-11 rounded-xl" /></Field>
+                      <Field label="Return Hotel/Airbnb address"><Input value={trip.returnAccommodationAddress} onChange={(event) => setTrip({ ...trip, returnAccommodationAddress: event.target.value })} maxLength="240" className="h-11 rounded-xl" /></Field>
+                    </>
+                  )}
+                  {needsFlightDetails && (
+                    <>
+                      <Field label="Flight arrival date"><DateInput value={trip.flightArrivalDate} onChange={(event) => setTrip({ ...trip, flightArrivalDate: event.target.value })} className="h-11 rounded-xl" /></Field>
+                      <Field label="Flight arrival time">
+                        <Select icon={PlaneLanding} value={trip.flightArrivalTime} onChange={(event) => setTrip({ ...trip, flightArrivalTime: event.target.value })} className="h-11 w-full rounded-xl">
+                          <option value="">Select time</option>
+                          {flightTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                        </Select>
+                      </Field>
+                      <Field label="Flight number"><Input value={trip.flightNumber} onChange={(event) => setTrip({ ...trip, flightNumber: event.target.value.toUpperCase() })} maxLength="20" className="h-11 rounded-xl" /></Field>
+                      <Field label="Airline"><Input value={trip.airline} onChange={(event) => setTrip({ ...trip, airline: event.target.value })} maxLength="80" className="h-11 rounded-xl" /></Field>
+                    </>
+                  )}
+                  <Field label="Number of passengers *"><Input type="number" min="1" max={selectedCar.seats || 20} value={trip.passengerCount} onChange={(event) => setTrip({ ...trip, passengerCount: event.target.value })} className="h-11 rounded-xl" /></Field>
+                  <Field label="Number of luggage items *"><Input type="number" min="0" max="30" value={trip.luggageCount} onChange={(event) => setTrip({ ...trip, luggageCount: event.target.value })} className="h-11 rounded-xl" /></Field>
+                  <Field label="Payment method">
+                    <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip({ ...trip, paymentMethod })} />
                   </Field>
-                  <Field label="Flight number"><Input value={trip.flightNumber} onChange={(event) => setTrip({ ...trip, flightNumber: event.target.value.toUpperCase() })} maxLength="20" className="h-11 rounded-xl" /></Field>
-                  <Field label="Airline"><Input value={trip.airline} onChange={(event) => setTrip({ ...trip, airline: event.target.value })} maxLength="80" className="h-11 rounded-xl" /></Field>
+                  <Field label="Preferred language">
+                    <PillChoice label="Preferred language" value={trip.preferredLanguage} options={['English', 'Spanish']} onChange={(preferredLanguage) => setTrip({ ...trip, preferredLanguage })} />
+                  </Field>
                 </div>
+                {quote.minimumChargeApplied && (
+                  <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                    This {quote.actualRentalDays}-day request is priced at the {quote.chargedRentalDays}-day minimum for {selectedCar.name}. Please contact us directly if you would like a shorter rental duration.
+                  </div>
+                )}
                 <p className="mt-4 text-sm text-muted-foreground">
                   {trip.afterHoursPickup || trip.afterHoursDropoff ? 'After Hours Pickup/Dropoff is selected, so the checked time windows can use any available time.' : 'Standard pickup and return times are available from 8:00 AM to 6:00 PM.'}
                 </p>
               </div>
             </div>
-            <BookingSummary selectedCar={selectedCar} data={data} days={days} total={total} selectedAddons={selectedAddons} addonQuantities={addonQuantities} pickup={trip.pickupDate} ret={trip.returnDate} pickupLocation={trip.pickupLocation} showTaxes />
+            <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupLocation={trip.pickupLocation} showTaxes />
           </div>
           <BookingNav onBack={() => setStep(4)} onNext={reviewBooking} nextLabel={submitting ? 'Confirming...' : 'Confirm booking'} nextDisabled={submitting} icon={Check} />
         </section>
@@ -2951,7 +3296,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       <Modal open={reviewOpen} onClose={() => setReviewOpen(false)} title="Review booking">
         <div className="booking-review-modal space-y-6">
           <div>
-            <h3 className="text-2xl font-bold">Are you sure you want to complete this booking?</h3>
+            <h3 className="text-2xl font-bold">Ready to send your booking request?</h3>
             <p className="mt-5 text-sm leading-6 text-muted-foreground">
               This will send your reservation request to Next Gen Auto. Your booking will remain pending until our team confirms it.
             </p>
@@ -2960,6 +3305,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <SummaryRow k="Vehicle" v={selectedCar?.name || '-'} />
             <SummaryRow k="Pickup" v={`${formatDate(trip.pickupDate)} · ${formatTime(trip.pickupTime)}`} />
             <SummaryRow k="Return" v={`${formatDate(trip.returnDate)} · ${formatTime(trip.returnTime)}`} />
+            {quote.lineItems.map((item, index) => <SummaryRow key={`${item.type}-${index}`} k={item.label} v={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} />)}
             <SummaryRow k="Subtotal" v={formatCurrency(total)} />
             <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(tax)} />
             <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
@@ -2972,7 +3318,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               <ArrowLeft className="h-4 w-4" /> Review details
             </Button>
             <Button type="button" className="booking-review-complete pill-button rounded-full font-semibold" disabled={submitting || confirmingAnimation} onClick={confirmBooking}>
-              <span>{submitting || confirmingAnimation ? 'Confirming...' : 'Complete booking'}</span>
+              <span>{submitting || confirmingAnimation ? 'Sending...' : 'Send booking request'}</span>
               <Check className={classNames('h-4 w-4', confirmingAnimation && 'animate-confirm-check')} />
             </Button>
           </div>
@@ -2982,9 +3328,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   )
 }
 
-function BookingSummary({ selectedCar, data, days, total, selectedAddons, addonQuantities = {}, pickup, ret, pickupLocation, showTaxes = false }) {
-  const tax = estimatedTax(total)
-  const finalTotal = showTaxes ? totalWithTax(total) : total
+function BookingSummary({ selectedCar, quote, pickup, ret, pickupLocation, showTaxes = false }) {
+  const finalTotal = showTaxes ? quote.total : quote.subtotal
   return (
     <aside className="booking-summary-shell lg:sticky lg:top-24 lg:h-fit">
       <div className="booking-summary-card rounded-3xl border border-border bg-card p-6">
@@ -3000,21 +3345,14 @@ function BookingSummary({ selectedCar, data, days, total, selectedAddons, addonQ
           <SummaryRow k="Pickup" v={pickup} />
           <SummaryRow k="Return" v={ret} />
           <SummaryRow k="Location" v={pickupLocation} />
-          <SummaryRow k="Duration" v={`${days} days`} />
+          <SummaryRow k="Duration" v={`${quote.actualRentalDays} days`} />
         </dl>
         <div className="booking-price-list mt-5 text-sm">
-          <SummaryRow k={`Car ($${selectedCar.pricePerDay}/day x ${days} day${days === 1 ? '' : 's'})`} v={formatCurrency(selectedCar.pricePerDay * days)} />
-          {selectedAddons.map((id) => {
-            const addon = data.addons.find((item) => item.id === id)
-            if (!addon) return null
-            const quantity = addonQuantities[id] || 1
-            const label = addon.id === afterHoursAddon.id ? addon.name : `${addonDisplayName(addon, quantity)} (${days}d)`
-            return <SummaryRow key={id} k={label} v={formatCurrency(addonTotal(addon, days, quantity))} />
-          })}
+          {quote.lineItems.map((item, index) => <SummaryRow key={`${item.type}-${item.id || index}`} k={item.label} v={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} />)}
           {showTaxes && (
             <>
-              <SummaryRow k="Subtotal" v={formatCurrency(total)} />
-              <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(tax)} />
+              <SummaryRow k="Subtotal" v={formatCurrency(quote.subtotal)} />
+              <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(quote.estimatedTax)} />
             </>
           )}
         </div>
@@ -3113,14 +3451,8 @@ function BookingConfirmed({ location, data }) {
     return <BookingPage location={{ pathname: '/booking', search: '' }} data={data} />
   }
   const days = dayCount(booking.pickupDate, booking.returnDate)
-  const selectedAddons = booking.addons || []
-  const addonQuantities = booking.addonQuantities || {}
-  const carTotal = car ? car.pricePerDay * days : 0
-  const addonTotalPrice = selectedAddons.reduce((total, addonId) => {
-    const addon = data.addons.find((item) => item.id === addonId)
-    return total + addonTotal(addon, days, addonQuantities[addonId] || 1)
-  }, 0)
-  const subtotal = booking.subtotalPrice ?? carTotal + addonTotalPrice
+  const carTotal = booking.carTotal ?? (car ? car.pricePerDay * days : 0)
+  const subtotal = booking.subtotalPrice ?? carTotal
   const tax = booking.estimatedTax ?? estimatedTax(subtotal)
   const grandTotal = booking.totalPrice && booking.estimatedTax !== undefined ? booking.totalPrice : totalWithTax(subtotal)
   const reservationNumber = booking.id.toUpperCase()
@@ -3130,10 +3462,12 @@ function BookingConfirmed({ location, data }) {
       <div className="mx-auto max-w-3xl text-center">
         <div className="mx-auto inline-flex rounded-full bg-primary/20 p-4"><CircleCheck className="h-12 w-12 text-foreground" /></div>
         <p className="mt-6 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Reservation #{reservationNumber}</p>
-        <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">Booking received</h1>
+        <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">BOOKING REQUEST RECEIVED</h1>
+        <p className="mt-3 text-xl font-bold">THIS IS NOT A CONFIRMATION</p>
         <p className="mt-4 text-muted-foreground sm:text-lg">
-          We've sent a booking received email to <span className="font-medium text-foreground">{booking.customerEmail}</span>. Our team will review your request and send your official booking confirmation within 24 hours.
+          We sent a booking REQUEST confirmation to <span className="font-medium text-foreground">{booking.customerEmail}</span>.
         </p>
+        <p className="mt-3 font-bold">THIS IS NOT A Booking CONFIRMATION, we will respond to the booking request within 24hrs.</p>
         <div className="mt-5 flex justify-center">
           <span className="inline-flex rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Pending confirmation</span>
         </div>
@@ -3179,15 +3513,26 @@ function BookingConfirmed({ location, data }) {
                 </dl>
               </div>
             </div>
-            <div className="mt-9 border-t border-border pt-8">
+            {(booking.flightArrivalDate || booking.flightArrivalTime || booking.flightNumber || booking.airline) && <div className="mt-9 border-t border-border pt-8">
               <h3 className="text-lg font-bold">Flight details</h3>
               <dl className="mt-5 grid gap-x-6 gap-y-5 text-sm sm:grid-cols-2">
-                <Detail label="Arrival date" value={formatDate(booking.flightArrivalDate)} />
-                <Detail label="Arrival time" value={formatTime(booking.flightArrivalTime)} />
-                <Detail label="Flight number" value={booking.flightNumber || 'Not provided'} />
-                <Detail label="Airline" value={booking.airline || 'Not provided'} />
+                {booking.flightArrivalDate && <Detail label="Arrival date" value={formatDate(booking.flightArrivalDate)} />}
+                {booking.flightArrivalTime && <Detail label="Arrival time" value={formatTime(booking.flightArrivalTime)} />}
+                {booking.flightNumber && <Detail label="Flight number" value={booking.flightNumber} />}
+                {booking.airline && <Detail label="Airline" value={booking.airline} />}
               </dl>
-            </div>
+            </div>}
+            {(booking.pickupAccommodationName || booking.pickupAccommodationAddress || booking.returnAccommodationName || booking.returnAccommodationAddress) && (
+              <div className="mt-9 border-t border-border pt-8">
+                <h3 className="text-lg font-bold">Hotel/Airbnb details</h3>
+                <dl className="mt-5 grid gap-x-6 gap-y-5 text-sm sm:grid-cols-2">
+                  {booking.pickupAccommodationName && <Detail label="Pickup name" value={booking.pickupAccommodationName} />}
+                  {booking.pickupAccommodationAddress && <Detail label="Pickup address" value={booking.pickupAccommodationAddress} />}
+                  {booking.returnAccommodationName && <Detail label="Return name" value={booking.returnAccommodationName} />}
+                  {booking.returnAccommodationAddress && <Detail label="Return address" value={booking.returnAccommodationAddress} />}
+                </dl>
+              </div>
+            )}
           </section>
 
           <section className="rounded-3xl border border-border bg-card p-6">
@@ -3197,6 +3542,10 @@ function BookingConfirmed({ location, data }) {
               <Detail label="Email" value={booking.customerEmail} />
               <Detail label={booking.customerWhatsapp ? 'WhatsApp' : 'Phone'} value={contactNumber} />
               <Detail label="Driver age" value={booking.driverAge || 'Not provided'} />
+              <Detail label="Passengers" value={booking.passengerCount ?? 'Not provided'} />
+              <Detail label="Luggage" value={booking.luggageCount ?? 'Not provided'} />
+              <Detail label="Payment method" value={booking.paymentMethod || 'Not provided'} />
+              <Detail label="Preferred language" value={booking.preferredLanguage || 'English'} />
             </dl>
           </section>
         </div>
@@ -3205,15 +3554,10 @@ function BookingConfirmed({ location, data }) {
           <div>
             <h2 className="text-xl font-bold">Price breakdown</h2>
             <dl className="mt-5 divide-y divide-border text-sm">
-              <SummaryRow k={`Car rental (${days} day${days === 1 ? '' : 's'})`} v={formatCurrency(carTotal)} />
-              {selectedAddons.map((addonId) => {
-                const addon = data.addons.find((item) => item.id === addonId)
-                if (!addon) return null
-                const quantity = addonQuantities[addon.id] || 1
-                const label = addon.id === afterHoursAddon.id ? addon.name : `${addonDisplayName(addon, quantity)} (${days} day${days === 1 ? '' : 's'})`
-                return <SummaryRow key={addon.id} k={label} v={formatCurrency(addonTotal(addon, days, quantity))} />
-              })}
-              {selectedAddons.length === 0 && <SummaryRow k="Add-ons" v="$0" />}
+              {(booking.pricingLineItems?.length
+                ? booking.pricingLineItems
+                : [{ type: 'vehicle_days', label: `Car rental (${days} day${days === 1 ? '' : 's'})`, total: carTotal }]
+              ).map((item, index) => <SummaryRow key={`${item.type}-${item.id || index}`} k={item.label} v={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} />)}
               <SummaryRow k="Subtotal" v={formatCurrency(subtotal)} />
               <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(tax)} />
             </dl>
@@ -3334,27 +3678,54 @@ function AboutPage() {
 function ContactPage({ data }) {
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
+  const [whatsappCountry, setWhatsappCountry] = useState('AW')
+  const [whatsappPhone, setWhatsappPhone] = useState('')
+  const [noWhatsapp, setNoWhatsapp] = useState(false)
+  const [phoneCountry, setPhoneCountry] = useState('AW')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
   const [sending, setSending] = useState(false)
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault()
-    if (!firstName || !lastName || !phone || !email || !message) {
+    const contactNumber = noWhatsapp
+      ? fullPhoneForCountry(phoneCountry, phone)
+      : fullPhoneForCountry(whatsappCountry, whatsappPhone)
+    if (!firstName || !lastName || !contactNumber || !email || !message) {
       data.toast('Please fill in all fields.', 'error')
+      return
+    }
+    if (!validEmail(email)) {
+      data.toast('Please enter a valid email address.', 'error')
+      return
+    }
+    if (!isValidNationalPhone(noWhatsapp ? phone : whatsappPhone, noWhatsapp ? phoneCountry : whatsappCountry)) {
+      data.toast('Please enter a valid phone number.', 'error')
       return
     }
     trackEvent('contact_form_submit', { form_name: 'contact' })
     setSending(true)
-    setTimeout(() => {
-      setSending(false)
+    try {
+      await sendContactMessage({
+        firstName,
+        lastName,
+        email,
+        phone: contactNumber,
+        contactMethod: noWhatsapp ? 'Phone' : 'WhatsApp',
+        message,
+      })
       setFirstName('')
       setLastName('')
+      setWhatsappPhone('')
       setPhone('')
       setEmail('')
       setMessage('')
       data.toast("Message sent! We'll get back to you shortly.")
-    }, 600)
+    } catch (error) {
+      data.toast(error.message || 'We could not send your message. Please try again.', 'error')
+    } finally {
+      setSending(false)
+    }
   }
   return (
     <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
@@ -3369,7 +3740,54 @@ function ContactPage({ data }) {
             <Field label="First name" id="first-name"><Input id="first-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength="80" /></Field>
             <Field label="Last name" id="last-name"><Input id="last-name" value={lastName} onChange={(event) => setLastName(event.target.value)} maxLength="80" /></Field>
           </div>
-          <Field label="Phone number" id="phone"><Input id="phone" inputMode="tel" value={formatNationalPhone('AW', phone)} onChange={(event) => setPhone(onlyDigits(event.target.value).slice(0, phoneDigitsFor('AW')))} maxLength="40" /></Field>
+          <Field label="WhatsApp number">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <CountryCodePicker
+                value={whatsappCountry}
+                disabled={noWhatsapp}
+                label="WhatsApp country code"
+                onChange={(country) => {
+                  setWhatsappCountry(country)
+                  setWhatsappPhone((value) => onlyDigits(value).slice(0, phoneDigitsFor(country)))
+                }}
+              />
+              <Input
+                inputMode="tel"
+                disabled={noWhatsapp}
+                aria-label="WhatsApp number"
+                value={formatNationalPhone(whatsappCountry, whatsappPhone)}
+                onChange={(event) => setWhatsappPhone(onlyDigits(event.target.value).slice(0, phoneDigitsFor(whatsappCountry)))}
+                placeholder={phoneExampleFor(whatsappCountry)}
+                className="h-11 rounded-xl"
+              />
+            </div>
+          </Field>
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" checked={noWhatsapp} onChange={(event) => setNoWhatsapp(event.target.checked)} className="h-4 w-4 accent-primary" />
+            I don't have WhatsApp
+          </label>
+          {noWhatsapp && (
+            <Field label="Phone number">
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <CountryCodePicker
+                  value={phoneCountry}
+                  label="Phone country code"
+                  onChange={(country) => {
+                    setPhoneCountry(country)
+                    setPhone((value) => onlyDigits(value).slice(0, phoneDigitsFor(country)))
+                  }}
+                />
+                <Input
+                  inputMode="tel"
+                  aria-label="Phone number"
+                  value={formatNationalPhone(phoneCountry, phone)}
+                  onChange={(event) => setPhone(onlyDigits(event.target.value).slice(0, phoneDigitsFor(phoneCountry)))}
+                  placeholder={phoneExampleFor(phoneCountry)}
+                  className="h-11 rounded-xl"
+                />
+              </div>
+            </Field>
+          )}
           <Field label="Email" id="email"><Input id="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength="255" /></Field>
           <Field label="Message" id="message"><Textarea id="message" rows="6" value={message} onChange={(event) => setMessage(event.target.value)} maxLength="1000" /></Field>
           <Button type="submit" disabled={sending} className="w-full rounded-full text-base font-semibold" size="lg">{sending ? 'Sending...' : 'Send message'}</Button>
@@ -3472,6 +3890,7 @@ function RentalTermsPage() {
         <p className="mt-5 text-lg text-muted-foreground">
           These summaries explain the main rental responsibilities and insurance basics before pickup. Your signed rental agreement and selected coverage control the final terms.
         </p>
+        <p className="mt-3 text-sm text-muted-foreground">Next Gen Auto is operated by Next Gen Vacations and More VBA.</p>
       </div>
 
       <section className="mt-12 grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
@@ -3515,8 +3934,8 @@ function RentalTermsPage() {
           <h2 className="text-xl font-bold">Ready to book?</h2>
           <p className="mt-1 text-sm text-background/70">Choose your dates, vehicle class, and pickup location in a few steps.</p>
         </div>
-        <Link to="/booking" className="w-full sm:w-auto" style={{ marginLeft: 'auto' }}>
-          <Button className="w-full rounded-full font-semibold sm:w-auto">Book now <ArrowRight className="ml-1 h-4 w-4" /></Button>
+        <Link to="/booking" className="rental-terms-cta inline-flex shrink-0">
+          <Button className="rounded-full font-semibold">Book now <ArrowRight className="ml-1 h-4 w-4" /></Button>
         </Link>
       </section>
     </div>
@@ -3524,10 +3943,10 @@ function RentalTermsPage() {
 }
 
 function PrivacyPolicyPage() {
-  const [choice, setChoice] = useState(() => localStorage.getItem('nga.cookieConsent') || 'not set')
+  const [choice, setChoice] = useState(() => localStorage.getItem(consentStorageKey) || 'not set')
 
   function saveChoice(nextChoice) {
-    localStorage.setItem('nga.cookieConsent', nextChoice)
+    localStorage.setItem(consentStorageKey, nextChoice)
     localStorage.setItem('nga.cookieConsent.updatedAt', new Date().toISOString())
     setChoice(nextChoice)
     notifyAnalyticsConsentChanged()
@@ -3539,9 +3958,9 @@ function PrivacyPolicyPage() {
         <span className="inline-block rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary-foreground">Privacy policy</span>
         <h1 className="mt-6 text-5xl font-bold tracking-tight sm:text-6xl">How we handle your information.</h1>
         <p className="mt-5 text-lg text-muted-foreground">
-          This policy explains what Next Gen Auto may collect through this website, how we use it, and how cookie consent works for analytics and advertising tools.
+          This policy explains what Next Gen Vacations and More VBA, operating as Next Gen Auto, may collect through this website, how we use it, and how cookie consent works for analytics and advertising tools.
         </p>
-        <p className="mt-3 text-sm text-muted-foreground">Last updated: June 29, 2026</p>
+        <p className="mt-3 text-sm text-muted-foreground">Last updated: July 24, 2026</p>
       </div>
 
       <section className="mt-12 rounded-3xl border border-border bg-card p-6">
@@ -3569,7 +3988,7 @@ function PrivacyPolicyPage() {
       <section className="mt-12 rounded-3xl border border-border bg-secondary/40 p-6">
         <h2 className="text-xl font-bold">Important note</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          This website currently stores your cookie preference locally. Analytics or marketing scripts should only be connected to this consent choice before launch.
+          Google Consent Mode applies your saved choice to analytics and advertising storage. In regions where prior consent is required, optional storage remains denied until you accept it. You can update your preference here at any time.
         </p>
       </section>
     </div>
@@ -4317,6 +4736,7 @@ function AdminBookings({ data }) {
   const [selectedId, setSelectedId] = useState(() => new URLSearchParams(window.location.search).get('booking'))
   const [reason, setReason] = useState('')
   const [rejectionCategory, setRejectionCategory] = useState(rejectionCategories[0])
+  const [preferredLanguage, setPreferredLanguage] = useState('English')
   const [internalNote, setInternalNote] = useState('')
   const [decisionMode, setDecisionMode] = useState(null)
   const [savingStatus, setSavingStatus] = useState(false)
@@ -4337,10 +4757,14 @@ function AdminBookings({ data }) {
   useEffect(() => {
     setInternalNote(selected?.internalNote || selected?.acceptanceNote || '')
     setReason('')
+    setPreferredLanguage(selected?.preferredLanguage || 'English')
     setDecisionMode(null)
     setRejectionCategory(rejectionCategories[0])
     setDeleteConfirmOpen(false)
   }, [selectedId, selected?.internalNote, selected?.acceptanceNote])
+  useEffect(() => {
+    data.refreshAdminData?.().catch(() => {})
+  }, [filter])
   const counts = statuses.reduce((acc, status) => {
     acc[status] = status === 'all' ? adminBookings.length : adminBookings.filter((booking) => booking.status === status).length
     return acc
@@ -4385,6 +4809,23 @@ function AdminBookings({ data }) {
     setRejectionCategory(rejectionCategories[0])
     setDeleteConfirmOpen(false)
     if (window.location.search) navigate('/admin/bookings')
+  }
+
+  async function changePreferredLanguage(language) {
+    if (!selected) return
+    setPreferredLanguage(language)
+    setReason(rejectionTemplates[language][rejectionCategory])
+    try {
+      await data.saveBookingDetails(selected.id, { preferredLanguage: language, actor: data.session?.email })
+      data.toast(`Preferred language changed to ${language}.`)
+    } catch (error) {
+      data.toast(error.message || 'Unable to change preferred language.', 'error')
+    }
+  }
+
+  function chooseRejectionCategory(category) {
+    setRejectionCategory(category)
+    setReason(rejectionTemplates[preferredLanguage][category])
   }
 
   async function updateStatus(id, status, payload = {}) {
@@ -4552,7 +4993,14 @@ function AdminBookings({ data }) {
                     <div className="font-medium">{formatDateTime(booking.createdAt)}</div>
                     <div className="mt-1 font-mono text-xs text-muted-foreground">{bookingRef(booking)}</div>
                   </td>
-                  <td className="max-w-48 px-4 py-4 font-medium"><span className="block truncate">{booking.customerName}</span><span className="mt-1 block truncate text-xs text-muted-foreground">{booking.customerEmail}</span></td>
+                  <td className="max-w-48 px-4 py-4 font-medium">
+                    <span className="block truncate">{booking.customerName}</span>
+                    <span className="mt-1 block truncate text-xs text-muted-foreground">{booking.customerEmail}</span>
+                    <span className="mt-1 flex items-center gap-1 truncate text-xs text-muted-foreground">
+                      {booking.customerWhatsapp ? <MessageCircle className="h-3 w-3 shrink-0" /> : <Phone className="h-3 w-3 shrink-0" />}
+                      {booking.customerWhatsapp || booking.customerPhone || 'No phone provided'}
+                    </span>
+                  </td>
                   <td className="max-w-44 px-4 py-4"><span className="block truncate font-medium">{booking.vehicleName || rowCar?.name || '-'}</span><span className="mt-1 block text-xs text-muted-foreground">{bookingDuration(booking)} days</span></td>
                   <td className="px-4 py-4 text-muted-foreground">{formatDate(booking.pickupDate)}{booking.pickupTime ? `, ${formatTime(booking.pickupTime)}` : ''}</td>
                   <td className="px-4 py-4 text-muted-foreground">{formatDate(booking.returnDate)}{booking.returnTime ? `, ${formatTime(booking.returnTime)}` : ''}</td>
@@ -4603,11 +5051,21 @@ function AdminBookings({ data }) {
                   </div>
                   <div className="grid w-full gap-2 sm:w-auto sm:grid-cols-2">
                     <Button className="rounded-full" disabled={savingStatus} onClick={() => setDecisionMode(decisionMode === 'accept' ? null : 'accept')}>Accept request</Button>
-                    <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={() => setDecisionMode(decisionMode === 'reject' ? null : 'reject')}>Reject request</Button>
+                    <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={() => {
+                      const opening = decisionMode !== 'reject'
+                      setDecisionMode(opening ? 'reject' : null)
+                      if (opening) setReason(rejectionTemplates[preferredLanguage][rejectionCategory])
+                    }}>Reject request</Button>
                   </div>
                 </div>
                 {decisionMode === 'accept' && (
                   <div className="mt-4 border-t border-amber-200 pt-4">
+                    <Field label="Preferred language">
+                      <Select value={preferredLanguage} onChange={(event) => changePreferredLanguage(event.target.value)} className="mt-2 w-full bg-white sm:max-w-xs">
+                        <option value="English">English</option>
+                        <option value="Spanish">Spanish</option>
+                      </Select>
+                    </Field>
                     <Label className="text-xs font-semibold uppercase tracking-wider">Internal note</Label>
                     <Textarea rows="2" value={internalNote} onChange={(event) => setInternalNote(event.target.value)} className="mt-2 bg-white" placeholder="Optional note for the team." />
                     <Button className="mt-3 rounded-full" disabled={savingStatus} onClick={acceptRequest}>{savingStatus ? 'Sending...' : 'Confirm and email customer'}</Button>
@@ -4615,9 +5073,15 @@ function AdminBookings({ data }) {
                 )}
                 {decisionMode === 'reject' && (
                   <div className="mt-4 grid gap-3 border-t border-amber-200 pt-4 sm:grid-cols-2">
+                    <Field label="Preferred language">
+                      <Select value={preferredLanguage} onChange={(event) => changePreferredLanguage(event.target.value)} className="w-full bg-white">
+                        <option value="English">English</option>
+                        <option value="Spanish">Spanish</option>
+                      </Select>
+                    </Field>
                     <Field label="Reason category">
-                      <Select value={rejectionCategory} onChange={(event) => setRejectionCategory(event.target.value)} className="w-full bg-white">
-                        {rejectionCategories.map((category) => <option key={category} value={category}>{category}</option>)}
+                      <Select value={rejectionCategory} onChange={(event) => chooseRejectionCategory(event.target.value)} className="w-full bg-white">
+                        {rejectionCategories.map((category) => <option key={category} value={category}>{rejectionCategoryLabels[preferredLanguage][category]}</option>)}
                       </Select>
                     </Field>
                     <Field label="Internal note">
@@ -4640,22 +5104,34 @@ function AdminBookings({ data }) {
                   {selected.customerWhatsapp && <Info label="WhatsApp" value={<a className="admin-contact-link" href={`https://wa.me/${onlyDigits(selected.customerWhatsapp)}`} target="_blank" rel="noreferrer">{selected.customerWhatsapp}</a>} />}
                   {selected.customerPhone && <Info label="Phone" value={<a className="admin-contact-link" href={`tel:${onlyDigits(selected.customerPhone)}`}>{selected.customerPhone}</a>} />}
                   {selected.driverAge && <Info label="Driver age" value={selected.driverAge} />}
+                  <Info label="Preferred language" value={selected.preferredLanguage || 'English'} />
+                  {selected.paymentMethod && <Info label="Payment method" value={selected.paymentMethod} />}
+                  {selected.passengerCount !== undefined && <Info label="Passengers" value={selected.passengerCount} />}
+                  {selected.luggageCount !== undefined && <Info label="Luggage" value={selected.luggageCount} />}
                   {selected.customerLicense && <Info label="License" value={selected.customerLicense} />}
                 </AdminDetailSection>
                 <AdminDetailSection title="Trip details">
                   <Info label="Pickup" value={`${formatDate(selected.pickupDate)}${selected.pickupTime ? ` · ${formatTime(selected.pickupTime)}` : ''} · ${selected.pickupLocation}`} full />
-                  <Info label="Drop-off" value={`${formatDate(selected.returnDate)}${selected.returnTime ? ` · ${formatTime(selected.returnTime)}` : ''}${selected.returnLocation ? ` · ${selected.returnLocation}` : ''}`} full />
+                  <Info label="Return" value={`${formatDate(selected.returnDate)}${selected.returnTime ? ` · ${formatTime(selected.returnTime)}` : ''}${selected.returnLocation ? ` · ${selected.returnLocation}` : ''}`} full />
                   <Info label="Duration" value={`${selectedDays} day${selectedDays === 1 ? '' : 's'}`} />
                   {selected.flightArrivalDate && <Info label="Flight arrival" value={`${formatDate(selected.flightArrivalDate)}${selected.flightArrivalTime ? ` · ${formatTime(selected.flightArrivalTime)}` : ''}`} />}
                   {selected.flightNumber && <Info label="Flight number" value={selected.flightNumber} />}
                   {selected.airline && <Info label="Airline" value={selected.airline} />}
+                  {selected.pickupAccommodationName && <Info label="Pickup Hotel/Airbnb" value={selected.pickupAccommodationName} />}
+                  {selected.pickupAccommodationAddress && <Info label="Pickup address" value={selected.pickupAccommodationAddress} full />}
+                  {selected.returnAccommodationName && <Info label="Return Hotel/Airbnb" value={selected.returnAccommodationName} />}
+                  {selected.returnAccommodationAddress && <Info label="Return address" value={selected.returnAccommodationAddress} full />}
                   {selected.notes && <Info label="Customer notes" value={selected.notes} full />}
                 </AdminDetailSection>
               </div>
               <div className="admin-booking-side-stack space-y-4">
               <AdminDetailSection title="Price breakdown" columns="one">
-                  <PriceLine label={`Car (${formatCurrency(selectedDailyRate)}/day x ${selectedDays || 0})`} value={formatCurrency(selectedDailyRate * selectedDays)} />
-                  {(selected.addonDetails || selected.addons || []).length > 0 && (
+                  {selected.pricingLineItems?.length ? selected.pricingLineItems.map((item, index) => (
+                    <PriceLine key={`${item.type}-${item.id || index}`} label={item.label} value={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} muted={item.total === 0} />
+                  )) : (
+                    <PriceLine label={`Car (${formatCurrency(selectedDailyRate)}/day x ${selectedDays || 0})`} value={formatCurrency(selectedDailyRate * selectedDays)} />
+                  )}
+                  {!selected.pricingLineItems?.length && (selected.addonDetails || selected.addons || []).length > 0 && (
                     <div className="space-y-2 border-t border-border pt-3">
                       {(selected.addonDetails?.length
                         ? selected.addonDetails
@@ -4713,6 +5189,7 @@ function AdminBookings({ data }) {
             )}
             <div className="admin-modal-actions grid gap-2 border-t border-border pt-4 sm:flex sm:flex-wrap">
               {selected.status === 'confirmed' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'active')}>Mark picked up</Button>}
+              {selected.status === 'confirmed' && <Button className="rounded-full" variant="outline" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'completed')}>Mark complete</Button>}
               {selected.status === 'active' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'completed')}>Mark returned</Button>}
               {['confirmed', 'active'].includes(selected.status) && <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={cancelBooking}>Cancel booking</Button>}
               <Button className="rounded-full" disabled={savingStatus || deletingBooking} variant="destructive" onClick={() => setDeleteConfirmOpen(true)}><Trash2 className="h-4 w-4" /> Delete reservation</Button>
@@ -4882,6 +5359,7 @@ function Info({ label, value, full, className = '' }) {
 function AdminBookingActionModal({ selected, data, onClose }) {
   const [reason, setReason] = useState('')
   const [rejectionCategory, setRejectionCategory] = useState(rejectionCategories[0])
+  const [preferredLanguage, setPreferredLanguage] = useState('English')
   const [internalNote, setInternalNote] = useState('')
   const [decisionMode, setDecisionMode] = useState(null)
   const [savingStatus, setSavingStatus] = useState(false)
@@ -4900,6 +5378,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
   useEffect(() => {
     setInternalNote(selected?.internalNote || selected?.acceptanceNote || '')
     setReason('')
+    setPreferredLanguage(selected?.preferredLanguage || 'English')
     setDecisionMode(null)
     setRejectionCategory(rejectionCategories[0])
     setDeleteConfirmOpen(false)
@@ -4912,6 +5391,23 @@ function AdminBookingActionModal({ selected, data, onClose }) {
     setRejectionCategory(rejectionCategories[0])
     setDeleteConfirmOpen(false)
     onClose()
+  }
+
+  async function changePreferredLanguage(language) {
+    if (!selected) return
+    setPreferredLanguage(language)
+    setReason(rejectionTemplates[language][rejectionCategory])
+    try {
+      await data.saveBookingDetails(selected.id, { preferredLanguage: language, actor: data.session?.email })
+      data.toast(`Preferred language changed to ${language}.`)
+    } catch (error) {
+      data.toast(error.message || 'Unable to change preferred language.', 'error')
+    }
+  }
+
+  function chooseRejectionCategory(category) {
+    setRejectionCategory(category)
+    setReason(rejectionTemplates[preferredLanguage][category])
   }
 
   async function updateStatus(id, status, payload = {}) {
@@ -5014,11 +5510,21 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                 </div>
                 <div className="grid w-full gap-2 sm:w-auto sm:grid-cols-2">
                   <Button className="rounded-full" disabled={savingStatus} onClick={() => setDecisionMode(decisionMode === 'accept' ? null : 'accept')}>Accept request</Button>
-                  <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={() => setDecisionMode(decisionMode === 'reject' ? null : 'reject')}>Reject request</Button>
+                  <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={() => {
+                    const opening = decisionMode !== 'reject'
+                    setDecisionMode(opening ? 'reject' : null)
+                    if (opening) setReason(rejectionTemplates[preferredLanguage][rejectionCategory])
+                  }}>Reject request</Button>
                 </div>
               </div>
               {decisionMode === 'accept' && (
                 <div className="mt-4 border-t border-amber-200 pt-4">
+                  <Field label="Preferred language">
+                    <Select value={preferredLanguage} onChange={(event) => changePreferredLanguage(event.target.value)} className="mt-2 w-full bg-white sm:max-w-xs">
+                      <option value="English">English</option>
+                      <option value="Spanish">Spanish</option>
+                    </Select>
+                  </Field>
                   <Label className="text-xs font-semibold uppercase tracking-wider">Internal note</Label>
                   <Textarea rows="2" value={internalNote} onChange={(event) => setInternalNote(event.target.value)} className="mt-2 bg-white" placeholder="Optional note for the team." />
                   <Button className="mt-3 rounded-full" disabled={savingStatus} onClick={acceptRequest}>{savingStatus ? 'Sending...' : 'Confirm and email customer'}</Button>
@@ -5026,9 +5532,15 @@ function AdminBookingActionModal({ selected, data, onClose }) {
               )}
               {decisionMode === 'reject' && (
                 <div className="mt-4 grid gap-3 border-t border-amber-200 pt-4 sm:grid-cols-2">
+                  <Field label="Preferred language">
+                    <Select value={preferredLanguage} onChange={(event) => changePreferredLanguage(event.target.value)} className="w-full bg-white">
+                      <option value="English">English</option>
+                      <option value="Spanish">Spanish</option>
+                    </Select>
+                  </Field>
                   <Field label="Reason category">
-                    <Select value={rejectionCategory} onChange={(event) => setRejectionCategory(event.target.value)} className="w-full bg-white">
-                      {rejectionCategories.map((category) => <option key={category} value={category}>{category}</option>)}
+                    <Select value={rejectionCategory} onChange={(event) => chooseRejectionCategory(event.target.value)} className="w-full bg-white">
+                      {rejectionCategories.map((category) => <option key={category} value={category}>{rejectionCategoryLabels[preferredLanguage][category]}</option>)}
                     </Select>
                   </Field>
                   <Field label="Internal note">
@@ -5051,22 +5563,34 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                 {selected.customerWhatsapp && <Info label="WhatsApp" value={<a className="admin-contact-link" href={`https://wa.me/${onlyDigits(selected.customerWhatsapp)}`} target="_blank" rel="noreferrer">{selected.customerWhatsapp}</a>} />}
                 {selected.customerPhone && <Info label="Phone" value={<a className="admin-contact-link" href={`tel:${onlyDigits(selected.customerPhone)}`}>{selected.customerPhone}</a>} />}
                 {selected.driverAge && <Info label="Driver age" value={selected.driverAge} />}
+                <Info label="Preferred language" value={selected.preferredLanguage || 'English'} />
+                {selected.paymentMethod && <Info label="Payment method" value={selected.paymentMethod} />}
+                {selected.passengerCount !== undefined && <Info label="Passengers" value={selected.passengerCount} />}
+                {selected.luggageCount !== undefined && <Info label="Luggage" value={selected.luggageCount} />}
                 {selected.customerLicense && <Info label="License" value={selected.customerLicense} />}
               </AdminDetailSection>
               <AdminDetailSection title="Trip details">
                 <Info label="Pickup" value={`${formatDate(selected.pickupDate)}${selected.pickupTime ? ` · ${formatTime(selected.pickupTime)}` : ''} · ${selected.pickupLocation}`} full />
-                <Info label="Drop-off" value={`${formatDate(selected.returnDate)}${selected.returnTime ? ` · ${formatTime(selected.returnTime)}` : ''}${selected.returnLocation ? ` · ${selected.returnLocation}` : ''}`} full />
+                <Info label="Return" value={`${formatDate(selected.returnDate)}${selected.returnTime ? ` · ${formatTime(selected.returnTime)}` : ''}${selected.returnLocation ? ` · ${selected.returnLocation}` : ''}`} full />
                 <Info label="Duration" value={`${selectedDays} day${selectedDays === 1 ? '' : 's'}`} />
                 {selected.flightArrivalDate && <Info label="Flight arrival" value={`${formatDate(selected.flightArrivalDate)}${selected.flightArrivalTime ? ` · ${formatTime(selected.flightArrivalTime)}` : ''}`} />}
                 {selected.flightNumber && <Info label="Flight number" value={selected.flightNumber} />}
                 {selected.airline && <Info label="Airline" value={selected.airline} />}
+                {selected.pickupAccommodationName && <Info label="Pickup Hotel/Airbnb" value={selected.pickupAccommodationName} />}
+                {selected.pickupAccommodationAddress && <Info label="Pickup address" value={selected.pickupAccommodationAddress} full />}
+                {selected.returnAccommodationName && <Info label="Return Hotel/Airbnb" value={selected.returnAccommodationName} />}
+                {selected.returnAccommodationAddress && <Info label="Return address" value={selected.returnAccommodationAddress} full />}
                 {selected.notes && <Info label="Customer notes" value={selected.notes} full />}
               </AdminDetailSection>
             </div>
             <div className="admin-booking-side-stack space-y-4">
               <AdminDetailSection title="Price breakdown" columns="one">
-                <PriceLine label={`Car (${formatCurrency(selectedDailyRate)}/day x ${selectedDays || 0})`} value={formatCurrency(selectedDailyRate * selectedDays)} />
-                {(selected.addonDetails || selected.addons || []).length > 0 && (
+                {selected.pricingLineItems?.length ? selected.pricingLineItems.map((item, index) => (
+                  <PriceLine key={`${item.type}-${item.id || index}`} label={item.label} value={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} muted={item.total === 0} />
+                )) : (
+                  <PriceLine label={`Car (${formatCurrency(selectedDailyRate)}/day x ${selectedDays || 0})`} value={formatCurrency(selectedDailyRate * selectedDays)} />
+                )}
+                {!selected.pricingLineItems?.length && (selected.addonDetails || selected.addons || []).length > 0 && (
                   <div className="space-y-2 border-t border-border pt-3">
                     {(selected.addonDetails?.length
                       ? selected.addonDetails
@@ -5124,6 +5648,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
           )}
           <div className="admin-modal-actions grid gap-2 border-t border-border pt-4 sm:flex sm:flex-wrap">
             {selected.status === 'confirmed' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'active')}>Mark picked up</Button>}
+            {selected.status === 'confirmed' && <Button className="rounded-full" variant="outline" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'completed')}>Mark complete</Button>}
             {selected.status === 'active' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'completed')}>Mark returned</Button>}
             {['confirmed', 'active'].includes(selected.status) && <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={cancelBooking}>Cancel booking</Button>}
             <Button className="rounded-full" disabled={savingStatus || deletingBooking} variant="destructive" onClick={() => setDeleteConfirmOpen(true)}><Trash2 className="h-4 w-4" /> Delete reservation</Button>
@@ -5375,15 +5900,38 @@ function Legend({ color, label }) {
 }
 
 function AdminCars({ data }) {
-  const empty = () => ({ name: '', category: 'Compact', image: '', transmission: 'Automatic', seats: 5, doors: 5, airCon: true, similarModels: '', pricePerDay: 0, description: '', status: 'active', featured: false })
+  const empty = () => ({
+    name: '',
+    category: 'Compact',
+    image: '',
+    transmission: 'Automatic',
+    seats: 5,
+    doors: 5,
+    airCon: true,
+    similarModels: '',
+    pricePerDay: 0,
+    hourlyRate: 10,
+    gracePeriodHours: 2,
+    under25FeeEnabled: true,
+    under25FeePerDay: 18,
+    soldOut: false,
+    dynamicPricing: [],
+    description: '',
+    status: 'active',
+    featured: false,
+  })
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(empty())
   function add() { setEditing(null); setForm(empty()); setOpen(true) }
-  function edit(car) { setEditing(car); setForm({ ...car }); setOpen(true) }
+  function edit(car) { setEditing(car); setForm({ ...empty(), ...car, dynamicPricing: Array.isArray(car.dynamicPricing) ? car.dynamicPricing : [] }); setOpen(true) }
   async function save() {
     if (!form.name || form.pricePerDay <= 0) {
       data.toast('Name and price required.', 'error')
+      return
+    }
+    if (form.dynamicPricing.some((range) => !range.startDate || !range.endDate || range.endDate < range.startDate || Number(range.pricePerDay) <= 0)) {
+      data.toast('Complete each dynamic price range with valid dates and a price.', 'error')
       return
     }
     const nextCars = editing
@@ -5411,7 +5959,7 @@ function AdminCars({ data }) {
             <div className="p-5">
               <div className="flex items-center justify-between">
                 <div><div className="text-xs font-semibold uppercase text-muted-foreground">{car.category}</div><div className="font-bold">{car.name}</div></div>
-                <div className="text-right"><div className="font-bold">${car.pricePerDay}/d</div><div className="text-xs text-muted-foreground capitalize">{car.status}</div></div>
+                <div className="text-right"><div className="font-bold">${car.pricePerDay}/d</div><div className="text-xs text-muted-foreground capitalize">{car.soldOut ? 'Sold out' : car.status}</div></div>
               </div>
               <div className="admin-car-actions mt-4 flex gap-2">
                 <Button className="admin-icon-button" variant="outline" size="icon" aria-label={`Edit ${car.name}`} onClick={() => edit(car)}><Pencil className="h-3 w-3" /></Button>
@@ -5429,7 +5977,7 @@ function AdminCars({ data }) {
           </div>
         ))}
       </div>
-      <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'Edit car' : 'Add car'} className="max-w-2xl">
+      <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'Edit car' : 'Add car'} className="max-w-3xl">
         <div className="admin-car-form grid gap-4 sm:grid-cols-2">
           <Field label="Name"><Input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
           <Field label="Category"><Select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} className="admin-form-select">{carCategories.map((category) => <option key={category}>{category}</option>)}</Select></Field>
@@ -5440,9 +5988,36 @@ function AdminCars({ data }) {
           <Field label="Seats"><Input type="number" value={form.seats} onChange={(event) => setForm({ ...form, seats: +event.target.value })} /></Field>
           <Field label="Doors"><Input type="number" value={form.doors} onChange={(event) => setForm({ ...form, doors: +event.target.value })} /></Field>
           <Field label="Price per day (USD)"><Input type="number" value={form.pricePerDay} onChange={(event) => setForm({ ...form, pricePerDay: +event.target.value })} /></Field>
+          <Field label="Hourly rate after grace (USD)"><Input type="number" min="0" value={form.hourlyRate} onChange={(event) => setForm({ ...form, hourlyRate: +event.target.value })} /></Field>
+          <Field label="Grace period (hours)"><Input type="number" min="0" value={form.gracePeriodHours} onChange={(event) => setForm({ ...form, gracePeriodHours: +event.target.value })} /></Field>
+          <Field label="Under 25 fee per day (USD)"><Input type="number" min="0" value={form.under25FeePerDay} onChange={(event) => setForm({ ...form, under25FeePerDay: +event.target.value })} disabled={!form.under25FeeEnabled} /></Field>
           <div className="flex items-center gap-4 sm:col-span-2">
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.airCon} onChange={(event) => setForm({ ...form, airCon: event.target.checked })} /> Air conditioning</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!form.featured} onChange={(event) => setForm({ ...form, featured: event.target.checked })} /> Featured on homepage</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.under25FeeEnabled !== false} onChange={(event) => setForm({ ...form, under25FeeEnabled: event.target.checked })} /> Under 25 fee enabled</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!form.soldOut} onChange={(event) => setForm({ ...form, soldOut: event.target.checked })} /> Sold out</label>
+          </div>
+          <div className="sm:col-span-2">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-sm font-bold">Dynamic daily pricing</div>
+                <div className="text-xs text-muted-foreground">The default daily price is used outside these ranges.</div>
+              </div>
+              <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => setForm({
+                ...form,
+                dynamicPricing: [...form.dynamicPricing, { id: crypto.randomUUID(), startDate: '', endDate: '', pricePerDay: form.pricePerDay || 0 }],
+              })}><Plus className="h-3.5 w-3.5" /> Add new range</Button>
+            </div>
+            <div className="mt-3 space-y-3">
+              {form.dynamicPricing.map((range, index) => (
+                <div key={range.id || index} className="grid gap-2 rounded-2xl border border-border bg-secondary/35 p-3 sm:grid-cols-[1fr_1fr_0.8fr_auto]">
+                  <DateInput value={range.startDate} onChange={(event) => setForm({ ...form, dynamicPricing: form.dynamicPricing.map((item, itemIndex) => itemIndex === index ? { ...item, startDate: event.target.value } : item) })} />
+                  <DateInput value={range.endDate} min={range.startDate} onChange={(event) => setForm({ ...form, dynamicPricing: form.dynamicPricing.map((item, itemIndex) => itemIndex === index ? { ...item, endDate: event.target.value } : item) })} />
+                  <Input type="number" min="1" aria-label="Custom daily price" value={range.pricePerDay} onChange={(event) => setForm({ ...form, dynamicPricing: form.dynamicPricing.map((item, itemIndex) => itemIndex === index ? { ...item, pricePerDay: +event.target.value } : item) })} />
+                  <Button type="button" variant="outline" size="icon" aria-label="Delete dynamic price range" onClick={() => setForm({ ...form, dynamicPricing: form.dynamicPricing.filter((_, itemIndex) => itemIndex !== index) })}><Trash2 className="h-4 w-4" /></Button>
+                </div>
+              ))}
+            </div>
           </div>
           <Field label="Description" full><Textarea rows="3" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
         </div>

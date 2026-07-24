@@ -15,6 +15,7 @@ import {
 } from '../server/adminAuth.mjs'
 import { toAvailabilityBookings } from '../server/publicBookings.mjs'
 import { fetchAdminMessagesFromN8n } from '../server/messagesService.mjs'
+import { submitContactMessage } from '../server/contactService.mjs'
 
 function configuredOrigins(env) {
   return String(env.ALLOWED_ORIGINS || '')
@@ -57,6 +58,7 @@ function service(env) {
     emailer: createEmailer(env),
     analytics: createServerAnalytics(env),
     settings: createSettingsFromEnv(env),
+    getSiteData: () => siteDataStore(env).getAll(),
   })
 }
 
@@ -85,6 +87,14 @@ async function handleApi(request, env) {
   }
 
   try {
+    if (url.pathname === '/api/locale' && request.method === 'GET') {
+      const country = visitorCountry(request)
+      return json(request, env, {
+        country,
+        suggestedLanguage: suggestedLanguage(request, country),
+      })
+    }
+
     if (url.pathname === '/api/admin/login' && request.method === 'POST') {
       requireAdminHost()
       const session = await authenticateAdminCredentials(await readJson(request), env, adminAuthStore(env))
@@ -114,6 +124,11 @@ async function handleApi(request, env) {
       requireAdminHost()
       await requireAdminSession(request, env)
       return json(request, env, { messages: await fetchAdminMessagesFromN8n(env) })
+    }
+
+    if (url.pathname === '/api/contact' && request.method === 'POST') {
+      await submitContactMessage(await readJson(request), createEmailer(env))
+      return json(request, env, { ok: true }, 202)
     }
 
     if (url.pathname === '/api/site-data') {
@@ -147,9 +162,12 @@ async function handleApi(request, env) {
         await requireAdminSession(request, env)
         const payload = await readJson(request)
         const action = payload?.action || 'status'
+        const bookingService = service(env)
         const booking = action === 'internal_note'
-          ? await service(env).updateBookingInternalNote(id, payload)
-          : await service(env).updateBookingStatus(id, payload)
+          ? await bookingService.updateBookingInternalNote(id, payload)
+          : action === 'booking_details'
+            ? await bookingService.updateBookingDetails(id, payload)
+            : await bookingService.updateBookingStatus(id, payload)
         return json(request, env, { booking })
       }
       if (request.method === 'DELETE') {
@@ -186,7 +204,7 @@ const carSlugById = {
   c5: 'mini-van-rental-aruba',
   c6: 'sprinter-van-rental-aruba',
 }
-const publicPaths = new Set([
+const basePublicPaths = [
   '/',
   '/cars',
   '/booking',
@@ -197,8 +215,12 @@ const publicPaths = new Set([
   '/rental-terms',
   '/privacy-policy',
   ...Object.values(carSlugById).map((slug) => `/cars/${slug}`),
+]
+const publicPaths = new Set([
+  ...basePublicPaths,
+  ...basePublicPaths.map((path) => path === '/' ? '/es' : `/es${path}`),
 ])
-const noindexPaths = ['/admin', '/booking/confirmed']
+const noindexPaths = ['/admin', '/booking/confirmed', '/es/booking/confirmed']
 const publicStaticSeoFiles = new Set(['/robots.txt', '/sitemap.xml', '/llms.txt'])
 const staticAssetPrefixes = ['/assets/']
 const staticAssetExtensions = new Set([
@@ -267,7 +289,25 @@ function publicDocumentAssetPath(pathname) {
   const path = normalizedPath(pathname)
   if (!publicPaths.has(path)) return null
   if (path === '/' || path === '/booking/confirmed') return '/index.html'
+  if (path === '/es/booking/confirmed') return '/es/index.html'
   return `${path}/index.html`
+}
+
+function visitorCountry(request) {
+  const country = request.cf?.country || request.headers.get('CF-IPCountry') || ''
+  return /^[A-Za-z]{2}$/.test(country) ? country.toUpperCase() : ''
+}
+
+const spanishCountryCodes = new Set([
+  'AR', 'BO', 'CL', 'CO', 'CR', 'CU', 'DO', 'EC', 'ES', 'GQ', 'GT',
+  'HN', 'MX', 'NI', 'PA', 'PE', 'PR', 'PY', 'SV', 'UY', 'VE',
+])
+
+function suggestedLanguage(request, country = visitorCountry(request)) {
+  const acceptLanguage = request.headers.get('accept-language') || ''
+  return spanishCountryCodes.has(country) || /(?:^|,)\s*es(?:-|;|,|$)/i.test(acceptLanguage)
+    ? 'es'
+    : 'en'
 }
 
 function canonicalRedirectUrl(request, env = {}) {
@@ -307,9 +347,9 @@ function canonicalRedirectUrl(request, env = {}) {
     changed = true
   }
 
-  const legacyCarMatch = path.match(/^\/cars\/(c[1-6])$/)
+  const legacyCarMatch = path.match(/^(\/es)?\/cars\/(c[1-6])$/)
   if (legacyCarMatch) {
-    url.pathname = `/cars/${carSlugById[legacyCarMatch[1]]}`
+    url.pathname = `${legacyCarMatch[1] || ''}/cars/${carSlugById[legacyCarMatch[2]]}`
     changed = true
   }
 
@@ -369,6 +409,31 @@ async function withNoindexHeaders(response, headers, status = response.status) {
   })
 }
 
+async function withVisitorCountryMeta(response, request, headers = {}) {
+  const contentType = response.headers.get('content-type') || ''
+  if (!contentType.includes('text/html') || request.method === 'HEAD') {
+    return withHeaders(response, headers)
+  }
+  const country = visitorCountry(request)
+  const nextHeaders = new Headers(response.headers)
+  Object.entries(headers).forEach(([key, value]) => nextHeaders.set(key, value))
+  nextHeaders.delete('content-length')
+  const vary = new Set(String(nextHeaders.get('Vary') || '').split(',').map((value) => value.trim()).filter(Boolean))
+  vary.add('CF-IPCountry')
+  nextHeaders.set('Vary', [...vary].join(', '))
+
+  const meta = `<meta name="nga-country" content="${country}" />`
+  const html = await response.text()
+  const body = /<meta\s+name=["']nga-country["'][^>]*>/i.test(html)
+    ? html.replace(/<meta\s+name=["']nga-country["'][^>]*>/i, meta)
+    : html.replace(/<head([^>]*)>/i, `<head$1>\n    ${meta}`)
+  return new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: nextHeaders,
+  })
+}
+
 async function serve404(request, env) {
   const notFoundUrl = new URL('/404.html', request.url)
   const response = await env.ASSETS.fetch(new Request(notFoundUrl, request))
@@ -419,6 +484,7 @@ export default {
       headers['X-Robots-Tag'] = 'noindex, nofollow'
       if (request.method !== 'HEAD') return withNoindexHeaders(response, headers)
     }
+    if (publicDocumentAsset) return withVisitorCountryMeta(response, request, headers)
     return withHeaders(response, headers)
   },
 }

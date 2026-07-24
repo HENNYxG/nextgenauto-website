@@ -1,0 +1,206 @@
+const DAY_MS = 24 * 60 * 60 * 1000
+
+function parseDate(value) {
+  const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!match) return null
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+function dateString(date) {
+  return date.toISOString().slice(0, 10)
+}
+
+function addDays(value, amount) {
+  const date = parseDate(value)
+  if (!date) return ''
+  date.setUTCDate(date.getUTCDate() + amount)
+  return dateString(date)
+}
+
+function money(value) {
+  return Math.round((Number(value) || 0) * 100) / 100
+}
+
+function timeMinutes(value) {
+  const match = String(value || '').match(/^(\d{2}):(\d{2})$/)
+  if (!match) return 0
+  return (Number(match[1]) * 60) + Number(match[2])
+}
+
+function isCompact(car = {}) {
+  return String(car.category || car.name || '').trim().toLowerCase() === 'compact'
+}
+
+export function minimumChargeDays(car = {}) {
+  return isCompact(car) ? 4 : 3
+}
+
+export function validateRentalDates(pickupDate, returnDate) {
+  const pickup = parseDate(pickupDate)
+  const dropoff = parseDate(returnDate)
+  const rentalDays = pickup && dropoff ? Math.round((dropoff.getTime() - pickup.getTime()) / DAY_MS) : 0
+  return {
+    valid: rentalDays >= 2,
+    rentalDays: Math.max(0, rentalDays),
+    minimumRentalDays: 2,
+  }
+}
+
+export function dailyRateForDate(car = {}, date) {
+  const defaultRate = Math.max(0, Number(car.pricePerDay) || 0)
+  const matchingRange = (Array.isArray(car.dynamicPricing) ? car.dynamicPricing : [])
+    .find((range) => (
+      range?.startDate &&
+      range?.endDate &&
+      date >= range.startDate &&
+      date <= range.endDate &&
+      Number(range.pricePerDay) > 0
+    ))
+  return money(matchingRange ? matchingRange.pricePerDay : defaultRate)
+}
+
+function groupDailyRates(dailyRates) {
+  return dailyRates.reduce((groups, entry) => {
+    const previous = groups.at(-1)
+    if (previous && previous.rate === entry.rate) {
+      previous.quantity += 1
+      previous.endDate = entry.date
+      previous.total = money(previous.quantity * previous.rate)
+      return groups
+    }
+    groups.push({
+      startDate: entry.date,
+      endDate: entry.date,
+      rate: entry.rate,
+      quantity: 1,
+      total: entry.rate,
+    })
+    return groups
+  }, [])
+}
+
+export function calculateRentalQuote({
+  car = {},
+  pickupDate,
+  pickupTime = '08:00',
+  returnDate,
+  returnTime = pickupTime,
+  returnLocation = '',
+  driverAge,
+  addonDetails = [],
+  taxRate = 0.07,
+} = {}) {
+  const dateValidation = validateRentalDates(pickupDate, returnDate)
+  const actualRentalDays = dateValidation.rentalDays
+  const chargedRentalDays = Math.max(actualRentalDays, minimumChargeDays(car))
+  const minimumChargeApplied = chargedRentalDays > actualRentalDays
+  const dailyRates = Array.from({ length: chargedRentalDays }, (_, index) => {
+    const date = addDays(pickupDate, index)
+    return { date, rate: dailyRateForDate(car, date) }
+  })
+  const dailyRateGroups = groupDailyRates(dailyRates)
+  const vehicleDaysTotal = money(dailyRates.reduce((total, item) => total + item.rate, 0))
+
+  const laterMinutes = Math.max(0, timeMinutes(returnTime) - timeMinutes(pickupTime))
+  const extraHours = laterMinutes > 0 ? Math.ceil(laterMinutes / 60) : 0
+  const gracePeriodHours = Math.max(0, Number(car.gracePeriodHours ?? 2) || 0)
+  const freeGraceHours = Math.min(extraHours, gracePeriodHours)
+  const billableExtraHours = Math.max(0, extraHours - freeGraceHours)
+  const hourlyRate = Math.max(0, Number(car.hourlyRate ?? 10) || 0)
+  const uncappedHourlyTotal = money(billableExtraHours * hourlyRate)
+  const hourlyDailyMaximum = dailyRateForDate(car, returnDate)
+  const hourlyTotal = money(Math.min(uncappedHourlyTotal, hourlyDailyMaximum))
+  const hourlyDailyMaximumApplied = billableExtraHours > 0 && uncappedHourlyTotal >= hourlyDailyMaximum
+
+  const under25FeeEnabled = car.under25FeeEnabled !== false
+  const under25FeePerDay = Math.max(0, Number(car.under25FeePerDay ?? 18) || 0)
+  const under25FeeTotal = under25FeeEnabled && Number(driverAge) >= 21 && Number(driverAge) < 25
+    ? money(under25FeePerDay * chargedRentalDays)
+    : 0
+
+  const hotelPickupFee = /hotel\/airbnb pick-?up/i.test(String(returnLocation || '')) ? 15 : 0
+  const normalizedAddons = (Array.isArray(addonDetails) ? addonDetails : [])
+    .map((addon) => ({ ...addon, total: money(addon?.total) }))
+    .filter((addon) => addon.total >= 0)
+  const addonTotal = money(normalizedAddons.reduce((total, addon) => total + addon.total, 0))
+
+  const lineItems = [
+    ...dailyRateGroups.map((group) => ({
+      type: 'vehicle_days',
+      label: `Vehicle rental (${group.quantity} day${group.quantity === 1 ? '' : 's'} × $${group.rate})`,
+      quantity: group.quantity,
+      unitPrice: group.rate,
+      total: group.total,
+      startDate: group.startDate,
+      endDate: group.endDate,
+    })),
+  ]
+  if (freeGraceHours > 0) {
+    lineItems.push({
+      type: 'free_hours',
+      label: `${freeGraceHours} hour${freeGraceHours === 1 ? '' : 's'} → FREE`,
+      quantity: freeGraceHours,
+      unitPrice: 0,
+      total: 0,
+    })
+  }
+  if (billableExtraHours > 0) {
+    lineItems.push({
+      type: 'paid_hours',
+      label: `${billableExtraHours} hour${billableExtraHours === 1 ? '' : 's'} × $${hourlyRate}${hourlyDailyMaximumApplied ? ' (Daily maximum)' : ''}`,
+      quantity: billableExtraHours,
+      unitPrice: hourlyRate,
+      total: hourlyTotal,
+    })
+  }
+  if (hotelPickupFee > 0) {
+    lineItems.push({ type: 'hotel_pickup', label: 'Hotel/AirBnb Pick Up', quantity: 1, unitPrice: 15, total: hotelPickupFee })
+  }
+  if (under25FeeTotal > 0) {
+    lineItems.push({
+      type: 'under_25',
+      label: `Under 25 fee (${chargedRentalDays} day${chargedRentalDays === 1 ? '' : 's'} × $${under25FeePerDay})`,
+      quantity: chargedRentalDays,
+      unitPrice: under25FeePerDay,
+      total: under25FeeTotal,
+    })
+  }
+  lineItems.push(...normalizedAddons.map((addon) => ({
+    type: 'addon',
+    label: addon.label || addon.name || 'Add-on',
+    quantity: Math.max(1, Number(addon.quantity) || 1),
+    unitPrice: Number(addon.pricePerDay ?? addon.price ?? 0) || 0,
+    total: addon.total,
+    id: addon.id,
+  })))
+
+  const subtotal = money(vehicleDaysTotal + hourlyTotal + hotelPickupFee + under25FeeTotal + addonTotal)
+  const estimatedTax = money(subtotal * taxRate)
+  const total = money(subtotal + estimatedTax)
+
+  return {
+    valid: dateValidation.valid,
+    minimumRentalDays: dateValidation.minimumRentalDays,
+    actualRentalDays,
+    chargedRentalDays,
+    minimumChargeApplied,
+    dailyRates,
+    vehicleDaysTotal,
+    extraHours,
+    gracePeriodHours,
+    freeGraceHours,
+    billableExtraHours,
+    hourlyRate,
+    hourlyTotal,
+    hourlyDailyMaximumApplied,
+    hotelPickupFee,
+    under25FeePerDay,
+    under25FeeTotal,
+    addonTotal,
+    lineItems,
+    subtotal,
+    estimatedTax,
+    total,
+  }
+}

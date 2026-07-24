@@ -1,6 +1,7 @@
+import { consentDefaults, consentStorageKey, normalizeConsentChoice } from './consent.js'
+
 const viteEnv = import.meta.env || {}
-const measurementId = viteEnv.VITE_GA_MEASUREMENT_ID || globalThis.NGA_GA_MEASUREMENT_ID || ''
-const consentKey = 'nga.cookieConsent'
+const measurementId = viteEnv.VITE_GA_MEASUREMENT_ID || globalThis.NGA_GA_MEASUREMENT_ID || 'G-84PQG35QL5'
 const attributionKey = 'nga.attribution.v1'
 const attributionParamNames = [
   'utm_source',
@@ -26,14 +27,33 @@ export function isAdminSurface(pathname = globalThis.location?.pathname || '') {
 
 export function hasAnalyticsConsent() {
   try {
-    return localStorage.getItem(consentKey) === 'accepted'
+    const choice = normalizeConsentChoice(localStorage.getItem(consentStorageKey))
+    return consentDefaults({ country: visitorCountry(), choice }).analytics_storage === 'granted'
   } catch {
-    return false
+    return consentDefaults({ country: visitorCountry() }).analytics_storage === 'granted'
   }
 }
 
-function canTrack(pathname) {
-  return Boolean(measurementId) && hasAnalyticsConsent() && !isAdminSurface(pathname)
+function visitorCountry() {
+  return globalThis.document?.querySelector?.('meta[name="nga-country"]')?.content
+    || globalThis.NGA_GEO_COUNTRY
+    || ''
+}
+
+function storedConsentChoice() {
+  try {
+    return normalizeConsentChoice(localStorage.getItem(consentStorageKey))
+  } catch {
+    return ''
+  }
+}
+
+function currentConsentDefaults() {
+  return consentDefaults({ country: visitorCountry(), choice: storedConsentChoice() })
+}
+
+function canMeasure(pathname) {
+  return Boolean(measurementId) && !isAdminSurface(pathname)
 }
 
 function cleanText(value, max = 120) {
@@ -190,18 +210,22 @@ function attributionEventParams() {
 }
 
 export function getAnalyticsClientId() {
-  if (!canTrack(globalThis.location?.pathname || '')) return ''
+  if (!canMeasure(globalThis.location?.pathname || '') || !hasAnalyticsConsent()) return ''
   const match = document.cookie.match(/(?:^|; )_ga=GA\d+\.\d+\.(\d+\.\d+)/)
   return match?.[1] || ''
 }
 
 function ensureGtag(pathname) {
-  if (!canTrack(pathname)) return false
+  if (!canMeasure(pathname)) return false
   globalThis.dataLayer = globalThis.dataLayer || []
   globalThis.gtag = globalThis.gtag || function gtag() {
     globalThis.dataLayer.push(arguments)
   }
   if (loaded) return true
+  globalThis.gtag('consent', 'default', {
+    ...currentConsentDefaults(),
+    wait_for_update: 500,
+  })
   const script = document.createElement('script')
   script.async = true
   script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`
@@ -238,5 +262,9 @@ export function trackEvent(name, params = {}) {
 }
 
 export function notifyAnalyticsConsentChanged() {
+  const pathname = globalThis.location?.pathname || ''
+  if (ensureGtag(pathname)) {
+    globalThis.gtag('consent', 'update', currentConsentDefaults())
+  }
   globalThis.dispatchEvent(new CustomEvent('nga:analytics-consent-changed'))
 }

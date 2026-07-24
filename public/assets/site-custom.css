@@ -15,6 +15,231 @@
   opacity: 0;
 }
 
+.language-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+
+.language-switch-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  min-height: 2rem;
+  padding: 0.35rem 0.55rem;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.025em;
+  cursor: pointer;
+}
+
+.language-switch-option.is-active {
+  background: var(--foreground);
+  color: var(--background);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16);
+}
+
+.whatsapp-widget {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 5.5rem;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  max-width: min(19rem, calc(100vw - 2rem));
+  padding: 0.65rem 0.9rem 0.65rem 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 9999px;
+  background: #128c4a;
+  color: #fff;
+  box-shadow: 0 16px 38px rgba(18, 140, 74, 0.3);
+  text-decoration: none;
+  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.whatsapp-widget:hover {
+  transform: translateY(-2px);
+  background: #0f7d41;
+  box-shadow: 0 20px 44px rgba(18, 140, 74, 0.38);
+}
+
+.whatsapp-widget-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  flex: 0 0 2.35rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.17);
+}
+
+.whatsapp-widget-copy {
+  display: grid;
+  line-height: 1.15;
+}
+
+.whatsapp-widget-copy strong {
+  font-size: 0.76rem;
+}
+
+.whatsapp-widget-copy small {
+  margin-top: 0.22rem;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.65rem;
+}
+
+.booking-benefits-card {
+  background:
+    radial-gradient(circle at 8% 5%, rgba(255, 212, 59, 0.24), transparent 36%),
+    linear-gradient(135deg, rgba(248, 250, 252, 0.98), rgba(255, 255, 255, 0.98));
+  box-shadow: 0 14px 40px rgba(15, 23, 42, 0.06);
+}
+
+.booking-benefit-item {
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  box-shadow: 0 7px 18px rgba(15, 23, 42, 0.045);
+}
+
+.booking-benefit-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 2rem;
+  border-radius: 0.75rem;
+  background: var(--primary);
+  color: var(--foreground);
+}
+
+.long-term-rate-card {
+  border: 1px solid rgba(255, 212, 59, 0.45);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(255, 212, 59, 0.26), transparent 34%),
+    #111827;
+  color: #fff;
+  box-shadow: 0 18px 46px rgba(15, 23, 42, 0.16);
+}
+
+.long-term-rate-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  flex: 0 0 3rem;
+  border-radius: 1rem;
+  background: var(--primary);
+  color: #111827;
+}
+
+.long-term-rate-card a button {
+  color: #111827;
+}
+
+.rental-terms-cta {
+  align-self: flex-start;
+  width: max-content;
+}
+
+@media (min-width: 640px) {
+  .rental-terms-cta {
+    align-self: center;
+    margin-left: auto;
+  }
+}
+
+.static-seo-shell {
+  min-height: 100vh;
+  padding: 1.5rem;
+  color: #111827;
+  background: #fff;
+  font-family: Arial, sans-serif;
+}
+
+.static-seo-header,
+.static-seo-main,
+.static-seo-footer {
+  width: min(72rem, 100%);
+  margin-inline: auto;
+}
+
+.static-seo-header,
+.static-seo-footer,
+.static-seo-header nav,
+.static-seo-related {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.static-seo-header {
+  justify-content: space-between;
+}
+
+.static-seo-main {
+  padding-block: 4rem;
+}
+
+.static-seo-main h1 {
+  max-width: 50rem;
+  font-size: clamp(2.25rem, 5vw, 4.5rem);
+  line-height: 1.05;
+}
+
+.static-seo-main > p {
+  max-width: 48rem;
+  font-size: 1.1rem;
+  line-height: 1.7;
+}
+
+.static-seo-related {
+  margin-top: 2rem;
+}
+
+.static-seo-related h2 {
+  flex-basis: 100%;
+}
+
+.static-seo-footer {
+  justify-content: space-between;
+  padding-block: 1.5rem;
+  border-top: 1px solid #e5e7eb;
+}
+
+@media (max-width: 640px) {
+  .language-switch-option {
+    padding-inline: 0.48rem;
+  }
+
+  .whatsapp-widget {
+    right: 0.85rem;
+    bottom: 0.85rem;
+    padding-right: 0.65rem;
+  }
+
+  .whatsapp-widget-copy {
+    display: none;
+  }
+
+  .cookie-notice-visible .whatsapp-widget {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(0.75rem);
+  }
+}
+
 .select-shell {
   position: relative;
   width: 100%;
@@ -1299,6 +1524,14 @@
 .booking-dates-grid {
   display: grid;
   gap: 1rem;
+}
+
+.booking-dates-grid > *,
+.booking-trip-details-grid > *,
+.booking-flow .select-shell,
+.booking-flow .date-picker-root {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .pill-button {

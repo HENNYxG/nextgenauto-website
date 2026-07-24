@@ -92,6 +92,10 @@ function bookingSettings(settings = {}) {
   return { ...defaultSettings, ...settings }
 }
 
+function isSpanish(booking) {
+  return String(booking?.preferredLanguage || '').toLowerCase() === 'spanish'
+}
+
 function firstName(booking) {
   return compact(booking.customerFirstName || booking.customerName?.split(' ')[0] || '')
 }
@@ -164,6 +168,14 @@ function customerInfoRows(booking) {
     ['Arrival date', flightArrivalDateValue(booking)],
     ['Arrival time', flightArrivalTimeValue(booking)],
   ]
+  if (booking.passengerCount !== undefined) rows.push(['Passengers', cleanText(booking.passengerCount, { max: 20 })])
+  if (booking.luggageCount !== undefined) rows.push(['Luggage', cleanText(booking.luggageCount, { max: 20 })])
+  if (booking.paymentMethod) rows.push(['Payment method', cleanText(booking.paymentMethod, { max: 30 })])
+  if (booking.preferredLanguage) rows.push(['Preferred language', cleanText(booking.preferredLanguage, { max: 30 })])
+  if (booking.pickupAccommodationName) rows.push(['Pickup Hotel/Airbnb name', cleanText(booking.pickupAccommodationName, { max: 180 })])
+  if (booking.pickupAccommodationAddress) rows.push(['Pickup Hotel/Airbnb address', cleanText(booking.pickupAccommodationAddress, { max: 240 })])
+  if (booking.returnAccommodationName) rows.push(['Return Hotel/Airbnb name', cleanText(booking.returnAccommodationName, { max: 180 })])
+  if (booking.returnAccommodationAddress) rows.push(['Return Hotel/Airbnb address', cleanText(booking.returnAccommodationAddress, { max: 240 })])
   if (booking.notes) rows.push(['Notes', cleanText(booking.notes, { max: 500 })])
   return rows
 }
@@ -193,6 +205,14 @@ function addonPricingLabel(addon, days) {
 }
 
 function priceRows(booking) {
+  if (Array.isArray(booking.pricingLineItems) && booking.pricingLineItems.length > 0) {
+    return [
+      ['Rental days', `${booking.chargedRentalDays || rentalDays(booking)} ${Number(booking.chargedRentalDays || rentalDays(booking)) === 1 ? 'day' : 'days'}`],
+      ...booking.pricingLineItems.map((item) => [cleanText(item.label, { max: 180 }), item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)]),
+      ['Subtotal', formatCurrency(booking.subtotalPrice)],
+      [`Estimated taxes (${taxPercentLabel()})`, formatCurrency(booking.estimatedTax)],
+    ]
+  }
   const days = rentalDays(booking)
   const addonTotal = sumSelectedAddons(booking)
   const fallbackVehicleTotal = Number(booking.subtotalPrice || 0) - addonTotal
@@ -470,7 +490,7 @@ function emailLayout({ preheader, title, introHtml, statusHtml, booking, setting
                   <tr>
                     <td class="gutter" width="42" style="width:42px;font-size:0;line-height:0;">&nbsp;</td>
                     <td style="padding:12px 0 22px;">
-                      <div style="display:inline-block;margin:0 0 10px;border-bottom:2px solid ${yellow};color:#7b8494;font-size:8px;font-weight:750;letter-spacing:.06em;line-height:1.8;text-transform:uppercase;">${escapeHtml(site.companyName)}</div>
+                      <img src="https://carsnextgen.com/assets/next-gen-logo-wordmark.png" width="190" alt="${escapeHtml(site.companyName)}" style="display:block;width:190px;max-width:70%;height:auto;margin:0 0 14px;border:0;outline:none;text-decoration:none;">
                       <h1 class="h1 dark-text" style="margin:8px 0 0;${colorLock(ink)};font-size:30px;font-weight:900;line-height:1.15;overflow-wrap:anywhere;word-break:break-word;">${safeTitle}</h1>
                       <p class="body-text" style="margin:16px 0 0;${colorLock(muted)};font-size:15px;line-height:1.55;overflow-wrap:anywhere;word-break:break-word;">${introHtml}</p>
                     </td>
@@ -551,17 +571,99 @@ function textBlock({ title, intro, statusLines = [], booking, settings, finePrin
   return `${lines.map((line) => (line === '' ? '' : textLine(line))).join('\n')}\n`
 }
 
+function translateSpanish(value) {
+  const replacements = [
+    ['Pickup Hotel/Airbnb address', 'Dirección de hotel/Airbnb de recogida'],
+    ['Return Hotel/Airbnb address', 'Dirección de hotel/Airbnb de devolución'],
+    ['Pickup Hotel/Airbnb name', 'Nombre de hotel/Airbnb de recogida'],
+    ['Return Hotel/Airbnb name', 'Nombre de hotel/Airbnb de devolución'],
+    ['You are receiving this email because a booking request was submitted with this address.', 'Recibe este correo porque se envió una solicitud de reserva con esta dirección.'],
+    ['Submitting a request does not guarantee vehicle availability.', 'Enviar una solicitud no garantiza la disponibilidad del vehículo.'],
+    ['Your reservation is final only after you receive a booking confirmation email.', 'Su reserva será definitiva únicamente después de completar los próximos pasos y recibir la confirmación final.'],
+    ['Pickup and return', 'Recogida y devolución'],
+    ['Customer information', 'Información del cliente'],
+    ['Pricing breakdown', 'Desglose de precios'],
+    ['Preferred language', 'Idioma preferido'],
+    ['Payment method', 'Método de pago'],
+    ['Estimated taxes', 'Impuestos estimados'],
+    ['Estimated total', 'Total estimado'],
+    ['Vehicle rental', 'Alquiler del vehículo'],
+    ['Vehicle type', 'Tipo de vehículo'],
+    ['Request date', 'Fecha de solicitud'],
+    ['Pickup location', 'Lugar de recogida'],
+    ['Return location', 'Lugar de devolución'],
+    ['Flight number', 'Número de vuelo'],
+    ['Arrival date', 'Fecha de llegada'],
+    ['Arrival time', 'Hora de llegada'],
+    ['Driver age', 'Edad del conductor'],
+    ['First name', 'Nombre'],
+    ['Last name', 'Apellido'],
+    ['Rental days', 'Días de alquiler'],
+    ['Add-ons', 'Extras'],
+    ['Add-on:', 'Extra:'],
+    ['Passengers', 'Pasajeros'],
+    ['Luggage', 'Equipaje'],
+    ['Reservation', 'Reserva'],
+    ['Pickup:', 'Recogida:'],
+    ['Return:', 'Devolución:'],
+    ['Pickup', 'Recogida'],
+    ['Return', 'Devolución'],
+    ['Customer information:', 'Información del cliente:'],
+    ['Pricing:', 'Precios:'],
+    ['Phone', 'Teléfono'],
+    ['Airline', 'Aerolínea'],
+    ['Notes', 'Notas'],
+    ['Not provided', 'No proporcionado'],
+    ['Subtotal', 'Subtotal'],
+    ['Unsubscribe', 'Cancelar suscripción'],
+    [' day', ' día'],
+    [' days', ' días'],
+    [' hours', ' horas'],
+    [' hour', ' hora'],
+  ]
+  return replacements.reduce((textValue, [english, spanish]) => textValue.replaceAll(english, spanish), value)
+}
+
 function createEmail({ subject, preheader, title, intro, introHtml, statusHtml, statusLines, booking, settings, finePrint, footerNote }) {
-  return {
+  const result = {
     subject: normalizeSubject(subject),
     html: emailLayout({ preheader, title, introHtml, statusHtml, booking, settings, finePrint, footerNote }),
     text: textBlock({ title, intro, statusLines, booking, settings, finePrint, footerNote }),
+  }
+  if (!isSpanish(booking)) return result
+  return {
+    subject: translateSpanish(result.subject),
+    html: translateSpanish(result.html),
+    text: translateSpanish(result.text),
   }
 }
 
 export function renderBookingReceivedCustomerEmail(booking, settings) {
   const site = bookingSettings(settings)
   const name = firstName(booking)
+  if (isSpanish(booking)) {
+    const headline = name ? `Hola ${name}, recibimos su solicitud de reserva.` : 'Hola, recibimos su solicitud de reserva.'
+    return createEmail({
+      subject: `Solicitud de reserva recibida #${reservationNumber(booking)} | ${site.companyName}`,
+      preheader: 'Recibimos su solicitud de reserva y está pendiente de revisión.',
+      title: 'Solicitud de reserva recibida',
+      intro: `Gracias por elegir ${site.companyName}. Revisaremos su solicitud y responderemos dentro de 24 horas.`,
+      introHtml: `Gracias por elegir ${escapeHtml(site.companyName)}. <strong style="${colorLock(ink)};font-weight:900;">Revisaremos su solicitud y responderemos dentro de 24 horas.</strong>`,
+      statusHtml: statusCard({
+        tone: 'received',
+        title: headline,
+        bodyHtml: `<strong style="${colorLock(ink)};font-weight:900;">Esta no es la confirmación de su reserva.</strong> Nuestro equipo está revisando la disponibilidad, las fechas y los detalles de recogida. <span style="display:inline-block;border-radius:5px;background:#ffe173;padding:0 5px 1px;${colorLock(ink)};font-weight:900;line-height:1.25;white-space:nowrap;">Responderemos dentro de 24 horas.</span>`,
+      }),
+      statusLines: [
+        headline,
+        'Esta no es la confirmación de su reserva. Nuestro equipo está revisando la disponibilidad, las fechas y los detalles de recogida.',
+        'Responderemos dentro de 24 horas.',
+      ],
+      booking,
+      settings,
+      finePrint: 'Enviar una solicitud no garantiza la disponibilidad del vehículo. Su reserva será definitiva únicamente después de completar los próximos pasos y recibir la confirmación final.',
+    })
+  }
   const headline = name ? `Hi ${name}, we received your booking request.` : 'Hi, we received your booking request.'
   const intro = `Thanks for choosing ${site.companyName}. We will review your request and reply within 24 hours.`
   const bodyHtml = `<strong style="${colorLock(ink)};font-weight:900;">This is not your booking confirmation.</strong> Our team is reviewing vehicle availability, dates, and pickup details. <span style="display:inline-block;border-radius:5px;background:#ffe173;padding:0 5px 1px;${colorLock(ink)};font-weight:900;line-height:1.25;white-space:nowrap;">We will reply within 24 hours.</span>`
@@ -611,33 +713,57 @@ export function renderBookingReceivedTeamEmail(booking, settings) {
 export function renderBookingConfirmedEmail(booking, settings) {
   const site = bookingSettings(settings)
   const name = firstName(booking)
+  if (isSpanish(booking)) {
+    const customerLine = name
+      ? `Hola ${name}, su solicitud de vehículo, fechas y recogida fue aceptada.`
+      : 'Su solicitud de vehículo, fechas y recogida fue aceptada.'
+    const nextSteps = 'Próximos pasos para confirmar su reserva: recibirá otro correo solicitando información adicional. Su reserva no estará confirmada hasta que complete ese correo. Si no lo recibe dentro de 24 horas, envíenos un mensaje por WhatsApp.'
+    return createEmail({
+      subject: `Solicitud de reserva aceptada #${reservationNumber(booking)} | ${site.companyName}`,
+      preheader: 'Su solicitud de reserva fue aceptada; todavía debe completar los próximos pasos.',
+      title: 'Solicitud de reserva aceptada',
+      intro: 'Aceptamos su solicitud de reserva. Complete los próximos pasos antes de que la reserva quede confirmada.',
+      introHtml: 'Aceptamos su solicitud de reserva. Complete los próximos pasos antes de que la reserva quede confirmada.',
+      statusHtml: statusCard({
+        tone: 'green',
+        marker: '&#10003;',
+        title: 'Su solicitud de reserva fue aceptada.',
+        bodyHtml: `<p style="margin:0;${colorLock(text)};font-size:14px;line-height:1.55;">${escapeHtml(customerLine)}</p>`,
+        importantHtml: importantBox({ tone: 'green', text: nextSteps }),
+      }),
+      statusLines: ['Su solicitud de reserva fue aceptada.', customerLine, nextSteps],
+      booking,
+      settings,
+      finePrint: 'La solicitud fue aceptada con los detalles indicados. La reserva no estará confirmada hasta que complete el correo de seguimiento.',
+    })
+  }
   const customerLine = name
-    ? `Hi ${name}, your vehicle, dates, and pickup details are confirmed.`
-    : 'Your vehicle, dates, and pickup details are confirmed.'
-  const intro = 'Your booking request has been accepted and your reservation is confirmed.'
-  const bringText = 'Please bring a valid driver license, matching ID or passport, and your payment method for the rental balance and security deposit.'
+    ? `Hi ${name}, your vehicle, dates, and pickup request has been accepted.`
+    : 'Your vehicle, dates, and pickup request has been accepted.'
+  const intro = 'Your booking request has been accepted. Complete the next steps before your reservation is confirmed.'
+  const bringText = 'Next steps to confirm your reservation: you will receive a follow-up email requesting more information. Your booking will not be confirmed until this email is completed. If you do not receive it within 24 hours, send us a message on WhatsApp.'
   const bodyHtml = `<p style="margin:0;${colorLock(text)};font-size:14px;line-height:1.55;">${escapeHtml(customerLine)}</p>`
   return createEmail({
-    subject: `Booking confirmed #${reservationNumber(booking)} | ${site.companyName}`,
-    preheader: 'Your booking request has been confirmed.',
-    title: 'Booking confirmed',
+    subject: `Booking request accepted #${reservationNumber(booking)} | ${site.companyName}`,
+    preheader: 'Your booking request was accepted; follow-up is still required.',
+    title: 'Booking request accepted',
     intro,
     introHtml: escapeHtml(intro),
     statusHtml: statusCard({
       tone: 'green',
       marker: '&#10003;',
-      title: 'Your reservation is confirmed.',
+      title: 'Your booking request was accepted.',
       bodyHtml,
       importantHtml: importantBox({ tone: 'green', text: bringText }),
     }),
     statusLines: [
-      'Your reservation is confirmed.',
+      'Your booking request was accepted.',
       customerLine,
       bringText,
     ],
     booking,
     settings,
-    finePrint: 'Your reservation is confirmed for the details above. Contact us if any pickup, return, or customer information needs to change.',
+    finePrint: 'Your request was accepted for the details above. Your reservation is not confirmed until the required follow-up email is completed.',
   })
 }
 
@@ -645,6 +771,31 @@ export function renderBookingRejectedEmail(booking, settings) {
   const site = bookingSettings(settings)
   const name = firstName(booking)
   const reason = booking.rejectionReason || 'We were unable to accept this request for the selected vehicle, dates, or booking details.'
+  if (isSpanish(booking)) {
+    const spanishReason = booking.rejectionReason || 'No pudimos aceptar esta solicitud para el vehículo, las fechas o los detalles seleccionados.'
+    const body = name
+      ? `Hola ${name}, lamentamos no haber podido aceptar esta solicitud.`
+      : 'Hola, lamentamos no haber podido aceptar esta solicitud.'
+    return createEmail({
+      subject: `Actualización de la solicitud de reserva #${reservationNumber(booking)} | ${site.companyName}`,
+      preheader: 'No pudimos aceptar su solicitud de reserva en este momento.',
+      title: 'Actualización de la solicitud de reserva',
+      intro: 'No pudimos aceptar esta solicitud para el vehículo, las fechas o los detalles seleccionados.',
+      introHtml: 'No pudimos aceptar esta solicitud para el vehículo, las fechas o los detalles seleccionados.',
+      statusHtml: statusCard({
+        tone: 'red',
+        marker: '!',
+        title: 'No pudimos confirmar esta solicitud.',
+        bodyHtml: `<p style="margin:0;${colorLock(text)};font-size:14px;line-height:1.55;">${escapeHtml(body)}</p>`,
+        importantHtml: importantBox({ tone: 'red', text: `Motivo: ${spanishReason}` }),
+      }),
+      statusLines: ['No pudimos confirmar esta solicitud.', body, `Motivo: ${spanishReason}`],
+      booking,
+      settings,
+      finePrint: 'Esta actualización se aplica únicamente a la solicitud indicada. Contáctenos si desea ayuda para elegir otra opción.',
+      footerNote: 'Contáctenos si desea ayuda para elegir otro vehículo u otras fechas.',
+    })
+  }
   const intro = 'We could not accept this request for the selected vehicle, dates, or booking details.'
   const body = name
     ? `Hi ${name}, we are sorry we could not accept this request.`
