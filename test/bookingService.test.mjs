@@ -1187,7 +1187,7 @@ test('worker serves hashed app assets on public and admin hosts', async () => {
   assert.equal(adminAsset.headers.get('x-robots-tag'), 'noindex, nofollow')
 })
 
-test('worker serves public hosts without redirecting www to apex', async () => {
+test('worker permanently consolidates www documents onto the canonical apex host', async () => {
   const env = {
     ASSETS: {
       async fetch(request) {
@@ -1205,10 +1205,10 @@ test('worker serves public hosts without redirecting www to apex', async () => {
   const www = await worker.fetch(new Request('https://www.carsnextgen.com/booking'), env)
 
   assert.equal(apex.status, 200)
-  assert.equal(www.status, 200)
   assert.match(await apex.text(), /Public/)
   assert.equal(apex.headers.get('location'), null)
-  assert.equal(www.headers.get('location'), null)
+  assert.equal(www.status, 301)
+  assert.equal(www.headers.get('location'), 'https://carsnextgen.com/booking')
 })
 
 test('worker permanently redirects public HTTP documents to HTTPS', async () => {
@@ -1222,9 +1222,12 @@ test('worker permanently redirects public HTTP documents to HTTPS', async () => 
     },
   }
   const response = await worker.fetch(new Request('http://carsnextgen.com/es/cars'), env)
+  const wwwResponse = await worker.fetch(new Request('http://www.carsnextgen.com/es/cars'), env)
 
   assert.equal(response.status, 301)
   assert.equal(response.headers.get('location'), 'https://carsnextgen.com/es/cars')
+  assert.equal(wwwResponse.status, 301)
+  assert.equal(wwwResponse.headers.get('location'), 'https://carsnextgen.com/es/cars')
 })
 
 test('worker serves dedicated Spanish documents and exposes a privacy-safe locale hint', async () => {

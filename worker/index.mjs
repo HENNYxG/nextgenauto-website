@@ -395,7 +395,10 @@ function canonicalRedirectUrl(request, env = {}) {
     changed = true
   }
 
-  if (!isPublicHost(url.hostname, env) && !url.pathname.startsWith('/admin')) {
+  if (url.hostname === hosts.www) {
+    url.hostname = hosts.canonical
+    changed = true
+  } else if (!isPublicHost(url.hostname, env) && !url.pathname.startsWith('/admin')) {
     url.hostname = hosts.canonical
     changed = true
   }
