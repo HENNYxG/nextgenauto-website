@@ -158,11 +158,21 @@ test('vehicle landing pages contain substantive localized travel guidance', () =
 
 test('fleet and home schema describe the visible rental service and vehicle list', () => {
   const homeTypes = JSON.stringify(getSeoHead('/').jsonLd)
-  const fleetTypes = JSON.stringify(getSeoHead('/es/cars').jsonLd)
+  const fleetSchema = getSeoHead('/es/cars').jsonLd
+  const fleetTypes = JSON.stringify(fleetSchema)
   assert.match(homeTypes, /"@type":"Service"/)
   assert.match(homeTypes, /"@type":"OfferCatalog"/)
   assert.match(fleetTypes, /"@type":"ItemList"/)
   assert.match(fleetTypes, /"numberOfItems":6/)
+
+  const fleet = fleetSchema['@graph'].find((item) => item['@type'] === 'ItemList')
+  assert.ok(fleet)
+  for (const listItem of fleet.itemListElement) {
+    assert.equal(listItem.url, undefined)
+    assert.equal(listItem.name, undefined)
+    assert.match(listItem.item.url, /^https:\/\/carsnextgen\.com\/es\/cars\//)
+    assert.equal(listItem.item['@id'], `${listItem.item.url}#product`)
+  }
 })
 
 test('localized FAQ metadata and schema include airport shuttle pickup guidance', () => {
