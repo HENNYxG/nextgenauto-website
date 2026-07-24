@@ -27,6 +27,7 @@ export function normalizeSiteData(input = {}) {
     data.templates = {
       English: { ...data.templates.English, ...(input.templates.English || {}) },
       Spanish: { ...data.templates.Spanish, ...(input.templates.Spanish || {}) },
+      Dutch: { ...data.templates.Dutch, ...(input.templates.Dutch || {}) },
     }
   }
   return data

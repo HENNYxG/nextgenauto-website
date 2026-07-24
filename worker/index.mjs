@@ -266,8 +266,9 @@ const basePublicPaths = [
 const publicPaths = new Set([
   ...basePublicPaths,
   ...basePublicPaths.map((path) => path === '/' ? '/es' : `/es${path}`),
+  ...basePublicPaths.map((path) => path === '/' ? '/nl' : `/nl${path}`),
 ])
-const noindexPaths = ['/admin', '/booking/confirmed', '/es/booking/confirmed']
+const noindexPaths = ['/admin', '/booking/confirmed', '/es/booking/confirmed', '/nl/booking/confirmed']
 const publicStaticSeoFiles = new Set(['/robots.txt', '/sitemap.xml', '/llms.txt'])
 const staticAssetPrefixes = ['/assets/']
 const staticAssetExtensions = new Set([
@@ -337,6 +338,7 @@ function publicDocumentAssetPath(pathname) {
   if (!publicPaths.has(path)) return null
   if (path === '/' || path === '/booking/confirmed') return '/index.html'
   if (path === '/es/booking/confirmed') return '/es/index.html'
+  if (path === '/nl/booking/confirmed') return '/nl/index.html'
   return `${path}/index.html`
 }
 
@@ -349,12 +351,13 @@ const spanishCountryCodes = new Set([
   'AR', 'BO', 'CL', 'CO', 'CR', 'CU', 'DO', 'EC', 'ES', 'GQ', 'GT',
   'HN', 'MX', 'NI', 'PA', 'PE', 'PR', 'PY', 'SV', 'UY', 'VE',
 ])
+const dutchCountryCodes = new Set(['BQ', 'NL', 'SR'])
 
 function suggestedLanguage(request, country = visitorCountry(request)) {
   const acceptLanguage = request.headers.get('accept-language') || ''
-  return spanishCountryCodes.has(country) || /(?:^|,)\s*es(?:-|;|,|$)/i.test(acceptLanguage)
-    ? 'es'
-    : 'en'
+  if (spanishCountryCodes.has(country) || /(?:^|,)\s*es(?:-|;|,|$)/i.test(acceptLanguage)) return 'es'
+  if (dutchCountryCodes.has(country) || /(?:^|,)\s*nl(?:-|;|,|$)/i.test(acceptLanguage)) return 'nl'
+  return 'en'
 }
 
 function canonicalRedirectUrl(request, env = {}) {
@@ -398,7 +401,7 @@ function canonicalRedirectUrl(request, env = {}) {
     changed = true
   }
 
-  const legacyCarMatch = path.match(/^(\/es)?\/cars\/(c[1-6])$/)
+  const legacyCarMatch = path.match(/^(\/(?:es|nl))?\/cars\/(c[1-6])$/)
   if (legacyCarMatch) {
     url.pathname = `${legacyCarMatch[1] || ''}/cars/${carSlugById[legacyCarMatch[2]]}`
     changed = true

@@ -37,97 +37,117 @@ const localeInfo = {
       privacy: 'Política de privacidad',
     },
   },
+  nl: {
+    htmlLanguage: 'nl-AW',
+    siteDescription: 'Een auto huren op Aruba? Kies bij Next Gen Auto een betaalbare huurauto, SUV of personenbus met luchthavenservice, hotelbezorging, transparante prijzen en binnen 24 uur antwoord op uw boekingsaanvraag.',
+    nav: {
+      home: 'Home',
+      fleet: 'Wagenpark',
+      booking: 'Nu boeken',
+      about: 'Over ons',
+      contact: 'Contact',
+      faqs: 'Veelgestelde vragen',
+      terms: 'Huurvoorwaarden',
+      privacy: 'Privacybeleid',
+    },
+  },
 }
 
 const carSeo = {
   c1: {
     slug: 'compact-car-rental-aruba',
-    name: { en: 'Compact', es: 'Compacto' },
-    category: { en: 'Compact car rental', es: 'Alquiler de auto compacto' },
+    name: { en: 'Compact', es: 'Compacto', nl: 'Compact' },
+    category: { en: 'Compact car rental', es: 'Alquiler de auto compacto', nl: 'Compacte huurauto' },
     image: '/assets/fleet-compact.webp',
     price: 39,
     seats: 5,
     doors: 5,
-    transmission: { en: 'Automatic', es: 'Automático' },
-    similarModels: { en: 'Kia Picanto, Nissan March or similar', es: 'Kia Picanto, Nissan March o similar' },
+    transmission: { en: 'Automatic', es: 'Automático', nl: 'Automaat' },
+    similarModels: { en: 'Kia Picanto, Nissan March or similar', es: 'Kia Picanto, Nissan March o similar', nl: 'Kia Picanto, Nissan March of vergelijkbaar' },
     description: {
       en: 'Fuel-efficient compact car rental in Aruba for couples, solo travelers, airport pickup, hotel delivery, and easy island driving.',
       es: 'Alquiler de auto compacto y económico en Aruba para parejas y viajeros solos, con recogida en el aeropuerto, entrega en hoteles y conducción fácil por la isla.',
+      nl: 'Voordelige compacte auto huren op Aruba voor stellen en soloreizigers, met ophalen bij de luchthaven, bezorging bij uw hotel en eenvoudig rijden op het eiland.',
     },
   },
   c2: {
     slug: 'mid-size-car-rental-aruba',
-    name: { en: 'Mid-Size', es: 'Mediano' },
-    category: { en: 'Mid-size car rental', es: 'Alquiler de auto mediano' },
+    name: { en: 'Mid-Size', es: 'Mediano', nl: 'Middenklasse' },
+    category: { en: 'Mid-size car rental', es: 'Alquiler de auto mediano', nl: 'Middenklasse huurauto' },
     image: '/assets/fleet-mid-size.webp',
     price: 55,
     seats: 5,
     doors: 5,
-    transmission: { en: 'Automatic', es: 'Automático' },
-    similarModels: { en: 'Hyundai Accent, Kia Rio or similar', es: 'Hyundai Accent, Kia Rio o similar' },
+    transmission: { en: 'Automatic', es: 'Automático', nl: 'Automaat' },
+    similarModels: { en: 'Hyundai Accent, Kia Rio or similar', es: 'Hyundai Accent, Kia Rio o similar', nl: 'Hyundai Accent, Kia Rio of vergelijkbaar' },
     description: {
       en: 'Comfortable mid-size car rental in Aruba with automatic transmission, air conditioning, and room for beach bags or day-trip gear.',
       es: 'Alquiler de auto mediano y cómodo en Aruba, con transmisión automática, aire acondicionado y espacio para equipaje o artículos de playa.',
+      nl: 'Comfortabele middenklasse auto huren op Aruba met automaat, airconditioning en ruimte voor strandtassen of bagage voor een dagtocht.',
     },
   },
   c3: {
     slug: 'full-size-car-rental-aruba',
-    name: { en: 'Full-Size', es: 'Tamaño completo' },
-    category: { en: 'Full-size car rental', es: 'Alquiler de auto de tamaño completo' },
+    name: { en: 'Full-Size', es: 'Tamaño completo', nl: 'Grote middenklasse' },
+    category: { en: 'Full-size car rental', es: 'Alquiler de auto de tamaño completo', nl: 'Grote huurauto' },
     image: '/assets/fleet-full-size.webp',
     price: 69,
     seats: 5,
     doors: 5,
-    transmission: { en: 'Automatic', es: 'Automático' },
-    similarModels: { en: 'Hyundai Sonata, Hyundai Elantra or similar', es: 'Hyundai Sonata, Hyundai Elantra o similar' },
+    transmission: { en: 'Automatic', es: 'Automático', nl: 'Automaat' },
+    similarModels: { en: 'Hyundai Sonata, Hyundai Elantra or similar', es: 'Hyundai Sonata, Hyundai Elantra o similar', nl: 'Hyundai Sonata, Hyundai Elantra of vergelijkbaar' },
     description: {
       en: 'Full-size car rental in Aruba for families and longer drives with more cabin space, comfort, and transparent daily pricing.',
       es: 'Alquiler de auto de tamaño completo en Aruba para familias y recorridos largos, con más espacio, comodidad y tarifas diarias transparentes.',
+      nl: 'Ruime huurauto op Aruba voor gezinnen en langere ritten, met extra binnenruimte, comfort en transparante dagtarieven.',
     },
   },
   c4: {
     slug: 'suv-rental-aruba',
-    name: { en: 'SUV', es: 'SUV' },
-    category: { en: 'SUV rental', es: 'Alquiler de SUV' },
+    name: { en: 'SUV', es: 'SUV', nl: 'SUV' },
+    category: { en: 'SUV rental', es: 'Alquiler de SUV', nl: 'SUV huren' },
     image: '/assets/fleet-suv.webp',
     price: 79,
     seats: 5,
     doors: 5,
-    transmission: { en: 'Automatic', es: 'Automático' },
-    similarModels: { en: 'Mazda CX-5, Kia Sportage or similar', es: 'Mazda CX-5, Kia Sportage o similar' },
+    transmission: { en: 'Automatic', es: 'Automático', nl: 'Automaat' },
+    similarModels: { en: 'Mazda CX-5, Kia Sportage or similar', es: 'Mazda CX-5, Kia Sportage o similar', nl: 'Mazda CX-5, Kia Sportage of vergelijkbaar' },
     description: {
       en: 'SUV rental in Aruba with flexible luggage room, higher seating, automatic transmission, and airport or hotel pickup options.',
       es: 'Alquiler de SUV en Aruba con amplio espacio para equipaje, asientos elevados, transmisión automática y recogida en el aeropuerto o el hotel.',
+      nl: 'SUV huren op Aruba met flexibele bagageruimte, hoge zit, automaat en ophalen bij de luchthaven of uw hotel.',
     },
   },
   c5: {
     slug: 'mini-van-rental-aruba',
-    name: { en: 'Mini-Van', es: 'Miniván' },
-    category: { en: 'Mini-van rental', es: 'Alquiler de miniván' },
+    name: { en: 'Mini-Van', es: 'Miniván', nl: 'Minivan' },
+    category: { en: 'Mini-van rental', es: 'Alquiler de miniván', nl: 'Minivan huren' },
     image: '/assets/fleet-mini-van.webp',
     price: 119,
     seats: 9,
     doors: 5,
-    transmission: { en: 'Automatic', es: 'Automático' },
-    similarModels: { en: 'Kia Carnival or similar', es: 'Kia Carnival o similar' },
+    transmission: { en: 'Automatic', es: 'Automático', nl: 'Automaat' },
+    similarModels: { en: 'Kia Carnival or similar', es: 'Kia Carnival o similar', nl: 'Kia Carnival of vergelijkbaar' },
     description: {
       en: 'Mini-van rental in Aruba for families and groups, with generous seating, luggage room, and island-wide pickup options.',
       es: 'Alquiler de miniván en Aruba para familias y grupos, con amplio espacio para pasajeros y equipaje y opciones de recogida en toda la isla.',
+      nl: 'Minivan huren op Aruba voor gezinnen en groepen, met veel zit- en bagageruimte en ophaalmogelijkheden op het hele eiland.',
     },
   },
   c6: {
     slug: 'sprinter-van-rental-aruba',
-    name: { en: 'Sprinter Van', es: 'Van Sprinter' },
-    category: { en: 'Sprinter van rental', es: 'Alquiler de van Sprinter' },
+    name: { en: 'Sprinter Van', es: 'Van Sprinter', nl: 'Personenbus' },
+    category: { en: 'Sprinter van rental', es: 'Alquiler de van Sprinter', nl: 'Personenbus huren' },
     image: '/assets/fleet-sprinter-van.webp',
     price: 149,
     seats: 12,
     doors: 5,
-    transmission: { en: 'Automatic', es: 'Automático' },
-    similarModels: { en: 'Hyundai H-1 or similar', es: 'Hyundai H-1 o similar' },
+    transmission: { en: 'Automatic', es: 'Automático', nl: 'Automaat' },
+    similarModels: { en: 'Hyundai H-1 or similar', es: 'Hyundai H-1 o similar', nl: 'Hyundai H-1 of vergelijkbaar' },
     description: {
       en: 'Sprinter van rental in Aruba for larger groups, wedding parties, family travel, airport pickup, and hotel delivery.',
       es: 'Alquiler de van Sprinter en Aruba para grupos grandes, bodas y familias, con recogida en el aeropuerto y entrega en hoteles.',
+      nl: 'Personenbus huren op Aruba voor grote groepen, bruiloften en gezinnen, met ophalen bij de luchthaven en bezorging bij hotels.',
     },
   },
 }
@@ -136,43 +156,50 @@ const carLocalGuidance = {
   c1: {
     en: 'A compact car is an easy match for couples and solo travelers who expect to spend time around Oranjestad, Eagle Beach, Palm Beach, and the main hotel areas. Its smaller footprint makes busy parking areas simpler, while the automatic transmission and air conditioning keep everyday island drives comfortable. Pack light when possible: this category prioritizes efficient size and easy handling over large-group luggage capacity.',
     es: 'Un auto compacto es una opción práctica para parejas y viajeros solos que planean visitar Oranjestad, Eagle Beach, Palm Beach y las principales zonas hoteleras. Su tamaño facilita el estacionamiento en áreas concurridas, mientras que la transmisión automática y el aire acondicionado hacen más cómodos los recorridos diarios. Recomendamos viajar con equipaje ligero, ya que esta categoría prioriza la eficiencia y la facilidad de manejo.',
+    nl: 'Een compacte huurauto past goed bij stellen en soloreizigers die Oranjestad, Eagle Beach, Palm Beach en de hotelgebieden willen bezoeken. Dankzij het kleine formaat parkeert u gemakkelijker op drukke plekken, terwijl de automaat en airconditioning dagelijkse ritten comfortabel maken. Reis bij voorkeur met beperkte bagage: deze categorie is vooral gericht op zuinig rijden en eenvoudig manoeuvreren.',
   },
   c2: {
     en: 'The mid-size category balances easy island handling with more space for beach bags, shopping, and day-trip gear. It works well for two to four travelers who want a comfortable cabin without moving up to a larger vehicle. This is a practical all-around choice for routes between the airport, Oranjestad, the low-rise and high-rise hotel districts, and the paved roads serving Aruba’s popular beaches.',
     es: 'La categoría mediana combina un manejo sencillo con más espacio para bolsos de playa, compras y artículos para excursiones. Es una opción cómoda para dos a cuatro viajeros que desean una cabina amplia sin pasar a un vehículo grande. Resulta práctica para recorrer las rutas entre el aeropuerto, Oranjestad, las zonas hoteleras y las carreteras pavimentadas que conectan las playas más visitadas de Aruba.',
+    nl: 'Een middenklasse huurauto combineert eenvoudig rijden met extra ruimte voor strandtassen, boodschappen en spullen voor een dagtocht. Deze categorie is geschikt voor twee tot vier reizigers die meer comfort willen zonder een groot voertuig te kiezen. Het is een praktische allround keuze voor ritten tussen de luchthaven, Oranjestad, de hotelzones en de verharde wegen naar de populaire stranden van Aruba.',
   },
   c3: {
     en: 'A full-size car gives families and adult travelers extra cabin comfort for longer days on the road. The larger interior is useful when your Aruba plan combines beach stops, restaurants, shopping, and hotel transfers in one day. It remains familiar to drive while offering more room than the compact and mid-size categories, making it a sensible option for guests who value passenger space over the higher seating position of an SUV.',
     es: 'Un auto de tamaño completo ofrece más comodidad interior para familias y viajeros adultos durante días largos de recorrido. El espacio adicional es útil cuando el itinerario combina playas, restaurantes, compras y traslados al hotel. Sigue siendo fácil de conducir y brinda más amplitud que las categorías compacta y mediana, ideal para quienes priorizan el espacio de los pasajeros sobre la posición elevada de una SUV.',
+    nl: 'Een grote middenklasse auto biedt gezinnen en volwassen reizigers extra comfort tijdens lange dagen op pad. De ruimere cabine is handig wanneer u strandbezoeken, restaurants, winkels en hoteltransfers op één dag combineert. De auto blijft vertrouwd rijden, maar biedt meer ruimte dan compacte en middenklasse modellen. Een goede keuze wanneer passagiersruimte belangrijker is dan de hoge zit van een SUV.',
   },
   c4: {
     en: 'An SUV is well suited to travelers who prefer higher seating and flexible luggage room for airport transfers, beach equipment, or family day trips. It is intended for Aruba’s public paved-road network; off-road driving is not permitted under the rental terms. Choose this category for visibility, cabin flexibility, and comfortable island touring—not for trails. The automatic transmission keeps the driving experience straightforward from pickup onward.',
     es: 'Una SUV es ideal para quienes prefieren una posición de conducción elevada y espacio flexible para equipaje, traslados al aeropuerto o artículos de playa. Está destinada a la red de carreteras públicas pavimentadas de Aruba; los términos de alquiler no permiten conducir fuera de carretera. Elige esta categoría por su visibilidad, versatilidad interior y comodidad para recorrer la isla, no para transitar por senderos.',
+    nl: 'Een SUV is geschikt voor reizigers die een hoge zit en flexibele bagageruimte waarderen bij luchthaventransfers, strandbezoeken of gezinsuitstapjes. De SUV is bedoeld voor het openbare, verharde wegennet van Aruba; offroad rijden is volgens de huurvoorwaarden niet toegestaan. Kies deze categorie voor goed zicht, een flexibel interieur en comfortabel toeren over het eiland.',
   },
   c5: {
     en: 'The mini-van category is designed for families and groups that need up to nine seats in one vehicle. It can simplify airport and hotel coordination by keeping the group together, but passenger count and luggage volume should be considered together before booking. If every seat will be occupied, share the number of suitcases in the request so the team can confirm that the selected category fits the complete travel party.',
     es: 'La categoría miniván está pensada para familias y grupos que necesitan hasta nueve asientos en un solo vehículo. Facilita la coordinación en el aeropuerto y el hotel al mantener al grupo unido, pero conviene considerar juntos el número de pasajeros y el volumen de equipaje. Si se ocuparán todos los asientos, indica cuántas maletas llevan para que el equipo confirme que la categoría es adecuada.',
+    nl: 'De minivan is bedoeld voor gezinnen en groepen die tot negen zitplaatsen in één voertuig nodig hebben. Zo blijft de groep bij luchthaven- en hoteltransfers bij elkaar. Houd wel rekening met zowel het aantal passagiers als de hoeveelheid bagage. Worden alle zitplaatsen gebruikt, vermeld dan het aantal koffers in de aanvraag, zodat het team kan bevestigen dat deze categorie geschikt is.',
   },
   c6: {
     en: 'A Sprinter-style van is the largest passenger option in the fleet, with seating for groups of up to twelve. It is useful for extended families, wedding parties, and coordinated group arrivals. Large-vehicle parking and hotel loading areas deserve extra planning, so include the pickup location, passenger total, and luggage count in the booking request. The team can then review the route and confirm the most practical handoff arrangement.',
     es: 'Una van tipo Sprinter es la opción de pasajeros más grande de la flota, con asientos para grupos de hasta doce personas. Es útil para familias numerosas, bodas y llegadas coordinadas. El estacionamiento y las zonas de carga requieren mayor planificación, por lo que debes incluir el lugar de recogida, el total de pasajeros y la cantidad de equipaje en la solicitud para organizar una entrega práctica.',
+    nl: 'Een Sprinter-achtige personenbus is met maximaal twaalf zitplaatsen de grootste personenoptie in het wagenpark. De bus is geschikt voor grote families, bruiloftsgroepen en gezamenlijke aankomsten. Parkeren en laden vragen bij een groot voertuig extra planning. Vermeld daarom de ophaallocatie, het aantal passagiers en de hoeveelheid bagage, zodat het team een praktische overdracht kan regelen.',
   },
 }
 
 const sharedRentalGuidance = {
   en: 'Next Gen Auto offers airport shuttle pickup, hotel or Airbnb delivery, and office pickup in Aruba. Booking requests start with a two-day selectable rental period; minimum charges and any optional delivery or after-hours costs are shown before the request is submitted. Basic Third-Party Liability, unlimited island mileage, and roadside help are described in the rental information. Availability is reviewed by the local team, and a request becomes a reservation only after a confirmation email is sent.',
   es: 'Next Gen Auto ofrece recogida con traslado desde el aeropuerto, entrega en hotel o Airbnb y recogida en la oficina en Aruba. Las solicitudes permiten seleccionar desde dos días; los cargos mínimos y los costos opcionales de entrega u horario especial se muestran antes de enviar. La información del alquiler explica la responsabilidad civil básica, el kilometraje ilimitado en la isla y la asistencia en carretera. La reserva queda confirmada únicamente después de recibir el correo de confirmación.',
+  nl: 'Next Gen Auto biedt op Aruba een shuttleservice vanaf de luchthaven, bezorging bij uw hotel of Airbnb en ophalen bij het kantoor. U kunt een huurperiode vanaf twee dagen aanvragen; minimumtarieven en eventuele kosten voor bezorging of ophalen buiten openingstijden worden vóór het versturen getoond. De huurinformatie beschrijft de basis WA-verzekering, onbeperkte kilometers op het eiland en pechhulp. Een aanvraag wordt pas een reservering nadat de bevestigingsmail is verstuurd.',
 }
 
 export function getCarSeoContent(carId, locale = 'en') {
-  const resolvedLocale = locale === 'es' ? 'es' : 'en'
+  const resolvedLocale = ['es', 'nl'].includes(locale) ? locale : 'en'
   const car = carSeo[carId]
   if (!car) return null
   return {
-    title: resolvedLocale === 'es' ? 'Consejos locales para conducir' : 'Local driving guidance',
+    title: resolvedLocale === 'es' ? 'Consejos locales para conducir' : resolvedLocale === 'nl' ? 'Lokale rijtips' : 'Local driving guidance',
     guide: carLocalGuidance[carId][resolvedLocale],
     rental: sharedRentalGuidance[resolvedLocale],
-    fleetTitle: resolvedLocale === 'es' ? 'Compara otras categorías de alquiler' : 'Compare other rental categories',
+    fleetTitle: resolvedLocale === 'es' ? 'Compara otras categorías de alquiler' : resolvedLocale === 'nl' ? 'Vergelijk andere huurautocategorieën' : 'Compare other rental categories',
     fleet: Object.entries(carSeo).map(([id, item]) => ({
       id,
       name: item.name[resolvedLocale],
@@ -298,6 +325,64 @@ const routeMeta = {
       breadcrumbs: [['Inicio', '/'], ['Política de privacidad', '/privacy-policy']],
     },
   },
+  nl: {
+    '/': {
+      title: 'Auto huren op Aruba | Next Gen Auto autoverhuur',
+      heading: 'Auto huren op Aruba met eenvoudig ophalen',
+      description: localeInfo.nl.siteDescription,
+      imageAlt: 'Huurauto’s van Next Gen Auto op Aruba',
+      breadcrumbs: [['Home', '/']],
+    },
+    '/cars': {
+      title: 'Autoverhuur Aruba | Compacte auto, SUV en personenbus',
+      heading: 'Auto huren op Aruba',
+      description: 'Vergelijk huurauto’s op Aruba bij Next Gen Auto: compacte auto’s, middenklasse auto’s, SUV’s, minivans en personenbussen met transparante dagtarieven.',
+      breadcrumbs: [['Home', '/'], ['Wagenpark', '/cars']],
+    },
+    '/booking': {
+      title: 'Auto huren op Aruba | Boek bij Next Gen Auto',
+      heading: 'Boek uw huurauto op Aruba',
+      description: 'Vraag online een huurauto op Aruba aan met uw datums, voertuigcategorie, extra’s en vluchtgegevens. U ontvangt binnen 24 uur antwoord over de beschikbaarheid.',
+      breadcrumbs: [['Home', '/'], ['Nu boeken', '/booking']],
+    },
+    '/booking/confirmed': {
+      title: 'Boekingsaanvraag ontvangen | Next Gen Auto',
+      heading: 'Boekingsaanvraag ontvangen',
+      description: 'Next Gen Auto heeft uw aanvraag voor een huurauto op Aruba ontvangen.',
+      robots: 'noindex, nofollow',
+    },
+    '/about': {
+      title: 'Over Next Gen Auto | Autoverhuur op Aruba',
+      heading: 'Familiebedrijf voor autoverhuur op Aruba',
+      description: 'Maak kennis met Next Gen Auto, een familiebedrijf voor autoverhuur op Aruba met schone huurauto’s, duidelijke prijzen en flexibele ophaalmogelijkheden.',
+      breadcrumbs: [['Home', '/'], ['Over ons', '/about']],
+    },
+    '/contact': {
+      title: 'Contact Next Gen Auto | Huurauto op Aruba',
+      heading: 'Neem contact op met Next Gen Auto op Aruba',
+      description: 'Neem contact op met Next Gen Auto over een huurauto op Aruba, ophalen bij de luchthaven, hotelbezorging, WhatsApp-service en hulp bij uw boeking.',
+      breadcrumbs: [['Home', '/'], ['Contact', '/contact']],
+    },
+    '/faqs': {
+      title: 'Veelgestelde vragen over autohuur op Aruba | Next Gen Auto',
+      heading: 'Veelgestelde vragen over een auto huren op Aruba',
+      description: 'Antwoorden over boekingsbevestiging, ophalen bij de luchthaven, WhatsApp, verzekering, vereisten voor bestuurders en annuleren van een huurauto op Aruba.',
+      breadcrumbs: [['Home', '/'], ['Veelgestelde vragen', '/faqs']],
+      faq: true,
+    },
+    '/rental-terms': {
+      title: 'Huurvoorwaarden auto Aruba | Next Gen Auto',
+      heading: 'Huurvoorwaarden en verzekering voor autohuur op Aruba',
+      description: 'Lees de huurvoorwaarden van Next Gen Auto voor leeftijd, rijbewijs, borg, brandstof, annulering, verzekering en gebruik van uw huurauto op Aruba.',
+      breadcrumbs: [['Home', '/'], ['Huurvoorwaarden', '/rental-terms']],
+    },
+    '/privacy-policy': {
+      title: 'Privacybeleid | Next Gen Auto Aruba',
+      heading: 'Privacy- en cookiebeleid',
+      description: 'Lees hoe Next Gen Auto en Next Gen Vacations and More VBA omgaan met boekingsgegevens, contactgegevens, analytics, cookies en privacyverzoeken.',
+      breadcrumbs: [['Home', '/'], ['Privacybeleid', '/privacy-policy']],
+    },
+  },
 }
 
 const faqSchemaItems = {
@@ -314,6 +399,13 @@ const faqSchemaItems = {
     ['¿Cuál es el horario habitual de recogida y devolución?', 'El horario habitual es de 8:00 a. m. a 6:00 p. m. Hay un extra disponible para horarios fuera de ese período.'],
     ['¿Qué necesito al recoger el auto?', 'Trae una licencia de conducir válida, documento de identidad o pasaporte y un método de pago para el saldo y la garantía.'],
     ['¿El seguro está incluido?', 'La responsabilidad civil básica está incluida. Puede haber coberturas opcionales disponibles al recoger el vehículo.'],
+  ],
+  nl: [
+    ['Is mijn boeking bevestigd zodra ik de aanvraag verstuur?', 'Nee. We ontvangen uw aanvraag direct en controleren de beschikbaarheid en reisgegevens. U ontvangt binnen 24 uur antwoord.'],
+    ['Waar kan ik de auto ophalen?', 'Kies voor een shuttle vanaf de luchthaven van Aruba, bezorging of ophalen bij uw hotel of Airbnb, of het kantoor van Next Gen.'],
+    ['Wat zijn de standaard ophaal- en inlevertijden?', 'De standaardtijden zijn van 08.00 tot 18.00 uur. Buiten deze tijden is een extra service beschikbaar.'],
+    ['Wat heb ik nodig bij het ophalen?', 'Neem een geldig rijbewijs, een bijpassend identiteitsbewijs of paspoort en een betaalmiddel voor het huurbedrag en de borg mee.'],
+    ['Is de verzekering inbegrepen?', 'Een basis WA-verzekering is inbegrepen. Bij het ophalen kunnen optionele dekkingen beschikbaar zijn.'],
   ],
 }
 
@@ -332,6 +424,7 @@ const baseIndexedPaths = [
 export const indexedSeoPaths = [
   ...baseIndexedPaths.map((entry) => ({ ...entry, locale: 'en' })),
   ...baseIndexedPaths.map((entry) => ({ ...entry, path: localizedPath(entry.path, 'es'), locale: 'es' })),
+  ...baseIndexedPaths.map((entry) => ({ ...entry, path: localizedPath(entry.path, 'nl'), locale: 'nl' })),
 ]
 
 const normalizePath = (pathname = '/') => {
@@ -342,6 +435,10 @@ const normalizePath = (pathname = '/') => {
 
 function originUrl(path) {
   return `${canonicalOrigin}${path === '/' ? '/' : path}`
+}
+
+function byLocale(locale, values) {
+  return values[locale] || values.en
 }
 
 export function carPath(carId) {
@@ -386,16 +483,28 @@ export function getSeoMeta(pathname) {
       const name = car.name[locale]
       return {
         locale,
-        title: locale === 'es' ? `Alquiler de ${name} en Aruba | ${brandName}` : `${name} Rental in Aruba | ${brandName}`,
-        heading: locale === 'es' ? `Alquiler de ${name} en Aruba` : `${name} rental in Aruba`,
+        title: byLocale(locale, {
+          en: `${name} Rental in Aruba | ${brandName}`,
+          es: `Alquiler de ${name} en Aruba | ${brandName}`,
+          nl: `${name} huren op Aruba | ${brandName}`,
+        }),
+        heading: byLocale(locale, {
+          en: `${name} rental in Aruba`,
+          es: `Alquiler de ${name} en Aruba`,
+          nl: `${name} huren op Aruba`,
+        }),
         description: car.description[locale],
         canonicalPath: localizedPath(carPath(carId), locale),
         image: `${canonicalOrigin}${car.image}`,
-        imageAlt: locale === 'es' ? `${name} de alquiler de Next Gen Auto en Aruba` : `${name} rental car from Next Gen Auto in Aruba`,
+        imageAlt: byLocale(locale, {
+          en: `${name} rental car from Next Gen Auto in Aruba`,
+          es: `${name} de alquiler de Next Gen Auto en Aruba`,
+          nl: `${name} huurauto van Next Gen Auto op Aruba`,
+        }),
         carId,
         breadcrumbs: [
-          [locale === 'es' ? 'Inicio' : 'Home', '/'],
-          [locale === 'es' ? 'Flota' : 'Fleet', '/cars'],
+          [byLocale(locale, { en: 'Home', es: 'Inicio', nl: 'Home' }), '/'],
+          [byLocale(locale, { en: 'Fleet', es: 'Flota', nl: 'Wagenpark' }), '/cars'],
           [name, carPath(carId)],
         ],
       }
@@ -412,9 +521,9 @@ export function getSeoMeta(pathname) {
   }
   return {
     locale,
-    title: locale === 'es' ? `Página no encontrada | ${brandName}` : `Page Not Found | ${brandName}`,
-    heading: locale === 'es' ? 'Página no encontrada' : 'Page not found',
-    description: locale === 'es' ? 'No encontramos la página solicitada.' : `The page you requested could not be found on ${brandName}.`,
+    title: byLocale(locale, { en: `Page Not Found | ${brandName}`, es: `Página no encontrada | ${brandName}`, nl: `Pagina niet gevonden | ${brandName}` }),
+    heading: byLocale(locale, { en: 'Page not found', es: 'Página no encontrada', nl: 'Pagina niet gevonden' }),
+    description: byLocale(locale, { en: `The page you requested could not be found on ${brandName}.`, es: 'No encontramos la página solicitada.', nl: `De opgevraagde pagina is niet gevonden op ${brandName}.` }),
     canonicalPath: localizedPath(basePath, locale),
     image: heroUrl,
     robots: 'noindex, nofollow',
@@ -428,9 +537,14 @@ export function getSeoHead(pathname) {
   const canonical = originUrl(meta.canonicalPath)
   const englishUrl = originUrl(localizedPath(basePath, 'en'))
   const spanishUrl = originUrl(localizedPath(basePath, 'es'))
+  const dutchUrl = originUrl(localizedPath(basePath, 'nl'))
   const image = meta.image || heroUrl
   const isVehicleImage = image.endsWith('.webp')
-  const imageAlt = meta.imageAlt || (locale === 'es' ? 'Autos de alquiler de Next Gen Auto en Aruba' : 'Next Gen Auto car rental in Aruba')
+  const imageAlt = meta.imageAlt || byLocale(locale, {
+    en: 'Next Gen Auto car rental in Aruba',
+    es: 'Autos de alquiler de Next Gen Auto en Aruba',
+    nl: 'Huurauto’s van Next Gen Auto op Aruba',
+  })
   return {
     title: meta.title,
     heading: meta.heading,
@@ -438,16 +552,21 @@ export function getSeoHead(pathname) {
     canonical,
     language: localeInfo[locale].htmlLanguage,
     alternates: {
+      en: englishUrl,
       'en-AW': englishUrl,
+      es: spanishUrl,
       'es-AW': spanishUrl,
+      nl: dutchUrl,
+      'nl-AW': dutchUrl,
       'x-default': englishUrl,
     },
     robots: meta.robots || 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
     openGraph: {
       type: meta.carId ? 'product' : 'website',
       siteName: brandName,
-      locale: locale === 'es' ? 'es_AW' : 'en_AW',
-      localeAlternate: locale === 'es' ? 'en_AW' : 'es_AW',
+      locale: byLocale(locale, { en: 'en_AW', es: 'es_AW', nl: 'nl_AW' }),
+      localeAlternates: ['en_AW', 'es_AW', 'nl_AW'].filter((value) => value !== byLocale(locale, { en: 'en_AW', es: 'es_AW', nl: 'nl_AW' })),
+      localeAlternate: ['en_AW', 'es_AW', 'nl_AW'].find((value) => value !== byLocale(locale, { en: 'en_AW', es: 'es_AW', nl: 'nl_AW' })),
       title: meta.title,
       description: meta.description,
       url: canonical,
@@ -482,8 +601,12 @@ export function getSitemapXml(lastmod = '2026-07-24') {
     <lastmod>${lastmod}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>${priority}</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="${head.alternates.en}" />
     <xhtml:link rel="alternate" hreflang="en-AW" href="${head.alternates['en-AW']}" />
+    <xhtml:link rel="alternate" hreflang="es" href="${head.alternates.es}" />
     <xhtml:link rel="alternate" hreflang="es-AW" href="${head.alternates['es-AW']}" />
+    <xhtml:link rel="alternate" hreflang="nl" href="${head.alternates.nl}" />
+    <xhtml:link rel="alternate" hreflang="nl-AW" href="${head.alternates['nl-AW']}" />
     <xhtml:link rel="alternate" hreflang="x-default" href="${head.alternates['x-default']}" />
 ${imageBlock}
   </url>`
@@ -504,9 +627,6 @@ export function renderStaticSeoBody(pathname) {
   const nav = localeInfo[locale].nav
   const pathFor = (path) => localizedPath(path, locale)
   const basePath = normalizePath(stripLocalePath(pathname))
-  const alternateLocale = locale === 'es' ? 'en' : 'es'
-  const alternateLanguage = alternateLocale === 'es' ? 'es-AW' : 'en-AW'
-  const alternatePath = localizedPath(basePath, alternateLocale)
   const extra = staticRouteContent(basePath, meta, locale)
   const fleetLinks = Object.entries(carSeo).map(([id, car]) => (
     `<a href="${pathFor(carPath(id))}">${escapeHtml(car.category[locale])}</a>`
@@ -514,29 +634,31 @@ export function renderStaticSeoBody(pathname) {
   return `<div class="static-seo-shell">
   <header class="static-seo-header">
     <a href="${pathFor('/')}" aria-label="Next Gen Auto"><img src="/assets/next-gen-logo-wordmark.png" alt="Next Gen Auto" width="180" height="52"></a>
-    <nav aria-label="${locale === 'es' ? 'Navegación principal' : 'Main navigation'}">
+    <nav aria-label="${byLocale(locale, { en: 'Main navigation', es: 'Navegación principal', nl: 'Hoofdnavigatie' })}">
       <a href="${pathFor('/')}">${escapeHtml(nav.home)}</a>
       <a href="${pathFor('/cars')}">${escapeHtml(nav.fleet)}</a>
       <a href="${pathFor('/about')}">${escapeHtml(nav.about)}</a>
       <a href="${pathFor('/contact')}">${escapeHtml(nav.contact)}</a>
       <a href="${pathFor('/booking')}">${escapeHtml(nav.booking)}</a>
     </nav>
-    <nav class="static-seo-language" aria-label="${locale === 'es' ? 'Idioma' : 'Language'}">
-      <a href="${alternatePath}" hreflang="${alternateLanguage}" lang="${alternateLocale}">${locale === 'es' ? 'View in English' : 'Ver en español'}</a>
+    <nav class="static-seo-language" aria-label="${byLocale(locale, { en: 'Language', es: 'Idioma', nl: 'Taal' })}">
+      <a href="${localizedPath(basePath, 'en')}" hreflang="en-AW" lang="en">English</a>
+      <a href="${localizedPath(basePath, 'es')}" hreflang="es-AW" lang="es">Español</a>
+      <a href="${localizedPath(basePath, 'nl')}" hreflang="nl-AW" lang="nl">Nederlands</a>
     </nav>
   </header>
   <main class="static-seo-main">
     <h1>${escapeHtml(meta.heading || meta.title)}</h1>
     <p>${escapeHtml(meta.description)}</p>
     ${extra}
-    <nav class="static-seo-related" aria-label="${locale === 'es' ? 'Páginas relacionadas' : 'Related pages'}">
-      <h2>${locale === 'es' ? 'Explora Next Gen Auto' : 'Explore Next Gen Auto'}</h2>
+    <nav class="static-seo-related" aria-label="${byLocale(locale, { en: 'Related pages', es: 'Páginas relacionadas', nl: 'Gerelateerde pagina’s' })}">
+      <h2>${byLocale(locale, { en: 'Explore Next Gen Auto', es: 'Explora Next Gen Auto', nl: 'Ontdek Next Gen Auto' })}</h2>
       <a href="${pathFor('/booking')}">${escapeHtml(nav.booking)}</a>
       <a href="${pathFor('/cars')}">${escapeHtml(nav.fleet)}</a>
       <a href="${pathFor('/faqs')}">${escapeHtml(nav.faqs)}</a>
       <a href="${pathFor('/rental-terms')}">${escapeHtml(nav.terms)}</a>
       <a href="${pathFor('/contact')}">${escapeHtml(nav.contact)}</a>
-      <h3>${locale === 'es' ? 'Categorías de vehículos' : 'Vehicle categories'}</h3>
+      <h3>${byLocale(locale, { en: 'Vehicle categories', es: 'Categorías de vehículos', nl: 'Voertuigcategorieën' })}</h3>
       ${fleetLinks}
     </nav>
   </main>
@@ -583,24 +705,24 @@ function staticRouteContent(basePath, meta, locale) {
     const cars = Object.entries(carSeo).map(([id, car]) => `<article>
       <h2><a href="${pathFor(carPath(id))}">${escapeHtml(car.name[locale])}</a></h2>
       <p>${escapeHtml(car.description[locale])}</p>
-      <p>USD $${car.price}/${locale === 'es' ? 'día' : 'day'}</p>
+      <p>USD $${car.price}/${byLocale(locale, { en: 'day', es: 'día', nl: 'dag' })}</p>
     </article>`).join('')
-    return `<section><h2>${locale === 'es' ? 'Nuestra flota de alquiler' : 'Our rental fleet'}</h2>${cars}</section>`
+    return `<section><h2>${byLocale(locale, { en: 'Our rental fleet', es: 'Nuestra flota de alquiler', nl: 'Ons wagenpark' })}</h2>${cars}</section>`
   }
   if (meta.carId) {
     const car = carSeo[meta.carId]
     const guidance = getCarSeoContent(meta.carId, locale)
     return `<section>
       <img src="${car.image}" alt="${escapeAttribute(meta.imageAlt)}" width="1200" height="900">
-      <h2>${locale === 'es' ? 'Detalles del vehículo' : 'Vehicle details'}</h2>
+      <h2>${byLocale(locale, { en: 'Vehicle details', es: 'Detalles del vehículo', nl: 'Voertuigdetails' })}</h2>
       <ul>
-        <li>${car.seats} ${locale === 'es' ? 'asientos' : 'seats'}</li>
-        <li>${car.doors} ${locale === 'es' ? 'puertas' : 'doors'}</li>
+        <li>${car.seats} ${byLocale(locale, { en: 'seats', es: 'asientos', nl: 'zitplaatsen' })}</li>
+        <li>${car.doors} ${byLocale(locale, { en: 'doors', es: 'puertas', nl: 'deuren' })}</li>
         <li>${escapeHtml(car.transmission[locale])}</li>
         <li>${escapeHtml(car.similarModels[locale])}</li>
       </ul>
-      <p>USD $${car.price}/${locale === 'es' ? 'día' : 'day'}</p>
-      <a href="${pathFor('/booking')}?car=${meta.carId}">${locale === 'es' ? 'Solicitar este vehículo' : 'Request this vehicle'}</a>
+      <p>USD $${car.price}/${byLocale(locale, { en: 'day', es: 'día', nl: 'dag' })}</p>
+      <a href="${pathFor('/booking')}?car=${meta.carId}">${byLocale(locale, { en: 'Request this vehicle', es: 'Solicitar este vehículo', nl: 'Dit voertuig aanvragen' })}</a>
       <h2>${escapeHtml(guidance.title)}</h2>
       <p>${escapeHtml(guidance.guide)}</p>
       <p>${escapeHtml(guidance.rental)}</p>
@@ -612,19 +734,23 @@ function staticRouteContent(basePath, meta, locale) {
     return `<section>${faqSchemaItems[locale].map(([question, answer]) => `<article><h2>${escapeHtml(question)}</h2><p>${escapeHtml(answer)}</p></article>`).join('')}</section>`
   }
   if (basePath === '/rental-terms') {
-    return `<section><h2>${locale === 'es' ? 'Términos y condiciones' : 'Terms and conditions'}</h2><p>${locale === 'es' ? `Los alquileres son ofrecidos por ${legalBusinessName}. Se aplican los términos del contrato firmado, los requisitos de licencia, las condiciones de seguro y las reglas de uso del vehículo.` : `Rentals are offered by ${legalBusinessName}. The signed agreement, license requirements, insurance conditions, and vehicle-use rules apply.`}</p></section>`
+    return `<section><h2>${byLocale(locale, { en: 'Terms and conditions', es: 'Términos y condiciones', nl: 'Algemene voorwaarden' })}</h2><p>${byLocale(locale, {
+      en: `Rentals are offered by ${legalBusinessName}. The signed agreement, license requirements, insurance conditions, and vehicle-use rules apply.`,
+      es: `Los alquileres son ofrecidos por ${legalBusinessName}. Se aplican los términos del contrato firmado, los requisitos de licencia, las condiciones de seguro y las reglas de uso del vehículo.`,
+      nl: `De huurauto’s worden aangeboden door ${legalBusinessName}. De ondertekende huurovereenkomst, rijbewijsvereisten, verzekeringsvoorwaarden en regels voor voertuiggebruik zijn van toepassing.`,
+    })}</p></section>`
   }
   if (basePath === '/privacy-policy') {
-    return `<section><h2>${locale === 'es' ? 'Responsable del tratamiento' : 'Business responsible for your information'}</h2><p>${legalBusinessName}</p></section>`
+    return `<section><h2>${byLocale(locale, { en: 'Business responsible for your information', es: 'Responsable del tratamiento', nl: 'Verantwoordelijke voor uw gegevens' })}</h2><p>${legalBusinessName}</p></section>`
   }
   if (basePath === '/') {
     return `<section>
-      <h2>${locale === 'es' ? 'Alquila el vehículo ideal para tu viaje' : 'Choose the right vehicle for your trip'}</h2>
-      <p>${locale === 'es' ? 'Autos compactos, SUV, minivanes y vans para parejas, familias y grupos.' : 'Compact cars, SUVs, mini-vans, and vans for couples, families, and groups.'}</p>
-      <a href="${pathFor('/cars')}">${locale === 'es' ? 'Ver la flota' : 'View the fleet'}</a>
+      <h2>${byLocale(locale, { en: 'Choose the right vehicle for your trip', es: 'Alquila el vehículo ideal para tu viaje', nl: 'Kies de juiste huurauto voor uw reis' })}</h2>
+      <p>${byLocale(locale, { en: 'Compact cars, SUVs, mini-vans, and vans for couples, families, and groups.', es: 'Autos compactos, SUV, minivanes y vans para parejas, familias y grupos.', nl: 'Compacte auto’s, SUV’s, minivans en personenbussen voor stellen, gezinnen en groepen.' })}</p>
+      <a href="${pathFor('/cars')}">${byLocale(locale, { en: 'View the fleet', es: 'Ver la flota', nl: 'Bekijk het wagenpark' })}</a>
     </section>`
   }
-  return `<section><h2>${locale === 'es' ? 'Alquiler de autos en Aruba' : 'Car rental in Aruba'}</h2><p>${escapeHtml(localeInfo[locale].siteDescription)}</p></section>`
+  return `<section><h2>${byLocale(locale, { en: 'Car rental in Aruba', es: 'Alquiler de autos en Aruba', nl: 'Auto huren op Aruba' })}</h2><p>${escapeHtml(localeInfo[locale].siteDescription)}</p></section>`
 }
 
 function buildJsonLd(meta, canonicalUrl) {
@@ -680,7 +806,11 @@ function buildJsonLd(meta, canonicalUrl) {
         '@id': `${originUrl(localizedPath(carPath(id), locale))}#offer`,
         itemOffered: {
           '@type': 'Car',
-          name: `${car.name[locale]} ${locale === 'es' ? 'de alquiler' : 'rental car'}`,
+          name: byLocale(locale, {
+            en: `${car.name.en} rental car`,
+            es: `${car.name.es} de alquiler`,
+            nl: `${car.name.nl} huurauto`,
+          }),
           vehicleConfiguration: car.category[locale],
           vehicleSeatingCapacity: car.seats,
           numberOfDoors: car.doors,
@@ -723,7 +853,7 @@ function buildJsonLd(meta, canonicalUrl) {
       alternateName: seoBusinessName,
       url: canonicalOrigin,
       publisher: { '@id': `${canonicalOrigin}/#organization` },
-      inLanguage: ['en-AW', 'es-AW'],
+      inLanguage: ['en-AW', 'es-AW', 'nl-AW'],
     },
     {
       '@type': 'SiteNavigationElement',
@@ -744,8 +874,8 @@ function buildJsonLd(meta, canonicalUrl) {
     graph.push({
       '@type': 'Service',
       '@id': `${canonicalOrigin}/#rental-service`,
-      name: locale === 'es' ? 'Alquiler de autos en Aruba' : 'Car rental service in Aruba',
-      serviceType: locale === 'es' ? 'Alquiler de autos, SUV, minivanes y vans' : 'Compact car, SUV, mini-van, and passenger van rentals',
+      name: byLocale(locale, { en: 'Car rental service in Aruba', es: 'Alquiler de autos en Aruba', nl: 'Autoverhuur op Aruba' }),
+      serviceType: byLocale(locale, { en: 'Compact car, SUV, mini-van, and passenger van rentals', es: 'Alquiler de autos, SUV, minivanes y vans', nl: 'Verhuur van compacte auto’s, SUV’s, minivans en personenbussen' }),
       description,
       provider: { '@id': `${canonicalOrigin}/#localbusiness` },
       areaServed: { '@type': 'Country', name: 'Aruba' },
@@ -756,12 +886,12 @@ function buildJsonLd(meta, canonicalUrl) {
           '@type': 'ContactPoint',
           telephone: '+297 742 8545',
           contactType: 'reservations',
-          availableLanguage: ['English', 'Spanish'],
+          availableLanguage: ['English', 'Spanish', 'Dutch'],
         },
       },
       hasOfferCatalog: {
         '@type': 'OfferCatalog',
-        name: locale === 'es' ? 'Flota de alquiler de Next Gen Auto' : 'Next Gen Auto rental fleet',
+        name: byLocale(locale, { en: 'Next Gen Auto rental fleet', es: 'Flota de alquiler de Next Gen Auto', nl: 'Wagenpark van Next Gen Auto' }),
         itemListElement: Object.entries(carSeo).map(([id, car]) => ({
           '@type': 'Offer',
           price: car.price,
@@ -782,7 +912,7 @@ function buildJsonLd(meta, canonicalUrl) {
     graph.push({
       '@type': 'ItemList',
       '@id': `${canonicalUrl}#fleet`,
-      name: locale === 'es' ? 'Autos de alquiler disponibles en Aruba' : 'Rental vehicle categories available in Aruba',
+      name: byLocale(locale, { en: 'Rental vehicle categories available in Aruba', es: 'Autos de alquiler disponibles en Aruba', nl: 'Beschikbare huurautocategorieën op Aruba' }),
       numberOfItems: Object.keys(carSeo).length,
       itemListOrder: 'https://schema.org/ItemListOrderAscending',
       itemListElement: Object.entries(carSeo).map(([id, car], index) => ({
@@ -792,7 +922,7 @@ function buildJsonLd(meta, canonicalUrl) {
         name: car.name[locale],
         item: {
           '@type': 'Product',
-          name: locale === 'es' ? `Alquiler de ${car.name.es} en Aruba` : `${car.name.en} rental in Aruba`,
+          name: byLocale(locale, { en: `${car.name.en} rental in Aruba`, es: `Alquiler de ${car.name.es} en Aruba`, nl: `${car.name.nl} huren op Aruba` }),
           image: `${canonicalOrigin}${car.image}`,
           description: car.description[locale],
           category: car.category[locale],
@@ -845,7 +975,7 @@ function buildJsonLd(meta, canonicalUrl) {
     graph.push({
       '@type': 'Product',
       '@id': `${canonicalUrl}#product`,
-      name: locale === 'es' ? `Alquiler de ${car.name.es} en Aruba` : `${car.name.en} rental in Aruba`,
+      name: byLocale(locale, { en: `${car.name.en} rental in Aruba`, es: `Alquiler de ${car.name.es} en Aruba`, nl: `${car.name.nl} huren op Aruba` }),
       image: `${canonicalOrigin}${car.image}`,
       description: car.description[locale],
       brand: { '@id': `${canonicalOrigin}/#organization` },
@@ -866,7 +996,7 @@ function buildJsonLd(meta, canonicalUrl) {
           '@type': 'UnitPriceSpecification',
           price: car.price,
           priceCurrency: 'USD',
-          unitText: locale === 'es' ? 'día' : 'day',
+          unitText: byLocale(locale, { en: 'day', es: 'día', nl: 'dag' }),
         },
       },
     })
@@ -895,14 +1025,16 @@ function buildJsonLd(meta, canonicalUrl) {
 }
 
 function carProperties(car, locale) {
-  const labels = locale === 'es'
-    ? ['Asientos', 'Puertas', 'Transmisión', 'Aire acondicionado', 'Modelos similares', 'Categoría de alquiler']
-    : ['Seats', 'Doors', 'Transmission', 'Air conditioning', 'Similar models', 'Rental category']
+  const labels = byLocale(locale, {
+    en: ['Seats', 'Doors', 'Transmission', 'Air conditioning', 'Similar models', 'Rental category'],
+    es: ['Asientos', 'Puertas', 'Transmisión', 'Aire acondicionado', 'Modelos similares', 'Categoría de alquiler'],
+    nl: ['Zitplaatsen', 'Deuren', 'Transmissie', 'Airconditioning', 'Vergelijkbare modellen', 'Huurautocategorie'],
+  })
   const values = [
     car.seats,
     car.doors,
     car.transmission[locale],
-    locale === 'es' ? 'Sí' : 'Yes',
+    byLocale(locale, { en: 'Yes', es: 'Sí', nl: 'Ja' }),
     car.similarModels[locale],
     car.category[locale],
   ]

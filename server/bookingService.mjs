@@ -42,8 +42,8 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     if (!['Cash', 'Credit'].includes(input.paymentMethod)) {
       throw Object.assign(new Error('Payment method must be Cash or Credit.'), { statusCode: 400 })
     }
-    if (!['English', 'Spanish'].includes(input.preferredLanguage)) {
-      throw Object.assign(new Error('Preferred language must be English or Spanish.'), { statusCode: 400 })
+    if (!['English', 'Spanish', 'Dutch'].includes(input.preferredLanguage)) {
+      throw Object.assign(new Error('Preferred language must be English, Spanish, or Dutch.'), { statusCode: 400 })
     }
     emailer.assertReady?.()
 
@@ -230,8 +230,8 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     const current = await store.get(id)
     if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
     const preferredLanguage = payload.preferredLanguage
-    if (!['English', 'Spanish'].includes(preferredLanguage)) {
-      throw Object.assign(new Error('Preferred language must be English or Spanish.'), { statusCode: 400 })
+    if (!['English', 'Spanish', 'Dutch'].includes(preferredLanguage)) {
+      throw Object.assign(new Error('Preferred language must be English, Spanish, or Dutch.'), { statusCode: 400 })
     }
     const at = now().toISOString()
     return store.update(id, {

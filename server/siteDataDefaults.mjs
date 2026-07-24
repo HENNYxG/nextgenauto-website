@@ -147,6 +147,13 @@ export const defaultRejectionTemplates = {
     'Duplicate request': 'Esta solicitud parece duplicar otra solicitud de reserva que ya recibimos. Cerramos este duplicado y continuaremos con la solicitud original.',
     Other: 'Lamentablemente, no podemos aceptar esta solicitud de reserva. Contáctenos y con gusto le ayudaremos con otra opción.',
   },
+  Dutch: {
+    'Vehicle unavailable': 'Helaas is het geselecteerde voertuig niet beschikbaar voor de gewenste datums. Neem contact met ons op; we helpen u graag een andere optie te kiezen.',
+    'Dates unavailable': 'Helaas kunnen we de gewenste ophaal- en inleverdatums niet aanbieden. Neem contact met ons op, zodat we alternatieve datums kunnen zoeken.',
+    'Driver requirement': 'We kunnen deze aanvraag niet accepteren omdat niet aan de vereisten voor de bestuurder is voldaan. Neem contact met ons op als u een andere optie wilt bespreken.',
+    'Duplicate request': 'Deze aanvraag lijkt een dubbele versie van een boekingsaanvraag die we al hebben ontvangen. We sluiten deze dubbele aanvraag en gaan verder met de oorspronkelijke aanvraag.',
+    Other: 'Helaas kunnen we deze boekingsaanvraag niet accepteren. Neem contact met ons op; we helpen u graag met een andere optie.',
+  },
 }
 
 export const defaultSiteData = {

@@ -530,6 +530,32 @@ test('Spanish preference renders the complete customer email lifecycle in Spanis
   assert.doesNotMatch(rejected.html, /Booking request update|Reason:/)
 })
 
+test('Dutch preference renders the complete customer email lifecycle in Dutch', () => {
+  const booking = {
+    ...sampleBooking,
+    preferredLanguage: 'Dutch',
+    paymentMethod: 'Cash',
+    passengerCount: 2,
+    luggageCount: 1,
+    rejectionReason: 'Het geselecteerde voertuig is niet beschikbaar voor deze datums.',
+  }
+  const received = renderBookingReceivedCustomerEmail(booking)
+  const confirmed = renderBookingConfirmedEmail(booking)
+  const rejected = renderBookingRejectedEmail(booking)
+
+  assert.match(received.subject, /Boekingsaanvraag ontvangen/)
+  assert.match(received.html, /Dit is niet uw boekingsbevestiging/)
+  assert.match(received.html, /Ophalen en inleveren/)
+  assert.match(received.html, /Klantgegevens/)
+  assert.match(received.html, /Prijsoverzicht/)
+  assert.doesNotMatch(received.html, /Pickup and return|Customer information|Pricing breakdown|Unsubscribe/)
+  assert.match(confirmed.subject, /Boekingsaanvraag geaccepteerd/)
+  assert.match(confirmed.html, /Volgende stappen om uw reservering te bevestigen/)
+  assert.match(rejected.subject, /Update over uw boekingsaanvraag/)
+  assert.match(rejected.html, /Reden/)
+  assert.doesNotMatch(rejected.html, /Booking request update|Reason:/)
+})
+
 test('admin can change preferred language before making a decision', async () => {
   const sent = []
   const store = memoryStore()
@@ -557,6 +583,29 @@ test('admin can change preferred language before making a decision', async () =>
   })
   assert.equal(confirmed.preferredLanguage, 'Spanish')
   assert.match(sent.at(-1).payload.confirmationEmail.subject, /Solicitud de reserva aceptada/)
+})
+
+test('admin can change preferred language to Dutch before making a decision', async () => {
+  const sent = []
+  const store = memoryStore()
+  const service = createBookingService({
+    store,
+    emailer: recordingEmailer(sent),
+    now: () => new Date('2026-07-03T12:00:00.000Z'),
+  })
+  await service.createBookingRequest(sampleBooking)
+
+  const updated = await service.updateBookingDetails(sampleBooking.id, {
+    preferredLanguage: 'Dutch',
+    actor: 'office@carsnextgen.com',
+  })
+  assert.equal(updated.preferredLanguage, 'Dutch')
+
+  await service.updateBookingStatus(sampleBooking.id, {
+    status: 'confirmed',
+    actor: 'office@carsnextgen.com',
+  })
+  assert.match(sent.at(-1).payload.confirmationEmail.subject, /Boekingsaanvraag geaccepteerd/)
 })
 
 test('email template normalizes control characters and invalid display values', () => {
@@ -1169,6 +1218,31 @@ test('worker serves dedicated Spanish documents and exposes a privacy-safe local
   assert.match(spanishHtml, /<meta name="nga-country" content="MX" \/>/)
   assert.equal(spanishPage.headers.get('vary')?.includes('CF-IPCountry'), true)
   assert.deepEqual(localeBody, { country: 'MX', suggestedLanguage: 'es' })
+})
+
+test('worker serves dedicated Dutch documents and recognizes Dutch locale hints', async () => {
+  const requestedAssets = []
+  const env = {
+    ASSETS: {
+      async fetch(request) {
+        requestedAssets.push(new URL(request.url).pathname)
+        return new Response('<!doctype html><html><head></head><body>Nederlands</body></html>', {
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        })
+      },
+    },
+  }
+
+  const dutchPage = await worker.fetch(new Request('https://carsnextgen.com/nl/booking', {
+    headers: { accept: 'text/html', 'CF-IPCountry': 'NL' },
+  }), env)
+  const locale = await worker.fetch(new Request('https://carsnextgen.com/api/locale', {
+    headers: { 'CF-IPCountry': 'NL', 'accept-language': 'nl-NL,nl;q=0.9,en;q=0.7' },
+  }), env)
+
+  assert.equal(dutchPage.status, 200)
+  assert.equal(requestedAssets[0], '/nl/booking/index.html')
+  assert.deepEqual(await locale.json(), { country: 'NL', suggestedLanguage: 'nl' })
 })
 
 test('worker hides internal server errors from public API responses', async () => {

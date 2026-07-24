@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const distDir = path.join(root, 'dist')
 const requiredSchemaTypes = new Set(['LocalBusiness', 'AutoRental', 'Organization', 'WebSite', 'WebPage'])
-const vehicleRoutePattern = /^(?:\/es)?\/cars\/[^/]+$/
+const vehicleRoutePattern = /^(?:\/(?:es|nl))?\/cars\/[^/]+$/
 
 const htmlFiles = await findHtmlFiles(distDir)
 const problems = []
@@ -23,6 +23,7 @@ for (const file of htmlFiles) {
   const robots = matchOne(html, /<meta name="robots" content="([^"]*)"/i)
   const hreflangEnAw = matchOne(html, /<link rel="alternate" hreflang="en-AW" href="([^"]*)"/i)
   const hreflangEsAw = matchOne(html, /<link rel="alternate" hreflang="es-AW" href="([^"]*)"/i)
+  const hreflangNlAw = matchOne(html, /<link rel="alternate" hreflang="nl-AW" href="([^"]*)"/i)
   const hreflangDefault = matchOne(html, /<link rel="alternate" hreflang="x-default" href="([^"]*)"/i)
   const htmlLanguage = matchOne(html, /<html lang="([^"]*)"/i)
   const staticHeading = matchOne(html, /<div id="root">[\s\S]*?<h1>([\s\S]*?)<\/h1>/i)
@@ -56,13 +57,18 @@ for (const file of htmlFiles) {
   if (!canonical) problems.push(`${route}: missing canonical link`)
   if (!hreflangEnAw) problems.push(`${route}: missing en-AW hreflang`)
   if (!hreflangEsAw) problems.push(`${route}: missing es-AW hreflang`)
+  if (!hreflangNlAw) problems.push(`${route}: missing nl-AW hreflang`)
   if (!hreflangDefault) problems.push(`${route}: missing x-default hreflang`)
-  const expectedEnglishUrl = `https://carsnextgen.com${route.startsWith('/es') ? route.slice(3) || '/' : route}`
-  const expectedSpanishUrl = `https://carsnextgen.com${route.startsWith('/es') ? route : route === '/' ? '/es' : `/es${route}`}`
+  const baseRoute = route.startsWith('/es') || route.startsWith('/nl') ? route.slice(3) || '/' : route
+  const expectedEnglishUrl = `https://carsnextgen.com${baseRoute}`
+  const expectedSpanishUrl = `https://carsnextgen${baseRoute === '/' ? '.com/es' : `.com/es${baseRoute}`}`
+  const expectedDutchUrl = `https://carsnextgen${baseRoute === '/' ? '.com/nl' : `.com/nl${baseRoute}`}`
   if (hreflangEnAw && hreflangEnAw !== expectedEnglishUrl) problems.push(`${route}: incorrect en-AW hreflang`)
   if (hreflangEsAw && hreflangEsAw !== expectedSpanishUrl) problems.push(`${route}: incorrect es-AW hreflang`)
+  if (hreflangNlAw && hreflangNlAw !== expectedDutchUrl) problems.push(`${route}: incorrect nl-AW hreflang`)
   if (hreflangDefault && hreflangDefault !== expectedEnglishUrl) problems.push(`${route}: incorrect x-default hreflang`)
-  if (htmlLanguage !== (route.startsWith('/es') ? 'es-AW' : 'en-AW')) problems.push(`${route}: incorrect HTML language`)
+  const expectedHtmlLanguage = route.startsWith('/es') ? 'es-AW' : route.startsWith('/nl') ? 'nl-AW' : 'en-AW'
+  if (htmlLanguage !== expectedHtmlLanguage) problems.push(`${route}: incorrect HTML language`)
   if (!staticHeading) problems.push(`${route}: missing crawlable static heading`)
   if (!html.includes('class="static-seo-related"')) problems.push(`${route}: missing crawlable internal links`)
   if (!robots) problems.push(`${route}: missing robots meta`)
@@ -70,7 +76,7 @@ for (const file of htmlFiles) {
   for (const type of requiredSchemaTypes) {
     if (!schemaTypes.has(type)) problems.push(`${route}: missing ${type} schema`)
   }
-  if ((route === '/faqs' || route === '/es/faqs') && !schemaTypes.has('FAQPage')) problems.push(`${route}: missing FAQPage schema`)
+  if (['/faqs', '/es/faqs', '/nl/faqs'].includes(route) && !schemaTypes.has('FAQPage')) problems.push(`${route}: missing FAQPage schema`)
   if (vehicleRoutePattern.test(route)) {
     if (!schemaTypes.has('Product')) problems.push(`${route}: missing Product schema`)
     if (!schemaTypes.has('Offer')) problems.push(`${route}: missing Offer schema`)
@@ -80,7 +86,7 @@ for (const file of htmlFiles) {
   if (canonical && !canonical.startsWith('https://carsnextgen.com')) problems.push(`${route}: canonical must use carsnextgen.com`)
   const expectedCanonical = `https://carsnextgen.com${route === '/' ? '/' : route}`
   if (canonical && canonical !== expectedCanonical) problems.push(`${route}: canonical does not self-reference`)
-  if (robots && route !== '/booking/confirmed' && !robots.includes('index')) problems.push(`${route}: indexable route has non-index robots meta`)
+  if (robots && !['/booking/confirmed', '/es/booking/confirmed', '/nl/booking/confirmed'].includes(route) && !robots.includes('index')) problems.push(`${route}: indexable route has non-index robots meta`)
 
   rows.push({ route, titleLength: title?.length || 0, descriptionLength: description?.length || 0, crawlableWords, schemaTypes: [...schemaTypes].sort() })
 }

@@ -21,6 +21,13 @@ test('Spanish locale routes keep a dedicated, reversible /es URL', () => {
   assert.equal(localizedPath('/es/contact', 'en'), '/contact')
 })
 
+test('Dutch locale routes keep a dedicated, reversible /nl URL', () => {
+  assert.equal(localeFromPath('/nl/booking'), 'nl')
+  assert.equal(stripLocalePath('/nl/cars/suv-rental-aruba'), '/cars/suv-rental-aruba')
+  assert.equal(localizedPath('/booking?pickup=2026-08-01', 'nl'), '/nl/booking?pickup=2026-08-01')
+  assert.equal(localizedPath('/nl/contact', 'es'), '/es/contact')
+})
+
 test('Spanish translations cover navigation, booking, validation, and legal copy', () => {
   assert.equal(translateText('Book Now', 'es'), 'Reservar ahora')
   assert.equal(translateText('When and where?', 'es'), '¿Cuándo y dónde?')
@@ -37,42 +44,82 @@ test('Spanish vehicle pages translate every visible pricing and navigation label
   assert.equal(translateText('Rental cars', 'es'), 'Autos de alquiler')
 })
 
+test('Dutch translations cover navigation, booking, validation, legal, and vehicle copy', () => {
+  assert.equal(translateText('Book Now', 'nl'), 'Nu boeken')
+  assert.equal(translateText('When and where?', 'nl'), 'Wanneer en waar?')
+  assert.equal(translateText('First name is required.', 'nl'), 'Voornaam is verplicht.')
+  assert.equal(translateText('Privacy Policy', 'nl'), 'Privacybeleid')
+  assert.equal(translateText('← Back to fleet', 'nl'), '← Terug naar het wagenpark')
+  assert.equal(translateText('Available add-ons', 'nl'), 'Beschikbare extra’s')
+  assert.equal(translateText('4 days', 'nl'), '4 dagen')
+})
+
 test('Spanish routes publish Spanish metadata and reciprocal hreflang URLs', () => {
   const spanish = getSeoHead('/es/booking')
   assert.match(spanish.title, /Alquiler de autos en Aruba/)
   assert.equal(spanish.canonical, 'https://carsnextgen.com/es/booking')
   assert.equal(spanish.language, 'es-AW')
   assert.deepEqual(spanish.alternates, {
+    en: 'https://carsnextgen.com/booking',
     'en-AW': 'https://carsnextgen.com/booking',
+    es: 'https://carsnextgen.com/es/booking',
     'es-AW': 'https://carsnextgen.com/es/booking',
+    nl: 'https://carsnextgen.com/nl/booking',
+    'nl-AW': 'https://carsnextgen.com/nl/booking',
     'x-default': 'https://carsnextgen.com/booking',
   })
   assert.match(JSON.stringify(spanish.jsonLd), /"inLanguage":"es-AW"/)
+})
+
+test('Dutch routes publish natural Dutch metadata and complete reciprocal hreflang URLs', () => {
+  const dutch = getSeoHead('/nl/booking')
+  assert.match(dutch.title, /Auto huren op Aruba/)
+  assert.match(dutch.description, /huurauto|auto huren/i)
+  assert.equal(dutch.canonical, 'https://carsnextgen.com/nl/booking')
+  assert.equal(dutch.language, 'nl-AW')
+  assert.deepEqual(dutch.alternates, {
+    en: 'https://carsnextgen.com/booking',
+    'en-AW': 'https://carsnextgen.com/booking',
+    es: 'https://carsnextgen.com/es/booking',
+    'es-AW': 'https://carsnextgen.com/es/booking',
+    nl: 'https://carsnextgen.com/nl/booking',
+    'nl-AW': 'https://carsnextgen.com/nl/booking',
+    'x-default': 'https://carsnextgen.com/booking',
+  })
+  assert.match(JSON.stringify(dutch.jsonLd), /"inLanguage":"nl-AW"/)
 })
 
 test('the sitemap includes every English and Spanish route with hreflang pairs', () => {
   const xml = getSitemapXml('2026-07-24')
   assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'en').length, 14)
   assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'es').length, 14)
-  assert.equal([...xml.matchAll(/<loc>/g)].length, 28)
+  assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'nl').length, 14)
+  assert.equal([...xml.matchAll(/<loc>/g)].length, 42)
   assert.match(xml, /xmlns:xhtml="http:\/\/www\.w3\.org\/1999\/xhtml"/)
   assert.match(xml, /hreflang="es-AW" href="https:\/\/carsnextgen\.com\/es\/booking"/)
   assert.match(xml, /hreflang="en-AW" href="https:\/\/carsnextgen\.com\/booking"/)
+  assert.match(xml, /hreflang="nl-AW" href="https:\/\/carsnextgen\.com\/nl\/booking"/)
+  assert.match(xml, /hreflang="nl" href="https:\/\/carsnextgen\.com\/nl\/booking"/)
 })
 
 test('generated route bodies provide crawlable language-specific content and internal links', () => {
   const english = renderStaticSeoBody('/cars')
   const spanish = renderStaticSeoBody('/es/cars')
+  const dutch = renderStaticSeoBody('/nl/cars')
   assert.match(english, /<h1[^>]*>Rental cars in Aruba/)
   assert.match(english, /href="\/booking"/)
   assert.match(spanish, /<h1[^>]*>Autos de alquiler en Aruba/)
   assert.match(spanish, /href="\/es\/booking"/)
   assert.doesNotMatch(spanish, />Book Now</)
+  assert.match(dutch, /<h1[^>]*>Auto huren op Aruba/)
+  assert.match(dutch, /href="\/nl\/booking"/)
+  assert.doesNotMatch(dutch, />Book Now</)
 })
 
 test('every indexable page visibly cross-links the complete localized vehicle fleet', () => {
   const english = renderStaticSeoBody('/about')
   const spanish = renderStaticSeoBody('/es/about')
+  const dutch = renderStaticSeoBody('/nl/about')
   const englishVehiclePaths = indexedSeoPaths
     .filter(({ locale, path }) => locale === 'en' && path.startsWith('/cars/'))
     .map(({ path }) => path)
@@ -80,9 +127,12 @@ test('every indexable page visibly cross-links the complete localized vehicle fl
   for (const path of englishVehiclePaths) {
     assert.match(english, new RegExp(`href="${path}"`))
     assert.match(spanish, new RegExp(`href="/es${path}"`))
+    assert.match(dutch, new RegExp(`href="/nl${path}"`))
   }
   assert.match(english, /href="\/es\/about"[^>]*hreflang="es-AW"/)
   assert.match(spanish, /href="\/about"[^>]*hreflang="en-AW"/)
+  assert.match(dutch, /href="\/es\/about"[^>]*hreflang="es-AW"/)
+  assert.match(dutch, /href="\/about"[^>]*hreflang="en-AW"/)
 })
 
 test('vehicle landing pages contain substantive localized travel guidance', () => {
@@ -94,7 +144,11 @@ test('vehicle landing pages contain substantive localized travel guidance', () =
       .replace(/<[^>]+>/g, ' ')
       .match(/[\p{L}\p{N}]+/gu) || []
     assert.ok(words.length >= 180, `${path} only has ${words.length} crawlable words`)
-    assert.match(html, locale === 'es' ? /Consejos locales para conducir/ : /Local driving guidance/)
+    assert.match(html, locale === 'es'
+      ? /Consejos locales para conducir/
+      : locale === 'nl'
+        ? /Lokale rijtips/
+        : /Local driving guidance/)
   }
 })
 

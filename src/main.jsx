@@ -461,6 +461,13 @@ const rejectionTemplates = {
     'Duplicate request': 'Esta solicitud parece duplicar otra solicitud de reserva que ya recibimos. Cerramos este duplicado y continuaremos con la solicitud original.',
     Other: 'Lamentablemente, no podemos aceptar esta solicitud de reserva. Contáctenos y con gusto le ayudaremos con otra opción.',
   },
+  Dutch: {
+    'Vehicle unavailable': 'Helaas is het geselecteerde voertuig niet beschikbaar voor de gewenste datums. Neem contact met ons op; we helpen u graag een andere optie te kiezen.',
+    'Dates unavailable': 'Helaas kunnen we de gewenste ophaal- en inleverdatums niet aanbieden. Neem contact met ons op, zodat we alternatieve datums kunnen zoeken.',
+    'Driver requirement': 'We kunnen deze aanvraag niet accepteren omdat niet aan de vereisten voor de bestuurder is voldaan. Neem contact met ons op als u een andere optie wilt bespreken.',
+    'Duplicate request': 'Deze aanvraag lijkt een dubbele versie van een boekingsaanvraag die we al hebben ontvangen. We sluiten deze dubbele aanvraag en gaan verder met de oorspronkelijke aanvraag.',
+    Other: 'Helaas kunnen we deze boekingsaanvraag niet accepteren. Neem contact met ons op; we helpen u graag met een andere optie.',
+  },
 }
 const rejectionCategoryLabels = {
   English: Object.fromEntries(rejectionCategories.map((category) => [category, category])),
@@ -470,6 +477,13 @@ const rejectionCategoryLabels = {
     'Driver requirement': 'Requisito del conductor',
     'Duplicate request': 'Solicitud duplicada',
     Other: 'Otro',
+  },
+  Dutch: {
+    'Vehicle unavailable': 'Voertuig niet beschikbaar',
+    'Dates unavailable': 'Datums niet beschikbaar',
+    'Driver requirement': 'Vereisten bestuurder',
+    'Duplicate request': 'Dubbele aanvraag',
+    Other: 'Overig',
   },
 }
 const pickupLocationOptions = [
@@ -1296,6 +1310,7 @@ function App() {
     if (siteData.templates) setTemplates({
       English: { ...rejectionTemplates.English, ...(siteData.templates.English || {}) },
       Spanish: { ...rejectionTemplates.Spanish, ...(siteData.templates.Spanish || {}) },
+      Dutch: { ...rejectionTemplates.Dutch, ...(siteData.templates.Dutch || {}) },
     })
   }
 
@@ -1459,7 +1474,7 @@ function PublicShell({ location, data }) {
 
   useLayoutEffect(() => {
     const root = shellRef.current
-    if (!root || locale !== 'es') return undefined
+    if (!root || !['es', 'nl'].includes(locale)) return undefined
     const observerOptions = { childList: true, subtree: true, characterData: true }
     const observer = new MutationObserver((mutations) => {
       observer.disconnect()
@@ -1475,7 +1490,7 @@ function PublicShell({ location, data }) {
   }, [locale, location.pathname])
 
   useEffect(() => {
-    if (locale === 'es') return undefined
+    if (locale !== 'en') return undefined
     if (localStorage.getItem('nga.languageChoice')) return undefined
     if (sessionStorage.getItem('nga.geoLanguageChecked')) return undefined
     sessionStorage.setItem('nga.geoLanguageChecked', 'true')
@@ -1483,9 +1498,9 @@ function PublicShell({ location, data }) {
     fetch('/api/locale')
       .then((response) => response.ok ? response.json() : null)
       .then((result) => {
-        if (cancelled || result?.suggestedLanguage !== 'es') return
-        const destination = localizedPath(`${location.pathname}${location.search}`, 'es')
-        trackEvent('language_auto_selected', { language: 'es', country: result.country || '' })
+        if (cancelled || !['es', 'nl'].includes(result?.suggestedLanguage)) return
+        const destination = localizedPath(`${location.pathname}${location.search}`, result.suggestedLanguage)
+        trackEvent('language_auto_selected', { language: result.suggestedLanguage, country: result.country || '' })
         navigate(destination, { localeAware: false, replace: true })
       })
       .catch(() => {})
@@ -1536,8 +1551,16 @@ function CookieConsent({ locale = 'en' }) {
         <div className="min-w-0 flex-1">
           <p className="text-xs leading-5 text-muted-foreground">
             {consentRequired
-              ? (locale === 'es' ? 'Usamos cookies necesarias. Selecciona Aceptar para permitir cookies de analítica y marketing, o Administrar para cambiar tus preferencias.' : 'We use necessary cookies. Choose OK to allow analytics and marketing cookies, or Manage to change your preferences.')
-              : (locale === 'es' ? 'Al usar este sitio aceptas las cookies necesarias, de analítica y marketing. Selecciona Administrar para desactivarlas.' : 'By using this site, you accept necessary, analytics, and marketing cookies. Choose Manage to opt out.')}
+              ? locale === 'es'
+                ? 'Usamos cookies necesarias. Selecciona Aceptar para permitir cookies de analítica y marketing, o Administrar para cambiar tus preferencias.'
+                : locale === 'nl'
+                  ? 'We gebruiken noodzakelijke cookies. Kies Oké om analytische en marketingcookies toe te staan, of Beheren om uw voorkeuren te wijzigen.'
+                  : 'We use necessary cookies. Choose OK to allow analytics and marketing cookies, or Manage to change your preferences.'
+              : locale === 'es'
+                ? 'Al usar este sitio aceptas las cookies necesarias, de analítica y marketing. Selecciona Administrar para desactivarlas.'
+                : locale === 'nl'
+                  ? 'Door deze site te gebruiken accepteert u noodzakelijke, analytische en marketingcookies. Kies Beheren om u af te melden.'
+                  : 'By using this site, you accept necessary, analytics, and marketing cookies. Choose Manage to opt out.'}
             {' '}<Link to="/privacy-policy" className="font-semibold text-foreground underline underline-offset-2">{t('Privacy Policy')}</Link>
           </p>
         </div>
@@ -1625,6 +1648,7 @@ function LanguageSwitch({ pathname }) {
   const pathWithQuery = `${pathname}${window.location.search}`
   const englishPath = localizedPath(pathWithQuery, 'en')
   const spanishPath = localizedPath(pathWithQuery, 'es')
+  const dutchPath = localizedPath(pathWithQuery, 'nl')
 
   function remember(nextLocale, event) {
     if (nextLocale === locale) {
@@ -1643,6 +1667,9 @@ function LanguageSwitch({ pathname }) {
       </a>
       <a href={spanishPath} hrefLang="es-AW" lang="es" className={classNames('language-switch-option', locale === 'es' && 'is-active')} aria-current={locale === 'es' ? 'page' : undefined} onClick={(event) => remember('es', event)}>
         <span aria-hidden="true">🇪🇸</span><span>ES</span>
+      </a>
+      <a href={dutchPath} hrefLang="nl-AW" lang="nl" className={classNames('language-switch-option', locale === 'nl' && 'is-active')} aria-current={locale === 'nl' ? 'page' : undefined} onClick={(event) => remember('nl', event)}>
+        <span aria-hidden="true">🇳🇱</span><span>NL</span>
       </a>
     </div>
   )
@@ -2515,7 +2542,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     passengerCount: '',
     luggageCount: '',
     paymentMethod: 'Cash',
-    preferredLanguage: localeFromPath(window.location.pathname) === 'es' ? 'Spanish' : 'English',
+    preferredLanguage: ({ es: 'Spanish', nl: 'Dutch' })[localeFromPath(window.location.pathname)] || 'English',
     pickupAccommodationName: '',
     pickupAccommodationAddress: '',
     returnAccommodationName: '',
@@ -3327,7 +3354,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip({ ...trip, paymentMethod })} />
                   </Field>
                   <Field label="Preferred language">
-                    <PillChoice label="Preferred language" value={trip.preferredLanguage} options={['English', 'Spanish']} onChange={(preferredLanguage) => setTrip({ ...trip, preferredLanguage })} />
+                    <PillChoice label="Preferred language" value={trip.preferredLanguage} options={['English', 'Spanish', 'Dutch']} onChange={(preferredLanguage) => setTrip({ ...trip, preferredLanguage })} />
                   </Field>
                 </div>
                 {quote.minimumChargeApplied && (
@@ -5116,6 +5143,7 @@ function AdminBookings({ data }) {
                       <Select value={preferredLanguage} onChange={(event) => changePreferredLanguage(event.target.value)} className="mt-2 w-full bg-white sm:max-w-xs">
                         <option value="English">English</option>
                         <option value="Spanish">Spanish</option>
+                        <option value="Dutch">Dutch</option>
                       </Select>
                     </Field>
                     <Label className="text-xs font-semibold uppercase tracking-wider">Internal note</Label>
@@ -5129,6 +5157,7 @@ function AdminBookings({ data }) {
                       <Select value={preferredLanguage} onChange={(event) => changePreferredLanguage(event.target.value)} className="w-full bg-white">
                         <option value="English">English</option>
                         <option value="Spanish">Spanish</option>
+                        <option value="Dutch">Dutch</option>
                       </Select>
                     </Field>
                     <Field label="Reason category">
@@ -5575,8 +5604,9 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                 <div className="mt-4 border-t border-amber-200 pt-4">
                   <Field label="Preferred language">
                     <Select value={preferredLanguage} onChange={(event) => changePreferredLanguage(event.target.value)} className="mt-2 w-full bg-white sm:max-w-xs">
-                      <option value="English">English</option>
-                      <option value="Spanish">Spanish</option>
+                    <option value="English">English</option>
+                    <option value="Spanish">Spanish</option>
+                    <option value="Dutch">Dutch</option>
                     </Select>
                   </Field>
                   <Label className="text-xs font-semibold uppercase tracking-wider">Internal note</Label>
@@ -5588,8 +5618,9 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                 <div className="mt-4 grid gap-3 border-t border-amber-200 pt-4 sm:grid-cols-2">
                   <Field label="Preferred language">
                     <Select value={preferredLanguage} onChange={(event) => changePreferredLanguage(event.target.value)} className="w-full bg-white">
-                      <option value="English">English</option>
-                      <option value="Spanish">Spanish</option>
+                    <option value="English">English</option>
+                    <option value="Spanish">Spanish</option>
+                    <option value="Dutch">Dutch</option>
                     </Select>
                   </Field>
                   <Field label="Reason category">
@@ -6301,7 +6332,7 @@ function AdminSettings({ data }) {
     setTemplatesSaving(true)
     try {
       await data.saveSiteData({ templates: templateForm })
-      data.toast('English and Spanish templates saved.')
+      data.toast('English, Spanish, and Dutch templates saved.')
     } catch (error) {
       data.toast(error.message || 'Unable to save templates.', 'error')
     } finally {
@@ -6324,7 +6355,7 @@ function AdminSettings({ data }) {
       <section className="admin-form-card rounded-3xl border border-border bg-card p-5 sm:p-8">
         <div>
           <h2 className="text-lg font-semibold">Edit templates</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Customize the customer-facing rejection message in both languages. The selected language is inserted automatically when rejecting a booking.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Customize the customer-facing rejection message in English, Spanish, and Dutch. The selected language is inserted automatically when rejecting a booking.</p>
         </div>
         <div className="admin-template-editor mt-6">
           <div className="admin-template-list" role="tablist" aria-label="Rejection templates">
@@ -6338,7 +6369,7 @@ function AdminSettings({ data }) {
                 onClick={() => setSelectedTemplate(category)}
               >
                 <span>{category}</span>
-                <small>{rejectionCategoryLabels.Spanish[category]}</small>
+                <small>{rejectionCategoryLabels.Spanish[category]} · {rejectionCategoryLabels.Dutch[category]}</small>
               </button>
             ))}
           </div>
@@ -6360,6 +6391,16 @@ function AdminSettings({ data }) {
                 onChange={(event) => setTemplateForm({
                   ...templateForm,
                   Spanish: { ...templateForm.Spanish, [selectedTemplate]: event.target.value },
+                })}
+              />
+            </Field>
+            <Field label="Dutch message">
+              <Textarea
+                rows="6"
+                value={templateForm.Dutch?.[selectedTemplate] || ''}
+                onChange={(event) => setTemplateForm({
+                  ...templateForm,
+                  Dutch: { ...templateForm.Dutch, [selectedTemplate]: event.target.value },
                 })}
               />
             </Field>

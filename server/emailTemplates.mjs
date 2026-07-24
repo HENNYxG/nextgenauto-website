@@ -96,6 +96,10 @@ function isSpanish(booking) {
   return String(booking?.preferredLanguage || '').toLowerCase() === 'spanish'
 }
 
+function isDutch(booking) {
+  return String(booking?.preferredLanguage || '').toLowerCase() === 'dutch'
+}
+
 function firstName(booking) {
   return compact(booking.customerFirstName || booking.customerName?.split(' ')[0] || '')
 }
@@ -624,18 +628,111 @@ function translateSpanish(value) {
   return replacements.reduce((textValue, [english, spanish]) => textValue.replaceAll(english, spanish), value)
 }
 
+function translateDutch(value) {
+  const replacements = [
+    ['Pickup Hotel/Airbnb address', 'Adres hotel/Airbnb voor ophalen'],
+    ['Return Hotel/Airbnb address', 'Adres hotel/Airbnb voor inleveren'],
+    ['Pickup Hotel/Airbnb name', 'Naam hotel/Airbnb voor ophalen'],
+    ['Return Hotel/Airbnb name', 'Naam hotel/Airbnb voor inleveren'],
+    ['You are receiving this email because a booking request was submitted with this address.', 'U ontvangt deze e-mail omdat met dit adres een boekingsaanvraag is ingediend.'],
+    ['Submitting a request does not guarantee vehicle availability.', 'Het indienen van een aanvraag garandeert niet dat het voertuig beschikbaar is.'],
+    ['Your reservation is final only after you receive a booking confirmation email.', 'Uw reservering is pas definitief nadat u een boekingsbevestiging per e-mail heeft ontvangen.'],
+    ['Your reservation is not confirmed until the required follow-up email is completed.', 'Uw reservering is pas bevestigd nadat de vereiste vervolgmail is ingevuld.'],
+    ['Pickup and return', 'Ophalen en inleveren'],
+    ['Customer information', 'Klantgegevens'],
+    ['Pricing breakdown', 'Prijsoverzicht'],
+    ['Preferred language', 'Voorkeurstaal'],
+    ['Payment method', 'Betaalmethode'],
+    ['Estimated taxes', 'Geschatte belastingen'],
+    ['Estimated total', 'Geschat totaal'],
+    ['Vehicle rental', 'Autohuur'],
+    ['Vehicle type', 'Voertuigtype'],
+    ['Request date', 'Aanvraagdatum'],
+    ['Pickup location', 'Ophaallocatie'],
+    ['Return location', 'Inleverlocatie'],
+    ['Flight number', 'Vluchtnummer'],
+    ['Arrival date', 'Aankomstdatum'],
+    ['Arrival time', 'Aankomsttijd'],
+    ['Driver age', 'Leeftijd bestuurder'],
+    ['First name', 'Voornaam'],
+    ['Last name', 'Achternaam'],
+    ['Rental days', 'Huurdagen'],
+    ['Add-ons', 'Extra’s'],
+    ['Add-on:', 'Extra:'],
+    ['Passengers', 'Passagiers'],
+    ['Luggage', 'Bagage'],
+    ['Reservation', 'Reservering'],
+    ['Pickup:', 'Ophalen:'],
+    ['Return:', 'Inleveren:'],
+    ['Pickup', 'Ophalen'],
+    ['Return', 'Inleveren'],
+    ['Customer information:', 'Klantgegevens:'],
+    ['Pricing:', 'Prijzen:'],
+    ['Phone', 'Telefoon'],
+    ['Airline', 'Luchtvaartmaatschappij'],
+    ['Notes', 'Opmerkingen'],
+    ['Not provided', 'Niet opgegeven'],
+    ['Subtotal', 'Subtotaal'],
+    ['Unsubscribe', 'Afmelden'],
+    ['Booking request received', 'Boekingsaanvraag ontvangen'],
+    ['Your booking request has been received and is pending confirmation.', 'Uw boekingsaanvraag is ontvangen en wacht op bevestiging.'],
+    ['Thanks for choosing', 'Bedankt dat u kiest voor'],
+    ['We will review your request and reply within 24 hours.', 'We beoordelen uw aanvraag en reageren binnen 24 uur.'],
+    ['we received your booking request.', 'we hebben uw boekingsaanvraag ontvangen.'],
+    ['This is not your booking confirmation.', 'Dit is niet uw boekingsbevestiging.'],
+    ['Our team is reviewing vehicle availability, dates, and pickup details.', 'Ons team controleert de beschikbaarheid van het voertuig, de datums en de ophaalgegevens.'],
+    ['We will reply within 24 hours.', 'We reageren binnen 24 uur.'],
+    ['Booking request accepted', 'Boekingsaanvraag geaccepteerd'],
+    ['Your booking request was accepted; follow-up is still required.', 'Uw boekingsaanvraag is geaccepteerd; er zijn nog vervolgstappen nodig.'],
+    ['Your booking request has been accepted.', 'Uw boekingsaanvraag is geaccepteerd.'],
+    ['Complete the next steps before your reservation is confirmed.', 'Voltooi de volgende stappen voordat uw reservering wordt bevestigd.'],
+    ['Your booking request was accepted.', 'Uw boekingsaanvraag is geaccepteerd.'],
+    ['your vehicle, dates, and pickup request has been accepted.', 'uw aanvraag voor het voertuig, de datums en het ophalen is geaccepteerd.'],
+    ['Next steps to confirm your reservation:', 'Volgende stappen om uw reservering te bevestigen:'],
+    ['you will receive a follow-up email requesting more information.', 'u ontvangt een vervolgmail waarin om aanvullende informatie wordt gevraagd.'],
+    ['Your booking will not be confirmed until this email is completed.', 'Uw boeking wordt pas bevestigd nadat u deze e-mail heeft ingevuld.'],
+    ['If you do not receive it within 24 hours, send us a message on WhatsApp.', 'Stuur ons een WhatsApp-bericht als u deze e-mail niet binnen 24 uur ontvangt.'],
+    ['Your request was accepted for the details above.', 'Uw aanvraag is voor de bovenstaande gegevens geaccepteerd.'],
+    ['Booking request update', 'Update over uw boekingsaanvraag'],
+    ['We could not accept your booking request at this time.', 'We kunnen uw boekingsaanvraag momenteel niet accepteren.'],
+    ['We could not accept this request for the selected vehicle, dates, or booking details.', 'We kunnen deze aanvraag voor het geselecteerde voertuig, de datums of de boekingsgegevens niet accepteren.'],
+    ['We could not confirm this request.', 'We konden deze aanvraag niet bevestigen.'],
+    ['we are sorry we could not accept this request.', 'het spijt ons dat we deze aanvraag niet konden accepteren.'],
+    ['Reason:', 'Reden:'],
+    ['This update applies only to the request shown.', 'Deze update geldt alleen voor de getoonde aanvraag.'],
+    ['Contact us if you would like help choosing another option.', 'Neem contact met ons op als u hulp wilt bij het kiezen van een andere optie.'],
+    ['Contact us if you would like help choosing another vehicle or other dates.', 'Neem contact met ons op als u hulp wilt bij het kiezen van een ander voertuig of andere datums.'],
+    ['Hi ', 'Hallo '],
+    ['Hi,', 'Hallo,'],
+    [' day', ' dag'],
+    [' days', ' dagen'],
+    [' hours', ' uur'],
+    [' hour', ' uur'],
+  ]
+  return replacements.reduce((textValue, [english, dutch]) => textValue.replaceAll(english, dutch), value)
+}
+
 function createEmail({ subject, preheader, title, intro, introHtml, statusHtml, statusLines, booking, settings, finePrint, footerNote }) {
   const result = {
     subject: normalizeSubject(subject),
     html: emailLayout({ preheader, title, introHtml, statusHtml, booking, settings, finePrint, footerNote }),
     text: textBlock({ title, intro, statusLines, booking, settings, finePrint, footerNote }),
   }
-  if (!isSpanish(booking)) return result
-  return {
-    subject: translateSpanish(result.subject),
-    html: translateSpanish(result.html),
-    text: translateSpanish(result.text),
+  if (isSpanish(booking)) {
+    return {
+      subject: translateSpanish(result.subject),
+      html: translateSpanish(result.html),
+      text: translateSpanish(result.text),
+    }
   }
+  if (isDutch(booking)) {
+    return {
+      subject: translateDutch(result.subject),
+      html: translateDutch(result.html),
+      text: translateDutch(result.text),
+    }
+  }
+  return result
 }
 
 export function renderBookingReceivedCustomerEmail(booking, settings) {
