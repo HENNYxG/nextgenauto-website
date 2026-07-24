@@ -15,7 +15,6 @@ export function normalizeSiteData(input = {}) {
       under25FeeEnabled: true,
       under25FeePerDay: 18,
       soldOut: false,
-      dynamicPricing: [],
       ...car,
       dynamicPricing: Array.isArray(car?.dynamicPricing) ? car.dynamicPricing : [],
     }))

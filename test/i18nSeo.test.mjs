@@ -33,6 +33,8 @@ test('Spanish translations cover navigation, booking, validation, and legal copy
   assert.equal(translateText('When and where?', 'es'), '¿Cuándo y dónde?')
   assert.equal(translateText('First name is required.', 'es'), 'El nombre es obligatorio.')
   assert.equal(translateText('Privacy Policy', 'es'), 'Política de privacidad')
+  assert.equal(translateText('Pickup instructions', 'es'), 'Instrucciones de recogida')
+  assert.match(translateText('Walk until you see the Aruba Lions Club sign.', 'es'), /Aruba Lions Club/)
   assert.equal(translateText('4 days', 'es'), '4 días')
 })
 
@@ -49,6 +51,8 @@ test('Dutch translations cover navigation, booking, validation, legal, and vehic
   assert.equal(translateText('When and where?', 'nl'), 'Wanneer en waar?')
   assert.equal(translateText('First name is required.', 'nl'), 'Voornaam is verplicht.')
   assert.equal(translateText('Privacy Policy', 'nl'), 'Privacybeleid')
+  assert.equal(translateText('On this page', 'nl'), 'Op deze pagina')
+  assert.equal(translateText('Luggage ride service', 'nl'), 'Bagageservice')
   assert.equal(translateText('← Back to fleet', 'nl'), '← Terug naar het wagenpark')
   assert.equal(translateText('Available add-ons', 'nl'), 'Beschikbare extra’s')
   assert.equal(translateText('4 days', 'nl'), '4 dagen')
@@ -159,4 +163,14 @@ test('fleet and home schema describe the visible rental service and vehicle list
   assert.match(homeTypes, /"@type":"OfferCatalog"/)
   assert.match(fleetTypes, /"@type":"ItemList"/)
   assert.match(fleetTypes, /"numberOfItems":6/)
+})
+
+test('localized FAQ metadata and schema include airport shuttle pickup guidance', () => {
+  for (const path of ['/faqs', '/es/faqs', '/nl/faqs']) {
+    const head = getSeoHead(path)
+    const serialized = JSON.stringify(head.jsonLd)
+    assert.match(head.description, /Airport|Aeropuerto|luchthaven/i)
+    assert.match(serialized, /Hyatt Place Aruba Airport/)
+    assert.match(serialized, /Aruba Lions Club/)
+  }
 })

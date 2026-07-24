@@ -47,6 +47,32 @@
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16);
 }
 
+.public-header-inner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(1rem, 2.4vw, 2.5rem);
+  max-width: 90rem;
+}
+
+.public-header-center {
+  display: none;
+  justify-self: center;
+}
+
+.public-header-cta {
+  display: none;
+  justify-self: end;
+}
+
+.public-header-tools {
+  justify-self: end;
+}
+
+.public-header-menu-button {
+  display: inline-flex;
+}
+
 .cookie-notice {
   position: fixed;
   right: 0.75rem;
@@ -57,7 +83,7 @@
 .whatsapp-widget {
   position: fixed;
   right: 1.25rem;
-  bottom: 5.5rem;
+  bottom: 1.25rem;
   z-index: 45;
   display: inline-flex;
   align-items: center;
@@ -71,6 +97,10 @@
   box-shadow: 0 16px 38px rgba(37, 211, 102, 0.34);
   text-decoration: none;
   transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.cookie-notice-visible .whatsapp-widget {
+  bottom: 5.5rem;
 }
 
 .whatsapp-widget:hover {
@@ -159,10 +189,357 @@
   width: max-content;
 }
 
-@media (min-width: 640px) {
-  .rental-terms-cta {
-    align-self: center;
-    margin-left: auto;
+.pickup-instructions-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: clamp(1.5rem, 3vw, 2.25rem);
+  border-bottom: 1px solid var(--border);
+  background:
+    radial-gradient(circle at 92% 5%, rgba(255, 212, 59, 0.24), transparent 34%),
+    linear-gradient(135deg, rgba(248, 250, 252, 0.94), #fff);
+}
+
+.pickup-instructions {
+  border-radius: 2rem;
+}
+
+.pickup-instructions-icon,
+.luggage-service-icon,
+.rental-ready-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border-radius: 1rem;
+}
+
+.pickup-instructions-icon {
+  width: 3rem;
+  height: 3rem;
+  background: var(--primary);
+  color: var(--foreground);
+}
+
+.pickup-instructions-grid {
+  display: grid;
+  gap: 1.5rem;
+  padding: clamp(1.5rem, 3vw, 2.25rem);
+}
+
+.pickup-steps {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pickup-steps li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 0.9rem;
+  min-height: 4rem;
+  padding-bottom: 1.15rem;
+}
+
+.pickup-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 2.2rem;
+  bottom: 0.15rem;
+  left: 0.95rem;
+  width: 2px;
+  background: rgba(15, 23, 42, 0.1);
+}
+
+.pickup-steps li > span {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9999px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.pickup-steps p {
+  padding-top: 0.22rem;
+  color: var(--muted-foreground);
+  font-size: 0.94rem;
+  line-height: 1.65;
+}
+
+.pickup-steps a {
+  color: var(--foreground);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 212, 59, 0.8);
+  text-decoration-thickness: 0.18rem;
+  text-underline-offset: 0.18rem;
+}
+
+.luggage-service-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.5rem;
+  border-radius: 1.5rem;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(37, 211, 102, 0.16), transparent 36%),
+    #111827;
+  color: #fff;
+}
+
+.luggage-service-icon {
+  width: 3rem;
+  height: 3rem;
+  background: var(--primary);
+  color: #111827;
+}
+
+.luggage-service-price {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.65rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 9999px;
+  background: var(--primary);
+  color: #111827;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.rental-terms-layout {
+  display: grid;
+  gap: clamp(2rem, 5vw, 4.5rem);
+}
+
+.rental-terms-sidebar {
+  min-width: 0;
+}
+
+.rental-terms-toc {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 1.5rem;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.06);
+  backdrop-filter: blur(16px);
+}
+
+.rental-terms-toc > p {
+  padding: 0.25rem 0.55rem 0.7rem;
+  color: var(--muted-foreground);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.rental-terms-toc nav {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.rental-terms-toc a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 1rem;
+  color: var(--muted-foreground);
+  font-size: 0.9rem;
+  font-weight: 700;
+  transition: color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+
+.rental-terms-toc a:hover,
+.rental-terms-toc a.is-active {
+  background: rgba(255, 212, 59, 0.2);
+  color: var(--foreground);
+}
+
+.rental-terms-toc a.is-active {
+  transform: translateX(0.18rem);
+}
+
+.rental-terms-content {
+  min-width: 0;
+}
+
+.rental-terms-section {
+  scroll-margin-top: 7rem;
+}
+
+.rental-terms-section + .rental-terms-section {
+  margin-top: 5rem;
+}
+
+.rental-section-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  max-width: 45rem;
+}
+
+.term-reading-grid {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.term-reading-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1rem;
+  padding: clamp(1.25rem, 2.2vw, 1.55rem);
+  overflow: hidden;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  border-radius: 1.5rem;
+  background:
+    linear-gradient(145deg, rgba(255, 212, 59, 0.08), transparent 32%),
+    #fff;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.045);
+}
+
+.term-reading-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0.22rem;
+  background: var(--primary);
+}
+
+.term-reading-card-insurance {
+  background:
+    linear-gradient(145deg, rgba(37, 211, 102, 0.07), transparent 32%),
+    #fff;
+}
+
+.term-reading-card-insurance::before {
+  background: #25d366;
+}
+
+.term-reading-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 0.9rem;
+  background: rgba(255, 212, 59, 0.22);
+  color: var(--foreground);
+}
+
+.term-reading-card-insurance .term-reading-card-icon {
+  background: rgba(37, 211, 102, 0.13);
+  color: #147a3d;
+}
+
+.rental-ready-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1rem;
+  margin-top: 3.5rem;
+  padding: clamp(1.4rem, 3vw, 2rem);
+  overflow: hidden;
+  border: 1px solid rgba(255, 212, 59, 0.42);
+  border-radius: 1.75rem;
+  background:
+    radial-gradient(circle at 92% 10%, rgba(255, 212, 59, 0.2), transparent 34%),
+    #111827;
+  color: #fff;
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18);
+}
+
+.rental-ready-icon {
+  width: 3.2rem;
+  height: 3.2rem;
+  background: var(--primary);
+  color: #111827;
+}
+
+.rental-ready-actions {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.rental-ready-whatsapp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  padding: 0.55rem 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 9999px;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 700;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.rental-ready-whatsapp:hover {
+  border-color: rgba(37, 211, 102, 0.72);
+  background: rgba(37, 211, 102, 0.14);
+}
+
+@media (min-width: 768px) {
+  .pickup-instructions-grid {
+    grid-template-columns: minmax(0, 1.35fr) minmax(17rem, 0.65fr);
+    align-items: start;
+  }
+
+  .term-reading-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .public-header-inner {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: clamp(1.25rem, 2vw, 2.25rem);
+  }
+
+  .public-header-center {
+    display: flex;
+  }
+
+  .public-header-cta {
+    display: inline-flex;
+  }
+
+  .public-header-menu-button,
+  .public-mobile-menu {
+    display: none;
+  }
+
+  .rental-terms-layout {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .rental-terms-sidebar {
+    align-self: stretch;
+  }
+
+  .rental-terms-toc {
+    position: sticky;
+    top: 7rem;
   }
 }
 
@@ -226,6 +603,10 @@
 }
 
 @media (max-width: 640px) {
+  .public-header-inner {
+    gap: 0.55rem;
+  }
+
   .language-switch-option {
     padding-inline: 0.48rem;
   }
@@ -244,6 +625,29 @@
     opacity: 0;
     pointer-events: none;
     transform: translateY(0.75rem);
+  }
+
+  .pickup-instructions-header,
+  .luggage-service-card {
+    flex-direction: column;
+  }
+
+  .rental-ready-card {
+    grid-template-columns: 1fr;
+  }
+
+  .rental-ready-actions {
+    grid-column: 1;
+  }
+}
+
+@media (max-width: 480px) {
+  .public-header-logo img:last-child {
+    display: none;
+  }
+
+  .public-header-logo {
+    transform: none;
   }
 }
 

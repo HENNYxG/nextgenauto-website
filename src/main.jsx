@@ -268,30 +268,37 @@ const faqItems = [
 
 const rentalTerms = [
   {
+    icon: CalendarCheck,
     title: 'Reservations and confirmation',
     body: 'Online bookings are reservation requests until reviewed by our team. We confirm by email within 24 hours and may offer a similar or upgraded vehicle if the selected class is unavailable.',
   },
   {
+    icon: BadgeCheck,
     title: 'Driver requirements',
     body: 'The primary driver must be at least 21 years old, hold a valid driver license, and present matching identification at pickup. Only the renter and additional drivers named on the rental agreement are authorized to drive. If an unnamed driver operates the vehicle, insurance may become invalid and the renter may be responsible for all direct and indirect loss.',
   },
   {
+    icon: ClipboardList,
     title: 'Pickup, return, and inspection',
     body: 'Please review the vehicle condition at pickup and report anything before leaving. The vehicle must be returned on the agreed date, time, and location. Late returns, missed appointments, or after-hours handling may create additional charges.',
   },
   {
+    icon: Car,
     title: 'Vehicle use',
     body: 'Vehicles may be used only on public, paved roads in Aruba. Off-road driving, beach or sand driving, racing, towing, reckless driving, driving under the influence, and use by unauthorized drivers are not permitted.',
   },
   {
+    icon: Sparkles,
     title: 'Fuel, cleaning, and smoking',
     body: 'Return the vehicle with the same fuel level received. Excessive sand, stains, smoke odor, or unusual cleaning needs may be charged after return. Smoking is not permitted inside the vehicle.',
   },
   {
+    icon: DollarSign,
     title: 'Tickets, fines, and charges',
     body: 'The renter is responsible for traffic violations, parking tickets, towing, missing keys, missing accessories, damage, extra cleaning, and other charges that occur during the rental period.',
   },
   {
+    icon: ShieldCheck,
     title: 'Accidents and incidents',
     body: 'Contact Next Gen Auto immediately after any accident, damage, theft, vandalism, warning light, or irregularity. For any collision, remain at the scene and obtain a police and/or Forensys report where required. Extra insurance or waiver benefits are valid only when the incident is properly reported.',
   },
@@ -299,34 +306,42 @@ const rentalTerms = [
 
 const insuranceTerms = [
   {
+    icon: ShieldCheck,
     title: 'Basic Third-Party Liability',
     body: 'Basic Third-Party Liability is included with every rental. It is intended to cover damage or injury caused to third parties, subject to policy limits, Aruban law, and the signed rental agreement. It does not cover damage to the rental vehicle itself.',
   },
   {
+    icon: Car,
     title: 'Collision Damage Waiver',
     body: 'Optional Collision Damage Waiver may be available at pickup. If accepted, renter responsibility for damage to the rental vehicle is US $1,000 for cars, US $1,500 for SUVs and vans, and US $3,000 for jeeps or specialty vehicles if offered. CDW is not unlimited coverage and is valid only with proper police and/or Forensys reporting.',
   },
   {
+    icon: BadgeCheck,
     title: 'Coverage conditions',
     body: 'Insurance and waiver benefits require the vehicle to be used lawfully and according to the rental agreement. Coverage may be void if the vehicle is driven by an unlisted driver, used off-road, driven under the influence, used recklessly, or involved in an incident without proper reporting.',
   },
   {
+    icon: X,
     title: 'CDW exclusions',
     body: 'Extra insurance or CDW does not cover one-way accidents, driving under the influence of alcohol or drugs, speeding, hitting rocks or stones, parking-lot damage, off-road driving, beach or sand damage, or third-party damage above policy limits. If extra insurance is not accepted, the renter is responsible for the total amount of loss.',
   },
   {
+    icon: DollarSign,
     title: 'Third-party deductible',
     body: 'Basic Third-Party Liability may carry a US $250 deductible. If damage to the rental vehicle occurs in a collision that is not the renter\'s fault, liability depends on the third party\'s insurance. If the third party is uninsured or cannot be held liable, the renter may be responsible for vehicle damage or the selected insurance deductible.',
   },
   {
+    icon: ClipboardList,
     title: 'Common uncovered items',
     body: 'Glass, tires, wheels, interior damage, keys, personal belongings, optional accessories, water damage, beach or sand damage, and damage from gross negligence may not be covered by liability insurance or CDW.',
   },
   {
+    icon: BadgeCheck,
     title: 'Credit card or travel coverage',
     body: 'Some credit cards or travel policies may cover rental vehicle damage in Aruba, but they often do not replace local Third-Party Liability. Bring written proof if you plan to rely on outside coverage, and expect that damage may be charged first while you seek reimbursement from that provider.',
   },
   {
+    icon: FileText,
     title: 'Final rental agreement controls',
     body: 'This page summarizes common rental terms for customer clarity. The signed rental agreement, selected coverage, vehicle class, and pickup documents control the final terms for each reservation.',
   },
@@ -1712,96 +1727,98 @@ function Header({ pathname }) {
   const aboutActive = aboutLinks.some(([to]) => routePathname.startsWith(to))
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-background/85 backdrop-blur-xl">
-      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+      <div className="public-header-inner mx-auto h-20 max-w-[90rem] px-4 sm:px-6 lg:px-8">
         <Link to="/" aria-label="Next Gen Auto home">
           <BrandLogo className="public-header-logo" />
         </Link>
-        <nav className="hidden items-center gap-1 md:flex">
-          {desktopLinks.slice(0, 2).map(([to, label]) => {
-            const active = to === '/' ? routePathname === '/' : routePathname.startsWith(to)
-            return (
-              <Link
-                key={to}
-                to={to}
-                className={classNames(
-                  'rounded-full px-4 py-2 text-sm font-medium text-foreground/70 transition-colors hover:bg-accent hover:text-foreground',
-                  active && 'rounded-full px-4 py-2 text-sm font-semibold text-foreground bg-accent',
-                )}
-              >
-                {label}
-              </Link>
-            )
-          })}
-          <div
-            className="relative"
-            onMouseEnter={() => setAboutOpen(true)}
-            onMouseLeave={() => setAboutOpen(false)}
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) setAboutOpen(false)
-            }}
-          >
-            <Link
-              to="/about"
-              onFocus={() => setAboutOpen(true)}
-              className={classNames(
-                'flex items-center gap-1 rounded-full px-4 py-2 text-sm font-medium text-foreground/70 transition-colors hover:bg-accent hover:text-foreground',
-                aboutActive && 'font-semibold text-foreground bg-accent',
-              )}
+        <div className="public-header-center items-center">
+          <nav className="flex items-center gap-1">
+            {desktopLinks.slice(0, 2).map(([to, label]) => {
+              const active = to === '/' ? routePathname === '/' : routePathname.startsWith(to)
+              return (
+                <Link
+                  key={to}
+                  to={to}
+                  className={classNames(
+                    'rounded-full px-4 py-2 text-sm font-medium text-foreground/70 transition-colors hover:bg-accent hover:text-foreground',
+                    active && 'rounded-full px-4 py-2 text-sm font-semibold text-foreground bg-accent',
+                  )}
+                >
+                  {label}
+                </Link>
+              )
+            })}
+            <div
+              className="relative"
+              onMouseEnter={() => setAboutOpen(true)}
+              onMouseLeave={() => setAboutOpen(false)}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setAboutOpen(false)
+              }}
             >
-              About <ChevronDown className={classNames('h-3.5 w-3.5 transition-transform', aboutOpen && 'rotate-180')} />
-            </Link>
-            {aboutOpen && (
-              <div className="absolute left-0 top-full z-50 pt-3" style={{ minWidth: '12rem' }}>
-                <div className="rounded-2xl border border-border bg-card p-2 shadow-xl">
-                  {aboutLinks.map(([to, label]) => {
-                    const active = routePathname.startsWith(to)
-                    return (
-                      <Link
-                        key={to}
-                        to={to}
-                        onClick={() => setAboutOpen(false)}
-                        onFocus={() => setAboutOpen(true)}
-                        className={classNames(
-                          'block rounded-xl px-3 py-2 text-sm font-medium text-foreground/70 hover:bg-accent hover:text-foreground',
-                          active && 'bg-accent text-foreground',
-                        )}
-                      >
-                        {label}
-                      </Link>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-          {desktopLinks.slice(2).map(([to, label]) => {
-            const active = routePathname.startsWith(to)
-            return (
               <Link
-                key={to}
-                to={to}
+                to="/about"
+                onFocus={() => setAboutOpen(true)}
                 className={classNames(
-                  'rounded-full px-4 py-2 text-sm font-medium text-foreground/70 transition-colors hover:bg-accent hover:text-foreground',
-                  active && 'rounded-full px-4 py-2 text-sm font-semibold text-foreground bg-accent',
+                  'flex items-center gap-1 rounded-full px-4 py-2 text-sm font-medium text-foreground/70 transition-colors hover:bg-accent hover:text-foreground',
+                  aboutActive && 'font-semibold text-foreground bg-accent',
                 )}
               >
-                {label}
+                About <ChevronDown className={classNames('h-3.5 w-3.5 transition-transform', aboutOpen && 'rotate-180')} />
               </Link>
-            )
-          })}
-        </nav>
-        <div className="flex items-center gap-2">
-          <Link to="/booking" className="hidden sm:block">
-            <Button size="lg" className="h-11 rounded-full px-7 text-base font-semibold shadow-sm">Book Now</Button>
-          </Link>
+              {aboutOpen && (
+                <div className="absolute left-0 top-full z-50 pt-3" style={{ minWidth: '12rem' }}>
+                  <div className="rounded-2xl border border-border bg-card p-2 shadow-xl">
+                    {aboutLinks.map(([to, label]) => {
+                      const active = routePathname.startsWith(to)
+                      return (
+                        <Link
+                          key={to}
+                          to={to}
+                          onClick={() => setAboutOpen(false)}
+                          onFocus={() => setAboutOpen(true)}
+                          className={classNames(
+                            'block rounded-xl px-3 py-2 text-sm font-medium text-foreground/70 hover:bg-accent hover:text-foreground',
+                            active && 'bg-accent text-foreground',
+                          )}
+                        >
+                          {label}
+                        </Link>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+            {desktopLinks.slice(2).map(([to, label]) => {
+              const active = routePathname.startsWith(to)
+              return (
+                <Link
+                  key={to}
+                  to={to}
+                  className={classNames(
+                    'rounded-full px-4 py-2 text-sm font-medium text-foreground/70 transition-colors hover:bg-accent hover:text-foreground',
+                    active && 'rounded-full px-4 py-2 text-sm font-semibold text-foreground bg-accent',
+                  )}
+                >
+                  {label}
+                </Link>
+              )
+            })}
+          </nav>
+        </div>
+        <Link to="/booking" className="public-header-cta">
+          <Button size="lg" className="h-11 rounded-full px-7 text-base font-semibold shadow-sm">Book Now</Button>
+        </Link>
+        <div className="public-header-tools flex items-center gap-2">
           <LanguageSwitch pathname={pathname} />
-          <button className="rounded-full p-2 hover:bg-accent md:hidden" aria-label="Toggle menu" onClick={() => setOpen(!open)}>
+          <button className="public-header-menu-button rounded-full p-2 hover:bg-accent" aria-label="Toggle menu" onClick={() => setOpen(!open)}>
             <Menu className="h-5 w-5" />
           </button>
         </div>
       </div>
       {open && (
-        <div className="absolute inset-x-0 top-full z-50 px-4 pt-3 md:hidden">
+        <div className="public-mobile-menu absolute inset-x-0 top-full z-50 px-4 pt-3">
           <nav className="origin-top rounded-3xl border border-border bg-background p-3 shadow-2xl shadow-foreground/10 animate-mobile-menu">
             {mobileLinks.map(([to, label]) => (
               <Link key={to} to={to} className="block rounded-xl px-3 py-2 text-sm font-medium hover:bg-accent" onClick={() => setOpen(false)}>
@@ -3955,6 +3972,47 @@ function FaqPage() {
         </p>
       </div>
 
+      <section className="pickup-instructions mt-12 overflow-hidden rounded-[2rem] border border-border bg-card">
+        <div className="pickup-instructions-header">
+          <div className="pickup-instructions-icon"><PlaneLanding className="h-6 w-6" /></div>
+          <div>
+            <p className="text-sm font-semibold text-muted-foreground">Pickup instructions</p>
+            <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Aruba Airport shuttle pickup</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Follow these steps after leaving the arrivals hall and we will bring you to our nearby office.</p>
+          </div>
+        </div>
+        <div className="pickup-instructions-grid">
+          <ol className="pickup-steps">
+            <li>
+              <span>1</span>
+              <p><a href="https://wa.me/2977428545" target="_blank" rel="noreferrer" onClick={() => trackContactIntent('whatsapp', 'faq_pickup_instructions')}>Once you exit the airport, call or message us on WhatsApp at +297 742 8545.</a></p>
+            </li>
+            <li>
+              <span>2</span>
+              <p>Cross the street once and turn right toward Hyatt Place Aruba Airport.</p>
+            </li>
+            <li>
+              <span>3</span>
+              <p>Walk until you see the Aruba Lions Club sign.</p>
+            </li>
+            <li>
+              <span>4</span>
+              <p>Our shuttle will meet you there and bring you to our office, about two minutes away, to finalize the paperwork.</p>
+            </li>
+          </ol>
+          <aside className="luggage-service-card">
+            <div className="luggage-service-icon"><Package className="h-6 w-6" /></div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-lg font-bold">Luggage ride service</h3>
+                <span className="luggage-service-price">US $20</span>
+              </div>
+              <p className="mt-3 text-sm leading-6 text-white/75">If your luggage does not fit in the rental car, we offer a dedicated ride to transport your bags between the airport and your accommodation for an additional US $20.</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
       <section className="mt-12 grid gap-4 lg:grid-cols-2">
         {faqItems.map((item) => (
           <article key={item.question} className="rounded-3xl border border-border bg-card p-6">
@@ -3978,6 +4036,23 @@ function FaqPage() {
 }
 
 function RentalTermsPage() {
+  const [activeSection, setActiveSection] = useState('terms-conditions')
+
+  useEffect(() => {
+    const sections = ['terms-conditions', 'insurance'].map((id) => document.getElementById(id)).filter(Boolean)
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
+        if (visible?.target?.id) setActiveSection(visible.target.id)
+      },
+      { rootMargin: '-22% 0px -60% 0px', threshold: [0.05, 0.25, 0.6] },
+    )
+    sections.forEach((section) => observer.observe(section))
+    return () => observer.disconnect()
+  }, [])
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="max-w-3xl">
@@ -3989,51 +4064,83 @@ function RentalTermsPage() {
         <p className="mt-3 text-sm text-muted-foreground">Next Gen Auto is operated by Next Gen Vacations and More VBA.</p>
       </div>
 
-      <section className="mt-12 grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="inline-flex rounded-2xl bg-primary/15 p-3"><FileText className="h-6 w-6" /></div>
-            <h2 className="text-3xl font-bold tracking-tight">Terms & Conditions</h2>
+      <div className="rental-terms-layout mt-12">
+        <aside className="rental-terms-sidebar" aria-label="On this page">
+          <div className="rental-terms-toc">
+            <p>On this page</p>
+            <nav>
+              <a href="#terms-conditions" className={classNames(activeSection === 'terms-conditions' && 'is-active')} aria-current={activeSection === 'terms-conditions' ? 'location' : undefined}>
+                <FileText className="h-5 w-5" />
+                <span>Terms & Conditions</span>
+              </a>
+              <a href="#insurance" className={classNames(activeSection === 'insurance' && 'is-active')} aria-current={activeSection === 'insurance' ? 'location' : undefined}>
+                <ShieldCheck className="h-5 w-5" />
+                <span>Insurance</span>
+              </a>
+            </nav>
           </div>
-          <p className="mt-3 text-sm leading-6 text-muted-foreground">The practical rules for bookings, pickup, vehicle use, returns, and renter responsibility.</p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {rentalTerms.map((item) => (
-            <article key={item.title} className="rounded-3xl border border-border bg-card p-6">
-              <h3 className="text-lg font-bold">{item.title}</h3>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.body}</p>
-            </article>
-          ))}
-        </div>
-      </section>
+        </aside>
 
-      <section className="mt-24 grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="inline-flex rounded-2xl bg-primary/15 p-3"><ShieldCheck className="h-6 w-6" /></div>
-            <h2 className="text-3xl font-bold tracking-tight">Insurance</h2>
-          </div>
-          <p className="mt-3 text-sm leading-6 text-muted-foreground">How basic liability, optional waivers, and common exclusions normally work for local rentals.</p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {insuranceTerms.map((item) => (
-            <article key={item.title} className="rounded-3xl border border-border bg-card p-6">
-              <h3 className="text-lg font-bold">{item.title}</h3>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.body}</p>
-            </article>
-          ))}
-        </div>
-      </section>
+        <div className="rental-terms-content">
+          <section id="terms-conditions" className="rental-terms-section">
+            <div className="rental-section-heading">
+              <div className="inline-flex rounded-2xl bg-primary/15 p-3"><FileText className="h-6 w-6" /></div>
+              <div>
+                <h2 className="text-3xl font-bold tracking-tight">Terms & Conditions</h2>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">The practical rules for bookings, pickup, vehicle use, returns, and renter responsibility.</p>
+              </div>
+            </div>
+            <div className="term-reading-grid">
+              {rentalTerms.map((item) => (
+                <article key={item.title} className="term-reading-card">
+                  <div className="term-reading-card-icon"><item.icon className="h-5 w-5" /></div>
+                  <div>
+                    <h3 className="text-lg font-bold">{item.title}</h3>
+                    <p className="mt-2 text-sm leading-6 text-muted-foreground">{item.body}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
 
-      <section className="mt-12 flex flex-col gap-5 rounded-3xl border border-border bg-foreground p-6 text-background sm:flex-row sm:items-center">
-        <div>
-          <h2 className="text-xl font-bold">Ready to book?</h2>
-          <p className="mt-1 text-sm text-background/70">Choose your dates, vehicle class, and pickup location in a few steps.</p>
+          <section id="insurance" className="rental-terms-section">
+            <div className="rental-section-heading">
+              <div className="inline-flex rounded-2xl bg-primary/15 p-3"><ShieldCheck className="h-6 w-6" /></div>
+              <div>
+                <h2 className="text-3xl font-bold tracking-tight">Insurance</h2>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">How basic liability, optional waivers, and common exclusions normally work for local rentals.</p>
+              </div>
+            </div>
+            <div className="term-reading-grid">
+              {insuranceTerms.map((item) => (
+                <article key={item.title} className="term-reading-card term-reading-card-insurance">
+                  <div className="term-reading-card-icon"><item.icon className="h-5 w-5" /></div>
+                  <div>
+                    <h3 className="text-lg font-bold">{item.title}</h3>
+                    <p className="mt-2 text-sm leading-6 text-muted-foreground">{item.body}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <section className="rental-ready-card">
+            <div className="rental-ready-icon"><CalendarCheck className="h-7 w-7" /></div>
+            <div className="rental-ready-copy">
+              <h2 className="text-2xl font-bold">Ready to book?</h2>
+              <p className="mt-1 text-sm text-white/70">Choose your dates, vehicle class, and pickup location in a few steps.</p>
+            </div>
+            <div className="rental-ready-actions">
+              <Link to="/booking" className="rental-terms-cta inline-flex shrink-0">
+                <Button className="rounded-full font-semibold">Book now <ArrowRight className="ml-1 h-4 w-4" /></Button>
+              </Link>
+              <a href="https://wa.me/2977428545" target="_blank" rel="noreferrer" className="rental-ready-whatsapp" onClick={() => trackContactIntent('whatsapp', 'rental_terms_cta')}>
+                <WhatsAppIcon className="h-5 w-5" /> Message us
+              </a>
+            </div>
+          </section>
         </div>
-        <Link to="/booking" className="rental-terms-cta inline-flex shrink-0">
-          <Button className="rounded-full font-semibold">Book now <ArrowRight className="ml-1 h-4 w-4" /></Button>
-        </Link>
-      </section>
+      </div>
     </div>
   )
 }

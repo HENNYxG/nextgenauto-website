@@ -250,7 +250,7 @@ const routeMeta = {
     '/faqs': {
       title: 'Aruba Car Rental FAQs | Next Gen Auto',
       heading: 'Aruba car rental frequently asked questions',
-      description: 'Answers to common Aruba car rental questions about booking confirmation, airport pickup, WhatsApp, insurance, driver requirements, and cancellations.',
+      description: 'Get step-by-step Aruba Airport shuttle pickup instructions and answers about booking confirmation, WhatsApp, insurance, driver requirements, and cancellations.',
       breadcrumbs: [['Home', '/'], ['FAQs', '/faqs']],
       faq: true,
     },
@@ -308,7 +308,7 @@ const routeMeta = {
     '/faqs': {
       title: 'Preguntas sobre Alquiler de Autos en Aruba | Next Gen Auto',
       heading: 'Preguntas frecuentes sobre alquiler de autos en Aruba',
-      description: 'Respuestas sobre reservas, recogida en el aeropuerto, WhatsApp, seguros, requisitos del conductor y cancelaciones en Aruba.',
+      description: 'Consulta instrucciones paso a paso para la recogida con traslado en el Aeropuerto de Aruba y respuestas sobre reservas, WhatsApp, seguros y cancelaciones.',
       breadcrumbs: [['Inicio', '/'], ['Preguntas frecuentes', '/faqs']],
       faq: true,
     },
@@ -366,7 +366,7 @@ const routeMeta = {
     '/faqs': {
       title: 'Veelgestelde vragen over autohuur op Aruba | Next Gen Auto',
       heading: 'Veelgestelde vragen over een auto huren op Aruba',
-      description: 'Antwoorden over boekingsbevestiging, ophalen bij de luchthaven, WhatsApp, verzekering, vereisten voor bestuurders en annuleren van een huurauto op Aruba.',
+      description: 'Lees stapsgewijze instructies voor de luchthavenshuttle op Aruba en antwoorden over boekingen, WhatsApp, verzekering, bestuurders en annuleren.',
       breadcrumbs: [['Home', '/'], ['Veelgestelde vragen', '/faqs']],
       faq: true,
     },
@@ -388,21 +388,21 @@ const routeMeta = {
 const faqSchemaItems = {
   en: [
     ['Is my booking confirmed as soon as I submit it?', 'No. Your request is received immediately and the team reviews availability and trip details. You receive a response within 24 hours.'],
-    ['Where can I pick up the car?', 'Choose Aruba Airport shuttle service, hotel or Airbnb delivery, hotel or Airbnb return, or the Next Gen rental office.'],
+    ['Where can I pick up the car?', 'Choose Aruba Airport shuttle service, hotel or Airbnb delivery, hotel or Airbnb return, or the Next Gen rental office. For airport pickup, message us after leaving arrivals, cross toward Hyatt Place Aruba Airport, and meet the shuttle by the Aruba Lions Club sign.'],
     ['What are the standard pickup and return hours?', 'Standard pickup and return times are 8:00 AM to 6:00 PM. An after-hours add-on is available outside that window.'],
     ['What do I need at pickup?', 'Bring a valid driver license, matching ID or passport, and a payment method for the rental balance and security hold.'],
     ['Is insurance included?', 'Basic Third-Party Liability is included. Optional coverage upgrades may be available at pickup.'],
   ],
   es: [
     ['¿Mi reserva queda confirmada al enviar la solicitud?', 'No. Recibimos la solicitud de inmediato y revisamos la disponibilidad y los detalles del viaje. Recibirás una respuesta dentro de 24 horas.'],
-    ['¿Dónde puedo recoger el auto?', 'Puedes elegir traslado desde el aeropuerto de Aruba, entrega o devolución en hotel o Airbnb, o la oficina de Next Gen.'],
+    ['¿Dónde puedo recoger el auto?', 'Puedes elegir traslado desde el aeropuerto de Aruba, entrega o devolución en hotel o Airbnb, o la oficina de Next Gen. Para la recogida en el aeropuerto, escríbenos al salir de llegadas, cruza hacia Hyatt Place Aruba Airport y espera el traslado junto al letrero del Aruba Lions Club.'],
     ['¿Cuál es el horario habitual de recogida y devolución?', 'El horario habitual es de 8:00 a. m. a 6:00 p. m. Hay un extra disponible para horarios fuera de ese período.'],
     ['¿Qué necesito al recoger el auto?', 'Trae una licencia de conducir válida, documento de identidad o pasaporte y un método de pago para el saldo y la garantía.'],
     ['¿El seguro está incluido?', 'La responsabilidad civil básica está incluida. Puede haber coberturas opcionales disponibles al recoger el vehículo.'],
   ],
   nl: [
     ['Is mijn boeking bevestigd zodra ik de aanvraag verstuur?', 'Nee. We ontvangen uw aanvraag direct en controleren de beschikbaarheid en reisgegevens. U ontvangt binnen 24 uur antwoord.'],
-    ['Waar kan ik de auto ophalen?', 'Kies voor een shuttle vanaf de luchthaven van Aruba, bezorging of ophalen bij uw hotel of Airbnb, of het kantoor van Next Gen.'],
+    ['Waar kan ik de auto ophalen?', 'Kies voor een shuttle vanaf de luchthaven van Aruba, bezorging of ophalen bij uw hotel of Airbnb, of het kantoor van Next Gen. Voor ophalen bij de luchthaven stuurt u ons na aankomst een bericht, steekt u over richting Hyatt Place Aruba Airport en wacht u bij het bord van de Aruba Lions Club.'],
     ['Wat zijn de standaard ophaal- en inlevertijden?', 'De standaardtijden zijn van 08.00 tot 18.00 uur. Buiten deze tijden is een extra service beschikbaar.'],
     ['Wat heb ik nodig bij het ophalen?', 'Neem een geldig rijbewijs, een bijpassend identiteitsbewijs of paspoort en een betaalmiddel voor het huurbedrag en de borg mee.'],
     ['Is de verzekering inbegrepen?', 'Een basis WA-verzekering is inbegrepen. Bij het ophalen kunnen optionele dekkingen beschikbaar zijn.'],
