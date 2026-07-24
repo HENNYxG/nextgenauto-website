@@ -1595,20 +1595,20 @@ function CookieConsent({ locale = 'en' }) {
         </div>
       </div>
       {managing && (
-        <div className="mt-3 grid gap-2 border-t border-border pt-3 text-xs sm:grid-cols-3">
-          <label className="flex items-center justify-between gap-3 rounded-xl bg-secondary/60 px-3 py-2">
-            <span>{t('Necessary cookies')} <small className="block text-muted-foreground">{t('Always active')}</small></span>
+        <div className="cookie-preferences-panel mt-3 border-t border-border pt-3 text-xs">
+          <label className="cookie-preference-item rounded-xl bg-secondary/60 px-3 py-2">
             <input type="checkbox" checked disabled className="h-4 w-4 accent-primary" />
+            <span>{t('Necessary cookies')} <small className="block text-muted-foreground">{t('Always active')}</small></span>
           </label>
-          <label className="flex items-center justify-between gap-3 rounded-xl bg-secondary/60 px-3 py-2">
-            <span>{t('Analytics cookies')}</span>
+          <label className="cookie-preference-item rounded-xl bg-secondary/60 px-3 py-2">
             <input type="checkbox" checked={analytics} onChange={(event) => setAnalytics(event.target.checked)} className="h-4 w-4 accent-primary" />
+            <span>{t('Analytics cookies')}</span>
           </label>
-          <label className="flex items-center justify-between gap-3 rounded-xl bg-secondary/60 px-3 py-2">
-            <span>{t('Marketing cookies')}</span>
+          <label className="cookie-preference-item rounded-xl bg-secondary/60 px-3 py-2">
             <input type="checkbox" checked={marketing} onChange={(event) => setMarketing(event.target.checked)} className="h-4 w-4 accent-primary" />
+            <span>{t('Marketing cookies')}</span>
           </label>
-          <div className="sm:col-span-3 flex justify-end">
+          <div className="cookie-preferences-actions">
             <Button
               type="button"
               size="sm"
