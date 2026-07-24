@@ -29,6 +29,7 @@ import {
   ChevronDown,
   Check,
   CircleCheck,
+  CircleHelp,
   ClipboardList,
   Clock,
   Cog,
@@ -3962,6 +3963,8 @@ function ContactPage({ data }) {
 }
 
 function FaqPage() {
+  const activeSection = useActivePageSection('pickup-instructions', 'frequently-asked-questions', 'faq-contact')
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="max-w-3xl">
@@ -3972,74 +3975,108 @@ function FaqPage() {
         </p>
       </div>
 
-      <section className="pickup-instructions mt-12 overflow-hidden rounded-[2rem] border border-border bg-card">
-        <div className="pickup-instructions-header">
-          <div className="pickup-instructions-icon"><PlaneLanding className="h-6 w-6" /></div>
-          <div>
-            <p className="text-sm font-semibold text-muted-foreground">Pickup instructions</p>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Aruba Airport shuttle pickup</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Follow these steps after leaving the arrivals hall and we will bring you to our nearby office.</p>
+      <div className="rental-terms-layout mt-12">
+        <aside className="rental-terms-sidebar" aria-label="On this page">
+          <div className="rental-terms-toc">
+            <p>On this page</p>
+            <nav>
+              <a href="#pickup-instructions" className={classNames(activeSection === 'pickup-instructions' && 'is-active')} aria-current={activeSection === 'pickup-instructions' ? 'location' : undefined}>
+                <PlaneLanding className="h-5 w-5" />
+                <span>Pickup instructions</span>
+              </a>
+              <a href="#frequently-asked-questions" className={classNames(activeSection === 'frequently-asked-questions' && 'is-active')} aria-current={activeSection === 'frequently-asked-questions' ? 'location' : undefined}>
+                <CircleHelp className="h-5 w-5" />
+                <span>FAQs</span>
+              </a>
+              <a href="#faq-contact" className={classNames(activeSection === 'faq-contact' && 'is-active')} aria-current={activeSection === 'faq-contact' ? 'location' : undefined}>
+                <MessageCircle className="h-5 w-5" />
+                <span>Contact us</span>
+              </a>
+            </nav>
           </div>
-        </div>
-        <div className="pickup-instructions-grid">
-          <ol className="pickup-steps">
-            <li>
-              <span>1</span>
-              <p><a href="https://wa.me/2977428545" target="_blank" rel="noreferrer" onClick={() => trackContactIntent('whatsapp', 'faq_pickup_instructions')}>Once you exit the airport, call or message us on WhatsApp at +297 742 8545.</a></p>
-            </li>
-            <li>
-              <span>2</span>
-              <p>Cross the street once and turn right toward Hyatt Place Aruba Airport.</p>
-            </li>
-            <li>
-              <span>3</span>
-              <p>Walk until you see the Aruba Lions Club sign.</p>
-            </li>
-            <li>
-              <span>4</span>
-              <p>Our shuttle will meet you there and bring you to our office, about two minutes away, to finalize the paperwork.</p>
-            </li>
-          </ol>
-          <aside className="luggage-service-card">
-            <div className="luggage-service-icon"><Package className="h-6 w-6" /></div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-lg font-bold">Luggage ride service</h3>
-                <span className="luggage-service-price">US $20</span>
+        </aside>
+
+        <div className="rental-terms-content">
+          <section id="pickup-instructions" className="pickup-instructions rental-terms-section overflow-hidden rounded-[2rem] border border-border bg-card">
+            <div className="pickup-instructions-header">
+              <div className="pickup-instructions-icon"><PlaneLanding className="h-6 w-6" /></div>
+              <div>
+                <p className="text-sm font-semibold text-muted-foreground">Pickup instructions</p>
+                <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Aruba Airport shuttle pickup</h2>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Follow these steps after leaving the arrivals hall and we will bring you to our nearby office.</p>
               </div>
-              <p className="mt-3 text-sm leading-6 text-white/75">If your luggage does not fit in the rental car, we offer a dedicated ride to transport your bags between the airport and your accommodation for an additional US $20.</p>
             </div>
-          </aside>
-        </div>
-      </section>
+            <div className="pickup-instructions-grid">
+              <ol className="pickup-steps">
+                <li>
+                  <span>1</span>
+                  <p><a href="https://wa.me/2977428545" target="_blank" rel="noreferrer" onClick={() => trackContactIntent('whatsapp', 'faq_pickup_instructions')}>Once you exit the airport, call or message us on WhatsApp at +297 742 8545.</a></p>
+                </li>
+                <li>
+                  <span>2</span>
+                  <p>Cross the street once and turn right toward Hyatt Place Aruba Airport.</p>
+                </li>
+                <li>
+                  <span>3</span>
+                  <p>Walk until you see the Aruba Lions Club sign.</p>
+                </li>
+                <li>
+                  <span>4</span>
+                  <p>Our shuttle will meet you there and bring you to our office, about two minutes away, to finalize the paperwork.</p>
+                </li>
+              </ol>
+              <aside className="luggage-service-card">
+                <div className="luggage-service-icon"><Package className="h-6 w-6" /></div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-lg font-bold">Luggage ride service</h3>
+                    <span className="luggage-service-price">US $20</span>
+                  </div>
+                  <p className="mt-3 text-sm leading-6 text-white/75">If your luggage does not fit in the rental car, we offer a dedicated ride to transport your bags between the airport and your accommodation for an additional US $20.</p>
+                </div>
+              </aside>
+            </div>
+          </section>
 
-      <section className="mt-12 grid gap-4 lg:grid-cols-2">
-        {faqItems.map((item) => (
-          <article key={item.question} className="rounded-3xl border border-border bg-card p-6">
-            <h2 className="text-lg font-bold">{item.question}</h2>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.answer}</p>
-          </article>
-        ))}
-      </section>
+          <section id="frequently-asked-questions" className="rental-terms-section">
+            <div className="faq-section-heading">
+              <div className="faq-section-heading-icon"><CircleHelp className="h-6 w-6" /></div>
+              <div>
+                <h2 className="text-3xl font-bold tracking-tight">Frequently asked questions</h2>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">Quick answers about reservations, pickup options, insurance, and driving your rental around Aruba.</p>
+              </div>
+            </div>
+            <div className="mt-6 grid gap-4 lg:grid-cols-2">
+              {faqItems.map((item) => (
+                <article key={item.question} className="rounded-3xl border border-border bg-card p-6">
+                  <h3 className="text-lg font-bold">{item.question}</h3>
+                  <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.answer}</p>
+                </article>
+              ))}
+            </div>
+          </section>
 
-      <section className="mt-12 rounded-3xl border border-border bg-secondary/40 p-6 sm:p-8">
-        <div className="max-w-2xl">
-          <h2 className="text-xl font-bold">Still have a question?</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Send us your trip dates and pickup plan. We will help you choose the right vehicle.</p>
-          <Link to="/contact" className="mt-5 inline-flex">
-            <Button className="rounded-full font-semibold">Contact us <ArrowRight className="ml-1 h-4 w-4" /></Button>
-          </Link>
+          <section id="faq-contact" className="rental-terms-section rounded-3xl border border-border bg-secondary/40 p-6 sm:p-8">
+            <div className="max-w-2xl">
+              <h2 className="text-xl font-bold">Still have a question?</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Send us your trip dates and pickup plan. We will help you choose the right vehicle.</p>
+              <Link to="/contact" className="mt-5 inline-flex">
+                <Button className="rounded-full font-semibold">Contact us <ArrowRight className="ml-1 h-4 w-4" /></Button>
+              </Link>
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
     </div>
   )
 }
 
-function RentalTermsPage() {
-  const [activeSection, setActiveSection] = useState('terms-conditions')
+function useActivePageSection(...sectionIds) {
+  const [activeSection, setActiveSection] = useState(sectionIds[0])
+  const sectionKey = sectionIds.join('|')
 
   useEffect(() => {
-    const sections = ['terms-conditions', 'insurance'].map((id) => document.getElementById(id)).filter(Boolean)
+    const sections = sectionKey.split('|').map((id) => document.getElementById(id)).filter(Boolean)
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries
@@ -4051,7 +4088,13 @@ function RentalTermsPage() {
     )
     sections.forEach((section) => observer.observe(section))
     return () => observer.disconnect()
-  }, [])
+  }, [sectionKey])
+
+  return activeSection
+}
+
+function RentalTermsPage() {
+  const activeSection = useActivePageSection('terms-conditions', 'insurance')
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
