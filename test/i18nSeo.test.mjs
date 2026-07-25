@@ -29,6 +29,14 @@ test('locale detection suggests a language URL without forcing navigation', () =
   assert.equal(i18n.getLocaleSuggestion('/booking', '', 'en', 'US'), null)
 })
 
+test('a locale suggestion is never shown after entering a localized URL', () => {
+  assert.equal(typeof i18n.shouldShowLocaleSuggestion, 'function')
+  const suggestion = { language: 'es', destination: '/es', action: 'suggest' }
+  assert.equal(i18n.shouldShowLocaleSuggestion('/', suggestion), true)
+  assert.equal(i18n.shouldShowLocaleSuggestion('/es', suggestion), false)
+  assert.equal(i18n.shouldShowLocaleSuggestion('/nl/booking', suggestion), false)
+})
+
 test('Spanish locale routes keep a dedicated, reversible /es URL', () => {
   assert.equal(localeFromPath('/es/booking'), 'es')
   assert.equal(localeFromPath('/booking'), 'en')

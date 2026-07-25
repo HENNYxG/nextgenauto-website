@@ -1036,6 +1036,12 @@ export function getLocaleSuggestion(pathname = '/', search = '', suggestedLangua
   }
 }
 
+export function shouldShowLocaleSuggestion(pathname = '/', suggestion = null) {
+  return localeFromPath(pathname) === 'en'
+    && suggestion?.action === 'suggest'
+    && ['es', 'nl'].includes(suggestion.language)
+}
+
 export function translateText(value, locale = 'en') {
   const text = String(value ?? '')
   if (!localizedText[locale] || !text.trim()) return text

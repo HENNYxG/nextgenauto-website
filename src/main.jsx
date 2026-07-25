@@ -10,7 +10,7 @@ import {
   isConsentRequiredCountry,
 } from './lib/consent.js'
 import { createMetaEventId, getMetaTrackingSnapshot } from './lib/metaPixel.js'
-import { getLocaleSuggestion, localeFromPath, localizedPath, stripLocalePath, translatePublicDom, translateText } from './lib/i18n.js'
+import { getLocaleSuggestion, localeFromPath, localizedPath, shouldShowLocaleSuggestion, stripLocalePath, translatePublicDom, translateText } from './lib/i18n.js'
 import { isCarAvailable } from './lib/availability.js'
 import { defaultReturnDate, earliestPickupDate, minimumReturnDate, normalizeRentalDates } from './lib/bookingDates.js'
 import { calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
@@ -1314,13 +1314,17 @@ function CountryCodePicker({ value, onChange, disabled, error, label = 'Country 
 function Modal({ open, onClose, title, children, className = '' }) {
   const titleId = React.useId()
   const panelRef = useRef(null)
+  const onCloseRef = useRef(onClose)
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
   useEffect(() => {
     if (!open) return undefined
     requestAnimationFrame(() => {
       if (panelRef.current) panelRef.current.scrollTop = 0
     })
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') onCloseRef.current()
     }
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -1329,10 +1333,10 @@ function Modal({ open, onClose, title, children, className = '' }) {
       document.body.style.overflow = previousOverflow
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [open, onClose])
+  }, [open])
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby={titleId} onMouseDown={onClose}>
+    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby={titleId} onMouseDown={onClose}>
       <div ref={panelRef} className={classNames('modal-panel max-h-[90vh] w-full max-w-lg overflow-auto rounded-3xl border border-border bg-card p-6 shadow-xl', className)} onMouseDown={(event) => event.stopPropagation()}>
         <div className="modal-header mb-6 flex items-start justify-between gap-4">
           <div id={titleId} className="text-lg font-semibold leading-none">{title}</div>
@@ -1578,10 +1582,16 @@ function PublicShell({ location, data }) {
     }
   }, [locale, location.pathname, location.search])
 
+  useEffect(() => {
+    if (locale !== 'en' || localStorage.getItem('nga.languageChoice')) {
+      setLanguageSuggestion(null)
+    }
+  }, [locale])
+
   return (
     <div key={locale} ref={shellRef} className="public-locale-shell flex min-h-screen flex-col">
       <Header pathname={location.pathname} />
-      {languageSuggestion && (
+      {shouldShowLocaleSuggestion(location.pathname, languageSuggestion) && (
         <aside className="border-b border-border bg-secondary/70 px-4 py-2" aria-live="polite">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center text-sm sm:justify-end sm:text-left">
             <span className="font-medium">
@@ -1595,6 +1605,7 @@ function PublicShell({ location, data }) {
                 className="rounded-full bg-foreground px-3 py-1.5 text-xs font-semibold text-background"
                 onClick={() => {
                   localStorage.setItem('nga.languageChoice', languageSuggestion.language)
+                  setLanguageSuggestion(null)
                   trackEvent('language_suggestion_accepted', {
                     language: languageSuggestion.language,
                     country: languageSuggestion.country || '',
