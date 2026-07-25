@@ -1026,6 +1026,16 @@ export function localizedPath(value = '/', locale = 'en') {
   return `/${locale}${stripped}`
 }
 
+export function getLocaleSuggestion(pathname = '/', search = '', suggestedLanguage = 'en', country = '') {
+  if (localeFromPath(pathname) !== 'en' || !['es', 'nl'].includes(suggestedLanguage)) return null
+  return {
+    language: suggestedLanguage,
+    country,
+    destination: localizedPath(`${pathname}${search}`, suggestedLanguage),
+    action: 'suggest',
+  }
+}
+
 export function translateText(value, locale = 'en') {
   const text = String(value ?? '')
   if (!localizedText[locale] || !text.trim()) return text

@@ -10,7 +10,7 @@ import {
   isConsentRequiredCountry,
 } from './lib/consent.js'
 import { createMetaEventId, getMetaTrackingSnapshot } from './lib/metaPixel.js'
-import { localeFromPath, localizedPath, stripLocalePath, translatePublicDom, translateText } from './lib/i18n.js'
+import { getLocaleSuggestion, localeFromPath, localizedPath, stripLocalePath, translatePublicDom, translateText } from './lib/i18n.js'
 import { isCarAvailable } from './lib/availability.js'
 import { defaultReturnDate, earliestPickupDate, minimumReturnDate, normalizeRentalDates } from './lib/bookingDates.js'
 import { calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
@@ -1530,6 +1530,7 @@ function App() {
 function PublicShell({ location, data }) {
   const shellRef = useRef(null)
   const locale = localeFromPath(location.pathname)
+  const [languageSuggestion, setLanguageSuggestion] = useState(null)
 
   useLayoutEffect(() => {
     const root = shellRef.current
@@ -1557,10 +1558,19 @@ function PublicShell({ location, data }) {
     fetch('/api/locale')
       .then((response) => response.ok ? response.json() : null)
       .then((result) => {
-        if (cancelled || !['es', 'nl'].includes(result?.suggestedLanguage)) return
-        const destination = localizedPath(`${location.pathname}${location.search}`, result.suggestedLanguage)
-        trackEvent('language_auto_selected', { language: result.suggestedLanguage, country: result.country || '' })
-        navigate(destination, { localeAware: false, replace: true })
+        if (cancelled) return
+        const suggestion = getLocaleSuggestion(
+          location.pathname,
+          location.search,
+          result?.suggestedLanguage,
+          result?.country,
+        )
+        if (!suggestion) return
+        setLanguageSuggestion(suggestion)
+        trackEvent('language_suggestion_shown', {
+          language: suggestion.language,
+          country: suggestion.country || '',
+        })
       })
       .catch(() => {})
     return () => {
@@ -1571,6 +1581,46 @@ function PublicShell({ location, data }) {
   return (
     <div key={locale} ref={shellRef} className="public-locale-shell flex min-h-screen flex-col">
       <Header pathname={location.pathname} />
+      {languageSuggestion && (
+        <aside className="border-b border-border bg-secondary/70 px-4 py-2" aria-live="polite">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center text-sm sm:justify-end sm:text-left">
+            <span className="font-medium">
+              {languageSuggestion.language === 'es'
+                ? '¿Prefieres ver este sitio en español?'
+                : 'Wilt u deze website in het Nederlands bekijken?'}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="rounded-full bg-foreground px-3 py-1.5 text-xs font-semibold text-background"
+                onClick={() => {
+                  localStorage.setItem('nga.languageChoice', languageSuggestion.language)
+                  trackEvent('language_suggestion_accepted', {
+                    language: languageSuggestion.language,
+                    country: languageSuggestion.country || '',
+                  })
+                  navigate(languageSuggestion.destination, { localeAware: false })
+                }}
+              >
+                {languageSuggestion.language === 'es' ? 'Ver en español' : 'Bekijk in het Nederlands'}
+              </button>
+              <button
+                type="button"
+                className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold"
+                onClick={() => {
+                  trackEvent('language_suggestion_dismissed', {
+                    language: languageSuggestion.language,
+                    country: languageSuggestion.country || '',
+                  })
+                  setLanguageSuggestion(null)
+                }}
+              >
+                {languageSuggestion.language === 'es' ? 'Continue in English' : 'Continue in English'}
+              </button>
+            </div>
+          </div>
+        </aside>
+      )}
       <main className="flex-1">
         <PublicRoutes location={location} data={data} />
       </main>

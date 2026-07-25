@@ -713,6 +713,14 @@ export function applySeo(pathname) {
   setJsonLd(head.jsonLd)
 }
 
+function renderLocalizedStaticSection(locale, copy) {
+  const section = copy[locale] || copy.en
+  return `<section>
+      <h2>${escapeHtml(section.heading)}</h2>
+      ${section.paragraphs.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('\n      ')}
+    </section>`
+}
+
 function staticRouteContent(basePath, meta, locale) {
   const pathFor = (path) => localizedPath(path, locale)
   if (basePath === '/cars') {
@@ -748,21 +756,173 @@ function staticRouteContent(basePath, meta, locale) {
     return `<section>${faqSchemaItems[locale].map(([question, answer]) => `<article><h2>${escapeHtml(question)}</h2><p>${escapeHtml(answer)}</p></article>`).join('')}</section>`
   }
   if (basePath === '/rental-terms') {
-    return `<section><h2>${byLocale(locale, { en: 'Terms and conditions', es: 'Términos y condiciones', nl: 'Algemene voorwaarden' })}</h2><p>${byLocale(locale, {
-      en: `Rentals are offered by ${legalBusinessName}. The signed agreement, license requirements, insurance conditions, and vehicle-use rules apply.`,
-      es: `Los alquileres son ofrecidos por ${legalBusinessName}. Se aplican los términos del contrato firmado, los requisitos de licencia, las condiciones de seguro y las reglas de uso del vehículo.`,
-      nl: `De huurauto’s worden aangeboden door ${legalBusinessName}. De ondertekende huurovereenkomst, rijbewijsvereisten, verzekeringsvoorwaarden en regels voor voertuiggebruik zijn van toepassing.`,
-    })}</p></section>`
+    return renderLocalizedStaticSection(locale, {
+      en: {
+        heading: 'Terms and conditions',
+        paragraphs: [
+          `Rentals are offered by ${legalBusinessName}. The primary driver must be at least 21, hold a valid driver’s license, and present matching identification at pickup. Additional drivers must be named on the signed rental agreement.`,
+          'Vehicles may be used only on public, paved roads in Aruba. The fuel policy is full-to-full, smoking is not permitted, and the renter remains responsible for tickets, missing items, unusual cleaning, and damage that is not covered by the selected protection.',
+          'Basic Third-Party Liability is included. Optional coverage may be available at pickup. Free cancellation is available up to 48 hours before pickup, subject to the complete signed agreement that controls each rental.',
+        ],
+      },
+      es: {
+        heading: 'Términos y condiciones',
+        paragraphs: [
+          `Los alquileres son ofrecidos por ${legalBusinessName}. El conductor principal debe tener al menos 21 años, presentar una licencia de conducir válida y una identificación correspondiente. Los conductores adicionales deben figurar en el contrato firmado.`,
+          'Los vehículos solo pueden circular por vías públicas y pavimentadas de Aruba. La política de combustible es lleno a lleno, no se permite fumar y el arrendatario responde por multas, artículos faltantes, limpieza extraordinaria y daños no cubiertos por la protección elegida.',
+          'La Responsabilidad Civil Básica está incluida. Puede haber coberturas opcionales al recoger el vehículo. La cancelación es gratuita hasta 48 horas antes de la recogida y el contrato firmado establece las condiciones finales.',
+        ],
+      },
+      nl: {
+        heading: 'Algemene voorwaarden',
+        paragraphs: [
+          `De huurauto’s worden aangeboden door ${legalBusinessName}. De hoofdbestuurder moet minimaal 21 jaar zijn, een geldig rijbewijs en bijpassend identiteitsbewijs tonen. Extra bestuurders moeten in de ondertekende huurovereenkomst staan.`,
+          'Voertuigen mogen alleen op openbare, verharde wegen op Aruba worden gebruikt. Het brandstofbeleid is vol-vol, roken is verboden en de huurder blijft verantwoordelijk voor boetes, ontbrekende zaken, bijzondere schoonmaak en niet-gedekte schade.',
+          'Een basis WA-verzekering is inbegrepen. Aanvullende dekking kan bij het ophalen beschikbaar zijn. Annuleren is gratis tot 48 uur voor het ophalen; lees alle voorwaarden zorgvuldig, want de ondertekende huurovereenkomst bepaalt de definitieve afspraken voor elke reservering.',
+        ],
+      },
+    })
   }
   if (basePath === '/privacy-policy') {
-    return `<section><h2>${byLocale(locale, { en: 'Business responsible for your information', es: 'Responsable del tratamiento', nl: 'Verantwoordelijke voor uw gegevens' })}</h2><p>${legalBusinessName}</p></section>`
+    return renderLocalizedStaticSection(locale, {
+      en: {
+        heading: 'How booking and website information is handled',
+        paragraphs: [
+          `${legalBusinessName} operates Next Gen Auto and is responsible for information submitted through this website. Booking and contact forms may include your name, email, phone or WhatsApp number, driver age, requested dates, pickup details, flight information, vehicle choice, add-ons, and message.`,
+          'We use this information to answer questions, review availability, coordinate pickup and return, provide customer support, prevent misuse, maintain business records, and meet legal or accounting obligations. We do not sell personal information.',
+          'The website also uses necessary storage, analytics, and advertising measurement. Cookie preferences can be reviewed or changed from the website, and privacy questions may be sent to office@carsnextgen.com.',
+        ],
+      },
+      es: {
+        heading: 'Cómo tratamos los datos de reservas y del sitio web',
+        paragraphs: [
+          `${legalBusinessName} opera Next Gen Auto y es responsable de la información enviada en este sitio. Los formularios pueden incluir nombre, correo, teléfono o WhatsApp, edad del conductor, fechas, detalles de recogida, información del vuelo, vehículo, extras y mensaje.`,
+          'Usamos estos datos para responder preguntas, revisar disponibilidad, coordinar la recogida y devolución, ofrecer asistencia, prevenir usos indebidos, conservar registros y cumplir obligaciones legales o contables. No vendemos información personal.',
+          'El sitio también utiliza almacenamiento necesario, analítica y medición publicitaria. Puedes revisar o cambiar las preferencias de cookies y enviar consultas de privacidad a office@carsnextgen.com.',
+        ],
+      },
+      nl: {
+        heading: 'Hoe boekings- en websitegegevens worden verwerkt',
+        paragraphs: [
+          `${legalBusinessName} exploiteert Next Gen Auto en is verantwoordelijk voor gegevens die via deze website worden verstuurd. Formulieren kunnen naam, e-mail, telefoon of WhatsApp, leeftijd, huurdatums, ophaalgegevens, vluchtinformatie, voertuigkeuze, extra’s en een bericht bevatten.`,
+          'Wij gebruiken deze gegevens om vragen te beantwoorden, beschikbaarheid te beoordelen, ophalen en inleveren af te stemmen, ondersteuning te bieden, misbruik te voorkomen, administratie te voeren en aan wettelijke verplichtingen te voldoen. Wij verkopen geen persoonsgegevens.',
+          'De website gebruikt ook noodzakelijke opslag, analytics en advertentiemeting. Cookievoorkeuren kunnen op de website worden bekeken of gewijzigd. Privacyvragen en verzoeken kunt u altijd rechtstreeks sturen naar office@carsnextgen.com.',
+        ],
+      },
+    })
   }
   if (basePath === '/') {
-    return `<section>
-      <h2>${byLocale(locale, { en: 'Choose the right vehicle for your trip', es: 'Alquila el vehículo ideal para tu viaje', nl: 'Kies de juiste huurauto voor uw reis' })}</h2>
-      <p>${byLocale(locale, { en: 'Compact cars, SUVs, mini-vans, and vans for couples, families, and groups.', es: 'Autos compactos, SUV, minivanes y vans para parejas, familias y grupos.', nl: 'Compacte auto’s, SUV’s, minivans en personenbussen voor stellen, gezinnen en groepen.' })}</p>
-      <a href="${pathFor('/cars')}">${byLocale(locale, { en: 'View the fleet', es: 'Ver la flota', nl: 'Bekijk het wagenpark' })}</a>
-    </section>`
+    return `${renderLocalizedStaticSection(locale, {
+      en: {
+        heading: 'Choose the right rental car for Aruba',
+        paragraphs: [
+          'Next Gen Auto provides compact cars, mid-size cars, full-size cars, SUVs, mini-vans, and passenger vans for couples, families, and groups visiting Aruba. Daily prices and vehicle details are shown before you send a booking request.',
+          'Choose airport shuttle pickup, hotel or Airbnb delivery, transportation from your accommodation to our office, or office walk-in service. Basic Third-Party Liability, unlimited island mileage, and roadside help are included or explained before pickup.',
+          'Online requests are reviewed by the local team for vehicle availability and trip details. Your reservation becomes final only after Next Gen Auto sends the official confirmation email, normally within 24 hours.',
+        ],
+      },
+      es: {
+        heading: 'Elige el auto de alquiler ideal para Aruba',
+        paragraphs: [
+          'Next Gen Auto ofrece autos compactos, medianos y grandes, SUV, minivanes y vans de pasajeros para parejas, familias y grupos que visitan Aruba. Las tarifas diarias y los detalles del vehículo se muestran antes de enviar la solicitud.',
+          'Elige traslado desde el aeropuerto, entrega en hotel o Airbnb, transporte desde tu alojamiento hasta nuestra oficina o recogida directa en la oficina. La Responsabilidad Civil Básica, el kilometraje ilimitado en la isla y la asistencia en carretera están incluidos o se explican antes de la recogida.',
+          'El equipo local revisa cada solicitud para confirmar la disponibilidad y los detalles del viaje. La reserva solo queda confirmada cuando Next Gen Auto envía el correo oficial, normalmente dentro de 24 horas.',
+        ],
+      },
+      nl: {
+        heading: 'Kies de juiste huurauto voor Aruba',
+        paragraphs: [
+          'Next Gen Auto verhuurt compacte auto’s, middenklassers, ruime auto’s, SUV’s, minivans en personenbussen aan stellen, gezinnen en groepen die Aruba bezoeken. Dagtarieven en voertuiggegevens zijn zichtbaar voordat u een aanvraag verstuurt.',
+          'Kies een luchthavenshuttle, bezorging bij hotel of Airbnb, vervoer van uw verblijf naar ons kantoor of ophalen bij het kantoor. Basis WA-verzekering, onbeperkte kilometers op het eiland en pechhulp zijn inbegrepen of worden voor het ophalen duidelijk uitgelegd.',
+          'Het lokale team controleert elke aanvraag op beschikbaarheid en reisgegevens. De reservering is pas definitief nadat Next Gen Auto de officiële bevestiging per e-mail heeft gestuurd, normaal binnen 24 uur.',
+        ],
+      },
+    })}
+      <a href="${pathFor('/cars')}">${byLocale(locale, { en: 'View the fleet', es: 'Ver la flota', nl: 'Bekijk het wagenpark' })}</a>`
+  }
+  if (basePath === '/booking') {
+    return renderLocalizedStaticSection(locale, {
+      en: {
+        heading: 'Send an Aruba car rental request',
+        paragraphs: [
+          'Start by choosing pickup and return dates at least two rental days apart. The booking flow then shows available vehicle categories, transparent daily rates, optional add-ons, and the pickup or delivery choices that match your trip.',
+          'Provide the primary driver’s contact details, age, preferred language, passenger and luggage totals, and any relevant flight or hotel information. These details help the team prepare the right vehicle and coordinate an efficient handoff.',
+          'Submitting the form sends a booking request, not an instant confirmation or payment. The local team reviews availability and responds by email, normally within 24 hours. For long-term rentals or special arrangements, contact Next Gen Auto directly.',
+        ],
+      },
+      es: {
+        heading: 'Envía una solicitud de alquiler de auto en Aruba',
+        paragraphs: [
+          'Comienza eligiendo fechas de recogida y devolución con al menos dos días de alquiler. El proceso muestra las categorías disponibles, tarifas diarias transparentes, extras opcionales y opciones de recogida o entrega para tu viaje.',
+          'Indica los datos de contacto y la edad del conductor principal, el idioma preferido, el número de pasajeros y maletas y, cuando corresponda, la información del vuelo, hotel o Airbnb. Así el equipo puede preparar el vehículo y coordinar la entrega.',
+          'Enviar el formulario crea una solicitud, no una confirmación inmediata ni un pago. El equipo local revisa la disponibilidad y responde por correo, normalmente dentro de 24 horas. Para alquileres largos o necesidades especiales, contáctanos directamente.',
+        ],
+      },
+      nl: {
+        heading: 'Verstuur een aanvraag voor een huurauto op Aruba',
+        paragraphs: [
+          'Kies eerst ophaal- en inleverdatums met minimaal twee huurdagen ertussen. Daarna toont de boekingsflow beschikbare categorieën, transparante dagtarieven, optionele extra’s en passende ophaal- of bezorgmogelijkheden.',
+          'Vul de contactgegevens en leeftijd van de hoofdbestuurder, voorkeurstaal, aantallen passagiers en bagage en eventuele vlucht-, hotel- of Airbnb-gegevens in. Zo kan het team de juiste auto voorbereiden en de overdracht goed afstemmen.',
+          'Het formulier verstuurt een aanvraag, geen directe bevestiging of betaling. Het lokale team controleert de beschikbaarheid en antwoordt normaal binnen 24 uur per e-mail. Neem voor langetermijnhuur, speciale tarieven of bijzondere afspraken rechtstreeks contact met ons op.',
+        ],
+      },
+    })
+  }
+  if (basePath === '/about') {
+    return renderLocalizedStaticSection(locale, {
+      en: {
+        heading: 'A local Aruba car rental team',
+        paragraphs: [
+          'Next Gen Auto is a family-owned car rental business based at Hooiberg 26C in Santa Cruz, Aruba. The team focuses on clean, prepared vehicles, straightforward prices, flexible pickup choices, and direct communication before and during each rental.',
+          'The fleet serves solo travelers, couples, families, and larger groups with compact cars, comfortable sedans, SUVs, mini-vans, and passenger vans. Vehicle categories are shown transparently so guests can compare space, seating, luggage needs, and daily price.',
+          'Customers can request airport shuttle pickup, hotel or Airbnb delivery, or office pickup. Every online request is personally reviewed, and the team remains available by WhatsApp, phone, and email for arrival coordination and rental questions.',
+        ],
+      },
+      es: {
+        heading: 'Un equipo local de alquiler de autos en Aruba',
+        paragraphs: [
+          'Next Gen Auto es una empresa familiar de alquiler de autos ubicada en Hooiberg 26C, Santa Cruz, Aruba. El equipo se enfoca en vehículos limpios y preparados, precios claros, recogidas flexibles y comunicación directa antes y durante cada alquiler.',
+          'La flota atiende a viajeros solos, parejas, familias y grupos con autos compactos, sedanes cómodos, SUV, minivanes y vans de pasajeros. Las categorías muestran claramente espacio, asientos, capacidad de equipaje y tarifa diaria.',
+          'Los clientes pueden solicitar traslado desde el aeropuerto, entrega en hotel o Airbnb o recogida en la oficina. Cada solicitud se revisa personalmente y el equipo está disponible por WhatsApp, teléfono y correo para coordinar la llegada y responder preguntas.',
+        ],
+      },
+      nl: {
+        heading: 'Een lokaal autoverhuurteam op Aruba',
+        paragraphs: [
+          'Next Gen Auto is een familiebedrijf voor autoverhuur aan Hooiberg 26C in Santa Cruz, Aruba. Het team richt zich op schone, voorbereide voertuigen, duidelijke prijzen, flexibele ophaalmogelijkheden en rechtstreeks contact voor en tijdens elke huur.',
+          'Het wagenpark is geschikt voor soloreizigers, stellen, gezinnen en grote groepen met compacte auto’s, comfortabele sedans, SUV’s, minivans en personenbussen. Per categorie zijn ruimte, zitplaatsen, bagagemogelijkheden en dagtarief duidelijk te vergelijken.',
+          'Klanten kunnen een luchthavenshuttle, bezorging bij hotel of Airbnb of ophalen bij het kantoor aanvragen. Elke aanvraag wordt persoonlijk beoordeeld. Het team is via WhatsApp, telefoon en e-mail bereikbaar voor aankomstplanning, ondersteuning onderweg en huurvragen.',
+        ],
+      },
+    })
+  }
+  if (basePath === '/contact') {
+    return renderLocalizedStaticSection(locale, {
+      en: {
+        heading: 'Contact Next Gen Auto in Aruba',
+        paragraphs: [
+          'For the fastest booking and arrival help, message Next Gen Auto on WhatsApp at +297 742 8545. You can also call that number or email office@carsnextgen.com with questions about dates, vehicle categories, airport pickup, hotel delivery, or an existing request.',
+          'The rental office is at Hooiberg 26C, Santa Cruz, Aruba. Standard support hours are Monday through Sunday from 7:00 AM to 9:00 PM, with after-hours pickup or return available when arranged in advance.',
+          'Include your travel dates, passenger and luggage totals, pickup location, and flight or accommodation details when possible. That information helps the local team check availability and give a useful answer without unnecessary back-and-forth.',
+        ],
+      },
+      es: {
+        heading: 'Contacta a Next Gen Auto en Aruba',
+        paragraphs: [
+          'Para obtener ayuda rápida con reservas y llegadas, escribe por WhatsApp al +297 742 8545. También puedes llamar al mismo número o enviar un correo a office@carsnextgen.com con preguntas sobre fechas, vehículos, recogida en el aeropuerto, entrega en hotel o una solicitud existente.',
+          'La oficina está en Hooiberg 26C, Santa Cruz, Aruba. El horario habitual de atención es de lunes a domingo, de 7:00 a. m. a 9:00 p. m. La recogida o devolución fuera de horario puede organizarse con anticipación.',
+          'Si es posible, incluye fechas, número de pasajeros y maletas, lugar de recogida y datos del vuelo o alojamiento. Así el equipo local puede revisar disponibilidad y responder de forma útil y rápida.',
+        ],
+      },
+      nl: {
+        heading: 'Neem contact op met Next Gen Auto op Aruba',
+        paragraphs: [
+          'Stuur voor snelle hulp bij boekingen en aankomst een WhatsApp-bericht naar +297 742 8545. U kunt hetzelfde nummer bellen of mailen naar office@carsnextgen.com met vragen over datums, voertuigcategorieën, luchthavenshuttle, hotelbezorging of een bestaande aanvraag.',
+          'Het verhuurkantoor is gevestigd aan Hooiberg 26C, Santa Cruz, Aruba. De normale ondersteuningstijden zijn dagelijks van 07.00 tot 21.00 uur. Ophalen of inleveren buiten deze tijden is mogelijk wanneer dit vooraf is afgesproken.',
+          'Vermeld waar mogelijk uw reisdatums, aantallen passagiers en bagage, ophaallocatie en vlucht- of verblijfsgegevens. Zo kan het lokale team de beschikbaarheid controleren en snel een bruikbaar antwoord geven.',
+        ],
+      },
+    })
   }
   return `<section><h2>${byLocale(locale, { en: 'Car rental in Aruba', es: 'Alquiler de autos en Aruba', nl: 'Auto huren op Aruba' })}</h2><p>${escapeHtml(localeInfo[locale].siteDescription)}</p></section>`
 }

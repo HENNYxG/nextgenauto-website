@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import * as i18n from '../src/lib/i18n.js'
 import {
   localeFromPath,
   localizedPath,
@@ -12,6 +13,21 @@ import {
   indexedSeoPaths,
   renderStaticSeoBody,
 } from '../src/seo.js'
+
+test('locale detection suggests a language URL without forcing navigation', () => {
+  assert.equal(typeof i18n.getLocaleSuggestion, 'function')
+  assert.deepEqual(
+    i18n.getLocaleSuggestion('/booking', '?pickup=2026-08-01', 'es', 'MX'),
+    {
+      language: 'es',
+      country: 'MX',
+      destination: '/es/booking?pickup=2026-08-01',
+      action: 'suggest',
+    },
+  )
+  assert.equal(i18n.getLocaleSuggestion('/es/booking', '', 'es', 'MX'), null)
+  assert.equal(i18n.getLocaleSuggestion('/booking', '', 'en', 'US'), null)
+})
 
 test('Spanish locale routes keep a dedicated, reversible /es URL', () => {
   assert.equal(localeFromPath('/es/booking'), 'es')
@@ -154,6 +170,19 @@ test('vehicle landing pages contain substantive localized travel guidance', () =
       : locale === 'nl'
         ? /Lokale rijtips/
         : /Local driving guidance/)
+  }
+})
+
+test('every indexable route ships substantial localized HTML before JavaScript runs', () => {
+  for (const { path } of indexedSeoPaths) {
+    const html = renderStaticSeoBody(path)
+    const words = html
+      .replace(/<script[\s\S]*?<\/script>/g, ' ')
+      .replace(/<style[\s\S]*?<\/style>/g, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .match(/[\p{L}\p{N}]+/gu) || []
+
+    assert.ok(words.length >= 180, `${path} only has ${words.length} crawlable words`)
   }
 })
 
