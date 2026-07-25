@@ -40,9 +40,12 @@ for (const file of htmlFiles) {
     .map((match) => match[1])
 
   const schemaTypes = new Set()
+  const jsonLdDocuments = []
   for (const block of jsonLdBlocks) {
     try {
-      collectSchemaTypes(JSON.parse(block), schemaTypes)
+      const document = JSON.parse(block)
+      jsonLdDocuments.push(document)
+      collectSchemaTypes(document, schemaTypes)
     } catch (error) {
       problems.push(`${route}: invalid JSON-LD: ${error.message}`)
     }
@@ -81,6 +84,12 @@ for (const file of htmlFiles) {
     if (!schemaTypes.has('Product')) problems.push(`${route}: missing Product schema`)
     if (!schemaTypes.has('Offer')) problems.push(`${route}: missing Offer schema`)
     if (!schemaTypes.has('UnitPriceSpecification')) problems.push(`${route}: missing UnitPriceSpecification schema`)
+    const product = jsonLdDocuments
+      .flatMap((document) => document['@graph'] || [])
+      .find((item) => item['@type'] === 'Product')
+    if (product?.brand?.['@type'] !== 'Brand' || !product?.brand?.name) {
+      problems.push(`${route}: Product brand must be a named Brand object`)
+    }
     if (crawlableWords < 180) problems.push(`${route}: only ${crawlableWords} crawlable words`)
   }
   if (canonical && !canonical.startsWith('https://carsnextgen.com')) problems.push(`${route}: canonical must use carsnextgen.com`)

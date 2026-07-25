@@ -17,3 +17,20 @@ test('localized fleet products identify the rental brand truthfully', () => {
     }
   }
 })
+
+test('localized vehicle landing pages use a Google-compatible Brand object', () => {
+  for (const path of [
+    '/cars/full-size-car-rental-aruba',
+    '/es/cars/mini-van-rental-aruba',
+    '/nl/cars/suv-rental-aruba',
+  ]) {
+    const schema = getSeoHead(path).jsonLd
+    const product = schema['@graph'].find((item) => item['@type'] === 'Product')
+
+    assert.ok(product)
+    assert.deepEqual(product.brand, {
+      '@type': 'Brand',
+      name: 'Next Gen Auto',
+    })
+  }
+})
