@@ -223,8 +223,9 @@ function ensureGtag(pathname) {
     globalThis.dataLayer.push(arguments)
   }
   if (loaded) return true
+  const consentState = currentConsentDefaults()
   globalThis.gtag('consent', 'default', {
-    ...currentConsentDefaults(),
+    ...consentState,
     wait_for_update: 500,
   })
   const script = document.createElement('script')
@@ -232,6 +233,10 @@ function ensureGtag(pathname) {
   script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`
   document.head.appendChild(script)
   globalThis.gtag('js', new Date())
+  // Emit an explicit v2 state on every fresh page load before config/events.
+  // This gives Google Analytics an unambiguous consent signal while still
+  // preserving regional defaults and every visitor's saved opt-out choice.
+  globalThis.gtag('consent', 'update', consentState)
   loaded = true
   return true
 }
