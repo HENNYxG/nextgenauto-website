@@ -135,14 +135,56 @@ test('generated route bodies provide crawlable language-specific content and int
   const english = renderStaticSeoBody('/cars')
   const spanish = renderStaticSeoBody('/es/cars')
   const dutch = renderStaticSeoBody('/nl/cars')
-  assert.match(english, /<h1[^>]*>Rental cars in Aruba/)
+  assert.match(english, /<h1[^>]*>Aruba Car Rentals for Every Kind of Aruba Vacation/)
   assert.match(english, /href="\/booking"/)
-  assert.match(spanish, /<h1[^>]*>Autos de alquiler en Aruba/)
+  assert.match(spanish, /<h1[^>]*>Autos de alquiler en Aruba para todo tipo de vacaciones/)
   assert.match(spanish, /href="\/es\/booking"/)
   assert.doesNotMatch(spanish, />Book Now</)
-  assert.match(dutch, /<h1[^>]*>Auto huren op Aruba/)
+  assert.match(dutch, /<h1[^>]*>Huurauto’s op Aruba voor elke soort vakantie/)
   assert.match(dutch, /href="\/nl\/booking"/)
   assert.doesNotMatch(dutch, />Book Now</)
+})
+
+test('English fleet page targets Aruba Car Rentals with the approved customer copy', () => {
+  const head = getSeoHead('/cars')
+  const html = renderStaticSeoBody('/cars')
+
+  assert.equal(head.title, 'Aruba Car Rentals | Rental Cars, SUVs & Vans | Airport Pickup')
+  assert.equal(head.heading, 'Aruba Car Rentals for Every Kind of Aruba Vacation')
+  assert.match(html, /Next Gen Car Rentals is your Top Aruba car rentals choice for your next vacation\./)
+  assert.match(html, /<strong>We offer special Long Term Rental Deals<\/strong>/)
+  assert.match(html, /free airport shuttle pickup, hotel delivery and optional luggage delivery services\./)
+})
+
+test('fleet action cards remain crawlable and localized in every language', () => {
+  const cases = [
+    {
+      path: '/cars',
+      booking: '/booking',
+      terms: '/rental-terms',
+      labels: ['Request an Aruba car rental', 'Read the rental terms', 'Ask us on WhatsApp'],
+    },
+    {
+      path: '/es/cars',
+      booking: '/es/booking',
+      terms: '/es/rental-terms',
+      labels: ['Solicitar un auto de alquiler en Aruba', 'Leer los términos de alquiler', 'Pregúntanos por WhatsApp'],
+    },
+    {
+      path: '/nl/cars',
+      booking: '/nl/booking',
+      terms: '/nl/rental-terms',
+      labels: ['Vraag een huurauto op Aruba aan', 'Lees de huurvoorwaarden', 'Vraag het ons via WhatsApp'],
+    },
+  ]
+
+  for (const { path, booking, terms, labels } of cases) {
+    const html = renderStaticSeoBody(path)
+    assert.match(html, new RegExp(`href="${booking}"`))
+    assert.match(html, new RegExp(`href="${terms}"`))
+    assert.match(html, /href="https:\/\/wa\.me\/2977428545"/)
+    for (const label of labels) assert.match(html, new RegExp(label))
+  }
 })
 
 test('every indexable page visibly cross-links the complete localized vehicle fleet', () => {
