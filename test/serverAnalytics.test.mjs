@@ -12,6 +12,7 @@ function sampleBooking(overrides = {}) {
     pickupLocation: 'Aruba Airport (AUA) (Shuttle)',
     returnLocation: 'Office to Airport Shuttle',
     totalPrice: 200,
+    createdAt: new Date().toISOString(),
     analyticsClientId: '12345.67890',
     attribution: {
       first_touch: { source: 'google', medium: 'organic', landing_page: '/cars' },
@@ -69,5 +70,23 @@ test('Measurement Protocol skips events that cannot be attributed to a real brow
   }))
 
   assert.deepEqual(result, { skipped: true, reason: 'missing_client_session' })
+  assert.equal(requests, 0)
+})
+
+test('Measurement Protocol does not create unattributed lifecycle traffic after the session window', async () => {
+  let requests = 0
+  const analytics = createServerAnalytics({
+    GA_MEASUREMENT_ID: 'G-TEST123',
+    GA_API_SECRET: 'secret',
+  }, async () => {
+    requests += 1
+    return new Response('{}', { status: 200 })
+  })
+
+  const result = await analytics.trackBookingCompleted(sampleBooking({
+    createdAt: new Date(Date.now() - (25 * 60 * 60 * 1000)).toISOString(),
+  }))
+
+  assert.deepEqual(result, { skipped: true, reason: 'session_attribution_expired' })
   assert.equal(requests, 0)
 })

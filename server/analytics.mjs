@@ -85,6 +85,10 @@ export function createServerAnalytics(env = {}, fetchImpl = globalThis.fetch) {
 
   async function sendGa(name, booking, extra = {}) {
     if (!gaEnabled) return { skipped: true, reason: 'not_configured' }
+    const bookingCreatedAt = Date.parse(booking?.createdAt || '')
+    if (Number.isFinite(bookingCreatedAt) && Date.now() - bookingCreatedAt > 24 * 60 * 60 * 1000) {
+      return { skipped: true, reason: 'session_attribution_expired' }
+    }
     const clientId = clean(booking?.analyticsClientId || booking?.clientId || booking?.attribution?.client_id, { max: 120 })
     const sessionId = Number(booking?.analyticsSessionId || booking?.attribution?.session_id)
     if (!clientId || !Number.isSafeInteger(sessionId) || sessionId <= 0) {
