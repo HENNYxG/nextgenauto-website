@@ -15,8 +15,23 @@ function sampleBooking(overrides = {}) {
     createdAt: new Date().toISOString(),
     analyticsClientId: '12345.67890',
     attribution: {
-      first_touch: { source: 'google', medium: 'organic', landing_page: '/cars' },
-      last_touch: { source: 'google', medium: 'organic', landing_page: '/booking' },
+      first_touch: {
+        source: 'google',
+        medium: 'organic',
+        landing_page: '/cars',
+        utm_id: 'gbp-profile',
+        utm_source_platform: 'google_business_profile',
+      },
+      last_touch: {
+        source: 'google',
+        medium: 'organic',
+        campaign: 'google_business_profile',
+        landing_page: '/booking',
+        utm_id: 'gbp-profile',
+        utm_source_platform: 'google_business_profile',
+        utm_creative_format: 'business_listing',
+        utm_marketing_tactic: 'local_discovery',
+      },
       session_id: '1753567890',
       consent: {
         analytics_storage: 'granted',
@@ -48,6 +63,12 @@ test('Measurement Protocol booking events attach to the browser session without 
   assert.equal(calls[0].body.events[0].params.engagement_time_msec, 1)
   assert.equal(calls[0].body.events[0].params.source, undefined)
   assert.equal(calls[0].body.events[0].params.traffic_source, 'google')
+  assert.equal(calls[0].body.events[0].params.traffic_campaign_id, 'gbp-profile')
+  assert.equal(calls[0].body.events[0].params.traffic_source_platform, 'google_business_profile')
+  assert.equal(calls[0].body.events[0].params.traffic_creative_format, 'business_listing')
+  assert.equal(calls[0].body.events[0].params.traffic_marketing_tactic, 'local_discovery')
+  assert.equal(calls[0].body.events[0].params.initial_traffic_campaign_id, 'gbp-profile')
+  assert.equal(calls[0].body.events[0].params.initial_traffic_source_platform, 'google_business_profile')
   assert.equal(calls[0].body.non_personalized_ads, false)
 })
 

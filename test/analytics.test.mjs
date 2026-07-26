@@ -119,6 +119,95 @@ test('public analytics stores attribution and enriches lead events after consent
   assert.equal(snapshot.last_touch.landing_query_keys.includes('utm_source'), true)
 })
 
+test('SPA route changes do not reuse the external document referrer as a new landing touch', async (t) => {
+  resetBrowserGlobals()
+  t.after(resetBrowserGlobals)
+
+  const storage = new Map([['nga.cookieConsent', 'accepted']])
+  globalThis.NGA_GA_MEASUREMENT_ID = 'G-SPAREFERRER'
+  globalThis.location = {
+    hostname: 'carsnextgen.com',
+    href: 'https://carsnextgen.com/cars',
+    pathname: '/cars',
+    search: '',
+  }
+  globalThis.localStorage = {
+    getItem(key) {
+      return storage.get(key) || null
+    },
+    setItem(key, value) {
+      storage.set(key, value)
+    },
+  }
+  globalThis.document = {
+    title: 'Aruba Car Rentals',
+    cookie: '_ga=GA1.1.12345.67890',
+    referrer: 'https://www.google.com/search?q=aruba+car+rentals',
+    createElement(tagName) {
+      return { tagName }
+    },
+    head: { appendChild() {} },
+  }
+
+  const analytics = await importAnalytics()
+  analytics.trackPageView('/cars', '')
+  globalThis.location = {
+    hostname: 'carsnextgen.com',
+    href: 'https://carsnextgen.com/booking',
+    pathname: '/booking',
+    search: '',
+  }
+  analytics.trackPageView('/booking', '')
+
+  const snapshot = analytics.getAttributionSnapshot()
+  assert.equal(snapshot.first_touch.source, 'google')
+  assert.equal(snapshot.first_touch.landing_page, '/cars')
+  assert.equal(snapshot.last_touch.source, 'google')
+  assert.equal(snapshot.last_touch.landing_page, '/cars')
+})
+
+test('complete campaign tags are preserved for downstream booking attribution', async (t) => {
+  resetBrowserGlobals()
+  t.after(resetBrowserGlobals)
+
+  const storage = new Map([['nga.cookieConsent', 'accepted']])
+  const search = '?utm_id=gbp-profile&utm_source=google&utm_medium=organic&utm_campaign=google_business_profile&utm_content=website_button&utm_source_platform=google_business_profile&utm_creative_format=business_listing&utm_marketing_tactic=local_discovery'
+  globalThis.NGA_GA_MEASUREMENT_ID = 'G-CAMPAIGNDETAIL'
+  globalThis.location = {
+    hostname: 'carsnextgen.com',
+    href: `https://carsnextgen.com/${search}`,
+    pathname: '/',
+    search,
+  }
+  globalThis.localStorage = {
+    getItem(key) {
+      return storage.get(key) || null
+    },
+    setItem(key, value) {
+      storage.set(key, value)
+    },
+  }
+  globalThis.document = {
+    title: 'Next Gen Car Rental Aruba',
+    cookie: '_ga=GA1.1.12345.67890',
+    referrer: 'https://www.google.com/',
+    createElement(tagName) {
+      return { tagName }
+    },
+    head: { appendChild() {} },
+  }
+
+  const analytics = await importAnalytics()
+  analytics.trackPageView('/', search)
+  const snapshot = analytics.getAttributionSnapshot()
+
+  assert.equal(snapshot.last_touch.utm_id, 'gbp-profile')
+  assert.equal(snapshot.last_touch.utm_source_platform, 'google_business_profile')
+  assert.equal(snapshot.last_touch.utm_creative_format, 'business_listing')
+  assert.equal(snapshot.last_touch.utm_marketing_tactic, 'local_discovery')
+  assert.equal(snapshot.last_touch.campaign, 'google_business_profile')
+})
+
 test('custom events cannot overwrite GA traffic-source attribution fields', async (t) => {
   resetBrowserGlobals()
   t.after(resetBrowserGlobals)

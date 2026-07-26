@@ -2020,7 +2020,6 @@ function WhatsAppWidget() {
       aria-label="Chat on WhatsApp"
       onClick={() => {
         trackContactIntent('whatsapp', 'floating_widget')
-        trackEvent('whatsapp_booking_click', { placement: 'floating_widget' })
       }}
     >
       <span className="whatsapp-widget-icon" aria-hidden="true"><WhatsAppIcon className="h-6 w-6" /></span>

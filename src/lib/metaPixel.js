@@ -10,7 +10,7 @@ const standardEventMap = {
   select_item: 'ViewContent',
   begin_checkout: 'InitiateCheckout',
   generate_lead: 'Lead',
-  whatsapp_booking_click: 'Contact',
+  whatsapp_click: 'Contact',
   contact_form_submit: 'Contact',
 }
 

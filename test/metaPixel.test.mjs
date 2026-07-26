@@ -108,6 +108,19 @@ test('Meta Pixel loads once and maps the booking funnel to standard and custom e
   assert.equal(lead[2].content_ids[0], 'c4')
 })
 
+test('every WhatsApp contact intent maps to one Meta Contact event', async (t) => {
+  resetBrowserGlobals()
+  t.after(resetBrowserGlobals)
+  browserFixture()
+  const meta = await importMetaPixel()
+
+  assert.equal(meta.trackMetaEvent('whatsapp_click', { placement: 'footer' }), true)
+  assert.equal(meta.trackMetaEvent('whatsapp_booking_click', { placement: 'floating_widget' }), false)
+
+  const contacts = globalThis.fbq.queue.filter((entry) => entry[0] === 'track' && entry[1] === 'Contact')
+  assert.equal(contacts.length, 1)
+})
+
 test('Meta tracking snapshot is consent-gated and returns only dedup and Meta cookie identifiers', async (t) => {
   resetBrowserGlobals()
   t.after(resetBrowserGlobals)

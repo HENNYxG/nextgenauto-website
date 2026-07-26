@@ -5,11 +5,15 @@ const viteEnv = import.meta.env || {}
 const measurementId = viteEnv.VITE_GA_MEASUREMENT_ID || globalThis.NGA_GA_MEASUREMENT_ID || 'G-84PQG35QL5'
 const attributionKey = 'nga.attribution.v1'
 const attributionParamNames = [
+  'utm_id',
   'utm_source',
   'utm_medium',
   'utm_campaign',
   'utm_term',
   'utm_content',
+  'utm_source_platform',
+  'utm_creative_format',
+  'utm_marketing_tactic',
   'gclid',
   'gbraid',
   'wbraid',
@@ -28,6 +32,7 @@ const reservedTrafficParamNames = new Set([
 let loaded = false
 let pendingFirstTouch = null
 let pendingLastTouch = null
+let capturedDocumentReferrer = false
 
 export function isAdminSurface(pathname = globalThis.location?.pathname || '') {
   return pathname.startsWith('/admin') || globalThis.location?.hostname === 'admin.carsnextgen.com'
@@ -162,9 +167,11 @@ function writeStoredAttribution(value) {
   }
 }
 
-function buildTouch(pathname = globalThis.location?.pathname || '/', search = globalThis.location?.search || '') {
+function buildTouch(pathname = globalThis.location?.pathname || '/', search = globalThis.location?.search || '', {
+  includeDocumentReferrer = true,
+} = {}) {
   const params = new URLSearchParams(search || '')
-  const referrer = referrerParts()
+  const referrer = includeDocumentReferrer ? referrerParts() : {}
   const referrerHost = referrer.referrer_host || ''
   const landingPage = `${pathname || '/'}`
   const campaignParams = Object.fromEntries(attributionParamNames.map((name) => [name, cleanText(params.get(name), 100)]).filter(([, value]) => value))
@@ -185,7 +192,10 @@ function buildTouch(pathname = globalThis.location?.pathname || '/', search = gl
 
 export function captureAttribution(pathname = globalThis.location?.pathname || '/', search = globalThis.location?.search || '') {
   if (isAdminSurface(pathname)) return null
-  const touch = buildTouch(pathname, search)
+  const touch = buildTouch(pathname, search, {
+    includeDocumentReferrer: !capturedDocumentReferrer,
+  })
+  capturedDocumentReferrer = true
   pendingFirstTouch = pendingFirstTouch || touch
   pendingLastTouch = isMeaningfulTouch(touch) ? touch : (pendingLastTouch || touch)
   if (!hasAnalyticsConsent()) return null
@@ -232,12 +242,18 @@ function attributionEventParams() {
     traffic_source: last.source,
     traffic_medium: last.medium,
     traffic_campaign: last.campaign,
+    traffic_campaign_id: last.utm_id,
     traffic_term: last.term,
     traffic_content: last.content,
+    traffic_source_platform: last.utm_source_platform,
+    traffic_creative_format: last.utm_creative_format,
+    traffic_marketing_tactic: last.utm_marketing_tactic,
     click_id_type: last.click_id_type,
     initial_traffic_source: first.source,
     initial_traffic_medium: first.medium,
     initial_traffic_campaign: first.campaign,
+    initial_traffic_campaign_id: first.utm_id,
+    initial_traffic_source_platform: first.utm_source_platform,
     initial_landing_page: first.landing_page,
     initial_referrer_host: first.referrer_host,
     initial_referrer_path: first.referrer_path,
