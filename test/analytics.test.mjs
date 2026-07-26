@@ -119,6 +119,113 @@ test('public analytics stores attribution and enriches lead events after consent
   assert.equal(snapshot.last_touch.landing_query_keys.includes('utm_source'), true)
 })
 
+test('custom events cannot overwrite GA traffic-source attribution fields', async (t) => {
+  resetBrowserGlobals()
+  t.after(resetBrowserGlobals)
+
+  globalThis.NGA_GA_MEASUREMENT_ID = 'G-ATTRIBUTIONSAFE'
+  globalThis.location = {
+    hostname: 'carsnextgen.com',
+    href: 'https://carsnextgen.com/booking',
+    pathname: '/booking',
+    search: '',
+  }
+  globalThis.localStorage = {
+    getItem(key) {
+      return key === 'nga.cookieConsent' ? 'accepted' : null
+    },
+    setItem() {},
+  }
+  globalThis.document = {
+    title: 'Book a Car',
+    cookie: '_ga=GA1.1.12345.67890',
+    referrer: '',
+    createElement(tagName) {
+      return { tagName }
+    },
+    head: { appendChild() {} },
+  }
+
+  const analytics = await importAnalytics()
+  analytics.trackEvent('booking_form_start', {
+    source: 'booking_page',
+    medium: 'not_set',
+    campaign: 'internal',
+  })
+
+  const eventCall = globalThis.dataLayer.find((entry) => entry[0] === 'event' && entry[1] === 'booking_form_start')
+  assert.ok(eventCall)
+  assert.equal(eventCall[2].source, undefined)
+  assert.equal(eventCall[2].medium, undefined)
+  assert.equal(eventCall[2].campaign, undefined)
+  assert.equal(eventCall[2].form_origin, 'booking_page')
+})
+
+test('GA session ID is read from both current and legacy GA4 cookies', async (t) => {
+  resetBrowserGlobals()
+  t.after(resetBrowserGlobals)
+
+  globalThis.NGA_GA_MEASUREMENT_ID = 'G-84PQG35QL5'
+  globalThis.location = {
+    hostname: 'carsnextgen.com',
+    href: 'https://carsnextgen.com/booking',
+    pathname: '/booking',
+    search: '',
+  }
+  globalThis.localStorage = {
+    getItem(key) {
+      return key === 'nga.cookieConsent' ? 'accepted' : null
+    },
+  }
+  globalThis.document = {
+    cookie: '_ga=GA1.1.12345.67890; _ga_84PQG35QL5=GS2.1.s1753567890$o4$g1$t1753567999$j60$l0$h123',
+  }
+
+  const analytics = await importAnalytics()
+  assert.equal(analytics.getAnalyticsSessionId(), '1753567890')
+
+  globalThis.document.cookie = '_ga=GA1.1.12345.67890; _ga_84PQG35QL5=GS1.1.1753567000.4.1.1753567999.0.0.0'
+  assert.equal(analytics.getAnalyticsSessionId(), '1753567000')
+})
+
+test('explicit QA sessions are marked as internal debug traffic', async (t) => {
+  resetBrowserGlobals()
+  t.after(resetBrowserGlobals)
+
+  globalThis.NGA_GA_MEASUREMENT_ID = 'G-QA'
+  globalThis.location = {
+    hostname: 'carsnextgen.com',
+    href: 'https://carsnextgen.com/?qa_ga=attribution-audit',
+    pathname: '/',
+    search: '?qa_ga=attribution-audit',
+  }
+  globalThis.localStorage = {
+    getItem(key) {
+      return key === 'nga.cookieConsent' ? 'accepted' : null
+    },
+    setItem() {},
+  }
+  globalThis.document = {
+    title: 'Next Gen Auto',
+    cookie: '',
+    referrer: '',
+    createElement(tagName) {
+      return { tagName }
+    },
+    head: { appendChild() {} },
+  }
+
+  const analytics = await importAnalytics()
+  analytics.trackPageView('/', globalThis.location.search)
+
+  const configCall = globalThis.dataLayer.find((entry) => entry[0] === 'config')
+  const pageViewCall = globalThis.dataLayer.find((entry) => entry[0] === 'event' && entry[1] === 'page_view')
+  assert.equal(configCall[2].traffic_type, 'internal')
+  assert.equal(configCall[2].debug_mode, true)
+  assert.equal(pageViewCall[2].traffic_type, 'internal')
+  assert.equal(pageViewCall[2].debug_mode, true)
+})
+
 test('Consent Mode loads measurement with denied defaults in consent-required regions', async (t) => {
   resetBrowserGlobals()
   t.after(resetBrowserGlobals)

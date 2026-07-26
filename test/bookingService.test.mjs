@@ -820,6 +820,7 @@ test('server analytics sends non-PII booking lifecycle event payloads when confi
   const result = await analytics.trackBookingRequestCreated({
     ...sampleBooking,
     analyticsClientId: '12345.67890',
+    analyticsSessionId: '1753567890',
     pickupLocation: 'Hotel/Airbnb Drop Off: Private Villa Name',
     returnLocation: 'Aruba Airport (AUA) (Shuttle)',
     notes: 'Do not send me to GA.',
@@ -831,6 +832,9 @@ test('server analytics sends non-PII booking lifecycle event payloads when confi
   assert.equal(calls[0].body.client_id, '12345.67890')
   assert.equal(calls[0].body.non_personalized_ads, true)
   assert.equal(calls[0].body.events[0].name, 'booking_request_created')
+  assert.equal(calls[0].body.events[0].params.session_id, 1753567890)
+  assert.equal(calls[0].body.events[0].params.engagement_time_msec, 1)
+  assert.equal(calls[0].body.events[0].params.source, undefined)
   assert.equal(calls[0].body.events[0].params.pickup_location_type, 'hotel_airbnb')
   assert.equal(calls[0].body.events[0].params.return_location_type, 'airport')
   assert.equal(calls[0].body.events[0].params.value, 193.67)

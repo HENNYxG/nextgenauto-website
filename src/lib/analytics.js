@@ -18,6 +18,13 @@ const attributionParamNames = [
   'ttclid',
   'li_fat_id',
 ]
+const reservedTrafficParamNames = new Set([
+  'source',
+  'medium',
+  'campaign',
+  'term',
+  'content',
+])
 let loaded = false
 let pendingFirstTouch = null
 let pendingLastTouch = null
@@ -53,6 +60,10 @@ function currentConsentDefaults() {
   return consentDefaults({ country: visitorCountry(), choice: storedConsentChoice() })
 }
 
+export function getAnalyticsConsentState() {
+  return { ...currentConsentDefaults() }
+}
+
 function canMeasure(pathname) {
   return Boolean(measurementId) && !isAdminSurface(pathname)
 }
@@ -71,6 +82,26 @@ function safeUrl(value) {
 
 function compactParams(params) {
   return Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== ''))
+}
+
+function attributionSafeEventParams(params = {}) {
+  const safeParams = {}
+  Object.entries(params).forEach(([name, value]) => {
+    if (!reservedTrafficParamNames.has(name)) {
+      safeParams[name] = value
+      return
+    }
+    if (name === 'source' && !safeParams.form_origin) safeParams.form_origin = value
+  })
+  return safeParams
+}
+
+function runtimeMeasurementParams(search = globalThis.location?.search || '') {
+  const params = new URLSearchParams(search || '')
+  const isQaTraffic = params.has('qa_ga') || params.get('utm_source')?.toLowerCase() === 'qa'
+  return isQaTraffic
+    ? { traffic_type: 'internal', debug_mode: true }
+    : {}
 }
 
 function referrerParts(referrer = globalThis.document?.referrer || '') {
@@ -184,7 +215,12 @@ function currentAttribution() {
 export function getAttributionSnapshot() {
   const attribution = currentAttribution()
   if (!attribution) return null
-  return attribution
+  return {
+    ...attribution,
+    client_id: getAnalyticsClientId() || undefined,
+    session_id: getAnalyticsSessionId() || undefined,
+    consent: getAnalyticsConsentState(),
+  }
 }
 
 function attributionEventParams() {
@@ -214,6 +250,24 @@ export function getAnalyticsClientId() {
   if (!canMeasure(globalThis.location?.pathname || '') || !hasAnalyticsConsent()) return ''
   const match = document.cookie.match(/(?:^|; )_ga=GA\d+\.\d+\.(\d+\.\d+)/)
   return match?.[1] || ''
+}
+
+export function getAnalyticsSessionId() {
+  if (!canMeasure(globalThis.location?.pathname || '') || !hasAnalyticsConsent()) return ''
+  const cookieSuffix = measurementId.replace(/^G-/i, '').replace(/[^A-Z0-9]/gi, '')
+  if (!cookieSuffix) return ''
+  const cookieName = `_ga_${cookieSuffix}`
+  const rawCookie = String(document.cookie || '')
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${cookieName}=`))
+    ?.slice(cookieName.length + 1)
+  if (!rawCookie) return ''
+  const value = decodeURIComponent(rawCookie)
+  const currentFormat = value.match(/(?:^|[.$])s(\d{8,})(?:$|[.$])/)
+  if (currentFormat) return currentFormat[1]
+  const legacyFormat = value.match(/^GS\d+\.\d+\.(\d{8,})(?:\.|$)/)
+  return legacyFormat?.[1] || ''
 }
 
 function ensureGtag(pathname) {
@@ -246,16 +300,19 @@ export function trackPageView(pathname, search = '') {
   trackMetaPageView(pathname)
   if (!ensureGtag(pathname)) return
   const attribution = attributionEventParams()
+  const runtimeParams = runtimeMeasurementParams(search)
   globalThis.gtag('config', measurementId, {
     page_path: `${pathname}${search}`,
     page_location: globalThis.location?.href,
     page_title: document.title,
     send_page_view: false,
+    ...runtimeParams,
   })
   globalThis.gtag('event', 'page_view', {
     page_path: `${pathname}${search}`,
     page_title: document.title,
     ...attribution,
+    ...runtimeParams,
   })
 }
 
@@ -265,7 +322,8 @@ export function trackEvent(name, params = {}, options = {}) {
   if (!ensureGtag(pathname)) return
   globalThis.gtag('event', name, {
     ...attributionEventParams(),
-    ...params,
+    ...runtimeMeasurementParams(),
+    ...attributionSafeEventParams(params),
   })
 }
 

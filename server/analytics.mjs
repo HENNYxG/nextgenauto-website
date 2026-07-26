@@ -52,7 +52,8 @@ function bookingParams(booking = {}, extra = {}) {
     addon_count: addonCount(booking),
     value: numberValue(booking.totalPrice),
     currency: 'USD',
-    source: clean(lastTouch.source || booking.source || 'website', { max: 80 }) || undefined,
+    booking_origin: clean(booking.source || 'website', { max: 80 }) || undefined,
+    preferred_language: clean(booking.preferredLanguage, { max: 40 }) || undefined,
     traffic_source: clean(lastTouch.source, { max: 80 }) || undefined,
     traffic_medium: clean(lastTouch.medium, { max: 80 }) || undefined,
     traffic_campaign: clean(lastTouch.campaign, { max: 100 }) || undefined,
@@ -84,9 +85,15 @@ export function createServerAnalytics(env = {}, fetchImpl = globalThis.fetch) {
 
   async function sendGa(name, booking, extra = {}) {
     if (!gaEnabled) return { skipped: true, reason: 'not_configured' }
-    const clientId = clean(booking?.analyticsClientId || booking?.clientId || 'server.nextgenauto', { max: 120 })
+    const clientId = clean(booking?.analyticsClientId || booking?.clientId || booking?.attribution?.client_id, { max: 120 })
+    const sessionId = Number(booking?.analyticsSessionId || booking?.attribution?.session_id)
+    if (!clientId || !Number.isSafeInteger(sessionId) || sessionId <= 0) {
+      return { skipped: true, reason: 'missing_client_session' }
+    }
     const params = compactParams({
       ...bookingParams(booking, extra),
+      session_id: sessionId,
+      engagement_time_msec: 1,
       ...(debugMode ? { debug_mode: true } : {}),
     })
     const response = await fetchImpl(`${collectEndpoint}?measurement_id=${encodeURIComponent(measurementId)}&api_secret=${encodeURIComponent(apiSecret)}`, {
@@ -94,7 +101,7 @@ export function createServerAnalytics(env = {}, fetchImpl = globalThis.fetch) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         client_id: clientId,
-        non_personalized_ads: true,
+        non_personalized_ads: (booking?.analyticsConsent || booking?.attribution?.consent)?.ad_personalization !== 'granted',
         events: [{ name, params }],
       }),
     })
