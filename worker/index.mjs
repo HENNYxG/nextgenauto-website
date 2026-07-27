@@ -1,4 +1,4 @@
-import { createBookingService } from '../server/bookingService.mjs'
+import { applyBookingPatch, createBookingService } from '../server/bookingService.mjs'
 import { createD1BookingStore } from '../server/d1BookingStore.mjs'
 import { createEmailer, createSettingsFromEnv } from '../server/emailer.mjs'
 import { createServerAnalytics } from '../server/analytics.mjs'
@@ -218,13 +218,7 @@ async function handleApi(request, env) {
         requireAdminHost()
         await requireAdminSession(request, env)
         const payload = await readJson(request)
-        const action = payload?.action || 'status'
-        const bookingService = service(env)
-        const booking = action === 'internal_note'
-          ? await bookingService.updateBookingInternalNote(id, payload)
-          : action === 'booking_details'
-            ? await bookingService.updateBookingDetails(id, payload)
-            : await bookingService.updateBookingStatus(id, payload)
+        const booking = await applyBookingPatch(service(env), id, payload)
         return json(request, env, { booking })
       }
       if (request.method === 'DELETE') {

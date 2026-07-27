@@ -16,6 +16,34 @@ function required(value) {
   return value !== undefined && value !== null && String(value).trim() !== ''
 }
 
+const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/
+const autoCompletableStatuses = new Set(['confirmed', 'active'])
+
+// Aruba does not observe DST, but formatting through the zone keeps the
+// "has the return date passed?" check correct regardless of where this runs.
+const arubaDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Aruba',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+function arubaToday(date) {
+  return arubaDateFormatter.format(date)
+}
+
+// Both the Node dev server and the Cloudflare worker accept admin PATCHes for a
+// booking. Routing them here means a new action cannot be wired into one entry
+// point and silently fall through to updateBookingStatus in the other.
+export function applyBookingPatch(bookingService, id, payload = {}) {
+  switch (payload?.action) {
+    case 'internal_note': return bookingService.updateBookingInternalNote(id, payload)
+    case 'booking_details': return bookingService.updateBookingDetails(id, payload)
+    case 'rc_state': return bookingService.updateBookingRcState(id, payload)
+    default: return bookingService.updateBookingStatus(id, payload)
+  }
+}
+
 async function trackLifecycle(analytics, method, booking, context) {
   if (!analytics?.[method]) return
   try {
@@ -76,6 +104,15 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     if (!['English', 'Spanish', 'Dutch'].includes(input.preferredLanguage)) {
       throw Object.assign(new Error('Preferred language must be English, Spanish, or Dutch.'), { statusCode: 400 })
     }
+    if (/hotel\/airbnb/i.test(String(input.pickupLocation || ''))) {
+      const missingAccommodationFields = [
+        ['pickupAccommodationName', input.pickupAccommodationName],
+        ['pickupAccommodationAddress', input.pickupAccommodationAddress],
+      ].filter(([, value]) => !required(value)).map(([key]) => key)
+      if (missingAccommodationFields.length > 0) {
+        throw Object.assign(new Error(`Missing required booking fields: ${missingAccommodationFields.join(', ')}`), { statusCode: 400 })
+      }
+    }
     emailer.assertReady?.()
 
     const id = normalizeId(input.id) || uuid().replaceAll('-', '').slice(0, 12)
@@ -110,6 +147,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
         returnTime: input.returnTime,
         returnLocation: input.returnLocation,
         driverAge: input.driverAge,
+        paymentMethod: input.paymentMethod,
         addonDetails,
       })
       authoritativePricing = {
@@ -131,6 +169,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
         under25FeeTotal: quote.under25FeeTotal,
         addonDetails,
         addonTotalPrice: quote.addonTotal,
+        creditCardFee: quote.creditCardFee,
         pricingLineItems: quote.lineItems,
         subtotalPrice: quote.subtotal,
         estimatedTax: quote.estimatedTax,
@@ -171,8 +210,63 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     return saved
   }
 
+  // A rental is finished once its return date has passed, so the team no longer
+  // marks that by hand. Confirmed bookings are swept alongside active ones —
+  // otherwise one that nobody remembered to mark as picked up lingers forever
+  // and keeps showing up in the "not yet in RC" queue.
+  async function autoCompleteFinishedBookings(bookings) {
+    const today = arubaToday(now())
+    const due = bookings.filter((booking) => (
+      autoCompletableStatuses.has(booking?.status)
+      && isoDatePattern.test(String(booking?.returnDate || ''))
+      && booking.returnDate < today
+    ))
+    if (!due.length) return bookings
+
+    const completed = new Map()
+    for (const booking of due) {
+      const at = now().toISOString()
+      const updated = await store.update(booking.id, {
+        status: 'completed',
+        completedAt: at,
+        completedBy: 'system',
+        updatedAt: at,
+        events: [
+          ...(Array.isArray(booking.events) ? booking.events : []),
+          { type: 'status_completed', at, by: 'system' },
+        ],
+      })
+      if (!updated) continue
+      completed.set(booking.id, updated)
+      await trackLifecycle(analytics, 'trackBookingCompleted', updated)
+    }
+    return bookings.map((booking) => completed.get(booking.id) || booking)
+  }
+
   async function listBookings() {
-    return store.list()
+    return autoCompleteFinishedBookings(await store.list())
+  }
+
+  // Whether the booking has been entered into RC, the external fleet management
+  // system. Deliberately a flag rather than a status: it has to stay true as the
+  // booking moves on to active and completed, so "confirmed but not yet in RC"
+  // stays answerable.
+  async function updateBookingRcState(id, payload = {}) {
+    const current = await store.get(id)
+    if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    const addedToRc = payload.addedToRc !== false
+    const at = now().toISOString()
+    const actor = payload.actor || 'admin'
+    return store.update(id, {
+      addedToRc,
+      addedToRcAt: addedToRc ? at : null,
+      addedToRcBy: addedToRc ? actor : null,
+      updatedAt: at,
+      events: [
+        ...(Array.isArray(current.events) ? current.events : []),
+        { type: addedToRc ? 'added_to_rc' : 'removed_from_rc', at, by: actor },
+      ],
+    })
   }
 
   async function updateBookingStatus(id, payload = {}) {
@@ -287,5 +381,5 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     return deleted
   }
 
-  return { createBookingRequest, listBookings, updateBookingStatus, updateBookingInternalNote, updateBookingDetails, deleteBooking }
+  return { createBookingRequest, listBookings, updateBookingStatus, updateBookingInternalNote, updateBookingDetails, updateBookingRcState, deleteBooking }
 }

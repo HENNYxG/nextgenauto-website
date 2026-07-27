@@ -84,6 +84,17 @@ export async function updateBookingInternalNote(id, internalNote) {
   return body.booking
 }
 
+export async function updateBookingRcState(id, addedToRc) {
+  const response = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'rc_state', addedToRc }),
+  })
+  const body = await parseResponse(response)
+  return body.booking
+}
+
 export async function updateBookingDetails(id, payload) {
   const response = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
     method: 'PATCH',

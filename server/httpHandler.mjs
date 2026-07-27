@@ -1,4 +1,4 @@
-import { createBookingService } from './bookingService.mjs'
+import { applyBookingPatch, createBookingService } from './bookingService.mjs'
 import { createEmailer, createSettingsFromEnv } from './emailer.mjs'
 import { createBookingStore } from './storage.mjs'
 import { createSiteDataStore, sanitizeSiteData } from './siteDataStore.mjs'
@@ -210,12 +210,7 @@ export async function handleBookingItem(req, res, id) {
     if (req.method === 'PATCH') {
       await requireAdminSession(toAuthRequest(req), process.env)
       const payload = await readJson(req)
-      const bookingService = service()
-      const booking = payload?.action === 'internal_note'
-        ? await bookingService.updateBookingInternalNote(id, payload)
-        : payload?.action === 'booking_details'
-          ? await bookingService.updateBookingDetails(id, payload)
-          : await bookingService.updateBookingStatus(id, payload)
+      const booking = await applyBookingPatch(service(), id, payload)
       sendJson(res, 200, { booking })
       return
     }

@@ -1,4 +1,5 @@
 const DAY_MS = 24 * 60 * 60 * 1000
+export const CREDIT_CARD_FEE_RATE = 0.035
 
 function parseDate(value) {
   const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/)
@@ -88,6 +89,7 @@ export function calculateRentalQuote({
   returnTime = pickupTime,
   returnLocation = '',
   driverAge,
+  paymentMethod = 'Cash',
   addonDetails = [],
   taxRate = 0.07,
 } = {}) {
@@ -177,7 +179,19 @@ export function calculateRentalQuote({
 
   const subtotal = money(vehicleDaysTotal + hourlyTotal + hotelPickupFee + under25FeeTotal + addonTotal)
   const estimatedTax = money(subtotal * taxRate)
-  const total = money(subtotal + estimatedTax)
+  const creditCardFee = String(paymentMethod || '').toLowerCase() === 'credit'
+    ? money((subtotal + estimatedTax) * CREDIT_CARD_FEE_RATE)
+    : 0
+  if (creditCardFee > 0) {
+    lineItems.push({
+      type: 'credit_card_fee',
+      label: 'Credit card processing fee (3.5%)',
+      quantity: 1,
+      unitPrice: CREDIT_CARD_FEE_RATE,
+      total: creditCardFee,
+    })
+  }
+  const total = money(subtotal + estimatedTax + creditCardFee)
 
   return {
     valid: dateValidation.valid,
@@ -198,6 +212,7 @@ export function calculateRentalQuote({
     under25FeePerDay,
     under25FeeTotal,
     addonTotal,
+    creditCardFee,
     lineItems,
     subtotal,
     estimatedTax,

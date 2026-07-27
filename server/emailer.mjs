@@ -70,13 +70,13 @@ export function createEmailer(env = process.env) {
   const production = environment === 'production' || environment === 'prod'
   const explicitDryRun = env.RESEND_DRY_RUN === 'true' || env.EMAIL_DELIVERY_MODE === 'log'
   const dryRun = !production && (explicitDryRun || !env.RESEND_API_KEY)
-  const defaultEmail = 'office@carsnextgen.com'
   const defaultSenderEmail = 'reservations@carsnextgen.com'
   const defaultTeamEmail = 'reservations@carsnextgen.com'
+  const defaultContactEmail = 'reservations@carsnextgen.com'
   const from = env.RESEND_FROM || `Next Gen Car Rental Aruba <${defaultSenderEmail}>`
   const replyTo = env.RESEND_REPLY_TO || defaultSenderEmail
   const teamTo = recipients(env.BOOKING_TEAM_EMAIL || defaultTeamEmail)
-  const contactTo = recipients(env.CONTACT_TEAM_EMAIL || defaultEmail)
+  const contactTo = recipients(env.CONTACT_TEAM_EMAIL || defaultContactEmail)
   const emailOverrideAllowed = !production || env.ALLOW_EMAIL_TO_OVERRIDE === 'true' || env.EMAIL_DELIVERY_MODE === 'override'
   const hasOverrideTo = emailOverrideAllowed && compact(env.EMAIL_TO_OVERRIDE) !== ''
   const overrideTo = recipients(env.EMAIL_TO_OVERRIDE)
@@ -223,11 +223,27 @@ export function createEmailer(env = process.env) {
       const name = compact(`${message.firstName} ${message.lastName}`)
       const subject = `Website contact from ${name}`
       const html = `
-        <h1>New website contact</h1>
-        <p><strong>Name:</strong> ${escapeHtml(name)}</p>
-        <p><strong>Email:</strong> ${escapeHtml(message.email)}</p>
-        <p><strong>${escapeHtml(message.contactMethod)}:</strong> ${escapeHtml(message.phone)}</p>
-        <p><strong>Message:</strong><br>${escapeHtml(message.message)}</p>
+        <div style="max-width:640px;margin:0 auto;border:1px solid #d9dee7;border-top:6px solid #ffd21f;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#15181d;">
+          <div style="padding:24px 32px 18px;border-bottom:1px solid #edf0f4;">
+            <table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
+              <tr>
+                <td width="82" valign="middle" style="width:82px;padding:0 12px 0 0;">
+                  <img src="https://carsnextgen.com/assets/next-gen-logo-mark.png" width="82" alt="" style="display:block;width:82px;height:auto;border:0;outline:none;text-decoration:none;">
+                </td>
+                <td width="190" valign="middle" style="width:190px;padding:0;">
+                  <img src="https://carsnextgen.com/assets/next-gen-logo-wordmark.png" width="190" alt="Next Gen Car Rental Aruba" style="display:block;width:190px;height:auto;border:0;outline:none;text-decoration:none;">
+                </td>
+              </tr>
+            </table>
+          </div>
+          <div style="padding:26px 32px 32px;">
+            <h1 style="margin:0 0 20px;font-size:30px;line-height:1.15;">New website contact</h1>
+            <p><strong>Name:</strong> ${escapeHtml(name)}</p>
+            <p><strong>Email:</strong> ${escapeHtml(message.email)}</p>
+            <p><strong>${escapeHtml(message.contactMethod)}:</strong> ${escapeHtml(message.phone)}</p>
+            <p><strong>Message:</strong><br>${escapeHtml(message.message)}</p>
+          </div>
+        </div>
       `
       const text = `New website contact\n\nName: ${name}\nEmail: ${message.email}\n${message.contactMethod}: ${message.phone}\n\nMessage:\n${message.message}\n`
       return sendEmail({

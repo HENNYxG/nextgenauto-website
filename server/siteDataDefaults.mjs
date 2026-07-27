@@ -109,7 +109,7 @@ export const defaultAddons = [
   {
     id: 'after-hours',
     name: 'After Hours Pickup/Dropoff',
-    description: 'Unlock pickup or return times outside the standard 8:00 AM to 6:00 PM window.',
+    description: 'Unlock pickup or return times outside the standard 8:00 AM to 5:00 PM window.',
     pricePerDay: 25,
     icon: 'Clock',
   },

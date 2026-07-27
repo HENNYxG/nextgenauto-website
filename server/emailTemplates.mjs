@@ -210,11 +210,17 @@ function addonPricingLabel(addon, days) {
 
 function priceRows(booking) {
   if (Array.isArray(booking.pricingLineItems) && booking.pricingLineItems.length > 0) {
+    const creditCardFeeLine = booking.pricingLineItems.find((item) => item.type === 'credit_card_fee')
     return [
       ['Rental days', `${booking.chargedRentalDays || rentalDays(booking)} ${Number(booking.chargedRentalDays || rentalDays(booking)) === 1 ? 'day' : 'days'}`],
-      ...booking.pricingLineItems.map((item) => [cleanText(item.label, { max: 180 }), item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)]),
+      ...booking.pricingLineItems
+        .filter((item) => item.type !== 'credit_card_fee')
+        .map((item) => [cleanText(item.label, { max: 180 }), item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)]),
       ['Subtotal', formatCurrency(booking.subtotalPrice)],
       [`Estimated taxes (${taxPercentLabel()})`, formatCurrency(booking.estimatedTax)],
+      ...(creditCardFeeLine || Number(booking.creditCardFee) > 0
+        ? [['Credit card processing fee (3.5%)', formatCurrency(creditCardFeeLine?.total ?? booking.creditCardFee)]]
+        : []),
     ]
   }
   const days = rentalDays(booking)
@@ -233,6 +239,9 @@ function priceRows(booking) {
     ['Subtotal', formatCurrency(booking.subtotalPrice)],
     [`Estimated taxes (${taxPercentLabel()})`, formatCurrency(booking.estimatedTax)],
   )
+  if (Number(booking.creditCardFee) > 0) {
+    rows.push(['Credit card processing fee (3.5%)', formatCurrency(booking.creditCardFee)])
+  }
   return rows
 }
 
@@ -494,7 +503,16 @@ function emailLayout({ preheader, title, introHtml, statusHtml, booking, setting
                   <tr>
                     <td class="gutter" width="42" style="width:42px;font-size:0;line-height:0;">&nbsp;</td>
                     <td style="padding:12px 0 22px;">
-                      <img src="https://carsnextgen.com/assets/next-gen-logo-wordmark.png" width="190" alt="${escapeHtml(site.companyName)}" style="display:block;width:190px;max-width:70%;height:auto;margin:0 0 14px;border:0;outline:none;text-decoration:none;">
+                      <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 14px;border-collapse:collapse;">
+                        <tr>
+                          <td width="82" valign="middle" style="width:82px;padding:0 12px 0 0;">
+                            <img src="https://carsnextgen.com/assets/next-gen-logo-mark.png" width="82" alt="" style="display:block;width:82px;height:auto;border:0;outline:none;text-decoration:none;">
+                          </td>
+                          <td width="190" valign="middle" style="width:190px;padding:0;">
+                            <img src="https://carsnextgen.com/assets/next-gen-logo-wordmark.png" width="190" alt="${escapeHtml(site.companyName)}" style="display:block;width:190px;height:auto;border:0;outline:none;text-decoration:none;">
+                          </td>
+                        </tr>
+                      </table>
                       <h1 class="h1 dark-text" style="margin:8px 0 0;${colorLock(ink)};font-size:30px;font-weight:900;line-height:1.15;overflow-wrap:anywhere;word-break:break-word;">${safeTitle}</h1>
                       <p class="body-text" style="margin:16px 0 0;${colorLock(muted)};font-size:15px;line-height:1.55;overflow-wrap:anywhere;word-break:break-word;">${introHtml}</p>
                     </td>
@@ -589,6 +607,7 @@ function translateSpanish(value) {
     ['Pricing breakdown', 'Desglose de precios'],
     ['Preferred language', 'Idioma preferido'],
     ['Payment method', 'Método de pago'],
+    ['Credit card processing fee', 'Cargo por procesamiento de tarjeta de crédito'],
     ['Estimated taxes', 'Impuestos estimados'],
     ['Estimated total', 'Total estimado'],
     ['Vehicle rental', 'Alquiler del vehículo'],
@@ -643,6 +662,7 @@ function translateDutch(value) {
     ['Pricing breakdown', 'Prijsoverzicht'],
     ['Preferred language', 'Voorkeurstaal'],
     ['Payment method', 'Betaalmethode'],
+    ['Credit card processing fee', 'Creditcardverwerkingskosten'],
     ['Estimated taxes', 'Geschatte belastingen'],
     ['Estimated total', 'Geschat totaal'],
     ['Vehicle rental', 'Autohuur'],

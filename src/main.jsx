@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { adminLogin, adminLogout, changeAdminPassword, createBookingRequest, deleteBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
+import { adminLogin, adminLogout, changeAdminPassword, createBookingRequest, deleteBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import {
   consentChoiceFromPreferences,
@@ -12,7 +12,7 @@ import {
 import { createMetaEventId, getMetaTrackingSnapshot } from './lib/metaPixel.js'
 import { getLocaleSuggestion, localeFromPath, localizedPath, shouldShowLocaleSuggestion, stripLocalePath, translatePublicDom, translateText } from './lib/i18n.js'
 import { isCarAvailable } from './lib/availability.js'
-import { defaultReturnDate, earliestPickupDate, minimumReturnDate, normalizeRentalDates } from './lib/bookingDates.js'
+import { defaultPickupDate, defaultReturnDate, earliestPickupDate, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates } from './lib/bookingDates.js'
 import { calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
 import { applySeo, carIdFromRoute, carPath, getCarSeoContent, getFleetPageContent } from './seo.js'
 import {
@@ -28,17 +28,20 @@ import {
   Car,
   ChevronDown,
   Check,
+  CircleAlert,
   CircleCheck,
   CircleHelp,
   ClipboardList,
   Clock,
   Cog,
+  Compass,
   DoorOpen,
   DollarSign,
   Info as InfoIcon,
   ExternalLink,
   FileText,
   Heart,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -62,7 +65,9 @@ import {
   Star,
   Search,
   StickyNote,
+  Sun,
   Trash2,
+  Umbrella,
   Users,
   Wifi,
   X,
@@ -75,6 +80,11 @@ const logoMark = '/assets/next-gen-logo-mark.png'
 const logoWordmark = '/assets/next-gen-logo-wordmark.png'
 const hero = '/assets/hero-aruba-DGl7Lcx5.jpg'
 const aboutTeam = '/assets/about-team-CZ2Waz1d.jpg'
+const aboutTeamWebp = '/assets/about-team-760.webp 760w, /assets/about-team-1280.webp 1280w'
+// Widths the team photo band actually renders at: max-w-7xl (80rem) minus the
+// responsive page padding. Kept in sync with the preload in
+// scripts/generate-static-seo.mjs.
+const aboutTeamSizes = '(min-width: 1280px) 1216px, (min-width: 1024px) calc(100vw - 64px), (min-width: 640px) calc(100vw - 48px), calc(100vw - 32px)'
 const googleMapsShortUrl = 'https://maps.app.goo.gl/CD1mBsPLgDf1HXNW7'
 const googleMapsUrl = 'https://www.google.com/maps/place/Next+Gen+Car+Rental+Aruba/@12.5213419,-69.9998143,1155m/data=!3m2!1e3!4b1!4m6!3m5!1s0x8e85399119ca114f:0x7e62ccbf3ff011c2!8m2!3d12.5213419!4d-69.9998143!16s%2Fg%2F11xdl_h9nb?entry=tts'
 const googleMapsEmbedUrl = 'https://www.google.com/maps?q=Next%20Gen%20Car%20Rental%20Aruba%2C%20Hooiberg%2026C%2C%20Santa%20Cruz%2C%20Aruba&output=embed'
@@ -85,7 +95,7 @@ const companyHours = 'Mon–Sun · 7:00 AM – 9:00 PM · After hours pickup/dro
 const afterHoursAddon = {
   id: 'after-hours',
   name: 'After Hours Pickup/Dropoff',
-  description: 'Unlock pickup or return times outside the standard 8:00 AM to 6:00 PM window.',
+  description: 'Unlock pickup or return times outside the standard 8:00 AM to 5:00 PM window.',
   pricePerDay: 25,
   icon: 'Clock',
 }
@@ -244,7 +254,7 @@ const faqItems = [
   },
   {
     question: 'What are the standard pickup and return hours?',
-    answer: 'Standard pickup and return times are available from 8:00 AM to 6:00 PM. Select the After Hours Pickup/Dropoff add-on if your trip needs a time outside that window.',
+    answer: 'Standard pickup and return times are available from 8:00 AM to 5:00 PM. Select the After Hours Pickup/Dropoff add-on if your trip needs a time outside that window.',
   },
   {
     question: 'Do I need WhatsApp to book?',
@@ -448,7 +458,7 @@ const addonsDataVersion = 'nextgen-addons-2026-07-04-v4'
 const contactDataVersion = 'nextgen-contact-2026-06-29-v1'
 const siteContentDataVersion = 'nextgen-site-content-2026-06-29-v1'
 const taxRate = 0.07
-const statuses = ['all', 'pending', 'confirmed', 'active', 'completed', 'rejected', 'cancelled']
+const statuses = ['all', 'pending', 'confirmed', 'active', 'completed', 'rejected', 'cancelled', 'not_in_rc', 'in_rc']
 const statusLabels = {
   all: 'All',
   pending: 'Requests',
@@ -457,6 +467,28 @@ const statusLabels = {
   completed: 'Completed',
   rejected: 'Rejected',
   cancelled: 'Cancelled',
+  not_in_rc: 'Not in RC',
+  in_rc: 'In RC',
+}
+
+// RC is the external fleet management system. These two views cut across status
+// rather than being statuses themselves: a booking that has been confirmed is
+// either already entered in RC or still waiting to be.
+//
+// Scoped to confirmed on purpose. Bookings that predate RC tracking have no
+// flag, so widening this to active/completed would bury the actionable queue
+// under every historical rental. The button in the modal stays available on
+// active and completed bookings so a late entry can still be recorded.
+const rcRelevantStatuses = new Set(['confirmed'])
+const rcFilters = {
+  not_in_rc: (booking) => rcRelevantStatuses.has(booking.status) && !booking.addedToRc,
+  in_rc: (booking) => rcRelevantStatuses.has(booking.status) && !!booking.addedToRc,
+}
+
+function matchesBookingFilter(booking, filter) {
+  if (filter === 'all') return true
+  if (rcFilters[filter]) return rcFilters[filter](booking)
+  return booking.status === filter
 }
 const statusBadgeLabels = {
   ...statusLabels,
@@ -542,7 +574,7 @@ const countryCallingOptions = getCountries()
     }
     return a.name.localeCompare(b.name)
   })
-const rentalTimeOptions = buildTimeOptions(8, 18, 30)
+const rentalTimeOptions = buildTimeOptions(8, 17, 30)
 const allDayTimeOptions = buildTimeOptions(0, 23, 30, true)
 const flightTimeOptions = buildTimeOptions(0, 23, 30)
 function readStorage(key, fallback) {
@@ -890,8 +922,10 @@ function lifecycleLabel(type) {
     status_rejected: 'Rejected',
     status_cancelled: 'Cancelled',
     status_active: 'Marked picked up',
-    status_completed: 'Marked returned',
+    status_completed: 'Rental completed',
     internal_note_updated: 'Internal note updated',
+    added_to_rc: 'Added to RC',
+    removed_from_rc: 'Removed from RC',
     confirmation_email_sent: 'Confirmation email sent',
     rejection_email_sent: 'Rejection email sent',
   }
@@ -1360,17 +1394,26 @@ function App() {
   const [templates, setTemplates] = useState(rejectionTemplates)
   const [session, setSession] = useStoredState('nga.session', null)
   const [toasts, setToasts] = useState([])
+  const [successNotice, setSuccessNotice] = useState(null)
   const [siteDataLoaded, setSiteDataLoaded] = useState(false)
   const [bookingsLoaded, setBookingsLoaded] = useState(false)
   const isAdmin = location.pathname.startsWith('/admin')
 
+  // The admin refetches every 15 seconds. Rebuilding these objects each time
+  // handed every consumer a brand-new identity even when nothing had changed,
+  // which re-fired the effects that sync admin forms from props — wiping
+  // whatever was being typed. Only replace state when the content differs.
+  function replaceIfChanged(setState, next) {
+    setState((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next))
+  }
+
   function applyRemoteSiteData(siteData) {
     if (!siteData) return
-    if (Array.isArray(siteData.cars)) setCars(siteData.cars)
-    if (Array.isArray(siteData.addons)) setAddons(siteData.addons)
-    if (Array.isArray(siteData.blocks)) setBlocks(siteData.blocks)
-    if (siteData.settings) setSettings({ ...initialSettings, ...siteData.settings })
-    if (siteData.templates) setTemplates({
+    if (Array.isArray(siteData.cars)) replaceIfChanged(setCars, siteData.cars)
+    if (Array.isArray(siteData.addons)) replaceIfChanged(setAddons, siteData.addons)
+    if (Array.isArray(siteData.blocks)) replaceIfChanged(setBlocks, siteData.blocks)
+    if (siteData.settings) replaceIfChanged(setSettings, { ...initialSettings, ...siteData.settings })
+    if (siteData.templates) replaceIfChanged(setTemplates, {
       English: { ...rejectionTemplates.English, ...(siteData.templates.English || {}) },
       Spanish: { ...rejectionTemplates.Spanish, ...(siteData.templates.Spanish || {}) },
       Dutch: { ...rejectionTemplates.Dutch, ...(siteData.templates.Dutch || {}) },
@@ -1444,6 +1487,15 @@ function App() {
     }
   }, [isAdmin, session, setBookings])
 
+  // A corner chip is too easy to miss for a change that was just committed, so
+  // meaningful admin mutations get a centred confirmation that plays a check
+  // animation and clears itself. Errors stay as toasts — they need to sit still
+  // and be readable, not congratulate anyone.
+  function confirmAction(message) {
+    const locale = localeFromPath(window.location.pathname)
+    setSuccessNotice({ id: Date.now(), message: translateText(message, locale) })
+  }
+
   function toast(message, type = 'success') {
     const id = crypto.randomUUID()
     setToasts((items) => [...items, { id, message: translateText(message, localeFromPath(window.location.pathname)), type }])
@@ -1464,6 +1516,12 @@ function App() {
 
   async function saveBookingNote(id, internalNote) {
     const saved = await updateBookingInternalNote(id, internalNote)
+    setBookings((items) => items.map((item) => item.id === id ? saved : item))
+    return saved
+  }
+
+  async function saveBookingRcState(id, addedToRc) {
+    const saved = await updateBookingRcState(id, addedToRc)
     setBookings((items) => items.map((item) => item.id === id ? saved : item))
     return saved
   }
@@ -1513,7 +1571,7 @@ function App() {
     }
   }, [isAdmin, session, location.pathname])
 
-  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, templates, setTemplates, session, setSession, toast, saveBookingRequest, updateBookingStatus, saveBookingNote, saveBookingDetails, deleteBooking, saveSiteData, refreshAdminData, siteDataLoaded, bookingsLoaded }
+  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, templates, setTemplates, session, setSession, toast, confirmAction, saveBookingRequest, updateBookingStatus, saveBookingNote, saveBookingDetails, saveBookingRcState, deleteBooking, saveSiteData, refreshAdminData, siteDataLoaded, bookingsLoaded }
 
   return (
     <>
@@ -1527,7 +1585,32 @@ function App() {
           </div>
         ))}
       </div>
+      <SuccessNotice notice={successNotice} onDone={() => setSuccessNotice(null)} />
     </>
+  )
+}
+
+// Sits above modals so it reads as the result of the action just taken. It
+// dismisses itself and never blocks the pointer, so it confirms without
+// becoming another thing to close.
+function SuccessNotice({ notice, onDone }) {
+  useEffect(() => {
+    if (!notice) return undefined
+    const timer = window.setTimeout(onDone, 1900)
+    return () => window.clearTimeout(timer)
+  }, [notice?.id])
+
+  if (!notice) return null
+  return (
+    <div className="success-notice" role="status" aria-live="polite">
+      <div className="success-notice-card" key={notice.id}>
+        <svg className="success-notice-mark" viewBox="0 0 52 52" aria-hidden="true">
+          <circle className="success-notice-ring" cx="26" cy="26" r="23" fill="none" />
+          <path className="success-notice-tick" fill="none" d="M15 27.5 L22.5 35 L37.5 19" />
+        </svg>
+        <p className="success-notice-message">{notice.message}</p>
+      </div>
+    </div>
   )
 }
 
@@ -1948,7 +2031,7 @@ function Footer({ settings }) {
         </div>
         <div className="grid gap-8 sm:grid-cols-3 lg:col-span-2">
           <div>
-            <h4 className="text-sm font-semibold">Explore</h4>
+            <h2 className="text-sm font-semibold">Explore</h2>
             <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
               <li><Link to="/" className="hover:text-foreground">Home</Link></li>
               <li><Link to="/cars" className="hover:text-foreground">Our Fleet</Link></li>
@@ -1958,7 +2041,7 @@ function Footer({ settings }) {
             </ul>
           </div>
           <div>
-            <h4 className="text-sm font-semibold">Learn More</h4>
+            <h2 className="text-sm font-semibold">Learn More</h2>
             <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
               <li><Link to="/faqs" className="hover:text-foreground">FAQs</Link></li>
               <li><Link to="/rental-terms" className="hover:text-foreground">Rental Terms</Link></li>
@@ -1966,7 +2049,7 @@ function Footer({ settings }) {
             </ul>
           </div>
           <div>
-            <h4 className="text-sm font-semibold">Rental cars</h4>
+            <h2 className="text-sm font-semibold">Rental cars</h2>
             <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
               {initialCars.map((car) => (
                 <li key={car.id}><Link to={carPath(car.id)} className="hover:text-foreground">{car.name}</Link></li>
@@ -1975,7 +2058,7 @@ function Footer({ settings }) {
           </div>
         </div>
         <div>
-          <h4 className="text-sm font-semibold">Contact</h4>
+          <h2 className="text-sm font-semibold">Contact</h2>
           <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
             <li className="flex items-start gap-2">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
@@ -2006,6 +2089,17 @@ function WhatsAppIcon({ className = '' }) {
   return (
     <svg className={className} width="24" height="24" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
       <path d="M16.03 3.2A12.76 12.76 0 0 0 5.2 22.7L3.4 29.3l6.75-1.77a12.76 12.76 0 1 0 5.88-24.33Zm0 23.36c-2.03 0-4-.57-5.7-1.65l-.41-.25-4 .99 1.07-3.9-.27-.42a10.59 10.59 0 1 1 9.31 5.23Zm5.8-7.94c-.32-.16-1.88-.93-2.17-1.03-.29-.11-.5-.16-.71.16-.21.32-.82 1.03-1 1.24-.19.21-.37.24-.69.08-.32-.16-1.34-.49-2.56-1.58a9.6 9.6 0 0 1-1.77-2.2c-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.56.16-.18.21-.32.32-.53.1-.21.05-.4-.03-.56-.08-.16-.71-1.72-.98-2.35-.25-.62-.52-.54-.71-.55h-.61c-.21 0-.56.08-.85.4-.29.32-1.11 1.08-1.11 2.64 0 1.56 1.14 3.07 1.3 3.28.16.21 2.24 3.42 5.42 4.8.76.33 1.35.52 1.81.67.76.24 1.45.21 2 .13.61-.09 1.88-.77 2.15-1.51.26-.74.26-1.38.18-1.51-.08-.14-.29-.21-.61-.37Z" />
+    </svg>
+  )
+}
+
+function GoogleGlyph({ className = '' }) {
+  return (
+    <svg className={className} width="24" height="24" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#4285F4" d="M45.12 24.5c0-1.56-.14-3.06-.4-4.5H24v8.51h11.84c-.51 2.75-2.06 5.08-4.39 6.64v5.52h7.11c4.16-3.83 6.56-9.47 6.56-16.17Z" />
+      <path fill="#34A853" d="M24 46c5.94 0 10.92-1.97 14.56-5.33l-7.11-5.52c-1.97 1.32-4.49 2.1-7.45 2.1-5.73 0-10.58-3.87-12.31-9.07H4.34v5.7A21.99 21.99 0 0 0 24 46Z" />
+      <path fill="#FBBC05" d="M11.69 28.18a13.2 13.2 0 0 1 0-8.36v-5.7H4.34a21.99 21.99 0 0 0 0 19.76l7.35-5.7Z" />
+      <path fill="#EA4335" d="M24 9.5c3.23 0 6.13 1.11 8.41 3.29l6.31-6.31C34.91 2.96 29.93 1 24 1 15.4 1 7.96 5.93 4.34 13.12l7.35 5.7C13.42 13.62 18.27 9.5 24 9.5Z" />
     </svg>
   )
 }
@@ -2049,11 +2143,12 @@ function PublicRoutes({ location, data }) {
 
 function Home({ data }) {
   const featured = data.cars.filter((car) => car.status === 'active' && car.featured)
-  const [pickup, setPickup] = useState(earliestPickupDate())
-  const [ret, setRet] = useState(defaultReturnDate(earliestPickupDate()))
+  const [pickup, setPickup] = useState(defaultPickupDate())
+  const [ret, setRet] = useState(defaultReturnDate(defaultPickupDate()))
   const [location, setLocation] = useState(pickupLocationOptions[0])
   const [searchQuery, setSearchQuery] = useState(null)
   const days = dayCount(pickup, ret)
+  const lastMinutePickup = isShortLeadPickup(pickup) || isLastMinutePickup(pickup, '08:00', 16)
 
   function searchCars() {
     if (days < 2) {
@@ -2122,6 +2217,7 @@ function Home({ data }) {
                 </Button>
               </div>
             </div>
+            {lastMinutePickup && <LastMinutePickupNotice className="mt-4" placement="home_search_last_minute" />}
           </div>
         </div>
       </section>
@@ -2191,9 +2287,61 @@ function Home({ data }) {
   )
 }
 
+// The same three actions appear on the fleet page and under the home page's
+// review panel, so they live in one component with a per-placement analytics tag.
+function FleetActionCards({ fleetContent, placement = 'fleet_action_card', className = '' }) {
+  return (
+      <nav className={classNames("fleet-action-grid", className)} aria-label="Aruba car rental actions">
+        <Link to="/booking" className="fleet-action-card fleet-action-card--book">
+          <div className="fleet-action-top">
+            <span className="fleet-action-icon"><CalendarCheck className="h-5 w-5" aria-hidden="true" /></span>
+            <span className="fleet-action-eyebrow">{fleetContent.bookingEyebrow}</span>
+          </div>
+          <h2 className="fleet-action-title">{fleetContent.bookingTitle}</h2>
+          <p className="fleet-action-desc">{fleetContent.bookingDesc}</p>
+          <span className="fleet-action-link">
+            {fleetContent.bookingLabel}
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </span>
+        </Link>
+        <Link to="/rental-terms" className="fleet-action-card fleet-action-card--terms">
+          <div className="fleet-action-top">
+            <span className="fleet-action-icon"><ShieldCheck className="h-5 w-5" aria-hidden="true" /></span>
+            <span className="fleet-action-eyebrow">{fleetContent.termsEyebrow}</span>
+          </div>
+          <h2 className="fleet-action-title">{fleetContent.termsTitle}</h2>
+          <p className="fleet-action-desc">{fleetContent.termsDesc}</p>
+          <span className="fleet-action-link">
+            {fleetContent.termsLabel}
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </span>
+        </Link>
+        <a
+          href="https://wa.me/2977428545"
+          target="_blank"
+          rel="noreferrer"
+          className="fleet-action-card fleet-action-card--chat"
+          onClick={() => trackContactIntent('whatsapp', placement)}
+        >
+          <div className="fleet-action-top">
+            <span className="fleet-action-icon"><WhatsAppIcon className="h-5 w-5" /></span>
+            <span className="fleet-action-eyebrow">{fleetContent.whatsappEyebrow}</span>
+          </div>
+          <h2 className="fleet-action-title">{fleetContent.whatsappTitle}</h2>
+          <p className="fleet-action-desc">{fleetContent.whatsappDesc}</p>
+          <span className="fleet-action-link">
+            {fleetContent.whatsappLabel}
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </span>
+        </a>
+      </nav>
+  )
+}
+
 function GoogleReviewsSection() {
   const [selectedReview, setSelectedReview] = useState(null)
   const marqueeReviews = [...reviewHighlights, ...reviewHighlights]
+  const fleetContent = getFleetPageContent(localeFromPath(window.location.pathname))
   return (
     <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
       <div className="overflow-hidden rounded-3xl border border-border bg-card">
@@ -2204,8 +2352,10 @@ function GoogleReviewsSection() {
             <h2 className="mt-4 text-4xl font-bold tracking-tight">305+ happy drivers. 5.0 stars.</h2>
             <p className="mt-3 text-muted-foreground">Customers consistently rate Next Gen Auto five stars for clean cars, clear pricing, and easy Aruba pickup.</p>
             </div>
-            <a href={googleMapsUrl} target="_blank" rel="noreferrer" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold hover:text-foreground" onClick={() => trackContactIntent('map', 'reviews')}>
-              View Google listing <ExternalLink className="h-4 w-4" />
+            <a href={googleMapsUrl} target="_blank" rel="noreferrer" className="google-listing-button" onClick={() => trackContactIntent('map', 'reviews')}>
+              <GoogleGlyph className="h-4 w-4" />
+              View Google listing
+              <ExternalLink className="google-listing-button-icon h-3.5 w-3.5" aria-hidden="true" />
             </a>
           </div>
           <div className="min-w-0 lg:col-span-2">
@@ -2250,6 +2400,7 @@ function GoogleReviewsSection() {
           </div>
         )}
       </Modal>
+      <FleetActionCards fleetContent={fleetContent} placement="home_action_card" className="home-action-cards" />
     </section>
   )
 }
@@ -2273,15 +2424,22 @@ function Field({ label, id, children, full, error, hint, className = '' }) {
   )
 }
 
-function PillChoice({ value, options, onChange, label }) {
+function PillChoice({ value, options, onChange, label, layout = 'inline' }) {
   return (
-    <div className="grid grid-cols-2 rounded-full border border-input bg-secondary/50 p-1" role="group" aria-label={label}>
+    <div
+      className={classNames(
+        'pill-choice',
+        layout === 'stacked-three' ? 'pill-choice--stacked-three' : 'pill-choice--inline',
+      )}
+      role="group"
+      aria-label={label}
+    >
       {options.map((option) => (
         <button
           key={option}
           type="button"
           aria-pressed={value === option}
-          className={classNames('rounded-full px-3 py-2 text-sm font-semibold transition-colors', value === option ? 'bg-foreground text-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}
+          className={classNames('pill-choice-option', value === option && 'is-selected')}
           onClick={() => onChange(option)}
         >
           {option}
@@ -2360,7 +2518,7 @@ function RenterValueSection() {
               })}
             </div>
             <div className="renter-value-side">
-              <RenterRouteIllustration />
+              <IslandScene />
               <div className="special-pricing-callout rounded-2xl p-5">
                 <div className="special-pricing-content">
                   <div className="special-pricing-copy">
@@ -2382,35 +2540,166 @@ function RenterValueSection() {
   )
 }
 
-function RenterRouteIllustration() {
+// One IntersectionObserver drives every scroll reveal on the page. Targets
+// unobserve on first intersection, and the hidden state lives in CSS rather
+// than being written on mount, so nothing flashes and nothing reflows.
+let revealObserver = null
+
+function observeReveal(node) {
+  if (!node) return undefined
+  if (typeof IntersectionObserver === 'undefined') {
+    node.classList.add('is-revealed')
+    return undefined
+  }
+  if (!revealObserver) {
+    revealObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        entry.target.classList.add('is-revealed')
+        revealObserver.unobserve(entry.target)
+      }
+    }, { threshold: 0.1, rootMargin: '0px 0px -6% 0px' })
+  }
+  revealObserver.observe(node)
+  return () => revealObserver.unobserve(node)
+}
+
+// `scene` also registers the node with the off-screen animation pause below,
+// for elements that both reveal and hold a running animation.
+function Reveal({ as: Tag = 'div', delay = 0, scene = false, className = '', style, children, ...props }) {
+  const ref = useRef(null)
+  useEffect(() => observeReveal(ref.current), [])
+  useEffect(() => (scene ? observeScene(ref.current) : undefined), [scene])
+  const revealStyle = delay ? { ...style, '--ng-reveal-delay': `${delay}ms` } : style
   return (
-    <div className="renter-route-card" aria-hidden="true">
-      <div className="renter-route-map">
-        <div className="renter-route-water renter-route-water-a" />
-        <div className="renter-route-water renter-route-water-b" />
-        <div className="renter-route-sand" />
-        <div className="renter-route-road renter-route-road-a" />
-        <div className="renter-route-road renter-route-road-b" />
-        <svg className="renter-route-path" viewBox="0 0 360 360">
-          <path d="M58 270 C94 232 118 226 151 195 C194 151 241 120 305 58" />
-        </svg>
-        <div className="renter-route-car-marker">
-          <Car className="h-6 w-6" />
-        </div>
-        <div className="renter-route-pin renter-route-pin-a">
-          <PlaneTakeoff className="h-3.5 w-3.5" />
-          <span>AUA</span>
-        </div>
-        <div className="renter-route-pin renter-route-pin-b">
-          <MapPin className="h-3.5 w-3.5" />
-          <span>Beach stop</span>
-        </div>
+    <Tag ref={ref} className={classNames('ng-reveal', scene && 'ng-scene', className)} style={revealStyle} {...props}>
+      {children}
+    </Tag>
+  )
+}
+
+// Illustrated scenes stop animating while they are scrolled out of view. A
+// paused scene resumes exactly where it left off, so this is invisible to the
+// viewer — it just keeps the compositor idle when the artwork is off screen.
+let sceneObserver = null
+
+function observeScene(node) {
+  if (!node || typeof IntersectionObserver === 'undefined') return undefined
+  if (!sceneObserver) {
+    sceneObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) entry.target.classList.toggle('is-idle', !entry.isIntersecting)
+    }, { rootMargin: '120px 0px' })
+  }
+  node.classList.add('is-idle')
+  sceneObserver.observe(node)
+  return () => sceneObserver.unobserve(node)
+}
+
+// The four vehicles are defined once per page and referenced with <use>, so a
+// scene that shows all four still ships a single copy of each shape.
+function VehicleSprite() {
+  return (
+    <svg width="0" height="0" aria-hidden="true" focusable="false" style={{ position: 'absolute' }}>
+      <defs>
+        <symbol id="ngCar" viewBox="0 0 92 50">
+          <ellipse cx="47" cy="46" rx="41" ry="3.5" fill="rgba(20,24,29,.16)" />
+          <path d="M21 24 C 24 16 30 9 39 9 L56 9 C61 9 64 12 67 17 L74 25 Z" fill="#ffd84a" />
+          <rect x="3" y="22" width="86" height="19" rx="9" fill="#FFD43B" />
+          <path d="M28 23 C30 16 35 13 41 13 L54 13 C58 13 60 15 62 19 L66 23 Z" fill="#1b2026" />
+          <rect x="45.8" y="13" width="2.4" height="10" fill="#FFD43B" />
+          <circle cx="27" cy="40" r="8.5" fill="#14181d" />
+          <circle cx="27" cy="40" r="3.2" fill="#FBFAF6" />
+          <circle cx="65" cy="40" r="8.5" fill="#14181d" />
+          <circle cx="65" cy="40" r="3.2" fill="#FBFAF6" />
+          <rect x="84.5" y="26" width="4" height="5" rx="2" fill="#fff" opacity=".9" />
+        </symbol>
+        <symbol id="ngSedan" viewBox="0 0 126 50">
+          <ellipse cx="64" cy="46" rx="57" ry="3.5" fill="rgba(20,24,29,.16)" />
+          <path d="M32 24 C36 14 45 9 57 9 L78 9 C88 9 93 12.5 98 18.5 L103 25 Z" fill="#ffd84a" />
+          <rect x="3" y="22" width="120" height="19" rx="9" fill="#FFD43B" />
+          <path d="M39 23 C42 16 48 13 57 13 L76 13 C82 13 86 15 90 19.5 L93 23 Z" fill="#1b2026" />
+          <rect x="64.8" y="13" width="2.4" height="10" fill="#FFD43B" />
+          <circle cx="31" cy="40" r="8.5" fill="#14181d" />
+          <circle cx="31" cy="40" r="3.2" fill="#FBFAF6" />
+          <circle cx="95" cy="40" r="8.5" fill="#14181d" />
+          <circle cx="95" cy="40" r="3.2" fill="#FBFAF6" />
+          <rect x="118.5" y="26" width="4" height="5" rx="2" fill="#fff" opacity=".9" />
+        </symbol>
+        <symbol id="ngVan" viewBox="0 0 132 58">
+          <ellipse cx="68" cy="54" rx="60" ry="3.5" fill="rgba(20,24,29,.16)" />
+          <path d="M24 11 L86 11 C99 11 107 16 115 26 L123 35.5 C126.5 39 128 42 128 45.5 C128 48.5 126 50 123 50 L13 50 C8 50 6 47 6 43 L6 28 C6 17 12.5 11 24 11 Z" fill="#FFD43B" />
+          <path d="M104 15 C109 18 114 24 117.5 29.5 L96 29.5 L96 15 Z" fill="#1b2026" />
+          <rect x="30" y="15" width="27" height="14.5" rx="3" fill="#1b2026" />
+          <rect x="61" y="15" width="27" height="14.5" rx="3" fill="#1b2026" />
+          <path d="M92 12 L92 46" stroke="rgba(20,24,29,.18)" strokeWidth="2" />
+          <circle cx="33" cy="48" r="9" fill="#14181d" />
+          <circle cx="33" cy="48" r="3.4" fill="#FBFAF6" />
+          <circle cx="101" cy="48" r="9" fill="#14181d" />
+          <circle cx="101" cy="48" r="3.4" fill="#FBFAF6" />
+          <rect x="123" y="38" width="4.5" height="5.5" rx="2" fill="#fff" opacity=".9" />
+        </symbol>
+        <symbol id="ngSprinter" viewBox="0 0 150 66">
+          <ellipse cx="76" cy="62" rx="68" ry="3.5" fill="rgba(20,24,29,.16)" />
+          <path d="M20 7 L100 7 C112 7 119 11.5 127 21.5 L138.5 36.5 C142.5 41.5 144 45.5 144 49.5 C144 54 141 56.5 136 56.5 L14 56.5 C8.5 56.5 6 53.5 6 48.5 L6 20 C6 12 11 7 20 7 Z" fill="#FFD43B" />
+          <path d="M116 12 C121.5 16 127.5 24 132.5 31.5 L112 31.5 L112 12 Z" fill="#1b2026" />
+          <rect x="96" y="12" width="12" height="19.5" rx="2.5" fill="#1b2026" />
+          <path d="M108 9 L108 54" stroke="rgba(20,24,29,.14)" strokeWidth="2" />
+          <path d="M14 36 L88 36" stroke="rgba(20,24,29,.1)" strokeWidth="2.5" />
+          <circle cx="38" cy="56" r="9.5" fill="#14181d" />
+          <circle cx="38" cy="56" r="3.6" fill="#FBFAF6" />
+          <circle cx="116" cy="56" r="9.5" fill="#14181d" />
+          <circle cx="116" cy="56" r="3.6" fill="#FBFAF6" />
+          <rect x="139" y="42" width="4.5" height="6" rx="2" fill="#fff" opacity=".9" />
+        </symbol>
+      </defs>
+    </svg>
+  )
+}
+
+function VehicleConvoy() {
+  return (
+    <div className="ng-convoy" aria-hidden="true">
+      <svg className="ng-vehicle-sprinter" viewBox="0 0 150 66"><use href="#ngSprinter" /></svg>
+      <svg className="ng-vehicle-van" viewBox="0 0 132 58"><use href="#ngVan" /></svg>
+      <svg className="ng-vehicle-sedan" viewBox="0 0 126 50"><use href="#ngSedan" /></svg>
+      <svg className="ng-vehicle-car" viewBox="0 0 92 50"><use href="#ngCar" /></svg>
+    </div>
+  )
+}
+
+function IslandScene() {
+  const ref = useRef(null)
+  useEffect(() => observeScene(ref.current), [])
+  return (
+    <div ref={ref} className="island-scene ng-scene">
+      <VehicleSprite />
+      <div className="island-sun" aria-hidden="true" />
+      <div className="island-cloud island-cloud-a" aria-hidden="true" />
+      <div className="island-cloud island-cloud-b" aria-hidden="true" />
+      <svg className="island-art" viewBox="0 0 400 320" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+        <path d="M0 298 C 70 274 130 286 200 286 C 270 286 330 276 400 294 L400 320 L0 320 Z" fill="#f1e2ad" />
+        <path d="M0 298 C 70 274 130 286 200 286 C 270 286 330 276 400 294" fill="none" stroke="#e7d191" strokeWidth="3" />
+        <g className="island-tree">
+          <path d="M92 288 C 96 246 100 198 110 152" fill="none" stroke="#a07a2c" strokeWidth="9" strokeLinecap="round" />
+          <path d="M110 152 C 84 150 58 134 30 132 C 58 142 88 150 112 158 Z" fill="#3a925b" />
+          <path d="M110 152 C 80 158 50 178 28 206 C 56 184 88 166 112 160 Z" fill="#46a96c" />
+          <path d="M111 151 C 92 122 70 102 42 92 C 66 112 98 138 113 156 Z" fill="#52b878" />
+          <path d="M112 150 C 108 114 100 86 90 60 C 110 88 118 122 116 152 Z" fill="#3a925b" />
+          <path d="M113 151 C 132 120 158 102 188 94 C 160 110 130 136 115 156 Z" fill="#46a96c" />
+          <path d="M114 152 C 144 150 174 136 200 134 C 172 144 140 152 116 158 Z" fill="#52b878" />
+          <path d="M114 153 C 144 160 174 180 196 208 C 168 186 138 168 115 160 Z" fill="#3a925b" />
+          <circle cx="106" cy="158" r="4.5" fill="#7a5a22" />
+          <circle cx="116" cy="160" r="4.5" fill="#8a682a" />
+          <circle cx="111" cy="166" r="4.5" fill="#7a5a22" />
+        </g>
+      </svg>
+      <div className="island-chip">
+        <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+        One Happy Island
       </div>
-      <div className="renter-route-legend">
-        <span>Land</span>
-        <span>Pickup</span>
-        <span>Explore</span>
-      </div>
+      <div className="island-road" aria-hidden="true" />
+      <div className="island-road-line" aria-hidden="true" />
+      <VehicleConvoy />
     </div>
   )
 }
@@ -2470,6 +2759,27 @@ function BookingMinimumNotice({ className = '', children }) {
   )
 }
 
+function LastMinutePickupNotice({ className = '', placement = 'booking' }) {
+  return (
+    <div className={classNames('last-minute-pickup-notice rounded-2xl', className)}>
+      <span className="last-minute-pickup-icon" aria-hidden="true"><Clock className="h-5 w-5" /></span>
+      <div className="min-w-0 flex-1">
+        <strong>Last-minute request</strong>
+        <p>Pickups less than two days away are not guaranteed. Message us on WhatsApp and we will confirm availability.</p>
+      </div>
+      <a
+        href="https://wa.me/2977428545?text=Hi%20Next%20Gen%20Auto%2C%20I%20would%20like%20to%20confirm%20a%20last-minute%20car%20rental."
+        target="_blank"
+        rel="noreferrer"
+        className="last-minute-pickup-action"
+        onClick={() => trackContactIntent('whatsapp', placement)}
+      >
+        <WhatsAppIcon className="h-4 w-4" /> Message us
+      </a>
+    </div>
+  )
+}
+
 function CarCard({ car }) {
   function openCar() {
     navigate(carPath(car.id))
@@ -2496,6 +2806,7 @@ function CarCard({ car }) {
     >
       <div className="fleet-card-media relative overflow-hidden bg-secondary">
         <img src={car.image} alt={car.name} loading="lazy" className="fleet-card-image transition-transform duration-500 group-hover:scale-105" />
+        {car.soldOut && <span className="fleet-sold-out-badge">Sold out</span>}
         <span className="fleet-card-arrow absolute right-3 top-3 inline-flex items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm transition-colors group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
           <ArrowRight className="h-3.5 w-3.5 -rotate-45" />
         </span>
@@ -2510,7 +2821,20 @@ function CarCard({ car }) {
         </div>
         <div className="fleet-card-footer mt-auto flex items-end justify-between gap-3 pt-5">
           <div className="fleet-card-price font-bold text-foreground">${car.pricePerDay}<span className="text-xs font-normal text-muted-foreground sm:text-sm">/day</span></div>
-          {car.soldOut ? <span className="font-bold text-red-700">Sold out</span> : (
+          {car.soldOut ? (
+            <a
+              href="https://wa.me/2977428545"
+              target="_blank"
+              rel="noreferrer"
+              className="fleet-card-soldout-cta"
+              onClick={(event) => {
+                stopCardNavigation(event)
+                trackContactIntent('whatsapp', 'sold_out_fleet_card')
+              }}
+            >
+              <WhatsAppIcon className="h-4 w-4" /> Contact us
+            </a>
+          ) : (
             <Link to={`/booking?car=${car.id}`} onClick={stopCardNavigation} className="shrink-0">
               <Button className="fleet-card-reserve rounded-full font-semibold">Reserve</Button>
             </Link>
@@ -2551,42 +2875,7 @@ function CarsPage({ data }) {
           {fleetContent.introEnd}
         </p>
       </div>
-      <nav className="mt-8 grid gap-3 sm:grid-cols-3" aria-label="Aruba car rental actions">
-        <Link
-          to="/booking"
-          className="group flex min-h-32 items-center justify-between gap-5 rounded-3xl bg-primary p-5 text-primary-foreground shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl"
-        >
-          <span className="flex items-center gap-4">
-            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-foreground/10"><CalendarCheck className="h-5 w-5" /></span>
-            <strong className="text-base leading-snug">{fleetContent.bookingLabel}</strong>
-          </span>
-          <ArrowRight className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-1" />
-        </Link>
-        <Link
-          to="/rental-terms"
-          className="group flex min-h-32 items-center justify-between gap-5 rounded-3xl border border-border bg-card p-5 text-foreground shadow-sm transition-all hover:-translate-y-1 hover:border-foreground/20 hover:shadow-xl"
-        >
-          <span className="flex items-center gap-4">
-            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-secondary"><ShieldCheck className="h-5 w-5" /></span>
-            <strong className="text-base leading-snug">{fleetContent.termsLabel}</strong>
-          </span>
-          <ArrowRight className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-1" />
-        </Link>
-        <a
-          href="https://wa.me/2977428545"
-          target="_blank"
-          rel="noreferrer"
-          className="group flex min-h-32 items-center justify-between gap-5 rounded-3xl p-5 text-white shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl"
-          style={{ backgroundColor: '#25D366', color: '#fff' }}
-          onClick={() => trackContactIntent('whatsapp', 'fleet_action_card')}
-        >
-          <span className="flex items-center gap-4">
-            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: 'rgba(255, 255, 255, 0.16)' }}><WhatsAppIcon className="h-6 w-6" /></span>
-            <strong className="text-base leading-snug">{fleetContent.whatsappLabel}</strong>
-          </span>
-          <ArrowRight className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-1" />
-        </a>
-      </nav>
+      <FleetActionCards fleetContent={fleetContent} placement="fleet_action_card" />
       <div className="mt-10 flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap gap-2">
           {categories.map((item) => (
@@ -2626,6 +2915,7 @@ function CarDetail({ id, data }) {
         </div>
         <div className="lg:col-span-2">
           <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">{car.category}</span>
+          {car.soldOut && <span className="car-detail-sold-out-badge ml-2">Sold out</span>}
           <h1 className="mt-4 text-4xl font-bold tracking-tight">{car.name}</h1>
           <p className="mt-4 text-muted-foreground">{car.description}</p>
           <div className="mt-8 grid grid-cols-2 gap-4">
@@ -2640,9 +2930,17 @@ function CarDetail({ id, data }) {
             <div className="text-sm text-muted-foreground">From</div>
             <div className="mt-1 text-4xl font-bold">${car.pricePerDay}<span className="text-base font-normal text-muted-foreground"> /day</span></div>
             {car.soldOut ? (
-              <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-center">
-                <div className="font-bold text-red-700">Sold out</div>
-                <div className="mt-1 text-sm font-medium">To reserve please contact us</div>
+              <div className="mt-5">
+                <a
+                  href="https://wa.me/2977428545"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="car-detail-soldout-cta rental-ready-whatsapp"
+                  onClick={() => trackContactIntent('whatsapp', 'sold_out_car_detail')}
+                >
+                  <WhatsAppIcon className="h-5 w-5" /> Contact us
+                </a>
+                <div className="mt-3 text-center text-sm font-medium">To reserve please contact us</div>
               </div>
             ) : (
               <Link to={`/booking?car=${car.id}`} className="mt-5 block">
@@ -2716,12 +3014,13 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     driverAge: '',
   })
   const [customerErrors, setCustomerErrors] = useState({})
+  const [tripErrors, setTripErrors] = useState({})
   const [trip, setTrip] = useState({
     pickupDate: initialDates.pickup,
     pickupTime: '08:00',
     afterHoursPickup: false,
     returnDate: initialDates.ret,
-    returnTime: '18:00',
+    returnTime: '08:00',
     afterHoursDropoff: false,
     pickupLocation: params.get('location') || pickupLocationOptions[0],
     returnLocation: dropoffLocationOptions[0],
@@ -2768,6 +3067,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     returnTime: trip.returnTime,
     returnLocation: trip.returnLocation,
     driverAge: customer.driverAge,
+    paymentMethod: trip.paymentMethod,
     addonDetails: selectedAddonQuoteDetails,
   })
   const total = selectedCar ? quote.subtotal : 0
@@ -2786,6 +3086,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const phoneExample = phoneExampleFor(phoneCountry)
   const pickupTimeOptions = trip.afterHoursPickup ? allDayTimeOptions : rentalTimeOptions
   const returnTimeOptions = trip.afterHoursDropoff ? allDayTimeOptions : rentalTimeOptions
+  const lastMinutePickupDate = step === 1 ? pickup : trip.pickupDate
+  const lastMinutePickup = isShortLeadPickup(lastMinutePickupDate) || isLastMinutePickup(lastMinutePickupDate, trip.pickupTime, 16)
 
   function bookingAnalyticsParams(extra = {}) {
     return {
@@ -2884,6 +3186,15 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   function setCustomerField(patch, clearKeys = Object.keys(patch)) {
     setCustomer((current) => ({ ...current, ...patch }))
     setCustomerErrors((current) => {
+      const next = { ...current }
+      clearKeys.forEach((key) => delete next[key])
+      return next
+    })
+  }
+
+  function setTripField(patch, clearKeys = Object.keys(patch)) {
+    setTrip((current) => ({ ...current, ...patch }))
+    setTripErrors((current) => {
       const next = { ...current }
       clearKeys.forEach((key) => delete next[key])
       return next
@@ -3048,30 +3359,38 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   function validateTripDetails() {
-    if (!trip.pickupDate || !trip.pickupTime || !trip.returnDate || !trip.returnTime || !trip.pickupLocation || !trip.returnLocation) {
-      trackEvent('booking_validation_failed', bookingAnalyticsParams({
-        step: 5,
-        step_name: bookingStepLabels[5],
-        reason: 'trip_details_missing',
-      }))
-      data.toast('Pickup and return details are required.', 'error')
-      return false
+    const errors = {}
+    if (!trip.pickupDate) errors.pickupDate = 'Pickup date is required.'
+    if (!trip.pickupTime) errors.pickupTime = 'Pickup time is required.'
+    if (!trip.returnDate) errors.returnDate = 'Return date is required.'
+    if (!trip.returnTime) errors.returnTime = 'Return time is required.'
+    if (!trip.pickupLocation) errors.pickupLocation = 'Pickup location is required.'
+    if (!trip.returnLocation) errors.returnLocation = 'Return location is required.'
+    if (trip.pickupDate && trip.returnDate && !validateRentalDates(trip.pickupDate, trip.returnDate).valid) {
+      errors.returnDate = 'Return date must be at least 2 days after pickup.'
     }
-    if (!validateRentalDates(trip.pickupDate, trip.returnDate).valid) {
-      trackEvent('booking_validation_failed', bookingAnalyticsParams({
-        step: 5,
-        step_name: bookingStepLabels[5],
-        reason: 'trip_dates_invalid',
-      }))
-      data.toast('Return date must be at least 2 days after pickup.', 'error')
-      return false
+    if (needsPickupAccommodation && !trip.pickupAccommodationName.trim()) {
+      errors.pickupAccommodationName = 'Pickup Hotel/Airbnb name is required.'
+    }
+    if (needsPickupAccommodation && !trip.pickupAccommodationAddress.trim()) {
+      errors.pickupAccommodationAddress = 'Pickup Hotel/Airbnb address is required.'
     }
     if (!Number.isInteger(Number(trip.passengerCount)) || Number(trip.passengerCount) < 1) {
-      data.toast('Number of passengers is required.', 'error')
-      return false
+      errors.passengerCount = 'Number of passengers is required.'
     }
-    if (!Number.isInteger(Number(trip.luggageCount)) || Number(trip.luggageCount) < 0) {
-      data.toast('Number of luggage items is required.', 'error')
+    if (trip.luggageCount === '' || trip.luggageCount === null || trip.luggageCount === undefined || !Number.isInteger(Number(trip.luggageCount)) || Number(trip.luggageCount) < 0) {
+      errors.luggageCount = 'Number of luggage items is required.'
+    }
+    setTripErrors(errors)
+    if (Object.keys(errors).length > 0) {
+      trackEvent('booking_validation_failed', bookingAnalyticsParams({
+        step: 5,
+        step_name: bookingStepLabels[5],
+        reason: 'trip_details_invalid',
+        field_count: Object.keys(errors).length,
+        fields: Object.keys(errors).join(','),
+      }))
+      data.toast('Please fix the highlighted fields.', 'error')
       return false
     }
     return true
@@ -3168,6 +3487,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       under25FeeTotal: quote.under25FeeTotal,
       addonTotalPrice,
       addonDetails,
+      creditCardFee: quote.creditCardFee,
       pricingLineItems: quote.lineItems,
       subtotalPrice: total,
       estimatedTax: tax,
@@ -3239,6 +3559,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                 A 2-day rental can be requested. Minimum pricing is 3 days for most vehicles and 4 days for Compact cars. Please contact us directly if you would like a shorter rental duration.
               </BookingMinimumNotice>
             )}
+            {lastMinutePickup && <LastMinutePickupNotice className="mt-4" placement="booking_dates_last_minute" />}
             <div className="mt-8 flex items-center justify-between">
               <div className="text-sm text-muted-foreground">{days >= 2 ? `${days} day${days > 1 ? 's' : ''}` : 'Minimum rental duration is 2 days'}</div>
               <Button size="lg" className="rounded-full" disabled={days < 2} onClick={continueFromDates}>Continue <ArrowRight className="ml-1 h-4 w-4" /></Button>
@@ -3463,15 +3784,16 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               <div className="rounded-3xl border border-border bg-card p-8">
                 <h2 className="text-2xl font-bold">Trip details</h2>
                 <div className="booking-trip-details-grid mt-6 grid gap-4 sm:grid-cols-2">
-                  <Field label="Pickup date *"><DateInput value={trip.pickupDate} min={earliestPickupDate()} onChange={(event) => {
+                  <Field label="Pickup date *" error={tripErrors.pickupDate}><DateInput value={trip.pickupDate} min={earliestPickupDate()} aria-invalid={!!tripErrors.pickupDate} style={fieldErrorStyle(tripErrors.pickupDate)} onChange={(event) => {
                     const normalized = normalizeRentalDates({ pickup: event.target.value, ret: trip.returnDate })
                     setTrip({ ...trip, pickupDate: normalized.pickup, returnDate: normalized.ret, flightArrivalDate: trip.flightArrivalDate || normalized.pickup })
+                    setTripErrors((current) => ({ ...current, pickupDate: undefined, returnDate: undefined }))
                     setPickup(normalized.pickup)
                     setRet(normalized.ret)
                   }} className="h-11 rounded-xl" /></Field>
-                  <Field label="Pickup time *">
+                  <Field label="Pickup time *" error={tripErrors.pickupTime}>
                     <div>
-                      <Select icon={Clock} aria-label="Pickup time *" value={trip.pickupTime} onChange={(event) => setTrip({ ...trip, pickupTime: event.target.value })} className="h-11 w-full rounded-xl">
+                      <Select icon={Clock} aria-label="Pickup time *" aria-invalid={!!tripErrors.pickupTime} style={fieldErrorStyle(tripErrors.pickupTime)} value={trip.pickupTime} onChange={(event) => setTripField({ pickupTime: event.target.value })} className="h-11 w-full rounded-xl">
                         {pickupTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </Select>
                       <label className="mt-3 flex items-center gap-2 text-sm font-medium text-foreground">
@@ -3485,15 +3807,12 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       </label>
                     </div>
                   </Field>
-                  <Field label="Return date *"><DateInput value={trip.returnDate} min={minimumReturnDate(trip.pickupDate)} onChange={(event) => { setTrip({ ...trip, returnDate: event.target.value }); setRet(event.target.value) }} className="h-11 rounded-xl" /></Field>
-                  <Field label="Return time *">
+                  <Field label="Return date *" error={tripErrors.returnDate}><DateInput value={trip.returnDate} min={minimumReturnDate(trip.pickupDate)} aria-invalid={!!tripErrors.returnDate} style={fieldErrorStyle(tripErrors.returnDate)} onChange={(event) => { setTripField({ returnDate: event.target.value }); setRet(event.target.value) }} className="h-11 rounded-xl" /></Field>
+                  <Field label="Return time *" error={tripErrors.returnTime}>
                     <div>
-                      <Select icon={Clock} aria-label="Return time *" value={trip.returnTime} onChange={(event) => setTrip({ ...trip, returnTime: event.target.value })} className="h-11 w-full rounded-xl">
+                      <Select icon={Clock} aria-label="Return time *" aria-invalid={!!tripErrors.returnTime} style={fieldErrorStyle(tripErrors.returnTime)} value={trip.returnTime} onChange={(event) => setTripField({ returnTime: event.target.value })} className="h-11 w-full rounded-xl">
                         {returnTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </Select>
-                      <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold leading-5 text-amber-950">
-                        Please give the time you will return the car, NOT your flight departure time.
-                      </div>
                       <label className="mt-3 flex items-center gap-2 text-sm font-medium text-foreground">
                         <input
                           type="checkbox"
@@ -3505,20 +3824,50 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       </label>
                     </div>
                   </Field>
-                  <Field label="Pickup location *" className="booking-trip-location-field">
-                    <Select icon={MapPin} value={trip.pickupLocation} onChange={(event) => { setTrip({ ...trip, pickupLocation: event.target.value }); setPickupLocation(event.target.value) }} className="h-11 w-full rounded-xl">
+                  <div className="booking-return-time-notice sm:col-span-2" role="note">
+                    <CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Please give the time you will return the car, NOT your flight departure time.</span>
+                  </div>
+                  <Field label="Pickup location *" error={tripErrors.pickupLocation} className="booking-trip-location-field">
+                    <Select icon={MapPin} aria-invalid={!!tripErrors.pickupLocation} style={fieldErrorStyle(tripErrors.pickupLocation)} value={trip.pickupLocation} onChange={(event) => { setTripField({ pickupLocation: event.target.value }); setPickupLocation(event.target.value) }} className="h-11 w-full rounded-xl">
                       {pickupLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
                     </Select>
                   </Field>
-                  <Field label="Return location *" className="booking-trip-location-field">
-                    <Select icon={MapPin} value={trip.returnLocation} onChange={(event) => setTrip({ ...trip, returnLocation: event.target.value })} className="h-11 w-full rounded-xl">
+                  <Field label="Return location *" error={tripErrors.returnLocation} className="booking-trip-location-field">
+                    <Select icon={MapPin} aria-invalid={!!tripErrors.returnLocation} style={fieldErrorStyle(tripErrors.returnLocation)} value={trip.returnLocation} onChange={(event) => setTripField({ returnLocation: event.target.value })} className="h-11 w-full rounded-xl">
                       {dropoffLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
                     </Select>
                   </Field>
                   {needsPickupAccommodation && (
                     <>
-                      <Field label="Pickup Hotel/Airbnb name"><Input value={trip.pickupAccommodationName} onChange={(event) => setTrip({ ...trip, pickupAccommodationName: event.target.value })} maxLength="180" className="h-11 rounded-xl" /></Field>
-                      <Field label="Pickup Hotel/Airbnb address"><Input value={trip.pickupAccommodationAddress} onChange={(event) => setTrip({ ...trip, pickupAccommodationAddress: event.target.value })} maxLength="240" className="h-11 rounded-xl" /></Field>
+                      <Field label="Pickup Hotel/Airbnb name *" error={tripErrors.pickupAccommodationName}>
+                        <Input
+                          value={trip.pickupAccommodationName}
+                          onChange={(event) => {
+                            setTrip({ ...trip, pickupAccommodationName: event.target.value })
+                            setTripErrors((current) => ({ ...current, pickupAccommodationName: undefined }))
+                          }}
+                          maxLength="180"
+                          className="h-11 rounded-xl"
+                          required
+                          aria-invalid={!!tripErrors.pickupAccommodationName}
+                          style={fieldErrorStyle(tripErrors.pickupAccommodationName)}
+                        />
+                      </Field>
+                      <Field label="Pickup Hotel/Airbnb address *" error={tripErrors.pickupAccommodationAddress}>
+                        <Input
+                          value={trip.pickupAccommodationAddress}
+                          onChange={(event) => {
+                            setTrip({ ...trip, pickupAccommodationAddress: event.target.value })
+                            setTripErrors((current) => ({ ...current, pickupAccommodationAddress: undefined }))
+                          }}
+                          maxLength="240"
+                          className="h-11 rounded-xl"
+                          required
+                          aria-invalid={!!tripErrors.pickupAccommodationAddress}
+                          style={fieldErrorStyle(tripErrors.pickupAccommodationAddress)}
+                        />
+                      </Field>
                     </>
                   )}
                   {needsReturnAccommodation && (
@@ -3540,13 +3889,19 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       <Field label="Airline"><Input value={trip.airline} onChange={(event) => setTrip({ ...trip, airline: event.target.value })} maxLength="80" className="h-11 rounded-xl" /></Field>
                     </>
                   )}
-                  <Field label="Number of passengers *"><Input type="number" min="1" max={selectedCar.seats || 20} value={trip.passengerCount} onChange={(event) => setTrip({ ...trip, passengerCount: event.target.value })} className="h-11 rounded-xl" /></Field>
-                  <Field label="Number of luggage items *"><Input type="number" min="0" max="30" value={trip.luggageCount} onChange={(event) => setTrip({ ...trip, luggageCount: event.target.value })} className="h-11 rounded-xl" /></Field>
+                  <Field label="Number of passengers *" error={tripErrors.passengerCount}><Input type="number" min="1" max={selectedCar.seats || 20} value={trip.passengerCount} onChange={(event) => setTripField({ passengerCount: event.target.value })} aria-invalid={!!tripErrors.passengerCount} style={fieldErrorStyle(tripErrors.passengerCount)} className="h-11 rounded-xl" /></Field>
+                  <Field label="Number of luggage items *" error={tripErrors.luggageCount}><Input type="number" min="0" max="30" value={trip.luggageCount} onChange={(event) => setTripField({ luggageCount: event.target.value })} aria-invalid={!!tripErrors.luggageCount} style={fieldErrorStyle(tripErrors.luggageCount)} className="h-11 rounded-xl" /></Field>
                   <Field label="Payment method">
                     <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip({ ...trip, paymentMethod })} />
                   </Field>
                   <Field label="Preferred language">
-                    <PillChoice label="Preferred language" value={trip.preferredLanguage} options={['English', 'Spanish', 'Dutch']} onChange={(preferredLanguage) => setTrip({ ...trip, preferredLanguage })} />
+                    <PillChoice
+                      label="Preferred language"
+                      value={trip.preferredLanguage}
+                      options={['English', 'Spanish', 'Dutch']}
+                      layout="stacked-three"
+                      onChange={(preferredLanguage) => setTrip({ ...trip, preferredLanguage })}
+                    />
                   </Field>
                 </div>
                 {quote.minimumChargeApplied && (
@@ -3554,8 +3909,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     This {quote.actualRentalDays}-day request is priced at the {quote.chargedRentalDays}-day minimum for {selectedCar.name}. Please contact us directly if you would like a shorter rental duration.
                   </BookingMinimumNotice>
                 )}
+                {lastMinutePickup && <LastMinutePickupNotice className="mt-4" placement="booking_trip_last_minute" />}
                 <p className="mt-4 text-sm text-muted-foreground">
-                  {trip.afterHoursPickup || trip.afterHoursDropoff ? 'After Hours Pickup/Dropoff is selected, so the checked time windows can use any available time.' : 'Standard pickup and return times are available from 8:00 AM to 6:00 PM.'}
+                  {trip.afterHoursPickup || trip.afterHoursDropoff ? 'After Hours Pickup/Dropoff is selected, so the checked time windows can use any available time.' : 'Standard pickup and return times are available from 8:00 AM to 5:00 PM.'}
                 </p>
               </div>
             </div>
@@ -3577,9 +3933,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <SummaryRow k="Vehicle" v={selectedCar?.name || '-'} />
             <SummaryRow k="Pickup" v={`${formatDate(trip.pickupDate)} · ${formatTime(trip.pickupTime)}`} />
             <SummaryRow k="Return" v={`${formatDate(trip.returnDate)} · ${formatTime(trip.returnTime)}`} />
-            {quote.lineItems.map((item, index) => <SummaryRow key={`${item.type}-${index}`} k={item.label} v={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} />)}
+            {withoutCreditCardFee(quote.lineItems).map((item, index) => <SummaryRow key={`${item.type}-${index}`} k={item.label} v={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} />)}
             <SummaryRow k="Subtotal" v={formatCurrency(total)} />
             <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(tax)} />
+            {quote.creditCardFee > 0 && <SummaryRow k="Credit card processing fee (3.5%)" v={formatCurrency(quote.creditCardFee)} />}
             <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
               <span className="font-semibold">Estimated total</span>
               <span className="text-xl font-bold">{formatCurrency(grandTotal)}</span>
@@ -3620,11 +3977,12 @@ function BookingSummary({ selectedCar, quote, pickup, ret, pickupLocation, showT
           <SummaryRow k="Duration" v={`${quote.actualRentalDays} days`} />
         </dl>
         <div className="booking-price-list mt-5 text-sm">
-          {quote.lineItems.map((item, index) => <SummaryRow key={`${item.type}-${item.id || index}`} k={item.label} v={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} />)}
+          {withoutCreditCardFee(quote.lineItems).map((item, index) => <SummaryRow key={`${item.type}-${item.id || index}`} k={item.label} v={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} />)}
           {showTaxes && (
             <>
               <SummaryRow k="Subtotal" v={formatCurrency(quote.subtotal)} />
               <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(quote.estimatedTax)} />
+              {quote.creditCardFee > 0 && <SummaryRow k="Credit card processing fee (3.5%)" v={formatCurrency(quote.creditCardFee)} />}
             </>
           )}
         </div>
@@ -3700,6 +4058,18 @@ function SummaryRow({ k, v }) {
   )
 }
 
+function withoutCreditCardFee(lineItems = []) {
+  return (Array.isArray(lineItems) ? lineItems : []).filter((item) => item.type !== 'credit_card_fee')
+}
+
+function bookingCreditCardFee(booking = {}) {
+  const explicit = Number(booking.creditCardFee)
+  if (Number.isFinite(explicit) && explicit > 0) return explicit
+  const feeLine = (Array.isArray(booking.pricingLineItems) ? booking.pricingLineItems : [])
+    .find((item) => item.type === 'credit_card_fee')
+  return Math.max(0, Number(feeLine?.total) || 0)
+}
+
 function BookingConfirmed({ location, data }) {
   const id = new URLSearchParams(location.search).get('id')
   const booking = data.bookings.find((item) => item.id === id)
@@ -3726,7 +4096,10 @@ function BookingConfirmed({ location, data }) {
   const carTotal = booking.carTotal ?? (car ? car.pricePerDay * days : 0)
   const subtotal = booking.subtotalPrice ?? carTotal
   const tax = booking.estimatedTax ?? estimatedTax(subtotal)
-  const grandTotal = booking.totalPrice && booking.estimatedTax !== undefined ? booking.totalPrice : totalWithTax(subtotal)
+  const creditCardFee = bookingCreditCardFee(booking)
+  const grandTotal = booking.totalPrice && booking.estimatedTax !== undefined
+    ? booking.totalPrice
+    : Math.round((totalWithTax(subtotal) + creditCardFee) * 100) / 100
   const reservationNumber = booking.id.toUpperCase()
   const contactNumber = booking.customerWhatsapp || booking.customerPhone || '-'
   return (
@@ -3747,7 +4120,7 @@ function BookingConfirmed({ location, data }) {
 
       <div className="booking-confirmed-grid mt-10 grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(340px,2fr)] lg:items-stretch">
         <div className="space-y-6">
-          <section className="rounded-3xl border border-border bg-card p-6">
+          <section className="booking-confirmed-details-card rounded-3xl border border-border bg-card p-6">
             <h2 className="text-xl font-bold">Reservation details</h2>
             <div className="mt-7">
               <div className="booking-confirmed-reservation-layout grid gap-8 md:items-start">
@@ -3807,7 +4180,7 @@ function BookingConfirmed({ location, data }) {
             )}
           </section>
 
-          <section className="rounded-3xl border border-border bg-card p-6">
+          <section className="booking-confirmed-customer-card rounded-3xl border border-border bg-card p-6">
             <h2 className="text-xl font-bold">Customer details</h2>
             <dl className="mt-5 grid gap-x-6 gap-y-5 text-sm sm:grid-cols-2">
               <Detail label="Name" value={booking.customerName} />
@@ -3822,22 +4195,26 @@ function BookingConfirmed({ location, data }) {
           </section>
         </div>
 
-        <aside className="rounded-3xl border border-border bg-card p-6 lg:flex lg:h-full lg:flex-col">
+        <aside className="booking-confirmed-price-card rounded-3xl border border-border bg-card p-6 lg:sticky lg:top-24 lg:h-fit">
           <div>
-            <h2 className="text-xl font-bold">Price breakdown</h2>
-            <dl className="mt-5 divide-y divide-border text-sm">
-              {(booking.pricingLineItems?.length
+            <div className="booking-confirmed-price-heading">
+              <span>Estimate</span>
+              <h2 className="text-xl font-bold">Price breakdown</h2>
+            </div>
+            <dl className="booking-confirmed-price-list mt-4 text-sm">
+              {withoutCreditCardFee(booking.pricingLineItems?.length
                 ? booking.pricingLineItems
                 : [{ type: 'vehicle_days', label: `Car rental (${days} day${days === 1 ? '' : 's'})`, total: carTotal }]
               ).map((item, index) => <SummaryRow key={`${item.type}-${item.id || index}`} k={item.label} v={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} />)}
               <SummaryRow k="Subtotal" v={formatCurrency(subtotal)} />
               <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(tax)} />
+              {creditCardFee > 0 && <SummaryRow k="Credit card processing fee (3.5%)" v={formatCurrency(creditCardFee)} />}
             </dl>
           </div>
-          <div className="mt-6 border-t border-border pt-6 lg:mt-auto">
+          <div className="booking-confirmed-total mt-4">
             <div className="flex items-start justify-between gap-4">
-              <span className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Estimated total</span>
-              <span className="text-3xl font-bold">{formatCurrency(grandTotal)}</span>
+              <span className="text-sm font-semibold uppercase tracking-wider">Estimated total</span>
+              <span className="text-2xl font-bold">{formatCurrency(grandTotal)}</span>
             </div>
           </div>
         </aside>
@@ -3863,87 +4240,283 @@ function Detail({ label, value, strong }) {
   )
 }
 
+// Pin positions are derived from each location's real latitude and longitude —
+// they are data, not layout. Do not nudge them to make labels fit.
+const arubaMapPins = [
+  {
+    name: 'Lighthouse',
+    left: '15.95%',
+    top: '10.4%',
+    ping: 'rgba(255, 212, 59, .55)',
+    pingDelay: '0.4s',
+    marker: (
+      <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <path d="M16 3l5.2 4.2H10.8z" fill="#e05252" />
+        <rect x="12.4" y="7.4" width="7.2" height="3.4" rx="1" fill="#1f2937" />
+        <path d="M12.2 11h7.6l1.7 17.5H10.5z" fill="#fff" stroke="#c9d0d8" strokeWidth=".8" />
+        <path d="M11.8 15.2h8.4l.4 3.8h-9.2z" fill="#e05252" />
+        <path d="M11.2 22.2h9.6l.4 3.8H10.8z" fill="#e05252" />
+        <rect x="8.6" y="28.2" width="14.8" height="2.4" rx="1.2" fill="#8a6a33" />
+        <path d="M9.6 9L5.6 7.2M22.4 9l4-1.8" stroke="#f2c94c" strokeWidth="1.7" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  { name: 'Bushiribana Ruins', left: '39.78%', top: '31.2%', emoji: '🏰' },
+  { name: 'Palm Beach', left: '15.6%', top: '26%', emoji: '🌴' },
+  { name: 'Eagle Beach', left: '13.9%', top: '34.5%', emoji: '🦅' },
+  { name: 'Oranjestad', left: '17%', top: '44.9%', emoji: '✈️' },
+  { name: 'Flamingo Island', left: '25.6%', top: '61.6%', emoji: '🦩', label: 'below' },
+  { name: 'Arikok Park', left: '57.9%', top: '58.2%', emoji: '🌵', ping: 'rgba(95, 182, 198, .5)', pingDelay: '0.8s' },
+  { name: 'Baby Beach', left: '81.7%', top: '83.6%', emoji: '🌊', label: 'left' },
+]
+
+// Both island outlines trace the real coastline; the dashed line is the main
+// road running north to south.
+const arubaCoastline = 'M61.6 30 L89.7 52.6 L101.4 58.9 L103.3 62.7 L116.9 79.9 L129.2 88 L131.1 92.7 L143.3 97.6 L148.8 95.4 L156.4 112.5 L161.9 126.2 L168.7 135.7 L172.8 138.4 L176.8 137.9 L183.7 153.4 L189.6 160.2 L199.5 162.4 L214.4 165.7 L224 172.5 L236.8 184.7 L235.4 195.6 L238.1 200.5 L248.5 209.3 L266.7 212 L279.6 218.8 L294 238.7 L299.4 258.3 L303.5 262.4 L319.3 263.2 L327.5 284.2 L333.5 293.7 L344.9 302.4 L341.7 319.6 L348.5 331.9 L351.2 350.4 L345.8 362.4 L333.5 361.3 L325.9 359.6 L315.8 369.5 L308.4 364 L301.3 350.4 L292.6 344.9 L282.3 337.3 L272.2 330.5 L264 325.9 L253.1 318.8 L247.7 317.7 L236.8 315 L224 307.9 L210.9 303.3 L198.6 295.9 L183.7 284.2 L173.3 276.8 L161.3 267 L148.8 257.8 L136.8 248.8 L127 242.5 L115 235.1 L101.9 226.2 L91.6 216.1 L81.5 206.5 L76 198.9 L72 194.3 L64.3 187.5 L58.3 177.9 L57 173.3 L61.6 155.3 L60.5 146.6 L55.1 140.6 L51.5 127 L55.1 118.8 L61.6 110.6 L61.1 91.6 L61.6 79 L58.3 60 L59.7 43.1 Z'
+const arubaReefs = 'M82.9 198.4 L88.8 196.7 L91 202.2 L86.1 206.5 L81.2 202.7 Z M98.7 219.6 L105.2 220.7 L116.6 231.6 L128.6 242 L127 247.4 L117.7 243.6 L105.5 232.1 L97.6 224 Z M139.5 253.4 L150.4 255 L165.1 263.8 L180.9 272.5 L178.8 277.4 L164 270.3 L147.1 261.6 L138.4 257.8 Z M227.2 310.6 L238.7 309.5 L252.9 313.3 L262.7 317.7 L260.5 322.1 L246.3 318.8 L231.6 315.5 L225.6 313.9 Z M276.8 332.4 L285 331.3 L287.2 337.3 L280.6 340.6 L275.7 337.3 Z M289.9 342.8 L298.1 342.2 L300.3 347.7 L293.2 350.9 L288.8 347.1 Z'
+const arubaMainRoad = 'M63.8 41.6 L62.4 104 L55.6 138 L67.9 179.6 L231.6 232.9 L326.7 334.4'
+
+function ArubaMap() {
+  return (
+    <Reveal className="aruba-map" scene>
+      <div className="aruba-map-frame" aria-hidden="true" />
+      <svg className="aruba-map-art" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of Aruba marking the California Lighthouse, Palm Beach, Bushiribana Ruins, Eagle Beach, Oranjestad, Flamingo Island, Arikok National Park, and Baby Beach">
+        <path d={arubaCoastline} fill="none" stroke="rgba(95,182,198,.5)" strokeWidth="11" strokeLinejoin="round" />
+        <path d={arubaReefs} fill="none" stroke="rgba(95,182,198,.5)" strokeWidth="7" strokeLinejoin="round" transform="translate(-13,11)" />
+        <path d={arubaCoastline} fill="#f4e4a6" stroke="#e1c577" strokeWidth="2" strokeLinejoin="round" />
+        <path d={arubaReefs} fill="#f4e4a6" stroke="#e1c577" strokeWidth="1.5" strokeLinejoin="round" transform="translate(-13,11)" />
+        <path d={arubaMainRoad} fill="none" stroke="rgba(20,24,29,.22)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 9" />
+      </svg>
+      {arubaMapPins.map((pin) => (
+        <div key={pin.name} className="aruba-pin" style={{ left: pin.left, top: pin.top }}>
+          {pin.ping && <span className="aruba-pin-ping" style={{ background: pin.ping, animationDelay: pin.pingDelay }} aria-hidden="true" />}
+          <span className="aruba-pin-dot" aria-hidden="true">{pin.marker || pin.emoji}</span>
+          <span className={classNames('aruba-pin-label', pin.label === 'left' && 'aruba-pin-label-left', pin.label === 'below' && 'aruba-pin-label-below')}>{pin.name}</span>
+        </div>
+      ))}
+      <div className="aruba-map-stamp">
+        <Navigation className="h-4 w-4" style={{ color: 'var(--primary)' }} aria-hidden="true" />
+        Aruba
+      </div>
+    </Reveal>
+  )
+}
+
+const aboutRentalSteps = [
+  { title: 'Message us', desc: 'Tell us your dates and where you are staying — WhatsApp or the booking form, whichever is easier.' },
+  { title: 'We confirm and come to you', desc: 'Pick your car and a free pickup spot — airport, hotel, or Airbnb. We handle the rest.' },
+  { title: 'Drive the island', desc: 'Keys in hand, unlimited mileage, and 24h roadside help a message away.' },
+]
+
+const aboutRenterBenefits = [
+  { icon: Navigation, title: 'Unlimited mileage', desc: 'Explore the island without watching the odometer.' },
+  { icon: DollarSign, title: 'No hidden fees', desc: 'Clear pricing before you reserve.' },
+  { icon: ShieldCheck, title: 'Liability included', desc: 'Basic Third-Party Liability on every booking.' },
+  { icon: CalendarDays, title: 'Flexible rentals', desc: 'Weekend trips, vacations, and monthly stays.' },
+]
+
+const aboutRentalStandard = [
+  { icon: Heart, title: 'Family owned', desc: 'Direct care from a local Aruba team.' },
+  { icon: Sparkles, title: 'Prepared cars', desc: 'Clean, reliable vehicles before every pickup.' },
+  { icon: MapPin, title: 'Flexible pickup', desc: 'Airport, hotel, Airbnb, or office options.' },
+  { icon: WhatsAppIcon, title: 'Easy to reach', desc: 'Message us on WhatsApp for trip help.' },
+]
+
+const aboutIslandTips = [
+  { icon: Umbrella, title: 'Beaches for every mood', desc: 'Calm, shallow water on the west coast; wild, windswept views on the east.' },
+  { icon: Navigation, title: 'Drive the full island', desc: 'From Oranjestad to the lighthouse and Arikok, most highlights are under an hour apart.' },
+  { icon: Sun, title: 'Sunsets worth planning for', desc: 'Park up on the west coast by 6:30 PM and watch the sky turn gold over the water.' },
+  { icon: Compass, title: 'North coast, gravel and all', desc: 'The lighthouse-to-Bushiribana loop is an easy adventure — ask us which cars handle the gravel best.' },
+]
+
+function AboutTileGrid({ items }) {
+  return (
+    <div className="about-tiles">
+      {items.map((item) => {
+        const Icon = item.icon
+        return (
+          <div key={item.title} className="about-tile">
+            <Icon aria-hidden="true" />
+            <div>
+              <div className="about-tile-title">{item.title}</div>
+              <div className="about-tile-desc">{item.desc}</div>
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function AboutPage() {
+  const whatsappHref = `https://wa.me/${companyPhone.replace(/\D/g, '')}`
   return (
     <>
       <section className="mx-auto max-w-7xl px-4 pt-16 sm:px-6 lg:px-8">
-        <div className="max-w-3xl">
-          <span className="text-xs font-semibold uppercase tracking-wider text-foreground bg-primary inline-block rounded-full px-3 py-1">About us</span>
-          <h1 className="mt-6 text-5xl font-bold tracking-tight sm:text-6xl">Bon bini to Next Gen Auto.</h1>
-          <p className="mt-6 text-lg text-muted-foreground">
+        <div className="about-hero-grid">
+        <Reveal className="about-hero-copy">
+          <span className="about-eyebrow">About us</span>
+          <h1 className="about-title">Bon bini to Next Gen Auto.</h1>
+          <p className="about-lede">
             We are a family-owned car rental company in Aruba, built around friendly service, clean vehicles, and fair rental options for visitors who want to enjoy the island without stress.
           </p>
+          <div className="about-cta-row">
+            <Link to="/booking" className="about-btn about-btn-primary">
+              Book your car
+              <ArrowRight className="about-btn-arrow h-4 w-4" aria-hidden="true" />
+            </Link>
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noreferrer"
+              className="about-btn about-btn-whatsapp"
+              onClick={() => trackContactIntent('whatsapp', 'about_hero')}
+            >
+              <WhatsAppIcon className="h-5 w-5" />
+              Message on WhatsApp
+            </a>
+          </div>
+        </Reveal>
+        <Reveal delay={120}>
+          <IslandScene />
+        </Reveal>
         </div>
       </section>
+
+      <section className="about-team-section mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <Reveal className="about-team-band">
+          {/* This is the LCP element on mobile — it sits inside the fold, so it
+              is eager, high priority, and served as WebP at the width actually
+              rendered (43 KB on a phone rather than the 143 KB JPEG). */}
+          <picture>
+            <source type="image/webp" srcSet={aboutTeamWebp} sizes={aboutTeamSizes} />
+            <img src={aboutTeam} alt="Next Gen Auto team handing over keys in Aruba" width="1280" height="960" loading="eager" fetchPriority="high" decoding="async" />
+          </picture>
+          <div className="about-team-scrim" aria-hidden="true" />
+          <div className="about-team-caption">
+            <span className="about-team-badge">Santa Cruz, Aruba</span>
+            <p className="about-team-line">A local team that treats your trip personally.</p>
+          </div>
+        </Reveal>
+      </section>
+
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="overflow-hidden rounded-3xl">
-          <img src={aboutTeam} alt="Next Gen Auto team handing keys" width="1280" height="960" loading="lazy" className="h-[480px] w-full object-cover" />
-        </div>
-      </section>
-      <section className="mx-auto max-w-7xl px-4 pb-24 sm:px-6 lg:px-8">
-        <div className="grid gap-10 lg:grid-cols-2">
-          <div>
-            <h2 className="text-3xl font-bold tracking-tight">Family-owned, island-ready.</h2>
-            <p className="mt-4 text-muted-foreground">
+        <div className="about-split">
+          <Reveal>
+            <h2 className="about-h2">Family-owned, island-ready.</h2>
+            <p className="about-body">
               Whether you are visiting Aruba for a few days, planning a longer stay, or need a last-minute rental, our goal is to make the process simple. We help you choose the right vehicle, arrange a convenient pickup, and get you on the road with confidence.
             </p>
-            <p className="mt-4 text-muted-foreground">
+            <p className="about-body">
               Next Gen Auto focuses on quality over quantity. Every rental should feel personal, dependable, and worth what you spend, from your first message to the moment you return the keys.
             </p>
+            <Reveal className="about-card" delay={60} style={{ marginTop: '1.75rem' }}>
+              <div className="about-card-head">
+                <span className="about-card-icon"><KeyRound className="h-5 w-5" aria-hidden="true" /></span>
+                <h3 className="about-card-title">How renting works</h3>
+              </div>
+              <div className="about-steps">
+                {aboutRentalSteps.map((step, index) => (
+                  <div key={step.title} className="about-step">
+                    <div className="about-step-rail">
+                      <span className="about-step-num">{index + 1}</span>
+                      {index < aboutRentalSteps.length - 1 && <span className="about-step-line" aria-hidden="true" />}
+                    </div>
+                    <div className="about-step-body">
+                      <div className="about-step-title">{step.title}</div>
+                      <div className="about-step-desc">{step.desc}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Reveal>
+          </Reveal>
+          <div className="about-stack">
+            <Reveal className="about-card" delay={80}>
+              <div className="about-card-head">
+                <span className="about-card-icon"><Navigation className="h-5 w-5" aria-hidden="true" /></span>
+                <h3 className="about-card-title">Renter benefits</h3>
+              </div>
+              <AboutTileGrid items={aboutRenterBenefits} />
+            </Reveal>
+            <Reveal className="about-card-dark" delay={160}>
+              <div className="about-card-head">
+                <span className="about-card-icon"><Heart className="h-5 w-5" aria-hidden="true" /></span>
+                <h3 className="about-card-title">Our rental standard</h3>
+              </div>
+              <AboutTileGrid items={aboutRentalStandard} />
+            </Reveal>
           </div>
-          <div className="space-y-4">
-            <div className="rounded-3xl border border-border bg-card p-6 sm:p-8">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/15">
-                  <Navigation className="h-4 w-4" />
-                </div>
-                <h3 className="text-2xl font-bold tracking-tight">Renter benefits</h3>
-              </div>
-              <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                {[
-                  { icon: Navigation, title: 'Unlimited mileage', desc: 'Explore the island without watching the odometer.' },
-                  { icon: DollarSign, title: 'No hidden fees', desc: 'Clear pricing before you reserve.' },
-                  { icon: ShieldCheck, title: 'Liability included', desc: 'Basic Third-Party Liability on every booking.' },
-                  { icon: CalendarDays, title: 'Flexible rentals', desc: 'Weekend trips, vacations, and monthly stays.' },
-                ].map((item) => (
-                  <div key={item.title} className="flex gap-3 rounded-2xl bg-secondary/60 p-4">
-                    <item.icon className="mt-1 h-4 w-4 shrink-0" />
+        </div>
+      </section>
+
+      <section className="about-local">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+          <Reveal className="about-local-intro">
+            <span className="about-eyebrow about-eyebrow-dark">Local knowledge</span>
+            <h2 className="about-h2" style={{ marginTop: '1.25rem' }}>We know the island, not just the cars.</h2>
+            <p className="about-body">
+              Aruba is small enough to explore in a day and rich enough to enjoy for weeks. Ask us where to go — we will point you to the right beach, the best sunset, and the roads worth the detour.
+            </p>
+          </Reveal>
+          <div className="about-local-grid">
+            <ArubaMap />
+            <div className="about-tips">
+              {aboutIslandTips.map((tip, index) => {
+                const Icon = tip.icon
+                return (
+                  <Reveal key={tip.title} className="about-tip" delay={80 + index * 60}>
+                    <span className="about-tip-icon"><Icon className="h-5 w-5" aria-hidden="true" /></span>
                     <div>
-                      <div className="font-semibold">{item.title}</div>
-                      <div className="mt-1 text-sm leading-6 text-muted-foreground">{item.desc}</div>
+                      <h3>{tip.title}</h3>
+                      <p>{tip.desc}</p>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="rounded-3xl border border-border bg-secondary/35 p-6 sm:p-8">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-background">
-                  <Heart className="h-4 w-4" />
-                </div>
-                <h3 className="text-2xl font-bold tracking-tight">Our rental standard</h3>
-              </div>
-              <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                {[
-                  { icon: Heart, title: 'Family owned', desc: 'Direct care from a local Aruba team.' },
-                  { icon: Sparkles, title: 'Prepared cars', desc: 'Clean, reliable vehicles before every pickup.' },
-                  { icon: MapPin, title: 'Flexible pickup', desc: 'Airport, hotel, Airbnb, or office options.' },
-                  { icon: WhatsAppIcon, title: 'Easy to reach', desc: 'Message us on WhatsApp for trip help.' },
-                ].map((item) => (
-                  <div key={item.title} className="flex gap-3 rounded-2xl bg-background p-4">
-                    <item.icon className="mt-1 h-4 w-4 shrink-0" />
-                    <div>
-                      <div className="font-semibold">{item.title}</div>
-                      <div className="mt-1 text-sm leading-6 text-muted-foreground">{item.desc}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  </Reveal>
+                )
+              })}
             </div>
           </div>
         </div>
       </section>
+
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <AboutClosingCta whatsappHref={whatsappHref} />
+      </section>
     </>
+  )
+}
+
+function AboutClosingCta({ whatsappHref }) {
+  const ref = useRef(null)
+  useEffect(() => observeScene(ref.current), [])
+  return (
+    <Reveal className="about-cta-card">
+      <div className="about-cta-glow" aria-hidden="true" />
+      <div className="about-cta-copy">
+        <h2 className="about-cta-title">Ready to explore Aruba?</h2>
+        <p className="about-cta-lede">Reserve in under two minutes. Free pickup, no hidden fees, and a local team a message away.</p>
+        <div className="about-cta-row">
+          <Link to="/booking" className="about-btn about-btn-primary">
+            Book your car
+            <ArrowRight className="about-btn-arrow h-4 w-4" aria-hidden="true" />
+          </Link>
+          <a
+            href={whatsappHref}
+            target="_blank"
+            rel="noreferrer"
+            className="about-btn about-btn-ghost"
+            onClick={() => trackContactIntent('whatsapp', 'about_closing_cta')}
+          >
+            <WhatsAppIcon className="h-5 w-5" />
+            WhatsApp us
+          </a>
+        </div>
+      </div>
+      <div ref={ref} className="about-cta-road ng-scene">
+        <div className="about-cta-road-line" aria-hidden="true" />
+        <VehicleConvoy />
+      </div>
+    </Reveal>
   )
 }
 
@@ -3958,6 +4531,8 @@ function ContactPage({ data }) {
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
   const [sending, setSending] = useState(false)
+  // The toast alone was easy to miss, so the form itself confirms the send.
+  const [sentTo, setSentTo] = useState('')
   async function submit(event) {
     event.preventDefault()
     const contactNumber = noWhatsapp
@@ -3990,6 +4565,7 @@ function ContactPage({ data }) {
       setLastName('')
       setWhatsappPhone('')
       setPhone('')
+      setSentTo(email)
       setEmail('')
       setMessage('')
       data.toast("Message sent! We'll get back to you shortly.")
@@ -4007,7 +4583,36 @@ function ContactPage({ data }) {
         <p className="mt-4 text-lg text-muted-foreground">Questions about a booking, special requests, or just want to chat about your trip? We're here.</p>
       </div>
       <div className="mt-12 grid items-start gap-10 lg:grid-cols-2">
-        <form onSubmit={submit} className="space-y-5 rounded-3xl border border-border bg-card p-8">
+        <div className="contact-form-shell rounded-3xl border border-border bg-card">
+        {sentTo ? (
+          <div className="contact-sent" role="status" aria-live="polite">
+            <span className="contact-sent-check" aria-hidden="true">
+              <Check className="h-8 w-8" />
+            </span>
+            <h2 className="contact-sent-title">Message sent</h2>
+            <p className="contact-sent-copy">
+              Thanks — your message is on its way to our team in Santa Cruz. We reply to
+              {' '}<strong>{sentTo}</strong>{' '}
+              within 24 hours, usually much sooner.
+            </p>
+            <div className="contact-sent-actions">
+              <a
+                href={`https://wa.me/${(data.settings.whatsapp || data.settings.phone).replace(/\D/g, '')}`}
+                target="_blank"
+                rel="noreferrer"
+                className="about-btn about-btn-whatsapp"
+                onClick={() => trackContactIntent('whatsapp', 'contact_sent')}
+              >
+                <WhatsAppIcon className="h-5 w-5" />
+                Need a faster reply?
+              </a>
+              <button type="button" className="contact-sent-reset" onClick={() => setSentTo('')}>
+                Send another message
+              </button>
+            </div>
+          </div>
+        ) : (
+        <form onSubmit={submit} className="contact-form space-y-5 p-8">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="First name" id="first-name"><Input id="first-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength="80" /></Field>
             <Field label="Last name" id="last-name"><Input id="last-name" value={lastName} onChange={(event) => setLastName(event.target.value)} maxLength="80" /></Field>
@@ -4064,6 +4669,8 @@ function ContactPage({ data }) {
           <Field label="Message" id="message"><Textarea id="message" rows="6" value={message} onChange={(event) => setMessage(event.target.value)} maxLength="1000" /></Field>
           <Button type="submit" disabled={sending} className="w-full rounded-full text-base font-semibold" size="lg">{sending ? 'Sending...' : 'Send message'}</Button>
         </form>
+        )}
+        </div>
         <div className="space-y-4">
           {[
             { icon: MapPin, label: 'Visit us', value: data.settings.address, href: data.settings.mapsUrl || googleMapsUrl, external: true },
@@ -5151,39 +5758,13 @@ function AdminBookings({ data }) {
   const [dateTo, setDateTo] = useState('')
   const [sortConfig, setSortConfig] = useState({ key: 'createdAt', direction: 'desc' })
   const [selectedId, setSelectedId] = useState(() => new URLSearchParams(window.location.search).get('booking'))
-  const [reason, setReason] = useState('')
-  const [rejectionCategory, setRejectionCategory] = useState(rejectionCategories[0])
-  const [preferredLanguage, setPreferredLanguage] = useState('English')
-  const [internalNote, setInternalNote] = useState('')
-  const [decisionMode, setDecisionMode] = useState(null)
-  const [savingStatus, setSavingStatus] = useState(false)
-  const [savingNote, setSavingNote] = useState(false)
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
-  const [deletingBooking, setDeletingBooking] = useState(false)
   const adminBookings = data.bookings.filter((booking) => booking?.id)
   const selected = adminBookings.find((booking) => booking.id === selectedId)
-  const car = selected ? data.cars.find((item) => item.id === selected.carId) : null
-  const selectedDays = selected ? bookingDuration(selected) : 0
-  const selectedDailyRate = selected ? bookingDailyRate(selected, car) : 0
-  const selectedVehicle = selected ? {
-    name: selected.vehicleName || car?.name || 'Selected vehicle',
-    category: selected.vehicleCategory || car?.category || 'Rental vehicle',
-    image: selected.vehicleImage || car?.image || '',
-    similarModels: selected.vehicleSimilarModels || car?.similarModels || '',
-  } : null
-  useEffect(() => {
-    setInternalNote(selected?.internalNote || selected?.acceptanceNote || '')
-    setReason('')
-    setPreferredLanguage(selected?.preferredLanguage || 'English')
-    setDecisionMode(null)
-    setRejectionCategory(rejectionCategories[0])
-    setDeleteConfirmOpen(false)
-  }, [selectedId, selected?.internalNote, selected?.acceptanceNote])
   useEffect(() => {
     data.refreshAdminData?.().catch(() => {})
   }, [filter])
   const counts = statuses.reduce((acc, status) => {
-    acc[status] = status === 'all' ? adminBookings.length : adminBookings.filter((booking) => booking.status === status).length
+    acc[status] = status === 'all' ? adminBookings.length : adminBookings.filter((booking) => matchesBookingFilter(booking, status)).length
     return acc
   }, {})
   const rows = useMemo(() => {
@@ -5201,7 +5782,7 @@ function AdminBookings({ data }) {
       return booking.createdAt || ''
     }
     return adminBookings
-      .filter((booking) => filter === 'all' || booking.status === filter)
+      .filter((booking) => matchesBookingFilter(booking, filter))
       .filter((booking) => carFilter === 'all' || booking.carId === carFilter)
       .filter((booking) => !dateFrom || booking.pickupDate >= dateFrom)
       .filter((booking) => !dateTo || booking.pickupDate <= dateTo)
@@ -5220,96 +5801,9 @@ function AdminBookings({ data }) {
 
   function closeSelected() {
     setSelectedId(null)
-    setReason('')
-    setInternalNote('')
-    setDecisionMode(null)
-    setRejectionCategory(rejectionCategories[0])
-    setDeleteConfirmOpen(false)
     if (window.location.search) navigate('/admin/bookings')
   }
 
-  async function changePreferredLanguage(language) {
-    if (!selected) return
-    setPreferredLanguage(language)
-    setReason((data.templates || rejectionTemplates)[language][rejectionCategory])
-    try {
-      await data.saveBookingDetails(selected.id, { preferredLanguage: language, actor: data.session?.email })
-      data.toast(`Preferred language changed to ${language}.`)
-    } catch (error) {
-      data.toast(error.message || 'Unable to change preferred language.', 'error')
-    }
-  }
-
-  function chooseRejectionCategory(category) {
-    setRejectionCategory(category)
-    setReason((data.templates || rejectionTemplates)[preferredLanguage][category])
-  }
-
-  async function updateStatus(id, status, payload = {}) {
-    setSavingStatus(true)
-    try {
-      await data.updateBookingStatus(id, { status, actor: data.session?.email, ...payload })
-      data.toast(status === 'confirmed' ? 'Booking accepted and confirmation email sent.' : `Booking ${status}.`)
-      closeSelected()
-    } catch (error) {
-      data.toast(error.message || 'Unable to update booking.', 'error')
-    } finally {
-      setSavingStatus(false)
-    }
-  }
-
-  function acceptRequest() {
-    if (!selected) return
-    const available = isCarAvailable(selected.carId, selected.pickupDate, selected.returnDate, data.bookings, data.blocks, selected.id)
-    if (!available) {
-      data.toast('This vehicle is no longer available for those dates.', 'error')
-      return
-    }
-    updateStatus(selected.id, 'confirmed', { internalNote })
-  }
-
-  function rejectRequest() {
-    if (!selected) return
-    if (!reason.trim()) {
-      data.toast('Add a customer-facing rejection reason first.', 'error')
-      return
-    }
-    updateStatus(selected.id, 'rejected', {
-      rejectionCategory,
-      rejectionReason: reason.trim(),
-      internalNote,
-    })
-  }
-
-  function cancelBooking() {
-    if (!selected) return
-    updateStatus(selected.id, 'cancelled', { cancelledReason: reason.trim() })
-  }
-  async function saveInternalNote() {
-    if (!selected) return
-    setSavingNote(true)
-    try {
-      await data.saveBookingNote(selected.id, internalNote)
-      data.toast('Internal note saved.')
-    } catch (error) {
-      data.toast(error.message || 'Unable to save note.', 'error')
-    } finally {
-      setSavingNote(false)
-    }
-  }
-  async function confirmDeleteBooking() {
-    if (!selected) return
-    setDeletingBooking(true)
-    try {
-      await data.deleteBooking(selected.id)
-      data.toast('Reservation deleted.')
-      closeSelected()
-    } catch (error) {
-      data.toast(error.message || 'Unable to delete reservation.', 'error')
-    } finally {
-      setDeletingBooking(false)
-    }
-  }
   function openBooking(id) {
     setSelectedId(id)
     window.history.replaceState({}, '', `/admin/bookings?booking=${encodeURIComponent(id)}`)
@@ -5437,206 +5931,7 @@ function AdminBookings({ data }) {
           </div>
         )}
       </div>
-      <Modal open={!!selected} onClose={closeSelected} title={selected ? `Booking ${bookingRef(selected)}` : ''} className="admin-booking-modal max-w-6xl">
-        {selected && selectedVehicle && (
-          <div className="space-y-5">
-            <div className="admin-booking-vehicle-summary grid gap-4 rounded-2xl border border-border bg-secondary/35 p-4">
-              {selectedVehicle.image ? (
-                <img src={selectedVehicle.image} alt={selectedVehicle.name} className="h-20 w-28 rounded-xl bg-background object-contain p-2" />
-              ) : (
-                <div className="flex h-20 w-28 items-center justify-center rounded-xl bg-background"><Car className="h-6 w-6 text-muted-foreground" /></div>
-              )}
-              <div className="min-w-0">
-                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{selectedVehicle.category}</div>
-                <div className="mt-1 truncate text-lg font-bold">{selectedVehicle.name}</div>
-                <div className="mt-1 text-sm text-muted-foreground">{selectedDays} days · {formatCurrency(selectedDailyRate)}/day · {formatCurrency(selected.totalPrice)} estimated total</div>
-              </div>
-              <div className="sm:justify-self-end"><StatusBadge status={selected.status} /></div>
-            </div>
-            <div className="grid gap-3 text-sm sm:grid-cols-3">
-              <Info label="Requested at" value={formatDateTime(selected.createdAt)} />
-              <Info label="Last updated" value={formatDateTime(selected.updatedAt)} />
-              <Info label="Answered at" value={answeredAt(selected) ? formatDateTime(answeredAt(selected)) : 'Not answered yet'} />
-            </div>
-            {selected.status === 'pending' && (
-              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="font-bold">New request awaiting review</div>
-                    <div className="mt-1">Accepting sends the confirmation email. Rejecting requires a customer-facing reason.</div>
-                  </div>
-                  <div className="grid w-full gap-2 sm:w-auto sm:grid-cols-2">
-                    <Button className="rounded-full" disabled={savingStatus} onClick={() => setDecisionMode(decisionMode === 'accept' ? null : 'accept')}>Accept request</Button>
-                    <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={() => {
-                      const opening = decisionMode !== 'reject'
-                      setDecisionMode(opening ? 'reject' : null)
-                      if (opening) setReason((data.templates || rejectionTemplates)[preferredLanguage][rejectionCategory])
-                    }}>Reject request</Button>
-                  </div>
-                </div>
-                {decisionMode === 'accept' && (
-                  <div className="mt-4 border-t border-amber-200 pt-4">
-                    <Field label="Preferred language">
-                      <Select value={preferredLanguage} onChange={(event) => changePreferredLanguage(event.target.value)} className="mt-2 w-full bg-white sm:max-w-xs">
-                        <option value="English">English</option>
-                        <option value="Spanish">Spanish</option>
-                        <option value="Dutch">Dutch</option>
-                      </Select>
-                    </Field>
-                    <Label className="text-xs font-semibold uppercase tracking-wider">Internal note</Label>
-                    <Textarea rows="2" value={internalNote} onChange={(event) => setInternalNote(event.target.value)} className="mt-2 bg-white" placeholder="Optional note for the team." />
-                    <Button className="mt-3 rounded-full" disabled={savingStatus} onClick={acceptRequest}>{savingStatus ? 'Sending...' : 'Confirm and email customer'}</Button>
-                  </div>
-                )}
-                {decisionMode === 'reject' && (
-                  <div className="mt-4 grid gap-3 border-t border-amber-200 pt-4 sm:grid-cols-2">
-                    <Field label="Preferred language">
-                      <Select value={preferredLanguage} onChange={(event) => changePreferredLanguage(event.target.value)} className="w-full bg-white">
-                        <option value="English">English</option>
-                        <option value="Spanish">Spanish</option>
-                        <option value="Dutch">Dutch</option>
-                      </Select>
-                    </Field>
-                    <Field label="Reason category">
-                      <Select value={rejectionCategory} onChange={(event) => chooseRejectionCategory(event.target.value)} className="w-full bg-white">
-                        {rejectionCategories.map((category) => <option key={category} value={category}>{rejectionCategoryLabels[preferredLanguage][category]}</option>)}
-                      </Select>
-                    </Field>
-                    <Field label="Internal note">
-                      <Input value={internalNote} onChange={(event) => setInternalNote(event.target.value)} className="bg-white" placeholder="Optional team note" />
-                    </Field>
-                    <div className="sm:col-span-2">
-                      <Label className="text-xs font-semibold uppercase tracking-wider">Customer-facing reason *</Label>
-                      <Textarea rows="3" value={reason} onChange={(event) => setReason(event.target.value)} className="mt-2 bg-white" placeholder="Explain why this request could not be accepted." />
-                      <Button className="mt-3 rounded-full" variant="destructive" disabled={savingStatus || !reason.trim()} onClick={rejectRequest}>{savingStatus ? 'Sending...' : 'Reject and email customer'}</Button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-            <div className="admin-booking-detail-grid grid gap-5">
-              <div className="space-y-4">
-                <AdminDetailSection title="Customer details">
-                  <Info label="Customer" value={selected.customerName} />
-                  <Info label="Email" value={<a className="admin-contact-link" href={`mailto:${selected.customerEmail}`}>{selected.customerEmail}</a>} />
-                  {selected.customerWhatsapp && <Info label="WhatsApp" value={<a className="admin-contact-link" href={`https://wa.me/${onlyDigits(selected.customerWhatsapp)}`} target="_blank" rel="noreferrer">{selected.customerWhatsapp}</a>} />}
-                  {selected.customerPhone && <Info label="Phone" value={<a className="admin-contact-link" href={`tel:${onlyDigits(selected.customerPhone)}`}>{selected.customerPhone}</a>} />}
-                  {selected.driverAge && <Info label="Driver age" value={selected.driverAge} />}
-                  <Info label="Preferred language" value={selected.preferredLanguage || 'English'} />
-                  {selected.paymentMethod && <Info label="Payment method" value={selected.paymentMethod} />}
-                  {selected.passengerCount !== undefined && <Info label="Passengers" value={selected.passengerCount} />}
-                  {selected.luggageCount !== undefined && <Info label="Luggage" value={selected.luggageCount} />}
-                  {selected.customerLicense && <Info label="License" value={selected.customerLicense} />}
-                </AdminDetailSection>
-                <AdminDetailSection title="Trip details">
-                  <Info label="Pickup" value={`${formatDate(selected.pickupDate)}${selected.pickupTime ? ` · ${formatTime(selected.pickupTime)}` : ''} · ${selected.pickupLocation}`} full />
-                  <Info label="Return" value={`${formatDate(selected.returnDate)}${selected.returnTime ? ` · ${formatTime(selected.returnTime)}` : ''}${selected.returnLocation ? ` · ${selected.returnLocation}` : ''}`} full />
-                  <Info label="Duration" value={`${selectedDays} day${selectedDays === 1 ? '' : 's'}`} />
-                  {selected.flightArrivalDate && <Info label="Flight arrival" value={`${formatDate(selected.flightArrivalDate)}${selected.flightArrivalTime ? ` · ${formatTime(selected.flightArrivalTime)}` : ''}`} />}
-                  {selected.flightNumber && <Info label="Flight number" value={selected.flightNumber} />}
-                  {selected.airline && <Info label="Airline" value={selected.airline} />}
-                  {selected.pickupAccommodationName && <Info label="Pickup Hotel/Airbnb" value={selected.pickupAccommodationName} />}
-                  {selected.pickupAccommodationAddress && <Info label="Pickup address" value={selected.pickupAccommodationAddress} full />}
-                  {selected.returnAccommodationName && <Info label="Return Hotel/Airbnb" value={selected.returnAccommodationName} />}
-                  {selected.returnAccommodationAddress && <Info label="Return address" value={selected.returnAccommodationAddress} full />}
-                  {selected.notes && <Info label="Customer notes" value={selected.notes} full />}
-                </AdminDetailSection>
-              </div>
-              <div className="admin-booking-side-stack space-y-4">
-              <AdminDetailSection title="Price breakdown" columns="one">
-                  {selected.pricingLineItems?.length ? selected.pricingLineItems.map((item, index) => (
-                    <PriceLine key={`${item.type}-${item.id || index}`} label={item.label} value={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} muted={item.total === 0} />
-                  )) : (
-                    <PriceLine label={`Car (${formatCurrency(selectedDailyRate)}/day x ${selectedDays || 0})`} value={formatCurrency(selectedDailyRate * selectedDays)} />
-                  )}
-                  {!selected.pricingLineItems?.length && (selected.addonDetails || selected.addons || []).length > 0 && (
-                    <div className="space-y-2 border-t border-border pt-3">
-                      {(selected.addonDetails?.length
-                        ? selected.addonDetails
-                        : (selected.addons || []).map((id) => {
-                            const addon = data.addons.find((item) => item.id === id)
-                            return addon ? { ...addon, label: addonDisplayName(addon, selected.addonQuantities?.[id] || 1), total: addonTotal(addon, selectedDays, selected.addonQuantities?.[id] || 1) } : null
-                          }).filter(Boolean)
-                      ).map((addon, index) => (
-                        <PriceLine key={`${addon.id || addon.label}-${index}`} label={addon.label || addon.name} value={formatCurrency(addon.total ?? addon.price ?? addon.pricePerDay ?? 0)} muted />
-                      ))}
-                    </div>
-                  )}
-                  <div className="space-y-2 border-t border-border pt-3">
-                    <PriceLine label="Subtotal" value={formatCurrency(selected.subtotalPrice)} />
-                    <PriceLine label="Estimated taxes" value={formatCurrency(selected.estimatedTax)} />
-                    <PriceLine label="Estimated total" value={formatCurrency(selected.totalPrice)} strong />
-                  </div>
-                </AdminDetailSection>
-                {(selected.cancelledReason || selected.rejectionReason) && (
-                  <AdminDetailSection title="Customer-facing decision" columns="one">
-                    {selected.cancelledReason && <Info label="Cancel reason" value={selected.cancelledReason} full />}
-                    {selected.rejectionReason && <Info label="Rejection reason" value={selected.rejectionReason} full />}
-                  </AdminDetailSection>
-                )}
-              </div>
-            </div>
-            <div className="admin-booking-notes-grid grid gap-5">
-              <section className="admin-note-section rounded-2xl border border-border bg-card p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold">Internal notes</h3>
-                  <span className="admin-internal-note-hint inline-flex items-center gap-1 text-xs text-muted-foreground"><StickyNote className="h-3 w-3" /> Not shared with customer</span>
-                </div>
-                <Textarea rows="4" value={internalNote} onChange={(event) => setInternalNote(event.target.value)} className="admin-note-textarea mt-3" placeholder="Vehicle assignment, rate adjustment, call notes, or anything the team needs to know." />
-                <div className="mt-3 flex justify-end"><Button className="rounded-full" variant="outline" disabled={savingNote} onClick={saveInternalNote}>{savingNote ? 'Saving...' : 'Save note'}</Button></div>
-              </section>
-              <AdminDetailSection title="Activity log" columns="one">
-                <ol className="space-y-3">
-                  {bookingLifecycleEvents(selected).map((event, index) => (
-                    <li key={`${event.type}-${event.at}-${index}`} className="admin-activity-item grid grid-cols-[0.75rem_minmax(0,1fr)] gap-3">
-                      <span className="admin-activity-dot h-2.5 w-2.5 rounded-full bg-primary" />
-                      <span>
-                        <span className="block font-semibold">{lifecycleLabel(event.type)}</span>
-                        <span className="block text-xs text-muted-foreground">{formatDateTime(event.at)}{event.by ? ` · ${event.by}` : ''}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              </AdminDetailSection>
-            </div>
-            {['confirmed', 'active'].includes(selected.status) && (
-              <div className="border-t border-border pt-4">
-                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Cancel reason</Label>
-                <Textarea rows="2" value={reason} onChange={(event) => setReason(event.target.value)} className="mt-2" placeholder="Optional reason..." />
-              </div>
-            )}
-            <div className="admin-modal-actions flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-col gap-2 sm:flex-row">
-                {selected.status === 'confirmed' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'active')}>Mark picked up</Button>}
-                {['confirmed', 'active'].includes(selected.status) && <Button className="admin-success-button rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'completed')}>Mark complete</Button>}
-              </div>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                {['confirmed', 'active'].includes(selected.status) && <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={cancelBooking}>Cancel booking</Button>}
-                <Button className="rounded-full" disabled={savingStatus || deletingBooking} variant="destructive" onClick={() => setDeleteConfirmOpen(true)}><Trash2 className="h-4 w-4" /> Delete reservation</Button>
-              </div>
-            </div>
-          </div>
-        )}
-      </Modal>
-      <Modal open={deleteConfirmOpen && !!selected} onClose={() => setDeleteConfirmOpen(false)} title="Delete reservation?" className="max-w-md">
-        {selected && (
-          <div className="space-y-4">
-            <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-950">
-              <div className="flex items-start gap-3">
-                <Trash2 className="mt-0.5 h-5 w-5 shrink-0" />
-                <div>
-                  <p className="font-bold">Are you sure you want to delete this reservation?</p>
-                  <p className="mt-1 text-red-900/80">This removes {bookingRef(selected)} from bookings, dashboard, and calendar. This cannot be undone.</p>
-                </div>
-              </div>
-            </div>
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button variant="outline" className="rounded-full" disabled={deletingBooking} onClick={() => setDeleteConfirmOpen(false)}>Cancel</Button>
-              <Button variant="destructive" className="rounded-full" disabled={deletingBooking} onClick={confirmDeleteBooking}>{deletingBooking ? 'Deleting...' : 'Delete reservation'}</Button>
-            </div>
-          </div>
-        )}
-      </Modal>
+      <AdminBookingActionModal selected={selected} data={data} onClose={closeSelected} />
     </div>
   )
 }
@@ -5784,8 +6079,12 @@ function AdminBookingActionModal({ selected, data, onClose }) {
   const [decisionMode, setDecisionMode] = useState(null)
   const [savingStatus, setSavingStatus] = useState(false)
   const [savingNote, setSavingNote] = useState(false)
+  const [savingRc, setSavingRc] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [deletingBooking, setDeletingBooking] = useState(false)
+  // A booking only reaches RC once it has been confirmed; completed rentals stay
+  // toggleable so a missed entry can still be recorded after the fact.
+  const rcActionable = selected ? ['confirmed', 'active', 'completed'].includes(selected.status) : false
   const car = selected ? data.cars.find((item) => item.id === selected.carId) : null
   const selectedDays = selected ? bookingDuration(selected) : 0
   const selectedDailyRate = selected ? bookingDailyRate(selected, car) : 0
@@ -5834,7 +6133,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
     setSavingStatus(true)
     try {
       await data.updateBookingStatus(id, { status, actor: data.session?.email, ...payload })
-      data.toast(status === 'confirmed' ? 'Booking accepted and confirmation email sent.' : `Booking ${status}.`)
+      data.confirmAction(status === 'confirmed' ? 'Booking accepted and confirmation email sent.' : `Booking ${status}.`)
       closeModal()
     } catch (error) {
       data.toast(error.message || 'Unable to update booking.', 'error')
@@ -5871,12 +6170,29 @@ function AdminBookingActionModal({ selected, data, onClose }) {
     updateStatus(selected.id, 'cancelled', { cancelledReason: reason.trim() })
   }
 
+  // RC is the external fleet management system. This only records whether the
+  // booking has been entered there — it deliberately does not change status.
+  async function toggleRcState() {
+    if (!selected) return
+    const next = !selected.addedToRc
+    setSavingRc(true)
+    try {
+      await data.saveBookingRcState(selected.id, next)
+      data.confirmAction(next ? 'Marked as added to RC.' : 'Removed from RC.')
+    } catch (error) {
+      data.toast(error.message || 'Unable to update RC status.', 'error')
+    } finally {
+      setSavingRc(false)
+    }
+  }
+
   async function saveInternalNote() {
     if (!selected) return
     setSavingNote(true)
     try {
       await data.saveBookingNote(selected.id, internalNote)
-      data.toast('Internal note saved.')
+      data.confirmAction('Changes saved.')
+      closeModal()
     } catch (error) {
       data.toast(error.message || 'Unable to save note.', 'error')
     } finally {
@@ -5889,7 +6205,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
     setDeletingBooking(true)
     try {
       await data.deleteBooking(selected.id)
-      data.toast('Reservation deleted.')
+      data.confirmAction('Reservation deleted.')
       closeModal()
     } catch (error) {
       data.toast(error.message || 'Unable to delete reservation.', 'error')
@@ -6007,7 +6323,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
             </div>
             <div className="admin-booking-side-stack space-y-4">
               <AdminDetailSection title="Price breakdown" columns="one">
-                {selected.pricingLineItems?.length ? selected.pricingLineItems.map((item, index) => (
+                {selected.pricingLineItems?.length ? withoutCreditCardFee(selected.pricingLineItems).map((item, index) => (
                   <PriceLine key={`${item.type}-${item.id || index}`} label={item.label} value={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} muted={item.total === 0} />
                 )) : (
                   <PriceLine label={`Car (${formatCurrency(selectedDailyRate)}/day x ${selectedDays || 0})`} value={formatCurrency(selectedDailyRate * selectedDays)} />
@@ -6028,6 +6344,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                 <div className="space-y-2 border-t border-border pt-3">
                   <PriceLine label="Subtotal" value={formatCurrency(selected.subtotalPrice)} />
                   <PriceLine label="Estimated taxes" value={formatCurrency(selected.estimatedTax)} />
+                  {bookingCreditCardFee(selected) > 0 && <PriceLine label="Credit card processing fee (3.5%)" value={formatCurrency(bookingCreditCardFee(selected))} />}
                   <PriceLine label="Estimated total" value={formatCurrency(selected.totalPrice)} strong />
                 </div>
               </AdminDetailSection>
@@ -6068,12 +6385,23 @@ function AdminBookingActionModal({ selected, data, onClose }) {
               <Textarea rows="2" value={reason} onChange={(event) => setReason(event.target.value)} className="mt-2" placeholder="Optional reason..." />
             </div>
           )}
-          <div className="admin-modal-actions flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="admin-modal-actions border-t border-border pt-4">
+            <div className="admin-modal-actions-primary">
               {selected.status === 'confirmed' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'active')}>Mark picked up</Button>}
-              {['confirmed', 'active'].includes(selected.status) && <Button className="admin-success-button rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'completed')}>Mark complete</Button>}
+              {rcActionable && (
+                <Button
+                  className={classNames('rounded-full', !selected.addedToRc && 'admin-success-button')}
+                  variant={selected.addedToRc ? 'outline' : 'default'}
+                  disabled={savingRc}
+                  onClick={toggleRcState}
+                >
+                  {selected.addedToRc
+                    ? <><Check className="h-4 w-4" /> In RC · undo</>
+                    : 'Added to RC'}
+                </Button>
+              )}
             </div>
-            <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="admin-modal-actions-destructive">
               {['confirmed', 'active'].includes(selected.status) && <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={cancelBooking}>Cancel booking</Button>}
               <Button className="rounded-full" disabled={savingStatus || deletingBooking} variant="destructive" onClick={() => setDeleteConfirmOpen(true)}><Trash2 className="h-4 w-4" /> Delete reservation</Button>
             </div>
@@ -6145,20 +6473,24 @@ function AdminCalendar({ data }) {
   async function saveBlocks(nextBlocks, message) {
     try {
       await data.saveSiteData({ blocks: nextBlocks })
-      data.toast(message)
+      data.confirmAction(message)
+      return true
     } catch (error) {
       data.toast(error.message || 'Unable to save blocked dates.', 'error')
+      return false
     }
   }
 
-  function addBlock() {
+  async function addBlock() {
     if (!form.startDate || !form.endDate || carId === 'all') {
       data.toast('Pick one car type and fill in the dates.', 'error')
       return
     }
-    saveBlocks([...data.blocks, { id: crypto.randomUUID().slice(0, 10), carId, ...form }], 'Block added.')
-    setOpen(false)
-    setForm({ startDate: '', endDate: '', reason: '' })
+    const saved = await saveBlocks([...data.blocks, { id: crypto.randomUUID().slice(0, 10), carId, ...form }], 'Changes saved.')
+    if (saved) {
+      setOpen(false)
+      setForm({ startDate: '', endDate: '', reason: '' })
+    }
   }
   const carBlocks = data.blocks.filter((block) => carId === 'all' || block.carId === carId)
   const selectedCalendarBooking = data.bookings.find((booking) => booking.id === selectedCalendarBookingId)
@@ -6480,7 +6812,7 @@ function AdminCars({ data }) {
       : [...data.cars, savedCar]
     try {
       await data.saveSiteData({ cars: nextCars })
-      data.toast(message || (editing ? 'Car updated.' : 'Car added.'))
+      data.confirmAction(message || 'Changes saved.')
       setEditing(savedCar)
       setForm(savedCar)
       if (close) setOpen(false)
@@ -6492,7 +6824,7 @@ function AdminCars({ data }) {
   }
   async function saveRange(range) {
     setSavingRangeId(range.id)
-    await save({ close: false, message: 'Dynamic price range saved.' })
+    await save({ close: true, message: 'Changes saved.' })
     setSavingRangeId(null)
   }
   async function selectImage(file) {
@@ -6538,7 +6870,7 @@ function AdminCars({ data }) {
                   if (!confirm('Delete this car?')) return
                   try {
                     await data.saveSiteData({ cars: data.cars.filter((item) => item.id !== car.id) })
-                    data.toast('Car deleted.')
+                    data.confirmAction('Car deleted.')
                   } catch (error) {
                     data.toast(error.message || 'Unable to delete car.', 'error')
                   }
@@ -6548,7 +6880,7 @@ function AdminCars({ data }) {
           </div>
         ))}
       </div>
-      <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'Edit car' : 'Add car'} className="max-w-3xl">
+      <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'Edit car' : 'Add car'} className="admin-car-modal max-w-5xl">
         <div className="admin-car-form space-y-6">
           <section className="admin-car-form-section">
             <div className="admin-car-section-heading">
@@ -6672,7 +7004,7 @@ function AdminAddons({ data }) {
       : [...data.addons, { ...form, id: `a${Date.now()}` }]
     try {
       await data.saveSiteData({ addons: nextAddons })
-      data.toast('Saved.')
+      data.confirmAction('Changes saved.')
       setOpen(false)
     } catch (error) {
       data.toast(error.message || 'Unable to save add-on.', 'error')
@@ -6702,7 +7034,7 @@ function AdminAddons({ data }) {
                   if (!confirm('Delete this add-on?')) return
                   try {
                     await data.saveSiteData({ addons: data.addons.filter((item) => item.id !== addon.id) })
-                    data.toast('Add-on deleted.')
+                    data.confirmAction('Add-on deleted.')
                   } catch (error) {
                     data.toast(error.message || 'Unable to delete add-on.', 'error')
                   }
@@ -6725,7 +7057,7 @@ function AdminAddons({ data }) {
                     if (!confirm('Delete this add-on?')) return
                     try {
                       await data.saveSiteData({ addons: data.addons.filter((item) => item.id !== addon.id) })
-                      data.toast('Add-on deleted.')
+                      data.confirmAction('Add-on deleted.')
                     } catch (error) {
                       data.toast(error.message || 'Unable to delete add-on.', 'error')
                     }
@@ -6753,14 +7085,23 @@ function AdminSettings({ data }) {
   const [templateForm, setTemplateForm] = useState(data.templates || rejectionTemplates)
   const [selectedTemplate, setSelectedTemplate] = useState(rejectionCategories[0])
   const [templatesSaving, setTemplatesSaving] = useState(false)
+  // Once either form has unsaved edits it stops accepting values from the poll,
+  // so a colleague saving elsewhere cannot delete what is being typed here.
+  const [settingsDirty, setSettingsDirty] = useState(false)
+  const [templatesDirty, setTemplatesDirty] = useState(false)
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' })
   const [passwordSaving, setPasswordSaving] = useState(false)
-  useEffect(() => setForm(data.settings), [data.settings])
-  useEffect(() => setTemplateForm(data.templates || rejectionTemplates), [data.templates])
+  useEffect(() => {
+    if (!settingsDirty) setForm(data.settings)
+  }, [data.settings, settingsDirty])
+  useEffect(() => {
+    if (!templatesDirty) setTemplateForm(data.templates || rejectionTemplates)
+  }, [data.templates, templatesDirty])
   async function save() {
     try {
       await data.saveSiteData({ settings: form })
-      data.toast('Settings saved.')
+      setSettingsDirty(false)
+      data.confirmAction('Settings saved.')
     } catch (error) {
       data.toast(error.message || 'Unable to save settings.', 'error')
     }
@@ -6778,18 +7119,29 @@ function AdminSettings({ data }) {
         newPassword: passwordForm.newPassword,
       })
       setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' })
-      data.toast('Admin password updated.')
+      data.confirmAction('Admin password updated.')
     } catch (error) {
       data.toast(error.message || 'Unable to update password.', 'error')
     } finally {
       setPasswordSaving(false)
     }
   }
+  function updateForm(next) {
+    setSettingsDirty(true)
+    setForm(next)
+  }
+
+  function updateTemplateForm(next) {
+    setTemplatesDirty(true)
+    setTemplateForm(next)
+  }
+
   async function saveTemplates() {
     setTemplatesSaving(true)
     try {
       await data.saveSiteData({ templates: templateForm })
-      data.toast('English, Spanish, and Dutch templates saved.')
+      setTemplatesDirty(false)
+      data.confirmAction('English, Spanish, and Dutch templates saved.')
     } catch (error) {
       data.toast(error.message || 'Unable to save templates.', 'error')
     } finally {
@@ -6800,13 +7152,13 @@ function AdminSettings({ data }) {
     <div className="admin-page admin-settings-page space-y-6">
       <AdminPageHeader title="Settings" description="Company info shown across the public site." />
       <div className="admin-form-card grid gap-4 rounded-3xl border border-border bg-card p-8 sm:grid-cols-2">
-        <Field label="Company name"><Input value={form.companyName} onChange={(event) => setForm({ ...form, companyName: event.target.value })} /></Field>
-        <Field label="Email"><Input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></Field>
-        <Field label="Phone"><Input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></Field>
-        <Field label="WhatsApp"><Input value={form.whatsapp} onChange={(event) => setForm({ ...form, whatsapp: event.target.value })} /></Field>
-        <Field label="Address" full><Input value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></Field>
-        <Field label="Google Maps listing" full><Input value={form.mapsUrl || ''} onChange={(event) => setForm({ ...form, mapsUrl: event.target.value })} /></Field>
-        <Field label="Hours" full><Input value={form.hours} onChange={(event) => setForm({ ...form, hours: event.target.value })} /></Field>
+        <Field label="Company name"><Input value={form.companyName} onChange={(event) => updateForm({ ...form, companyName: event.target.value })} /></Field>
+        <Field label="Email"><Input type="email" value={form.email} onChange={(event) => updateForm({ ...form, email: event.target.value })} /></Field>
+        <Field label="Phone"><Input value={form.phone} onChange={(event) => updateForm({ ...form, phone: event.target.value })} /></Field>
+        <Field label="WhatsApp"><Input value={form.whatsapp} onChange={(event) => updateForm({ ...form, whatsapp: event.target.value })} /></Field>
+        <Field label="Address" full><Input value={form.address} onChange={(event) => updateForm({ ...form, address: event.target.value })} /></Field>
+        <Field label="Google Maps listing" full><Input value={form.mapsUrl || ''} onChange={(event) => updateForm({ ...form, mapsUrl: event.target.value })} /></Field>
+        <Field label="Hours" full><Input value={form.hours} onChange={(event) => updateForm({ ...form, hours: event.target.value })} /></Field>
         <div className="sm:col-span-2 flex flex-wrap gap-2 pt-2"><Button onClick={save} className="rounded-full">Save settings</Button></div>
       </div>
       <section className="admin-form-card rounded-3xl border border-border bg-card p-5 sm:p-8">
@@ -6835,7 +7187,7 @@ function AdminSettings({ data }) {
               <Textarea
                 rows="6"
                 value={templateForm.English?.[selectedTemplate] || ''}
-                onChange={(event) => setTemplateForm({
+                onChange={(event) => updateTemplateForm({
                   ...templateForm,
                   English: { ...templateForm.English, [selectedTemplate]: event.target.value },
                 })}
@@ -6845,7 +7197,7 @@ function AdminSettings({ data }) {
               <Textarea
                 rows="6"
                 value={templateForm.Spanish?.[selectedTemplate] || ''}
-                onChange={(event) => setTemplateForm({
+                onChange={(event) => updateTemplateForm({
                   ...templateForm,
                   Spanish: { ...templateForm.Spanish, [selectedTemplate]: event.target.value },
                 })}
@@ -6855,14 +7207,14 @@ function AdminSettings({ data }) {
               <Textarea
                 rows="6"
                 value={templateForm.Dutch?.[selectedTemplate] || ''}
-                onChange={(event) => setTemplateForm({
+                onChange={(event) => updateTemplateForm({
                   ...templateForm,
                   Dutch: { ...templateForm.Dutch, [selectedTemplate]: event.target.value },
                 })}
               />
             </Field>
             <div className="flex flex-wrap justify-end gap-2">
-              <Button type="button" variant="outline" className="rounded-full" onClick={() => setTemplateForm(data.templates || rejectionTemplates)}>Reset unsaved edits</Button>
+              <Button type="button" variant="outline" className="rounded-full" onClick={() => { setTemplatesDirty(false); setTemplateForm(data.templates || rejectionTemplates) }}>Reset unsaved edits</Button>
               <Button type="button" className="rounded-full" onClick={saveTemplates} disabled={templatesSaving}>{templatesSaving ? 'Saving...' : 'Save templates'}</Button>
             </div>
           </div>
@@ -6920,7 +7272,7 @@ function AdminPolicies({ data }) {
   async function save() {
     try {
       await data.saveSiteData({ settings: { ...data.settings, policies } })
-      data.toast('Policies saved.')
+      data.confirmAction('Policies saved.')
     } catch (error) {
       data.toast(error.message || 'Unable to save policies.', 'error')
     }

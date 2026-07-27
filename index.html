@@ -3,6 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // The built pages pre-render a plain SEO document inside #root for crawlers
+      // that do not execute JavaScript. A real browser would otherwise show that
+      // bare text page for the second or two before React mounts, so flag that
+      // scripting is available and let CSS swap it for a branded placeholder.
+      ;(function () {
+        var root = document.documentElement
+        root.classList.add('js')
+        // If the app bundle never arrives, restore the readable fallback rather
+        // than leaving the visitor on an empty placeholder.
+        setTimeout(function () {
+          if (document.querySelector('#root > .static-seo-shell')) root.classList.remove('js')
+        }, 8000)
+      })()
+    </script>
     <link rel="preload" as="image" href="/assets/next-gen-logo-mark.png" />
     <link rel="preload" as="image" href="/assets/next-gen-logo-wordmark.png" />
     <link rel="preload" as="image" href="/assets/hero-aruba-DGl7Lcx5.jpg" />

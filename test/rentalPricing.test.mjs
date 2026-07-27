@@ -151,3 +151,32 @@ test('hotel pickup and enabled under-25 charges are included as distinct line it
   })
   assert.equal(disabled.under25FeeTotal, 0)
 })
+
+test('credit card payment adds a 3.5% processing fee after estimated tax', () => {
+  const credit = calculateRentalQuote({
+    car: midSize,
+    pickupDate: '2026-08-10',
+    pickupTime: '08:00',
+    returnDate: '2026-08-13',
+    returnTime: '08:00',
+    driverAge: 30,
+    paymentMethod: 'Credit',
+  })
+  const cash = calculateRentalQuote({
+    car: midSize,
+    pickupDate: '2026-08-10',
+    pickupTime: '08:00',
+    returnDate: '2026-08-13',
+    returnTime: '08:00',
+    driverAge: 30,
+    paymentMethod: 'Cash',
+  })
+
+  assert.equal(credit.subtotal, 165)
+  assert.equal(credit.estimatedTax, 11.55)
+  assert.equal(credit.creditCardFee, 6.18)
+  assert.equal(credit.total, 182.73)
+  assert.ok(credit.lineItems.some((item) => item.type === 'credit_card_fee' && item.total === 6.18))
+  assert.equal(cash.creditCardFee, 0)
+  assert.equal(cash.total, 176.55)
+})

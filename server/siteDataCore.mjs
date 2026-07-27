@@ -19,7 +19,14 @@ export function normalizeSiteData(input = {}) {
       dynamicPricing: Array.isArray(car?.dynamicPricing) ? car.dynamicPricing : [],
     }))
   }
-  if (Array.isArray(input.addons)) data.addons = input.addons
+  if (Array.isArray(input.addons)) {
+    data.addons = input.addons.map((addon) => (
+      addon?.id === 'after-hours'
+      && addon.description === 'Unlock pickup or return times outside the standard 8:00 AM to 6:00 PM window.'
+        ? { ...addon, description: 'Unlock pickup or return times outside the standard 8:00 AM to 5:00 PM window.' }
+        : addon
+    ))
+  }
   if (Array.isArray(input.blocks)) data.blocks = input.blocks
   if (input.settings && typeof input.settings === 'object') data.settings = { ...data.settings, ...input.settings }
   if (input.templates && typeof input.templates === 'object') {

@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getLocalizedSitemapXml, getSeoHead, getSitemapXml, indexedSeoPaths, renderStaticSeoBody } from '../src/seo.js'
+import { stripLocalePath } from '../src/lib/i18n.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const distDir = path.join(root, 'dist')
@@ -9,6 +10,23 @@ const indexPath = path.join(distDir, 'index.html')
 const baseHtml = await readFile(indexPath, 'utf8')
 const lastmod = new Date().toISOString().slice(0, 10)
 const googleSiteVerification = cleanVerificationToken(process.env.VITE_GOOGLE_SITE_VERIFICATION || process.env.GOOGLE_SITE_VERIFICATION)
+
+// index.html preloads the home page hero. On every other route that image is
+// never rendered, so the preload is a wasted download competing for bandwidth
+// with the route's real LCP element. Swap in the route's own above-the-fold
+// image, or drop the preload where the route has none.
+const heroPreload = '<link rel="preload" as="image" href="/assets/hero-aruba-DGl7Lcx5.jpg" />'
+// The srcset/sizes here must match the <picture> in AboutPage, or the browser
+// discards the preload and fetches a second copy.
+const aboutTeamPreload = '<link rel="preload" as="image" type="image/webp"'
+  + ' href="/assets/about-team-760.webp"'
+  + ' imagesrcset="/assets/about-team-760.webp 760w, /assets/about-team-1280.webp 1280w"'
+  + ' imagesizes="(min-width: 1280px) 1216px, (min-width: 1024px) calc(100vw - 64px), (min-width: 640px) calc(100vw - 48px), calc(100vw - 32px)"'
+  + ' fetchpriority="high" />'
+const lcpPreloadByRoute = {
+  '/': heroPreload,
+  '/about': aboutTeamPreload,
+}
 
 for (const { path: routePath } of indexedSeoPaths) {
   const html = renderRouteHtml(baseHtml, routePath)
@@ -27,10 +45,18 @@ for (const locale of ['en', 'es', 'nl']) {
   )
 }
 
+function renderLcpPreload(html, routePath) {
+  if (!html.includes(heroPreload)) return html
+  const preload = lcpPreloadByRoute[stripLocalePath(routePath)]
+  if (!preload) return html.replace(`    ${heroPreload}\n`, '').replace(heroPreload, '')
+  return preload === heroPreload ? html : html.replace(heroPreload, preload)
+}
+
 function renderRouteHtml(template, routePath) {
   const head = getSeoHead(routePath)
   let html = template
 
+  html = renderLcpPreload(html, routePath)
   html = html.replace(/<html lang="[^"]*">/, `<html lang="${escapeAttribute(head.language)}">`)
   html = replaceOrInsert(html, /<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(head.title)}</title>`)
   html = upsertMetaName(html, 'description', head.description)
@@ -67,9 +93,13 @@ function renderRouteHtml(template, routePath) {
     html = html.replace('</head>', `    ${jsonLd}\n  </head>`)
   }
 
+  // The SEO document is what a non-scripting crawler reads. Browsers hide it via
+  // the `js` class set in index.html and show this placeholder instead, so the
+  // bare text version never flashes past before React mounts.
+  const appBoot = '<div class="app-boot" aria-hidden="true"><img src="/assets/next-gen-logo-mark.png" alt="" width="64" height="52" /></div>'
   html = html.replace(
     /<div id="root"><\/div>/,
-    `<div id="root">${renderStaticSeoBody(routePath)}</div>`,
+    `<div id="root">${renderStaticSeoBody(routePath)}${appBoot}</div>`,
   )
 
   return html

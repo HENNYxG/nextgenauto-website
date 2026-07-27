@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createBookingService } from '../server/bookingService.mjs'
+import { applyBookingPatch, createBookingService } from '../server/bookingService.mjs'
 import {
   renderBookingConfirmedEmail,
   renderBookingReceivedCustomerEmail,
@@ -302,6 +302,17 @@ test('server rejects short rentals and sold-out cars, then replaces browser tota
     }),
     /sold out/i,
   )
+  await assert.rejects(
+    makeService().createBookingRequest({
+      ...sampleBooking,
+      id: 'missing-hotel-details',
+      carId: 'c2',
+      pickupLocation: 'Hotel/Airbnb Drop Off',
+      pickupAccommodationName: '',
+      pickupAccommodationAddress: '',
+    }),
+    /pickupAccommodationName, pickupAccommodationAddress/,
+  )
 
   const saved = await makeService().createBookingRequest({
     ...sampleBooking,
@@ -326,8 +337,10 @@ test('server rejects short rentals and sold-out cars, then replaces browser tota
   assert.equal(saved.under25FeeTotal, 54)
   assert.equal(saved.subtotalPrice, 244)
   assert.equal(saved.estimatedTax, 17.08)
-  assert.equal(saved.totalPrice, 261.08)
+  assert.equal(saved.creditCardFee, 9.14)
+  assert.equal(saved.totalPrice, 270.22)
   assert.ok(saved.pricingLineItems.some((item) => item.type === 'free_hours'))
+  assert.ok(saved.pricingLineItems.some((item) => item.type === 'credit_card_fee' && item.total === 9.14))
 })
 
 test('booking lifecycle analytics tracks created, accepted, and rejected without blocking booking flow', async (t) => {
@@ -493,9 +506,13 @@ test('confirmed and rejected emails keep pricing and customer-facing decision co
   })
 
   assert.match(confirmed.html, /Booking request accepted/)
+  assert.match(confirmed.html, /next-gen-logo-mark\.png/)
+  assert.match(confirmed.html, /next-gen-logo-wordmark\.png/)
   assert.match(confirmed.html, /Next steps to confirm your reservation/)
   assert.match(confirmed.html, /Pricing breakdown/)
   assert.match(rejected.html, /Booking request update/)
+  assert.match(rejected.html, /next-gen-logo-mark\.png/)
+  assert.match(rejected.html, /next-gen-logo-wordmark\.png/)
   assert.match(rejected.html, /Reason/)
   assert.match(rejected.html, /compact class is already booked/)
   assert.match(rejected.html, /Pricing breakdown/)
@@ -512,16 +529,19 @@ test('customer emails use the horizontal logo, include new booking fields, and s
     pickupAccommodationAddress: 'J.E. Irausquin Blvd 1',
     returnAccommodationName: 'Palm Beach Airbnb',
     returnAccommodationAddress: 'Palm Beach 10',
+    creditCardFee: 6.78,
     pricingLineItems: [
       { type: 'free_hours', label: '2 hours → FREE', total: 0 },
       { type: 'paid_hours', label: '3 hours × $10', total: 30 },
       { type: 'hotel_pickup', label: 'Hotel/AirBnb Pick Up', total: 15 },
       { type: 'under_25', label: 'Under 25 fee (4 days × $18)', total: 72 },
+      { type: 'credit_card_fee', label: 'Credit card processing fee (3.5%)', total: 6.78 },
     ],
   }
   const received = renderBookingReceivedCustomerEmail(booking)
   const confirmed = renderBookingConfirmedEmail(booking)
 
+  assert.match(received.html, /<img[^>]+next-gen-logo-mark\.png/)
   assert.match(received.html, /<img[^>]+next-gen-logo-wordmark\.png/)
   assert.doesNotMatch(received.html, />Next Gen Car Rental Aruba<\/div>/)
   assert.match(received.html, /Passengers/)
@@ -533,6 +553,8 @@ test('customer emails use the horizontal logo, include new booking fields, and s
   assert.match(received.html, /Return Hotel\/Airbnb address/)
   assert.match(received.html, /2 hours → FREE/)
   assert.match(received.html, /3 hours × \$10/)
+  assert.match(received.html, /Credit card processing fee \(3\.5%\)/)
+  assert.match(received.html, /\$6\.78/)
   assert.match(received.html, /Hotel\/AirBnb Pick Up/)
   assert.match(received.html, /Under 25 fee/)
   assert.match(confirmed.html, /Next steps to confirm your reservation/i)
@@ -544,9 +566,14 @@ test('Spanish preference renders the complete customer email lifecycle in Spanis
   const booking = {
     ...sampleBooking,
     preferredLanguage: 'Spanish',
-    paymentMethod: 'Cash',
+    paymentMethod: 'Credit',
     passengerCount: 2,
     luggageCount: 1,
+    creditCardFee: 6.78,
+    pricingLineItems: [
+      ...(sampleBooking.pricingLineItems || []),
+      { type: 'credit_card_fee', label: 'Credit card processing fee (3.5%)', total: 6.78 },
+    ],
     rejectionReason: 'El vehículo seleccionado no está disponible para estas fechas.',
   }
   const received = renderBookingReceivedCustomerEmail(booking)
@@ -558,6 +585,7 @@ test('Spanish preference renders the complete customer email lifecycle in Spanis
   assert.match(received.html, /Recogida y devolución/)
   assert.match(received.html, /Información del cliente/)
   assert.match(received.html, /Desglose de precios/)
+  assert.match(received.html, /Cargo por procesamiento de tarjeta de crédito \(3\.5%\)/)
   assert.doesNotMatch(received.html, /Pickup and return|Customer information|Pricing breakdown|Unsubscribe/)
   assert.match(confirmed.subject, /Solicitud de reserva aceptada/)
   assert.match(confirmed.html, /Próximos pasos para confirmar su reserva/)
@@ -570,9 +598,14 @@ test('Dutch preference renders the complete customer email lifecycle in Dutch', 
   const booking = {
     ...sampleBooking,
     preferredLanguage: 'Dutch',
-    paymentMethod: 'Cash',
+    paymentMethod: 'Credit',
     passengerCount: 2,
     luggageCount: 1,
+    creditCardFee: 6.78,
+    pricingLineItems: [
+      ...(sampleBooking.pricingLineItems || []),
+      { type: 'credit_card_fee', label: 'Credit card processing fee (3.5%)', total: 6.78 },
+    ],
     rejectionReason: 'Het geselecteerde voertuig is niet beschikbaar voor deze datums.',
   }
   const received = renderBookingReceivedCustomerEmail(booking)
@@ -584,6 +617,7 @@ test('Dutch preference renders the complete customer email lifecycle in Dutch', 
   assert.match(received.html, /Ophalen en inleveren/)
   assert.match(received.html, /Klantgegevens/)
   assert.match(received.html, /Prijsoverzicht/)
+  assert.match(received.html, /Creditcardverwerkingskosten \(3\.5%\)/)
   assert.doesNotMatch(received.html, /Pickup and return|Customer information|Pricing breakdown|Unsubscribe/)
   assert.match(confirmed.subject, /Boekingsaanvraag geaccepteerd/)
   assert.match(confirmed.html, /Volgende stappen om uw reservering te bevestigen/)
@@ -728,7 +762,7 @@ test('production emailer routes customers directly and admin notifications to re
   assert.equal(calls[1].body.reply_to, 'reservations@carsnextgen.com')
 })
 
-test('contact messages are delivered to office@carsnextgen.com with the submitted reply-to details', async (t) => {
+test('contact messages are delivered to reservations@carsnextgen.com with the submitted reply-to details', async (t) => {
   const calls = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     calls.push({ url, body: JSON.parse(options.body) })
@@ -751,10 +785,12 @@ test('contact messages are delivered to office@carsnextgen.com with the submitte
     message: 'I would like help choosing a car.',
   })
 
-  assert.deepEqual(calls[0].body.to, ['office@carsnextgen.com'])
+  assert.deepEqual(calls[0].body.to, ['reservations@carsnextgen.com'])
   assert.match(calls[0].body.subject, /Website contact from Test Visitor/)
   assert.match(calls[0].body.html, /visitor@example\.com/)
   assert.match(calls[0].body.html, /WhatsApp/)
+  assert.match(calls[0].body.html, /next-gen-logo-mark\.png/)
+  assert.match(calls[0].body.html, /next-gen-logo-wordmark\.png/)
 })
 
 test('worker contact endpoint validates input and accepts a complete website message', async () => {
@@ -1305,4 +1341,137 @@ test('worker hides internal server errors from public API responses', async () =
   } finally {
     console.error = originalError
   }
+})
+
+test('a rental auto-completes once its return date has passed, whether or not it was marked picked up', async () => {
+  const store = memoryStore()
+  // Aruba is UTC-4, so 02:00Z on the 16th is still the 15th on the island.
+  const service = createBookingService({
+    store,
+    emailer: recordingEmailer([]),
+    now: () => new Date('2026-08-16T02:00:00.000Z'),
+  })
+
+  const seed = async (id, status, returnDate) => {
+    await store.create({ ...sampleBooking, id, status, returnDate, events: [] })
+  }
+  await seed('past-active', 'active', '2026-08-14')
+  await seed('past-confirmed', 'confirmed', '2026-08-14')
+  await seed('returning-today', 'active', '2026-08-15')
+  await seed('future', 'confirmed', '2026-08-20')
+  await seed('past-cancelled', 'cancelled', '2026-08-14')
+  await seed('past-pending', 'pending', '2026-08-14')
+
+  const byId = Object.fromEntries((await service.listBookings()).map((b) => [b.id, b]))
+
+  assert.equal(byId['past-active'].status, 'completed')
+  assert.equal(byId['past-confirmed'].status, 'completed')
+  assert.equal(byId['past-active'].completedBy, 'system')
+  // The return day itself is still an active rental — the car comes back that afternoon.
+  assert.equal(byId['returning-today'].status, 'active')
+  assert.equal(byId['future'].status, 'confirmed')
+  // Cancelled and pending bookings are never swept into completed.
+  assert.equal(byId['past-cancelled'].status, 'cancelled')
+  assert.equal(byId['past-pending'].status, 'pending')
+
+  // The sweep persists, and re-listing does not append duplicate events.
+  const again = Object.fromEntries((await service.listBookings()).map((b) => [b.id, b]))
+  assert.equal(again['past-active'].status, 'completed')
+  assert.equal(again['past-active'].events.filter((e) => e.type === 'status_completed').length, 1)
+})
+
+test('addedToRc is a flag that survives later status changes', async () => {
+  const store = memoryStore()
+  const service = createBookingService({
+    store,
+    emailer: recordingEmailer([]),
+    now: () => new Date('2026-08-01T12:00:00.000Z'),
+  })
+  await store.create({ ...sampleBooking, id: 'rc1', status: 'confirmed', events: [] })
+
+  const added = await service.updateBookingRcState('rc1', { addedToRc: true, actor: 'office@carsnextgen.com' })
+  assert.equal(added.addedToRc, true)
+  assert.equal(added.addedToRcAt, '2026-08-01T12:00:00.000Z')
+  assert.equal(added.addedToRcBy, 'office@carsnextgen.com')
+  assert.equal(added.events.at(-1).type, 'added_to_rc')
+
+  // Moving the booking on must not clear the flag — that is the whole point of
+  // tracking it separately from status.
+  const pickedUp = await service.updateBookingStatus('rc1', { status: 'active' })
+  assert.equal(pickedUp.status, 'active')
+  assert.equal(pickedUp.addedToRc, true)
+
+  const undone = await service.updateBookingRcState('rc1', { addedToRc: false })
+  assert.equal(undone.addedToRc, false)
+  assert.equal(undone.addedToRcAt, null)
+  assert.equal(undone.events.at(-1).type, 'removed_from_rc')
+})
+
+test('setting RC state on a missing booking is a 404', async () => {
+  const service = createBookingService({ store: memoryStore(), emailer: recordingEmailer([]) })
+  await assert.rejects(() => service.updateBookingRcState('nope', { addedToRc: true }), (error) => {
+    assert.equal(error.statusCode, 404)
+    return true
+  })
+})
+
+test('every admin PATCH action routes to its own service call', async () => {
+  // Both the Node handler and the Cloudflare worker go through applyBookingPatch.
+  // Testing the dispatch directly is what stops an action being wired into one
+  // entry point and silently falling through to updateBookingStatus in the other
+  // — which is exactly how "Added to RC" returned "Invalid booking status".
+  const calls = []
+  const spy = new Proxy({}, {
+    get: (_, method) => (id, payload) => {
+      calls.push({ method, id, payload })
+      return Promise.resolve({ id })
+    },
+  })
+
+  await applyBookingPatch(spy, 'b1', { action: 'internal_note', internalNote: 'x' })
+  await applyBookingPatch(spy, 'b1', { action: 'booking_details' })
+  await applyBookingPatch(spy, 'b1', { action: 'rc_state', addedToRc: true })
+  await applyBookingPatch(spy, 'b1', { status: 'confirmed' })
+  await applyBookingPatch(spy, 'b1')
+
+  assert.deepEqual(calls.map((c) => c.method), [
+    'updateBookingInternalNote',
+    'updateBookingDetails',
+    'updateBookingRcState',
+    'updateBookingStatus',
+    'updateBookingStatus',
+  ])
+  assert.equal(calls[2].payload.addedToRc, true)
+})
+
+test('worker accepts the Added to RC patch instead of rejecting it as a status change', async () => {
+  // This is the regression that shipped: the worker had its own copy of the
+  // PATCH dispatch, so `rc_state` fell through to updateBookingStatus and came
+  // back as "Invalid booking status." Exercise the real worker route.
+  const env = {
+    DB: fakeBookingD1(),
+    ADMIN_EMAIL: 'office@carsnextgen.com',
+    ADMIN_API_TOKEN: 'admin-token',
+    ADMIN_HOST: 'admin.carsnextgen.com',
+  }
+  const store = createD1BookingStore(env.DB)
+  await store.create({
+    ...sampleBooking,
+    status: 'confirmed',
+    events: [],
+    createdAt: '2026-07-03T12:00:00.000Z',
+    updatedAt: '2026-07-03T12:00:00.000Z',
+  })
+
+  const response = await worker.fetch(new Request(`https://admin.carsnextgen.com/api/bookings/${sampleBooking.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', authorization: 'Bearer admin-token' },
+    body: JSON.stringify({ action: 'rc_state', addedToRc: true }),
+  }), env)
+
+  const body = await response.json()
+  assert.equal(response.status, 200, body.error || '')
+  assert.equal(body.booking.addedToRc, true)
+  // The flag must not disturb the booking's status.
+  assert.equal(body.booking.status, 'confirmed')
 })
