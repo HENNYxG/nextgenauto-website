@@ -17,8 +17,16 @@ function toIsoDate(date) {
   return `${year}-${month}-${day}`
 }
 
-function localTodayIso() {
-  return toIsoDate(new Date())
+const arubaDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Aruba',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+export function arubaTodayIso(now = new Date()) {
+  const parts = Object.fromEntries(arubaDateFormatter.formatToParts(now).map((part) => [part.type, part.value]))
+  return `${parts.year}-${parts.month}-${parts.day}`
 }
 
 export function addIsoDays(value, days) {
@@ -28,16 +36,22 @@ export function addIsoDays(value, days) {
   return toIsoDate(date)
 }
 
-// The soonest pickup a guest may select at all. Next-day stays selectable so
-// last-minute rentals remain possible — they just get flagged for confirmation.
+export function pickupInstructionsSendAt(pickupDate) {
+  const reminderDate = addIsoDays(pickupDate, -2)
+  if (!reminderDate) return ''
+  return new Date(`${reminderDate}T08:00:00-04:00`).toISOString()
+}
+
+// The soonest pickup a guest may select at all. Same-day stays selectable so
+// last-minute rentals remain possible — pickup time still needs six hours' lead.
 export function earliestPickupDate(today) {
-  return addIsoDays(today || localTodayIso(), 1)
+  return today || arubaTodayIso()
 }
 
 // What the date fields are pre-filled with. Two days out is the lead time the
 // team can service comfortably, so it is the default rather than the minimum.
 export function defaultPickupDate(today) {
-  return addIsoDays(today || localTodayIso(), 2)
+  return addIsoDays(today || arubaTodayIso(), 2)
 }
 
 // True when the guest has picked a date sooner than that comfortable lead time.
@@ -79,7 +93,23 @@ export function pickupLeadTimeHours(pickupDate, pickupTime = '08:00', now = new 
   return (pickupTimestamp - nowTimestamp) / (60 * 60 * 1000)
 }
 
+export function hasMinimumPickupLeadTime(pickupDate, pickupTime, hours = 6, now = new Date()) {
+  return pickupLeadTimeHours(pickupDate, pickupTime, now) >= hours
+}
+
 export function isLastMinutePickup(pickupDate, pickupTime = '08:00', hours = 16, now = new Date()) {
   const leadTime = pickupLeadTimeHours(pickupDate, pickupTime, now)
   return leadTime >= 0 && leadTime <= hours
 }
+
+export const flightArrivalTimeOptions = Array.from({ length: 61 }, (_, index) => {
+  const minutes = (7 * 60) + (index * 15)
+  const hour = Math.floor(minutes / 60)
+  const minute = minutes % 60
+  const hour12 = hour % 12 || 12
+  const suffix = hour < 12 ? 'AM' : 'PM'
+  return {
+    value: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
+    label: `${hour12}:${String(minute).padStart(2, '0')} ${suffix}`,
+  }
+})

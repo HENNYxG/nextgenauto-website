@@ -123,11 +123,13 @@ export const defaultAddons = [
 export const defaultSettings = {
   companyName: 'Next Gen Auto',
   email: 'office@carsnextgen.com',
-  phone: '+297 742 8545',
-  whatsapp: '+297 742 8545',
+  phone: '+297 561 4064',
+  whatsapp: '+297 561 4064',
   address: 'Hooiberg 26C, Santa Cruz, Aruba',
   mapsUrl: 'https://www.google.com/maps/place/Next+Gen+Car+Rental+Aruba/@12.5213419,-69.9998143,1155m/data=!3m2!1e3!4b1!4m6!3m5!1s0x8e85399119ca114f:0x7e62ccbf3ff011c2!8m2!3d12.5213419!4d-69.9998143!16s%2Fg%2F11xdl_h9nb?entry=tts',
   hours: 'Mon-Sun · 7:00 AM - 9:00 PM · After hours pickup/drop-off available',
+  minimumRentalCharge: 185,
+  chargeTaxForCashPayments: true,
   policies:
     "Minimum age: 21 years. Valid driver's license held for at least 2 years required. Credit card in driver's name for security deposit. Fuel policy: full-to-full. Free cancellation up to 48 hours before pickup. Late returns charged at hourly rate. Off-road driving is not permitted. All vehicles include Basic Third-Party Liability; optional coverage upgrades are available at pickup.",
 }

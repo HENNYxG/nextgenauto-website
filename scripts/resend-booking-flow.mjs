@@ -17,8 +17,8 @@ const settings = createSettingsFromEnv({
   ...process.env,
   COMPANY_NAME: process.env.COMPANY_NAME || 'Next Gen Car Rental Aruba',
   COMPANY_EMAIL: process.env.COMPANY_EMAIL || 'office@carsnextgen.com',
-  COMPANY_PHONE: process.env.COMPANY_PHONE || '+297 742 8545',
-  COMPANY_WHATSAPP: process.env.COMPANY_WHATSAPP || '+297 742 8545',
+  COMPANY_PHONE: process.env.COMPANY_PHONE || '+297 561 4064',
+  COMPANY_WHATSAPP: process.env.COMPANY_WHATSAPP || '+297 561 4064',
   COMPANY_ADDRESS: process.env.COMPANY_ADDRESS || 'Hooiberg 26C, Santa Cruz, Aruba',
 })
 

@@ -1,8 +1,8 @@
 const defaultSettings = {
   companyName: 'Next Gen Car Rental Aruba',
   email: 'office@carsnextgen.com',
-  phone: '+297 742 8545',
-  whatsapp: '+297 742 8545',
+  phone: '+297 561 4064',
+  whatsapp: '+297 561 4064',
   address: 'Hooiberg 26C, Santa Cruz, Aruba',
 }
 
@@ -180,7 +180,7 @@ function customerInfoRows(booking) {
   if (booking.pickupAccommodationAddress) rows.push(['Pickup Hotel/Airbnb address', cleanText(booking.pickupAccommodationAddress, { max: 240 })])
   if (booking.returnAccommodationName) rows.push(['Return Hotel/Airbnb name', cleanText(booking.returnAccommodationName, { max: 180 })])
   if (booking.returnAccommodationAddress) rows.push(['Return Hotel/Airbnb address', cleanText(booking.returnAccommodationAddress, { max: 240 })])
-  if (booking.notes) rows.push(['Notes', cleanText(booking.notes, { max: 500 })])
+  if (booking.notes) rows.push(['Additional information', cleanText(booking.notes, { max: 1000 })])
   return rows
 }
 
@@ -211,13 +211,16 @@ function addonPricingLabel(addon, days) {
 function priceRows(booking) {
   if (Array.isArray(booking.pricingLineItems) && booking.pricingLineItems.length > 0) {
     const creditCardFeeLine = booking.pricingLineItems.find((item) => item.type === 'credit_card_fee')
+    const days = rentalDays(booking)
     return [
-      ['Rental days', `${booking.chargedRentalDays || rentalDays(booking)} ${Number(booking.chargedRentalDays || rentalDays(booking)) === 1 ? 'day' : 'days'}`],
+      ['Rental days', `${days} ${days === 1 ? 'day' : 'days'}`],
       ...booking.pricingLineItems
         .filter((item) => item.type !== 'credit_card_fee')
         .map((item) => [cleanText(item.label, { max: 180 }), item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)]),
       ['Subtotal', formatCurrency(booking.subtotalPrice)],
-      [`Estimated taxes (${taxPercentLabel()})`, formatCurrency(booking.estimatedTax)],
+      ...(Number(booking.estimatedTax) > 0
+        ? [[`Estimated taxes (${taxPercentLabel()})`, formatCurrency(booking.estimatedTax)]]
+        : []),
       ...(creditCardFeeLine || Number(booking.creditCardFee) > 0
         ? [['Credit card processing fee (3.5%)', formatCurrency(creditCardFeeLine?.total ?? booking.creditCardFee)]]
         : []),
@@ -235,10 +238,10 @@ function priceRows(booking) {
   const addons = selectedAddons(booking)
   if (addons.length === 0) rows.push(['Add-ons', '$0'])
   else rows.push(...addons.map((addon) => [addonPricingLabel(addon, days), formatCurrency(addon.total)]))
-  rows.push(
-    ['Subtotal', formatCurrency(booking.subtotalPrice)],
-    [`Estimated taxes (${taxPercentLabel()})`, formatCurrency(booking.estimatedTax)],
-  )
+  rows.push(['Subtotal', formatCurrency(booking.subtotalPrice)])
+  if (Number(booking.estimatedTax) > 0) {
+    rows.push([`Estimated taxes (${taxPercentLabel()})`, formatCurrency(booking.estimatedTax)])
+  }
   if (Number(booking.creditCardFee) > 0) {
     rows.push(['Credit card processing fee (3.5%)', formatCurrency(booking.creditCardFee)])
   }
@@ -610,6 +613,7 @@ function translateSpanish(value) {
     ['Credit card processing fee', 'Cargo por procesamiento de tarjeta de crédito'],
     ['Estimated taxes', 'Impuestos estimados'],
     ['Estimated total', 'Total estimado'],
+    ['Minimum charge adjustment (to $', 'Ajuste por cargo mínimo (hasta $'],
     ['Vehicle rental', 'Alquiler del vehículo'],
     ['Vehicle type', 'Tipo de vehículo'],
     ['Request date', 'Fecha de solicitud'],
@@ -665,6 +669,7 @@ function translateDutch(value) {
     ['Credit card processing fee', 'Creditcardverwerkingskosten'],
     ['Estimated taxes', 'Geschatte belastingen'],
     ['Estimated total', 'Geschat totaal'],
+    ['Minimum charge adjustment (to $', 'Aanpassing minimumtarief (tot $'],
     ['Vehicle rental', 'Autohuur'],
     ['Vehicle type', 'Voertuigtype'],
     ['Request date', 'Aanvraagdatum'],
@@ -753,6 +758,174 @@ function createEmail({ subject, preheader, title, intro, introHtml, statusHtml, 
     }
   }
   return result
+}
+
+function translatePickupInstructions(value, language) {
+  const translations = language === 'es' ? [
+    ['Airport pickup instructions', 'Instrucciones de recogida en el aeropuerto'],
+    ['Important pickup information', 'Información importante de recogida'],
+    ['Please read these instructions carefully before your upcoming car rental pickup.', 'Lea atentamente estas instrucciones antes de recoger su vehículo de alquiler.'],
+    ['Important — please read', 'Importante — por favor lea'],
+    ['Know where to meet our team', 'Sepa dónde encontrarse con nuestro equipo'],
+    ['thank you for choosing', 'gracias por elegir'],
+    ['We look forward to welcoming you to Aruba.', 'Esperamos darle la bienvenida a Aruba.'],
+    ['We do not have an office inside the airport. Please follow the meeting instructions below.', 'No tenemos una oficina dentro del aeropuerto. Siga las instrucciones para encontrarnos que aparecen a continuación.'],
+    ['We do not have an office inside the airport.', 'No tenemos una oficina dentro del aeropuerto.'],
+    ['Meeting point: Hyatt Place Airport Hotel — Aeromall entrance', 'Punto de encuentro: Hyatt Place Airport Hotel — entrada de Aeromall'],
+    ['Where to meet us', 'Dónde encontrarnos'],
+    ['After exiting the airport, turn right and walk toward the', 'Después de salir del aeropuerto, gire a la derecha y camine hacia el'],
+    ['At the hotel, look for the', 'En el hotel, busque la'],
+    ['A member of our team will be waiting there to greet you.', 'Un miembro de nuestro equipo le estará esperando allí.'],
+    ['Our team member will accompany you to our office, just a few minutes away, to finalize your rental.', 'Nuestro equipo le acompañará a nuestra oficina, ubicada a pocos minutos, para finalizar el alquiler.'],
+    ['View detailed airport pickup instructions and the walkthrough video on our website.', 'Vea las instrucciones detalladas de recogida y el video explicativo en nuestro sitio web.'],
+    ['Your pickup details', 'Detalles de su recogida'],
+    ['Date and time', 'Fecha y hora'],
+    ['Pickup location', 'Lugar de recogida'],
+    ['Need help finding us?', '¿Necesita ayuda para encontrarnos?'],
+    ['Contact us on WhatsApp at', 'Contáctenos por WhatsApp al'],
+    ['and our team will help you.', 'y nuestro equipo le ayudará.'],
+    ['Message us on WhatsApp', 'Escríbanos por WhatsApp'],
+    ['Kind regards', 'Saludos cordiales'],
+    ['You are receiving this email because it contains information about your upcoming car rental.', 'Recibe este correo porque contiene información sobre su próximo alquiler de vehículo.'],
+    ['Dear ', 'Estimado/a '],
+    ['WHERE TO MEET US', 'DÓNDE ENCONTRARNOS'],
+    ['Detailed instructions:', 'Instrucciones detalladas:'],
+    ['YOUR PICKUP DETAILS', 'DETALLES DE SU RECOGIDA'],
+    ['Need help?', '¿Necesita ayuda?'],
+    ['Reservation', 'Reserva'],
+  ] : language === 'nl' ? [
+    ['Airport pickup instructions', 'Ophaalinstructies luchthaven'],
+    ['Important pickup information', 'Belangrijke ophaalinformatie'],
+    ['Please read these instructions carefully before your upcoming car rental pickup.', 'Lees deze instructies zorgvuldig door voordat u uw huurauto ophaalt.'],
+    ['Important — please read', 'Belangrijk — lees dit goed'],
+    ['Know where to meet our team', 'Weet waar u ons team ontmoet'],
+    ['thank you for choosing', 'bedankt dat u hebt gekozen voor'],
+    ['We look forward to welcoming you to Aruba.', 'Wij kijken ernaar uit u op Aruba te verwelkomen.'],
+    ['We do not have an office inside the airport. Please follow the meeting instructions below.', 'Wij hebben geen kantoor in de luchthaven. Volg de onderstaande instructies om ons te ontmoeten.'],
+    ['We do not have an office inside the airport.', 'Wij hebben geen kantoor in de luchthaven.'],
+    ['Meeting point: Hyatt Place Airport Hotel — Aeromall entrance', 'Ontmoetingspunt: Hyatt Place Airport Hotel — ingang Aeromall'],
+    ['Where to meet us', 'Waar u ons vindt'],
+    ['After exiting the airport, turn right and walk toward the', 'Sla na het verlaten van de luchthaven rechtsaf en loop naar het'],
+    ['At the hotel, look for the', 'Zoek bij het hotel naar de'],
+    ['A member of our team will be waiting there to greet you.', 'Een lid van ons team wacht daar om u te verwelkomen.'],
+    ['Our team member will accompany you to our office, just a few minutes away, to finalize your rental.', 'Ons teamlid begeleidt u naar ons kantoor, op slechts enkele minuten afstand, om de huur af te ronden.'],
+    ['View detailed airport pickup instructions and the walkthrough video on our website.', 'Bekijk de gedetailleerde ophaalinstructies en de uitlegvideo op onze website.'],
+    ['Your pickup details', 'Uw ophaalgegevens'],
+    ['Date and time', 'Datum en tijd'],
+    ['Pickup location', 'Ophaallocatie'],
+    ['Need help finding us?', 'Hulp nodig om ons te vinden?'],
+    ['Contact us on WhatsApp at', 'Neem contact met ons op via WhatsApp op'],
+    ['and our team will help you.', 'en ons team helpt u verder.'],
+    ['Message us on WhatsApp', 'Stuur ons een WhatsApp-bericht'],
+    ['Kind regards', 'Met vriendelijke groet'],
+    ['You are receiving this email because it contains information about your upcoming car rental.', 'U ontvangt deze e-mail omdat deze informatie bevat over uw aankomende autohuur.'],
+    ['Dear ', 'Beste '],
+    ['WHERE TO MEET US', 'WAAR U ONS VINDT'],
+    ['Detailed instructions:', 'Gedetailleerde instructies:'],
+    ['YOUR PICKUP DETAILS', 'UW OPHAALGEGEVENS'],
+    ['Need help?', 'Hulp nodig?'],
+    ['Reservation', 'Reservering'],
+  ] : []
+  return translations.reduce((translated, [english, localized]) => translated.replaceAll(english, localized), value)
+}
+
+export function renderPickupInstructionsEmail(booking, settings) {
+  const site = bookingSettings(settings)
+  const name = firstName(booking) || 'Guest'
+  const reservation = reservationNumber(booking)
+  const pickupDateTime = `${formatDate(booking.pickupDate)} at ${formatTime(booking.pickupTime)}`
+  const pickupLocation = cleanText(booking.pickupLocation, { max: 180 }) || 'Aruba Airport (AUA) (Shuttle)'
+  const whatsappDigits = String(site.whatsapp || site.phone || '').replace(/\D/g, '')
+  const instructionsUrl = 'https://carsnextgen.com/faqs#pickup-instructions'
+  const contactEmail = 'reservations@carsnextgen.com'
+  const subject = normalizeSubject(`Airport pickup instructions #${reservation} | ${site.companyName}`)
+  const html = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="x-apple-disable-message-reformatting">
+    <meta name="color-scheme" content="light">
+    <title>${escapeHtml(subject)}</title>
+    <style>
+      body,.page-bg{background-color:#eef1f5!important}.email-card,.surface-card{background-color:#fff!important}.section-head,.soft-panel{background-color:#f8fafc!important}.dark-text,.dark-text *{color:#15181d!important;-webkit-text-fill-color:#15181d!important}.body-text,.body-text *{color:#343a46!important;-webkit-text-fill-color:#343a46!important}.muted-label,.muted-label *{color:#667085!important;-webkit-text-fill-color:#667085!important}.whatsapp-button,.whatsapp-button *{color:#fff!important;-webkit-text-fill-color:#fff!important}
+      @media screen and (max-width:600px){body{width:100%!important;min-width:0!important}.container,.email-card{width:100%!important;max-width:100%!important;min-width:0!important}.gutter{width:18px!important}.h1{font-size:27px!important;line-height:1.16!important}.stack-cell{display:block!important;width:100%!important;border-left:0!important;box-sizing:border-box!important}.stack-divider{border-top:1px solid #edf0f4!important}.button-cell,.whatsapp-button{width:100%!important;box-sizing:border-box!important;text-align:center!important}}
+    </style>
+  </head>
+  <body bgcolor="#eef1f5" style="margin:0;background:#eef1f5;color:#15181d;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;text-size-adjust:100%;">
+    <div style="display:none!important;visibility:hidden;mso-hide:all;font-size:1px;line-height:1px;max-height:0;opacity:0;overflow:hidden;color:transparent;">Please review where to meet our team for your Aruba car rental pickup.</div>
+    <table role="presentation" class="page-bg" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#eef1f5" style="width:100%;background:#eef1f5;border-collapse:collapse;"><tr><td align="center" style="padding:24px 10px;">
+      <table role="presentation" class="container email-card" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:640px;table-layout:fixed;background:#fff;border:1px solid #d9dee7;border-collapse:separate;border-radius:8px;overflow:hidden;">
+        <tr><td bgcolor="#ffd21f" style="height:6px;background:#ffd21f;font-size:0;line-height:0;">&nbsp;</td></tr>
+        <tr><td bgcolor="#ffffff" style="background:#fff;border-bottom:1px solid #edf0f4;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;table-layout:fixed;"><tr>
+          <td class="gutter" width="42" style="width:42px;font-size:0;line-height:0;">&nbsp;</td><td style="padding:12px 0 22px;">
+            <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 14px;border-collapse:collapse;"><tr><td width="82" valign="middle" style="width:82px;padding:0 12px 0 0;"><img src="https://carsnextgen.com/assets/next-gen-logo-mark.png" width="82" alt="" style="display:block;width:82px;height:auto;border:0;"></td><td width="190" valign="middle"><img src="https://carsnextgen.com/assets/next-gen-logo-wordmark.png" width="190" alt="Next Gen Car Rental Aruba" style="display:block;width:190px;height:auto;border:0;"></td></tr></table>
+            <h1 class="h1 dark-text" style="margin:8px 0 0;color:#15181d;font-size:30px;font-weight:900;line-height:1.15;">Important pickup information</h1>
+            <p class="body-text" style="margin:16px 0 0;color:#667085;font-size:15px;line-height:1.55;">Please read these instructions carefully before your upcoming car rental pickup.</p>
+          </td><td class="gutter" width="42" style="width:42px;font-size:0;line-height:0;">&nbsp;</td>
+        </tr></table></td></tr>
+        <tr><td bgcolor="#ffffff" style="background:#fff;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;table-layout:fixed;"><tr>
+          <td class="gutter" width="42" style="width:42px;font-size:0;line-height:0;">&nbsp;</td><td style="padding:28px 0 34px;">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#fffdf2" style="width:100%;margin:0 0 22px;border:1px solid #f2cf3f;border-radius:16px;border-collapse:separate;background:#fffdf2;"><tr><td style="padding:18px;">
+              <div style="margin:0 0 10px;color:#7a5a00;font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;">Important — please read</div>
+              <h2 class="dark-text" style="margin:0;color:#15181d;font-size:24px;font-weight:900;line-height:1.25;">Know where to meet our team</h2>
+              <p class="body-text" style="margin:9px 0 0;color:#343a46;font-size:14px;line-height:1.55;">Dear <strong>${escapeHtml(name)}</strong>, thank you for choosing <strong>${escapeHtml(site.companyName)}</strong>. We look forward to welcoming you to Aruba.</p>
+              <div style="margin-top:14px;border:1px solid #f2cf3f;border-radius:10px;background:#fff7cc;padding:11px 12px;color:#5d4800;font-size:13px;font-weight:800;line-height:1.45;">We do not have an office inside the airport. Please follow the meeting instructions below.</div>
+            </td></tr></table>
+            <table role="presentation" class="surface-card" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" style="width:100%;margin:0 0 18px;border:1px solid #d9dee7;border-radius:14px;border-collapse:separate;overflow:hidden;background:#fff;">
+              <tr><td style="padding:0;"><img src="https://pub-f1eacbf9fd9148b4bcafc176ec378e57.r2.dev/Pickup%20Location.jpeg" width="554" alt="Meeting point at Hyatt Place Airport Hotel, by the Aeromall entrance" style="display:block;width:100%;max-width:554px;height:auto;border:0;"></td></tr>
+              <tr><td class="soft-panel" bgcolor="#f8fafc" style="border-top:1px solid #edf0f4;background:#f8fafc;padding:12px 15px;color:#343a46;font-size:13px;font-weight:800;line-height:1.45;">Meeting point: Hyatt Place Airport Hotel — Aeromall entrance</td></tr>
+            </table>
+            <table role="presentation" class="surface-card" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" style="width:100%;margin-top:16px;border:1px solid #d9dee7;border-radius:14px;border-collapse:separate;overflow:hidden;background:#fff;">
+              <tr><td class="section-head" bgcolor="#f8fafc" style="border-bottom:1px solid #edf0f4;background:#f8fafc;padding:12px 15px;color:#15181d;font-size:14px;font-weight:900;">Where to meet us</td></tr>
+              <tr><td style="padding:16px;color:#343a46;font-size:14px;line-height:1.6;"><p style="margin:0 0 12px;">After exiting the airport, turn right and walk toward the <strong>Hyatt Place Airport Hotel</strong>.</p><p style="margin:0 0 12px;">At the hotel, look for the <strong>Aeromall entrance</strong>. A member of our team will be waiting there to greet you.</p><p style="margin:0 0 12px;">Our team member will accompany you to our office, just a few minutes away, to finalize your rental.</p><p style="margin:0;"><a href="${instructionsUrl}" style="color:#15181d;font-weight:900;text-decoration:underline;">View detailed airport pickup instructions and the walkthrough video on our website.</a></p></td></tr>
+            </table>
+            <table role="presentation" class="surface-card" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" style="width:100%;margin-top:16px;border:1px solid #d9dee7;border-radius:14px;border-collapse:separate;overflow:hidden;background:#fff;">
+              <tr><td class="section-head" bgcolor="#f8fafc" colspan="2" style="border-bottom:1px solid #edf0f4;background:#f8fafc;padding:12px 15px;color:#15181d;font-size:14px;font-weight:900;">Your pickup details</td></tr>
+              <tr><td class="stack-cell" width="50%" valign="top" style="width:50%;padding:14px;"><div class="muted-label" style="margin:0 0 5px;color:#667085;font-size:11px;font-weight:900;text-transform:uppercase;">Date and time</div><div class="dark-text" style="color:#15181d;font-size:14px;font-weight:900;line-height:1.4;">${escapeHtml(pickupDateTime)}</div></td><td class="stack-cell stack-divider" width="50%" valign="top" style="width:50%;padding:14px;border-left:1px solid #edf0f4;"><div class="muted-label" style="margin:0 0 5px;color:#667085;font-size:11px;font-weight:900;text-transform:uppercase;">Reservation</div><div class="dark-text" style="color:#15181d;font-size:14px;font-weight:900;line-height:1.4;">${escapeHtml(reservation)}</div></td></tr>
+              <tr><td colspan="2" valign="top" style="padding:14px;border-top:1px solid #edf0f4;"><div class="muted-label" style="margin:0 0 5px;color:#667085;font-size:11px;font-weight:900;text-transform:uppercase;">Pickup location</div><div class="dark-text" style="color:#15181d;font-size:14px;font-weight:900;line-height:1.4;">${escapeHtml(pickupLocation)}</div></td></tr>
+            </table>
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f6fef9" style="width:100%;margin-top:18px;border:1px solid #abefc6;border-radius:14px;border-collapse:separate;background:#f6fef9;"><tr><td style="padding:17px;"><div class="dark-text" style="color:#15181d;font-size:16px;font-weight:900;">Need help finding us?</div><p class="body-text" style="margin:7px 0 14px;color:#343a46;font-size:14px;line-height:1.55;">Contact us on WhatsApp at <strong>${escapeHtml(site.whatsapp)}</strong> and our team will help you.</p><table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td class="button-cell" bgcolor="#16894f" style="border-radius:24px;background:#16894f;"><a class="whatsapp-button" href="https://wa.me/${whatsappDigits}" target="_blank" style="display:inline-block;border-radius:24px;background:#16894f;color:#fff;font-size:15px;font-weight:900;text-decoration:none;padding:13px 21px;">Message us on WhatsApp</a></td></tr></table></td></tr></table>
+            <p class="body-text" style="margin:24px 0 0;color:#343a46;font-size:14px;line-height:1.6;">Kind regards,<br><strong>Next Gen Rent A Car &amp; Leasing</strong></p>
+            <p class="muted-label" style="margin:26px 0 0;border-top:1px solid #edf0f4;padding-top:16px;color:#667085;font-size:12px;line-height:1.6;"><strong>${escapeHtml(site.companyName)}</strong><br>${escapeHtml(site.address)}<br>${escapeHtml(site.phone)}<br><a href="mailto:${contactEmail}" style="color:#667085;text-decoration:none;">${contactEmail}</a></p>
+            <p class="muted-label" style="margin:10px 0 0;border-top:1px solid #edf0f4;padding-top:12px;color:#667085;font-size:11px;line-height:1.55;">You are receiving this email because it contains information about your upcoming car rental.</p>
+          </td><td class="gutter" width="42" style="width:42px;font-size:0;line-height:0;">&nbsp;</td>
+        </tr></table></td></tr>
+      </table>
+    </td></tr></table>
+  </body>
+</html>`
+  const text = `Important pickup information
+
+Dear ${name}, thank you for choosing ${site.companyName}. We look forward to welcoming you to Aruba.
+
+We do not have an office inside the airport.
+
+WHERE TO MEET US
+After exiting the airport, turn right and walk toward the Hyatt Place Airport Hotel. At the hotel, look for the Aeromall entrance. A member of our team will be waiting there to greet you and accompany you to our nearby office.
+
+Detailed instructions: ${instructionsUrl}
+
+YOUR PICKUP DETAILS
+Date and time: ${pickupDateTime}
+Reservation: ${reservation}
+Pickup location: ${pickupLocation}
+
+Need help? Message us on WhatsApp at ${site.whatsapp}: https://wa.me/${whatsappDigits}
+
+Kind regards,
+Next Gen Rent A Car & Leasing
+${site.address}
+${site.phone}
+${contactEmail}`
+
+  const language = isSpanish(booking) ? 'es' : isDutch(booking) ? 'nl' : 'en'
+  if (language === 'en') return { subject, html, text }
+  return {
+    subject: translatePickupInstructions(subject, language),
+    html: translatePickupInstructions(html, language),
+    text: translatePickupInstructions(text, language),
+  }
 }
 
 export function renderBookingReceivedCustomerEmail(booking, settings) {

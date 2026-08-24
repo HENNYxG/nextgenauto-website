@@ -52,13 +52,14 @@ function json(request, env, body, status = 200, extraHeaders = {}) {
   })
 }
 
-function service(env) {
+function service(env, options = {}) {
   return createBookingService({
     store: createD1BookingStore(env.DB),
     emailer: createEmailer(env),
     analytics: createServerAnalytics(env),
     settings: createSettingsFromEnv(env),
     getSiteData: () => siteDataStore(env).getAll(),
+    ...options,
   })
 }
 
@@ -572,5 +573,10 @@ export default {
     }
     if (publicDocumentAsset) return withRuntimeMeta(response, request, env, headers)
     return withHeaders(response, headers)
+  },
+  async scheduled(controller, env) {
+    const scheduledTime = Number(controller?.scheduledTime)
+    const runAt = Number.isFinite(scheduledTime) ? new Date(scheduledTime) : new Date()
+    await service(env, { now: () => runAt }).processPickupInstructionsQueue()
   },
 }

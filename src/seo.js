@@ -452,21 +452,21 @@ const routeMeta = {
 const faqSchemaItems = {
   en: [
     ['Is my booking confirmed as soon as I submit it?', 'No. Your request is received immediately and the team reviews availability and trip details. You receive a response within 24 hours.'],
-    ['Where can I pick up the car?', 'Choose Aruba Airport shuttle service, hotel or Airbnb delivery, hotel or Airbnb return, or the Next Gen rental office. For airport pickup, message us after leaving arrivals, cross toward Hyatt Place Aruba Airport, and meet the shuttle by the Aruba Lions Club sign.'],
+    ['Where can I pick up the car?', 'Choose Aruba Airport shuttle service, hotel or Airbnb delivery, hotel or Airbnb return, or the Next Gen rental office. For airport pickup, turn right after leaving arrivals, walk toward the Hyatt Place Airport Hotel, and meet Brandon at the Aeromall entrance. We do not have an office inside the airport.'],
     ['What are the standard pickup and return hours?', 'Standard pickup and return times are 8:00 AM to 5:00 PM. An after-hours add-on is available outside that window.'],
     ['What do I need at pickup?', 'Bring a valid driver license, matching ID or passport, and a payment method for the rental balance and security hold.'],
     ['Is insurance included?', 'Basic Third-Party Liability is included. Optional coverage upgrades may be available at pickup.'],
   ],
   es: [
     ['¿Mi reserva queda confirmada al enviar la solicitud?', 'No. Recibimos la solicitud de inmediato y revisamos la disponibilidad y los detalles del viaje. Recibirás una respuesta dentro de 24 horas.'],
-    ['¿Dónde puedo recoger el auto?', 'Puedes elegir traslado desde el aeropuerto de Aruba, entrega o devolución en hotel o Airbnb, o la oficina de Next Gen. Para la recogida en el aeropuerto, escríbenos al salir de llegadas, cruza hacia Hyatt Place Aruba Airport y espera el traslado junto al letrero del Aruba Lions Club.'],
+    ['¿Dónde puedo recoger el auto?', 'Puedes elegir traslado desde el aeropuerto de Aruba, entrega o devolución en hotel o Airbnb, o la oficina de Next Gen. Para la recogida en el aeropuerto, gira a la derecha al salir, camina hacia el Hotel Hyatt Place Airport y reúnete con Brandon en la entrada de Aeromall. No tenemos una oficina dentro del aeropuerto.'],
     ['¿Cuál es el horario habitual de recogida y devolución?', 'El horario habitual es de 8:00 a. m. a 5:00 p. m. Hay un extra disponible para horarios fuera de ese período.'],
     ['¿Qué necesito al recoger el auto?', 'Trae una licencia de conducir válida, documento de identidad o pasaporte y un método de pago para el saldo y la garantía.'],
     ['¿El seguro está incluido?', 'La responsabilidad civil básica está incluida. Puede haber coberturas opcionales disponibles al recoger el vehículo.'],
   ],
   nl: [
     ['Is mijn boeking bevestigd zodra ik de aanvraag verstuur?', 'Nee. We ontvangen uw aanvraag direct en controleren de beschikbaarheid en reisgegevens. U ontvangt binnen 24 uur antwoord.'],
-    ['Waar kan ik de auto ophalen?', 'Kies voor een shuttle vanaf de luchthaven van Aruba, bezorging of ophalen bij uw hotel of Airbnb, of het kantoor van Next Gen. Voor ophalen bij de luchthaven stuurt u ons na aankomst een bericht, steekt u over richting Hyatt Place Aruba Airport en wacht u bij het bord van de Aruba Lions Club.'],
+    ['Waar kan ik de auto ophalen?', 'Kies voor een shuttle vanaf de luchthaven van Aruba, bezorging of ophalen bij uw hotel of Airbnb, of het kantoor van Next Gen. Sla na het verlaten van de luchthaven rechtsaf, loop naar het Hyatt Place Airport Hotel en ontmoet Brandon bij de ingang van Aeromall. Wij hebben geen kantoor in de luchthaven.'],
     ['Wat zijn de standaard ophaal- en inlevertijden?', 'De standaardtijden zijn van 08.00 tot 17.00 uur. Buiten deze tijden is een extra service beschikbaar.'],
     ['Wat heb ik nodig bij het ophalen?', 'Neem een geldig rijbewijs, een bijpassend identiteitsbewijs of paspoort en een betaalmiddel voor het huurbedrag en de borg mee.'],
     ['Is de verzekering inbegrepen?', 'Een basis WA-verzekering is inbegrepen. Bij het ophalen kunnen optionele dekkingen beschikbaar zijn.'],
@@ -795,11 +795,11 @@ function staticRouteContent(basePath, meta, locale) {
       <p>USD $${car.price}/${byLocale(locale, { en: 'day', es: 'día', nl: 'dag' })}</p>
     </article>`).join('')
     return `<section>
-      <p>${escapeHtml(content.introLead)} <strong>${escapeHtml(content.longTerm)}</strong> (<a href="https://wa.me/2977428545">${escapeHtml(content.longTermContact)}</a>). ${escapeHtml(content.introEnd)}</p>
+      <p>${escapeHtml(content.introLead)} <strong>${escapeHtml(content.longTerm)}</strong> (<a href="https://wa.me/2975614064">${escapeHtml(content.longTermContact)}</a>). ${escapeHtml(content.introEnd)}</p>
       <nav aria-label="${byLocale(locale, { en: 'Aruba car rental actions', es: 'Acciones para alquilar un auto en Aruba', nl: 'Acties voor een huurauto op Aruba' })}">
         <a href="${pathFor('/booking')}">${escapeHtml(content.bookingLabel)}</a>
         <a href="${pathFor('/rental-terms')}">${escapeHtml(content.termsLabel)}</a>
-        <a href="https://wa.me/2977428545">${escapeHtml(content.whatsappLabel)}</a>
+        <a href="https://wa.me/2975614064">${escapeHtml(content.whatsappLabel)}</a>
       </nav>
       <h2>${byLocale(locale, { en: 'Our Aruba car rentals', es: 'Nuestros autos de alquiler en Aruba', nl: 'Onze huurauto’s op Aruba' })}</h2>
       ${cars}
@@ -975,7 +975,7 @@ function staticRouteContent(basePath, meta, locale) {
       en: {
         heading: 'Contact Next Gen Auto in Aruba',
         paragraphs: [
-          'For the fastest booking and arrival help, message Next Gen Auto on WhatsApp at +297 742 8545. You can also call that number or email office@carsnextgen.com with questions about dates, vehicle categories, airport pickup, hotel delivery, or an existing request.',
+          'For the fastest booking and arrival help, message Next Gen Auto on WhatsApp at +297 561 4064. You can also call that number or email office@carsnextgen.com with questions about dates, vehicle categories, airport pickup, hotel delivery, or an existing request.',
           'The rental office is at Hooiberg 26C, Santa Cruz, Aruba. Standard support hours are Monday through Sunday from 7:00 AM to 9:00 PM, with after-hours pickup or return available when arranged in advance.',
           'Include your travel dates, passenger and luggage totals, pickup location, and flight or accommodation details when possible. That information helps the local team check availability and give a useful answer without unnecessary back-and-forth.',
         ],
@@ -983,7 +983,7 @@ function staticRouteContent(basePath, meta, locale) {
       es: {
         heading: 'Contacta a Next Gen Auto en Aruba',
         paragraphs: [
-          'Para obtener ayuda rápida con reservas y llegadas, escribe por WhatsApp al +297 742 8545. También puedes llamar al mismo número o enviar un correo a office@carsnextgen.com con preguntas sobre fechas, vehículos, recogida en el aeropuerto, entrega en hotel o una solicitud existente.',
+          'Para obtener ayuda rápida con reservas y llegadas, escribe por WhatsApp al +297 561 4064. También puedes llamar al mismo número o enviar un correo a office@carsnextgen.com con preguntas sobre fechas, vehículos, recogida en el aeropuerto, entrega en hotel o una solicitud existente.',
           'La oficina está en Hooiberg 26C, Santa Cruz, Aruba. El horario habitual de atención es de lunes a domingo, de 7:00 a. m. a 9:00 p. m. La recogida o devolución fuera de horario puede organizarse con anticipación.',
           'Si es posible, incluye fechas, número de pasajeros y maletas, lugar de recogida y datos del vuelo o alojamiento. Así el equipo local puede revisar disponibilidad y responder de forma útil y rápida.',
         ],
@@ -991,7 +991,7 @@ function staticRouteContent(basePath, meta, locale) {
       nl: {
         heading: 'Neem contact op met Next Gen Auto op Aruba',
         paragraphs: [
-          'Stuur voor snelle hulp bij boekingen en aankomst een WhatsApp-bericht naar +297 742 8545. U kunt hetzelfde nummer bellen of mailen naar office@carsnextgen.com met vragen over datums, voertuigcategorieën, luchthavenshuttle, hotelbezorging of een bestaande aanvraag.',
+          'Stuur voor snelle hulp bij boekingen en aankomst een WhatsApp-bericht naar +297 561 4064. U kunt hetzelfde nummer bellen of mailen naar office@carsnextgen.com met vragen over datums, voertuigcategorieën, luchthavenshuttle, hotelbezorging of een bestaande aanvraag.',
           'Het verhuurkantoor is gevestigd aan Hooiberg 26C, Santa Cruz, Aruba. De normale ondersteuningstijden zijn dagelijks van 07.00 tot 21.00 uur. Ophalen of inleveren buiten deze tijden is mogelijk wanneer dit vooraf is afgesproken.',
           'Vermeld waar mogelijk uw reisdatums, aantallen passagiers en bagage, ophaallocatie en vlucht- of verblijfsgegevens. Zo kan het lokale team de beschikbaarheid controleren en snel een bruikbaar antwoord geven.',
         ],
@@ -1018,7 +1018,7 @@ function buildJsonLd(meta, canonicalUrl) {
       sameAs: [googleMapsUrl],
       logo: logoUrl,
       image: heroUrl,
-      telephone: '+297 742 8545',
+      telephone: '+297 561 4064',
       email: 'office@carsnextgen.com',
       priceRange: '$',
       currenciesAccepted: 'USD, AWG',
@@ -1087,7 +1087,7 @@ function buildJsonLd(meta, canonicalUrl) {
       },
       contactPoint: [{
         '@type': 'ContactPoint',
-        telephone: '+297 742 8545',
+        telephone: '+297 561 4064',
         email: 'office@carsnextgen.com',
         contactType: 'customer service',
         areaServed: 'AW',
@@ -1132,7 +1132,7 @@ function buildJsonLd(meta, canonicalUrl) {
         serviceUrl: originUrl(localizedPath('/booking', locale)),
         servicePhone: {
           '@type': 'ContactPoint',
-          telephone: '+297 742 8545',
+          telephone: '+297 561 4064',
           contactType: 'reservations',
           availableLanguage: ['English', 'Spanish', 'Dutch'],
         },

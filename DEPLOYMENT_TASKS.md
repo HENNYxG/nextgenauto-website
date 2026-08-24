@@ -112,8 +112,8 @@ Goal: host the public site on `carsnextgen.com` and `www.carsnextgen.com`, host 
   - [x] `ALLOWED_ORIGINS=https://carsnextgen.com,https://www.carsnextgen.com,https://admin.carsnextgen.com`.
   - [x] `COMPANY_NAME=Next Gen Car Rental Aruba`.
   - [x] `COMPANY_EMAIL=office@carsnextgen.com`.
-  - [x] `COMPANY_PHONE=+297 742 8545`.
-  - [x] `COMPANY_WHATSAPP=+297 742 8545`.
+  - [x] `COMPANY_PHONE=+297 561 4064`.
+  - [x] `COMPANY_WHATSAPP=+297 561 4064`.
   - [x] `COMPANY_ADDRESS=Hooiberg 26C, Santa Cruz, Aruba`.
   - [x] `BOOKING_TEAM_EMAIL=office@carsnextgen.com`.
   - [x] `EMAIL_TO_OVERRIDE=george8001@gmail.com` for temporary production email review.

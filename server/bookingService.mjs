@@ -3,8 +3,10 @@ import {
   renderBookingReceivedCustomerEmail,
   renderBookingReceivedTeamEmail,
   renderBookingRejectedEmail,
+  renderPickupInstructionsEmail,
 } from './emailTemplates.mjs'
-import { calculateRentalQuote, validateRentalDates } from '../src/lib/rentalPricing.js'
+import { hasMinimumPickupLeadTime, pickupInstructionsSendAt } from '../src/lib/bookingDates.js'
+import { afterHoursSelectionCount, calculateRentalQuote, validateRentalDates } from '../src/lib/rentalPricing.js'
 
 const allowedStatuses = new Set(['pending', 'confirmed', 'active', 'completed', 'cancelled', 'rejected'])
 
@@ -18,6 +20,8 @@ function required(value) {
 
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/
 const autoCompletableStatuses = new Set(['confirmed', 'active'])
+const airportPickupLocation = 'Aruba Airport (AUA) (Shuttle)'
+const resendScheduleWindowMs = 30 * 24 * 60 * 60 * 1000
 
 // Aruba does not observe DST, but formatting through the zone keeps the
 // "has the return date passed?" check correct regardless of where this runs.
@@ -40,6 +44,8 @@ export function applyBookingPatch(bookingService, id, payload = {}) {
     case 'internal_note': return bookingService.updateBookingInternalNote(id, payload)
     case 'booking_details': return bookingService.updateBookingDetails(id, payload)
     case 'rc_state': return bookingService.updateBookingRcState(id, payload)
+    case 'pickup_instructions_schedule': return bookingService.schedulePickupInstructions(id, payload)
+    case 'pickup_instructions_cancel': return bookingService.cancelPickupInstructions(id, payload)
     default: return bookingService.updateBookingStatus(id, payload)
   }
 }
@@ -88,10 +94,13 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     const input = payload?.booking || payload
     const metaTracking = normalizeMetaTracking(payload?.tracking)
     if (!input || typeof input !== 'object') throw Object.assign(new Error('Booking payload is required.'), { statusCode: 400 })
-    const missing = ['carId', 'pickupDate', 'returnDate', 'customerName', 'customerEmail', 'passengerCount', 'luggageCount', 'paymentMethod', 'preferredLanguage'].filter((key) => !required(input[key]))
+    const missing = ['carId', 'pickupDate', 'pickupTime', 'returnDate', 'customerName', 'customerEmail', 'passengerCount', 'luggageCount', 'paymentMethod', 'preferredLanguage'].filter((key) => !required(input[key]))
     if (missing.length > 0) throw Object.assign(new Error(`Missing required booking fields: ${missing.join(', ')}`), { statusCode: 400 })
     const dateValidation = validateRentalDates(input.pickupDate, input.returnDate)
     if (!dateValidation.valid) throw Object.assign(new Error('Rental duration must be at least 2 days.'), { statusCode: 400 })
+    if (!hasMinimumPickupLeadTime(input.pickupDate, input.pickupTime, 6, now())) {
+      throw Object.assign(new Error('Pickup time must be at least 6 hours from now.'), { statusCode: 400 })
+    }
     if (!Number.isInteger(Number(input.passengerCount)) || Number(input.passengerCount) < 1) {
       throw Object.assign(new Error('Passenger count must be at least 1.'), { statusCode: 400 })
     }
@@ -103,6 +112,9 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     }
     if (!['English', 'Spanish', 'Dutch'].includes(input.preferredLanguage)) {
       throw Object.assign(new Error('Preferred language must be English, Spanish, or Dutch.'), { statusCode: 400 })
+    }
+    if (String(input.notes || '').length > 1000) {
+      throw Object.assign(new Error('Additional information must be 1000 characters or fewer.'), { statusCode: 400 })
     }
     if (/hotel\/airbnb/i.test(String(input.pickupLocation || ''))) {
       const missingAccommodationFields = [
@@ -123,19 +135,30 @@ export function createBookingService({ store, emailer, analytics, settings = {},
       const car = siteData?.cars?.find((item) => item.id === input.carId)
       if (!car || car.status !== 'active') throw Object.assign(new Error('Selected vehicle is not available.'), { statusCode: 400 })
       if (car.soldOut) throw Object.assign(new Error('Selected vehicle is sold out. Please contact us to reserve.'), { statusCode: 409 })
-      const addonDetails = (Array.isArray(input.addons) ? input.addons : []).map((addonId) => {
+      const afterHoursQuantity = afterHoursSelectionCount(input)
+      const submittedAddonIds = Array.isArray(input.addons) ? input.addons : []
+      const authoritativeAddonIds = [
+        ...(afterHoursQuantity > 0 ? ['after-hours'] : []),
+        ...submittedAddonIds.filter((addonId) => addonId !== 'after-hours'),
+      ].filter((addonId, index, items) => items.indexOf(addonId) === index)
+      const addonDetails = authoritativeAddonIds.map((addonId) => {
         const addon = siteData?.addons?.find((item) => item.id === addonId)
         if (!addon) return null
-        const quantity = Math.max(1, Number(input.addonQuantities?.[addonId]) || 1)
+        const quantity = addon.id === 'after-hours'
+          ? afterHoursQuantity
+          : Math.max(1, Number(input.addonQuantities?.[addonId]) || 1)
+        const unitPrice = Number(addon.pricePerDay || 0)
         const total = addon.id === 'after-hours'
-          ? Number(addon.pricePerDay || 0)
-          : Number(addon.pricePerDay || 0) * dateValidation.rentalDays * quantity
+          ? unitPrice * quantity
+          : unitPrice * dateValidation.rentalDays * quantity
         return {
           id: addon.id,
           name: addon.name,
-          label: addon.id === 'after-hours' ? addon.name : `${addon.name}${quantity > 1 ? ` x${quantity}` : ''} (${dateValidation.rentalDays} day${dateValidation.rentalDays === 1 ? '' : 's'})`,
+          label: addon.id === 'after-hours'
+            ? `${addon.name} (${quantity} × $${unitPrice})`
+            : `${addon.name}${quantity > 1 ? ` x${quantity}` : ''} (${dateValidation.rentalDays} day${dateValidation.rentalDays === 1 ? '' : 's'})`,
           quantity,
-          pricePerDay: Number(addon.pricePerDay || 0),
+          pricePerDay: unitPrice,
           total,
         }
       }).filter(Boolean)
@@ -149,15 +172,19 @@ export function createBookingService({ store, emailer, analytics, settings = {},
         driverAge: input.driverAge,
         paymentMethod: input.paymentMethod,
         addonDetails,
+        chargeTaxForCashPayments: siteData?.settings?.chargeTaxForCashPayments !== false,
+        minimumRentalCharge: siteData?.settings?.minimumRentalCharge ?? 185,
       })
       authoritativePricing = {
         vehiclePricePerDay: Number(car.pricePerDay),
         days: quote.actualRentalDays,
         actualRentalDays: quote.actualRentalDays,
-        chargedRentalDays: quote.chargedRentalDays,
+        vehicleDaysTotal: quote.vehicleDaysTotal,
+        minimumRentalCharge: quote.minimumRentalCharge,
+        minimumChargeAdjustment: quote.minimumChargeAdjustment,
         minimumChargeApplied: quote.minimumChargeApplied,
         dailyRates: quote.dailyRates,
-        carTotal: quote.vehicleDaysTotal,
+        carTotal: quote.vehicleRentalTotal,
         hourlyRate: quote.hourlyRate,
         gracePeriodHours: quote.gracePeriodHours,
         freeGraceHours: quote.freeGraceHours,
@@ -167,6 +194,8 @@ export function createBookingService({ store, emailer, analytics, settings = {},
         hotelPickupFee: quote.hotelPickupFee,
         under25FeePerDay: quote.under25FeePerDay,
         under25FeeTotal: quote.under25FeeTotal,
+        addons: authoritativeAddonIds,
+        addonQuantities: Object.fromEntries(addonDetails.map((addon) => [addon.id, addon.quantity])),
         addonDetails,
         addonTotalPrice: quote.addonTotal,
         creditCardFee: quote.creditCardFee,
@@ -179,6 +208,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     const booking = {
       ...input,
       ...authoritativePricing,
+      notes: String(input.notes || '').trim() || undefined,
       id,
       status: 'pending',
       createdAt,
@@ -307,6 +337,23 @@ export function createBookingService({ store, emailer, analytics, settings = {},
       patch.completedAt = at
       patch.completedBy = payload.actor || 'admin'
     }
+    const pickupInstructionsState = current.emailState?.pickupInstructions
+    if (nextStatus === 'cancelled' && ['queued', 'scheduled'].includes(pickupInstructionsState?.status)) {
+      if (pickupInstructionsState.status === 'scheduled' && pickupInstructionsState.resendEmailId) {
+        emailer.assertReady?.()
+        await emailer.cancelScheduledEmail(pickupInstructionsState.resendEmailId)
+      }
+      patch.emailState = {
+        ...(current.emailState || {}),
+        pickupInstructions: {
+          ...pickupInstructionsState,
+          status: 'cancelled',
+          cancelledAt: at,
+          cancelledBy: payload.actor || 'admin',
+        },
+      }
+      patch.events.push({ type: 'pickup_instructions_cancelled', at, by: payload.actor || 'admin' })
+    }
 
     if (nextStatus === 'confirmed') {
       const decisionBooking = { ...current, ...patch }
@@ -363,12 +410,179 @@ export function createBookingService({ store, emailer, analytics, settings = {},
       throw Object.assign(new Error('Preferred language must be English, Spanish, or Dutch.'), { statusCode: 400 })
     }
     const at = now().toISOString()
-    return store.update(id, {
+    const patch = {
       preferredLanguage,
       updatedAt: at,
       events: [
         ...(Array.isArray(current.events) ? current.events : []),
         { type: 'booking_details_updated', at, by: payload.actor || 'admin' },
+      ],
+    }
+    const pickupInstructionsState = current.emailState?.pickupInstructions
+    if (pickupInstructionsState?.status === 'scheduled' && pickupInstructionsState.resendEmailId) {
+      emailer.assertReady?.()
+      await emailer.cancelScheduledEmail(pickupInstructionsState.resendEmailId)
+      const revision = Number(pickupInstructionsState.revision || 0) + 1
+      const updatedBooking = { ...current, preferredLanguage }
+      const scheduledAt = new Date(pickupInstructionsState.scheduledFor).getTime() > now().getTime()
+        ? pickupInstructionsState.scheduledFor
+        : undefined
+      const result = await emailer.schedulePickupInstructions({
+        booking: updatedBooking,
+        pickupEmail: renderPickupInstructionsEmail(updatedBooking, settings),
+        scheduledAt,
+        revision,
+      })
+      patch.emailState = {
+        ...(current.emailState || {}),
+        pickupInstructions: {
+          ...pickupInstructionsState,
+          status: scheduledAt ? 'scheduled' : 'sent',
+          revision,
+          ...(result?.id ? { resendEmailId: result.id } : {}),
+          ...(!scheduledAt ? { sentAt: at } : {}),
+        },
+      }
+      patch.events.push({ type: `pickup_instructions_${scheduledAt ? 'scheduled' : 'sent'}`, at, by: payload.actor || 'admin' })
+    }
+    return store.update(id, patch)
+  }
+
+  async function schedulePickupInstructions(id, payload = {}) {
+    const current = await store.get(id)
+    if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    if (current.status !== 'confirmed') {
+      throw Object.assign(new Error('Pickup instructions can only be scheduled for a confirmed reservation.'), { statusCode: 400 })
+    }
+    if (current.pickupLocation !== airportPickupLocation) {
+      throw Object.assign(new Error('Pickup instructions can only be scheduled for an Aruba Airport pickup.'), { statusCode: 400 })
+    }
+    emailer.assertReady?.()
+    const previousPickupInstructions = current.emailState?.pickupInstructions
+    if (previousPickupInstructions?.status === 'scheduled' && previousPickupInstructions.resendEmailId) {
+      await emailer.cancelScheduledEmail(previousPickupInstructions.resendEmailId)
+    }
+    const scheduledFor = pickupInstructionsSendAt(current.pickupDate)
+    if (!scheduledFor) throw Object.assign(new Error('A valid pickup date is required.'), { statusCode: 400 })
+    const requestedAt = now().toISOString()
+    const revision = Number(previousPickupInstructions?.revision || 0) + 1
+    const millisecondsUntilSend = new Date(scheduledFor).getTime() - now().getTime()
+    let result = null
+    let status = 'queued'
+    if (millisecondsUntilSend <= resendScheduleWindowMs) {
+      const pickupEmail = renderPickupInstructionsEmail(current, settings)
+      const scheduledAt = millisecondsUntilSend > 0 ? scheduledFor : undefined
+      result = await emailer.schedulePickupInstructions({
+        booking: current,
+        pickupEmail,
+        scheduledAt,
+        revision,
+      })
+      status = scheduledAt ? 'scheduled' : 'sent'
+    }
+    const pickupInstructions = {
+      status,
+      scheduledFor,
+      requestedAt,
+      requestedBy: payload.actor || 'admin',
+      revision,
+      ...(result?.id ? { resendEmailId: result.id } : {}),
+      ...(status === 'sent' ? { sentAt: requestedAt } : {}),
+    }
+    return store.update(id, {
+      emailState: { ...(current.emailState || {}), pickupInstructions },
+      updatedAt: requestedAt,
+      events: [
+        ...(Array.isArray(current.events) ? current.events : []),
+        { type: `pickup_instructions_${status}`, at: requestedAt, by: payload.actor || 'admin' },
+      ],
+    })
+  }
+
+  async function processPickupInstructionsQueue() {
+    const currentTime = now()
+    const bookings = await store.list()
+    const queued = bookings.filter((booking) => {
+      const state = booking.emailState?.pickupInstructions
+      if (booking.status !== 'confirmed' || booking.pickupLocation !== airportPickupLocation || state?.status !== 'queued') return false
+      const scheduledFor = pickupInstructionsSendAt(booking.pickupDate)
+      if (!scheduledFor) return false
+      return new Date(scheduledFor).getTime() - currentTime.getTime() <= resendScheduleWindowMs
+    })
+    if (queued.length) emailer.assertReady?.()
+    const processed = []
+    for (const booking of queued) {
+      const state = booking.emailState.pickupInstructions
+      const scheduledFor = pickupInstructionsSendAt(booking.pickupDate)
+      const scheduledAt = new Date(scheduledFor).getTime() > currentTime.getTime() ? scheduledFor : undefined
+      const at = currentTime.toISOString()
+      try {
+        const pickupEmail = renderPickupInstructionsEmail(booking, settings)
+        const result = await emailer.schedulePickupInstructions({
+          booking,
+          pickupEmail,
+          scheduledAt,
+          revision: state.revision || 1,
+        })
+        const status = scheduledAt ? 'scheduled' : 'sent'
+        const pickupInstructions = {
+          ...state,
+          status,
+          scheduledFor,
+          ...(result?.id ? { resendEmailId: result.id } : {}),
+          ...(status === 'sent' ? { sentAt: at } : {}),
+        }
+        const updated = await store.update(booking.id, {
+          emailState: { ...(booking.emailState || {}), pickupInstructions },
+          updatedAt: at,
+          events: [
+            ...(Array.isArray(booking.events) ? booking.events : []),
+            { type: `pickup_instructions_${status}`, at, by: 'system' },
+          ],
+        })
+        if (updated) processed.push(updated)
+      } catch (error) {
+        const message = String(error?.message || 'Unable to schedule pickup instructions email.').slice(0, 240)
+        await store.update(booking.id, {
+          emailState: {
+            ...(booking.emailState || {}),
+            pickupInstructions: { ...state, status: 'queued', scheduledFor, lastAttemptAt: at, lastError: message },
+          },
+          updatedAt: at,
+          events: [
+            ...(Array.isArray(booking.events) ? booking.events : []),
+            { type: 'pickup_instructions_retry_failed', at, by: 'system' },
+          ],
+        })
+      }
+    }
+    return processed
+  }
+
+  async function cancelPickupInstructions(id, payload = {}) {
+    const current = await store.get(id)
+    if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    const state = current.emailState?.pickupInstructions
+    if (!['queued', 'scheduled'].includes(state?.status)) {
+      throw Object.assign(new Error('There is no unsent pickup instructions email to cancel.'), { statusCode: 400 })
+    }
+    if (state.status === 'scheduled' && state.resendEmailId) {
+      emailer.assertReady?.()
+      await emailer.cancelScheduledEmail(state.resendEmailId)
+    }
+    const at = now().toISOString()
+    const pickupInstructions = {
+      ...state,
+      status: 'cancelled',
+      cancelledAt: at,
+      cancelledBy: payload.actor || 'admin',
+    }
+    return store.update(id, {
+      emailState: { ...(current.emailState || {}), pickupInstructions },
+      updatedAt: at,
+      events: [
+        ...(Array.isArray(current.events) ? current.events : []),
+        { type: 'pickup_instructions_cancelled', at, by: payload.actor || 'admin' },
       ],
     })
   }
@@ -376,10 +590,15 @@ export function createBookingService({ store, emailer, analytics, settings = {},
   async function deleteBooking(id) {
     const current = await store.get(id)
     if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    const pickupInstructionsState = current.emailState?.pickupInstructions
+    if (pickupInstructionsState?.status === 'scheduled' && pickupInstructionsState.resendEmailId) {
+      emailer.assertReady?.()
+      await emailer.cancelScheduledEmail(pickupInstructionsState.resendEmailId)
+    }
     const deleted = await store.delete(id)
     if (!deleted) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
     return deleted
   }
 
-  return { createBookingRequest, listBookings, updateBookingStatus, updateBookingInternalNote, updateBookingDetails, updateBookingRcState, deleteBooking }
+  return { createBookingRequest, listBookings, updateBookingStatus, updateBookingInternalNote, updateBookingDetails, updateBookingRcState, schedulePickupInstructions, cancelPickupInstructions, processPickupInstructionsQueue, deleteBooking }
 }

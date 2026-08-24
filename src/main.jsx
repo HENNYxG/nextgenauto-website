@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { adminLogin, adminLogout, changeAdminPassword, createBookingRequest, deleteBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
+import { adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, scheduleBookingPickupInstructions, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import {
   consentChoiceFromPreferences,
@@ -12,8 +12,9 @@ import {
 import { createMetaEventId, getMetaTrackingSnapshot } from './lib/metaPixel.js'
 import { getLocaleSuggestion, localeFromPath, localizedPath, shouldShowLocaleSuggestion, stripLocalePath, translatePublicDom, translateText } from './lib/i18n.js'
 import { isCarAvailable } from './lib/availability.js'
-import { defaultPickupDate, defaultReturnDate, earliestPickupDate, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates } from './lib/bookingDates.js'
-import { calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
+import { getAdminBookingStatusPresentation } from './lib/adminBookingPresentation.js'
+import { defaultPickupDate, defaultReturnDate, earliestPickupDate, flightArrivalTimeOptions, hasMinimumPickupLeadTime, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates, pickupInstructionsSendAt } from './lib/bookingDates.js'
+import { afterHoursSelectionCount, calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
 import { applySeo, carIdFromRoute, carPath, getCarSeoContent, getFleetPageContent } from './seo.js'
 import {
   Armchair,
@@ -90,7 +91,8 @@ const googleMapsUrl = 'https://www.google.com/maps/place/Next+Gen+Car+Rental+Aru
 const googleMapsEmbedUrl = 'https://www.google.com/maps?q=Next%20Gen%20Car%20Rental%20Aruba%2C%20Hooiberg%2026C%2C%20Santa%20Cruz%2C%20Aruba&output=embed'
 const companyEmail = 'office@carsnextgen.com'
 const companyAddress = 'Hooiberg 26C, Santa Cruz, Aruba'
-const companyPhone = '+297 742 8545'
+const companyPhone = '+297 561 4064'
+const reservationsEmail = 'reservations@carsnextgen.com'
 const companyHours = 'Mon–Sun · 7:00 AM – 9:00 PM · After hours pickup/drop-off available'
 const afterHoursAddon = {
   id: 'after-hours',
@@ -216,6 +218,8 @@ const initialSettings = {
   address: companyAddress,
   mapsUrl: googleMapsUrl,
   hours: companyHours,
+  minimumRentalCharge: 185,
+  chargeTaxForCashPayments: true,
   policies:
     "Minimum age: 21 years. Valid driver's license held for at least 2 years required. Credit card in driver's name for security deposit. Fuel policy: full-to-full. Free cancellation up to 48 hours before pickup. Late returns charged at hourly rate. Off-road driving is not permitted. All vehicles include Basic Third-Party Liability; optional coverage upgrades are available at pickup.",
 }
@@ -576,7 +580,7 @@ const countryCallingOptions = getCountries()
   })
 const rentalTimeOptions = buildTimeOptions(8, 17, 30)
 const allDayTimeOptions = buildTimeOptions(0, 23, 30, true)
-const flightTimeOptions = buildTimeOptions(0, 23, 30)
+const flightTimeOptions = flightArrivalTimeOptions
 function readStorage(key, fallback) {
   try {
     const value = localStorage.getItem(key)
@@ -617,6 +621,11 @@ function buildTimeOptions(startHour, endHour, minutesStep, includeFullEndHour = 
     }
   }
   return options
+}
+
+function eligiblePickupTimeOptions(pickupDate, afterHoursPickup, now = new Date()) {
+  const options = afterHoursPickup ? allDayTimeOptions : rentalTimeOptions
+  return options.filter((option) => hasMinimumPickupLeadTime(pickupDate, option.value, 6, now))
 }
 
 function onlyDigits(value) {
@@ -673,14 +682,14 @@ function fieldErrorStyle(error) {
 
 function addonTotal(addon, days, quantity = 1) {
   if (!addon) return 0
-  if (addon.id === afterHoursAddon.id) return addon.pricePerDay
+  if (addon.id === afterHoursAddon.id) return addon.pricePerDay * Math.max(0, quantity)
   return addon.pricePerDay * days * Math.max(1, quantity)
 }
 
 function addonPriceLabel(addon, quantity = 1) {
   if (addon.pricePerDay === 0) return 'FREE'
   if (addon.quantity) return `$${addon.pricePerDay * Math.max(1, quantity)}/day`
-  return addon.id === afterHoursAddon.id ? `$${addon.pricePerDay}` : `$${addon.pricePerDay}/day`
+  return addon.id === afterHoursAddon.id ? `$${addon.pricePerDay} each` : `$${addon.pricePerDay}/day`
 }
 
 function addonDisplayName(addon, quantity = 1) {
@@ -753,6 +762,13 @@ function formatDateTime(value) {
   const date = value ? new Date(value) : null
   return date && !Number.isNaN(date.getTime())
     ? date.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+    : '-'
+}
+
+function formatArubaDateTime(value) {
+  const date = value ? new Date(value) : null
+  return date && !Number.isNaN(date.getTime())
+    ? date.toLocaleString('en-US', { timeZone: 'America/Aruba', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
     : '-'
 }
 
@@ -928,6 +944,11 @@ function lifecycleLabel(type) {
     removed_from_rc: 'Removed from RC',
     confirmation_email_sent: 'Confirmation email sent',
     rejection_email_sent: 'Rejection email sent',
+    pickup_instructions_queued: 'Pickup instructions email queued',
+    pickup_instructions_scheduled: 'Pickup instructions email scheduled',
+    pickup_instructions_sent: 'Pickup instructions email sent',
+    pickup_instructions_cancelled: 'Pickup instructions email cancelled',
+    pickup_instructions_retry_failed: 'Pickup instructions scheduling will retry',
   }
   return labels[type] || String(type || 'Updated').replaceAll('_', ' ')
 }
@@ -1532,6 +1553,18 @@ function App() {
     return saved
   }
 
+  async function schedulePickupInstructions(id) {
+    const saved = await scheduleBookingPickupInstructions(id, session?.email)
+    setBookings((items) => items.map((item) => item.id === id ? saved : item))
+    return saved
+  }
+
+  async function cancelPickupInstructions(id) {
+    const saved = await cancelBookingPickupInstructions(id, session?.email)
+    setBookings((items) => items.map((item) => item.id === id ? saved : item))
+    return saved
+  }
+
   async function deleteBooking(id) {
     const deleted = await deleteBookingRequest(id)
     setBookings((items) => items.filter((item) => item.id !== id))
@@ -1571,7 +1604,7 @@ function App() {
     }
   }, [isAdmin, session, location.pathname])
 
-  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, templates, setTemplates, session, setSession, toast, confirmAction, saveBookingRequest, updateBookingStatus, saveBookingNote, saveBookingDetails, saveBookingRcState, deleteBooking, saveSiteData, refreshAdminData, siteDataLoaded, bookingsLoaded }
+  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, templates, setTemplates, session, setSession, toast, confirmAction, saveBookingRequest, updateBookingStatus, saveBookingNote, saveBookingDetails, saveBookingRcState, schedulePickupInstructions, cancelPickupInstructions, deleteBooking, saveSiteData, refreshAdminData, siteDataLoaded, bookingsLoaded }
 
   return (
     <>
@@ -2108,7 +2141,7 @@ function WhatsAppWidget() {
   return (
     <a
       className="whatsapp-widget"
-      href="https://wa.me/2977428545"
+      href="https://wa.me/2975614064"
       target="_blank"
       rel="noreferrer"
       aria-label="Chat on WhatsApp"
@@ -2119,7 +2152,7 @@ function WhatsAppWidget() {
       <span className="whatsapp-widget-icon" aria-hidden="true"><WhatsAppIcon className="h-6 w-6" /></span>
       <span className="whatsapp-widget-copy">
         <strong>Message us for instant booking</strong>
-        <small>WhatsApp · +297 742 8545</small>
+        <small>WhatsApp · +297 561 4064</small>
       </span>
     </a>
   )
@@ -2317,7 +2350,7 @@ function FleetActionCards({ fleetContent, placement = 'fleet_action_card', class
           </span>
         </Link>
         <a
-          href="https://wa.me/2977428545"
+          href="https://wa.me/2975614064"
           target="_blank"
           rel="noreferrer"
           className="fleet-action-card fleet-action-card--chat"
@@ -2743,7 +2776,7 @@ function LongTermRateCard() {
           <p className="mt-1 text-sm opacity-80">Tell us your dates and preferred vehicle for a personalized monthly or extended-stay quote.</p>
         </div>
       </div>
-      <a href="https://wa.me/2977428545" target="_blank" rel="noreferrer" className="long-term-rate-action rental-ready-whatsapp" onClick={() => trackContactIntent('whatsapp', 'booking_long_term')}>
+      <a href="https://wa.me/2975614064" target="_blank" rel="noreferrer" className="long-term-rate-action rental-ready-whatsapp" onClick={() => trackContactIntent('whatsapp', 'booking_long_term')}>
         <WhatsAppIcon className="h-5 w-5" /> Message us
       </a>
     </aside>
@@ -2768,7 +2801,7 @@ function LastMinutePickupNotice({ className = '', placement = 'booking' }) {
         <p>Pickups less than two days away are not guaranteed. Message us on WhatsApp and we will confirm availability.</p>
       </div>
       <a
-        href="https://wa.me/2977428545?text=Hi%20Next%20Gen%20Auto%2C%20I%20would%20like%20to%20confirm%20a%20last-minute%20car%20rental."
+        href="https://wa.me/2975614064?text=Hi%20Next%20Gen%20Auto%2C%20I%20would%20like%20to%20confirm%20a%20last-minute%20car%20rental."
         target="_blank"
         rel="noreferrer"
         className="last-minute-pickup-action"
@@ -2823,7 +2856,7 @@ function CarCard({ car }) {
           <div className="fleet-card-price font-bold text-foreground">${car.pricePerDay}<span className="text-xs font-normal text-muted-foreground sm:text-sm">/day</span></div>
           {car.soldOut ? (
             <a
-              href="https://wa.me/2977428545"
+              href="https://wa.me/2975614064"
               target="_blank"
               rel="noreferrer"
               className="fleet-card-soldout-cta"
@@ -2864,7 +2897,7 @@ function CarsPage({ data }) {
           {fleetContent.introLead}{' '}
           <strong className="font-semibold text-foreground">{fleetContent.longTerm}</strong>{' '}
           (<a
-            href="https://wa.me/2977428545"
+            href="https://wa.me/2975614064"
             target="_blank"
             rel="noreferrer"
             className="font-semibold text-foreground underline decoration-primary decoration-2 underline-offset-4"
@@ -2932,7 +2965,7 @@ function CarDetail({ id, data }) {
             {car.soldOut ? (
               <div className="mt-5">
                 <a
-                  href="https://wa.me/2977428545"
+                  href="https://wa.me/2975614064"
                   target="_blank"
                   rel="noreferrer"
                   className="car-detail-soldout-cta rental-ready-whatsapp"
@@ -3006,10 +3039,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     firstName: '',
     lastName: '',
     email: '',
-    whatsappCountry: 'AW',
+    whatsappCountry: 'US',
     whatsappPhone: '',
     noWhatsapp: false,
-    phoneCountry: 'AW',
+    phoneCountry: 'US',
     phone: '',
     driverAge: '',
   })
@@ -3036,6 +3069,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     pickupAccommodationAddress: '',
     returnAccommodationName: '',
     returnAccommodationAddress: '',
+    notes: '',
   })
   const [submitting, setSubmitting] = useState(false)
   const [reviewOpen, setReviewOpen] = useState(false)
@@ -3046,14 +3080,17 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const noVehicleTrackedKeyRef = useRef('')
   const days = dayCount(pickup, ret)
   const selectedCar = activeCars.find((car) => car.id === carId)
+  const afterHoursQuantity = afterHoursSelectionCount(trip)
   const selectedAddonQuoteDetails = selectedAddons.map((id) => {
     const addon = data.addons.find((item) => item.id === id)
     if (!addon) return null
-    const quantity = addonQuantities[id] || 1
+    const quantity = addon.id === afterHoursAddon.id ? afterHoursQuantity : addonQuantities[id] || 1
     return {
       id: addon.id,
       name: addon.name,
-      label: addon.id === afterHoursAddon.id ? addon.name : `${addonDisplayName(addon, quantity)} (${days} day${days === 1 ? '' : 's'})`,
+      label: addon.id === afterHoursAddon.id
+        ? `${addon.name} (${quantity} × $${addon.pricePerDay})`
+        : `${addonDisplayName(addon, quantity)} (${days} day${days === 1 ? '' : 's'})`,
       quantity,
       pricePerDay: addon.pricePerDay,
       total: addonTotal(addon, days, quantity),
@@ -3069,6 +3106,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     driverAge: customer.driverAge,
     paymentMethod: trip.paymentMethod,
     addonDetails: selectedAddonQuoteDetails,
+    chargeTaxForCashPayments: data.settings.chargeTaxForCashPayments !== false,
+    minimumRentalCharge: data.settings.minimumRentalCharge ?? 185,
   })
   const total = selectedCar ? quote.subtotal : 0
   const tax = selectedCar ? quote.estimatedTax : 0
@@ -3078,13 +3117,13 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const needsFlightDetails = /airport|office walk-in|rental office/i.test(trip.pickupLocation)
   const needsPickupAccommodation = /hotel\/airbnb/i.test(trip.pickupLocation)
   const needsReturnAccommodation = /hotel\/airbnb/i.test(trip.returnLocation)
-  const whatsappCountry = customer.whatsappCountry || 'AW'
-  const phoneCountry = customer.phoneCountry || 'AW'
+  const whatsappCountry = customer.whatsappCountry || 'US'
+  const phoneCountry = customer.phoneCountry || 'US'
   const whatsappDigits = phoneDigitsFor(whatsappCountry)
   const phoneDigits = phoneDigitsFor(phoneCountry)
   const whatsappExample = phoneExampleFor(whatsappCountry)
   const phoneExample = phoneExampleFor(phoneCountry)
-  const pickupTimeOptions = trip.afterHoursPickup ? allDayTimeOptions : rentalTimeOptions
+  const pickupTimeOptions = eligiblePickupTimeOptions(trip.pickupDate, trip.afterHoursPickup)
   const returnTimeOptions = trip.afterHoursDropoff ? allDayTimeOptions : rentalTimeOptions
   const lastMinutePickupDate = step === 1 ? pickup : trip.pickupDate
   const lastMinutePickup = isShortLeadPickup(lastMinutePickupDate) || isLastMinutePickup(lastMinutePickupDate, trip.pickupTime, 16)
@@ -3252,10 +3291,16 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     const nextPickup = kind === 'pickup' ? checked : trip.afterHoursPickup
     const nextDropoff = kind === 'dropoff' ? checked : trip.afterHoursDropoff
 
-    setTrip((current) => ({
-      ...current,
-      [flag]: checked,
-    }))
+    setTrip((current) => {
+      const next = { ...current, [flag]: checked }
+      if (kind === 'pickup') {
+        const nextOptions = eligiblePickupTimeOptions(next.pickupDate, next.afterHoursPickup)
+        if (!nextOptions.some((option) => option.value === next.pickupTime)) {
+          next.pickupTime = nextOptions[0]?.value || ''
+        }
+      }
+      return next
+    })
     setAddonQuantities((items) => {
       if (checked || nextPickup || nextDropoff) return items
       const next = { ...items }
@@ -3362,6 +3407,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     const errors = {}
     if (!trip.pickupDate) errors.pickupDate = 'Pickup date is required.'
     if (!trip.pickupTime) errors.pickupTime = 'Pickup time is required.'
+    if (trip.pickupDate && trip.pickupTime && !hasMinimumPickupLeadTime(trip.pickupDate, trip.pickupTime, 6)) {
+      errors.pickupTime = 'Pickup time must be at least 6 hours from now.'
+    }
     if (!trip.returnDate) errors.returnDate = 'Return date is required.'
     if (!trip.returnTime) errors.returnTime = 'Return time is required.'
     if (!trip.pickupLocation) errors.pickupLocation = 'Pickup location is required.'
@@ -3432,7 +3480,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     setReviewOpen(false)
     setSubmitting(true)
     const addonDetails = selectedAddonQuoteDetails
-    const carTotal = quote.vehicleDaysTotal
+    const carTotal = quote.vehicleRentalTotal
     const addonTotalPrice = quote.addonTotal
     const booking = {
       id: crypto.randomUUID().slice(0, 12),
@@ -3467,13 +3515,16 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       luggageCount: Number(trip.luggageCount),
       paymentMethod: trip.paymentMethod,
       preferredLanguage: trip.preferredLanguage,
+      notes: trip.notes.trim() || undefined,
       pickupAccommodationName: needsPickupAccommodation ? trip.pickupAccommodationName || undefined : undefined,
       pickupAccommodationAddress: needsPickupAccommodation ? trip.pickupAccommodationAddress || undefined : undefined,
       returnAccommodationName: needsReturnAccommodation ? trip.returnAccommodationName || undefined : undefined,
       returnAccommodationAddress: needsReturnAccommodation ? trip.returnAccommodationAddress || undefined : undefined,
       days: quote.actualRentalDays,
       actualRentalDays: quote.actualRentalDays,
-      chargedRentalDays: quote.chargedRentalDays,
+      vehicleDaysTotal: quote.vehicleDaysTotal,
+      minimumRentalCharge: quote.minimumRentalCharge,
+      minimumChargeAdjustment: quote.minimumChargeAdjustment,
       minimumChargeApplied: quote.minimumChargeApplied,
       carTotal,
       hourlyRate: quote.hourlyRate,
@@ -3532,9 +3583,40 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     }
   }
 
+  function continueFromCars() {
+    trackStepCompleted(2, {
+      vehicle_id: selectedCar?.id,
+      vehicle_category: selectedCar?.category,
+      available_count: available.length,
+    })
+    goToStep(3)
+  }
+
+  function continueFromAddons() {
+    trackStepCompleted(3, {
+      selected_addons_count: selectedAddons.length,
+    })
+    trackEvent('booking_customer_step_reached', {
+      vehicle_id: selectedCar?.id,
+      selected_addons_count: selectedAddons.length,
+      value: grandTotal,
+      currency: 'USD',
+    })
+    goToStep(4)
+  }
+
+  const topNavigation = {
+    1: { showBack: false, onNext: continueFromDates, nextDisabled: days < 2 },
+    2: { onBack: () => setStep(1), onNext: continueFromCars, nextDisabled: !carId },
+    3: { onBack: () => setStep(2), onNext: continueFromAddons },
+    4: { onBack: () => setStep(3), onNext: continueFromCustomer },
+    5: { onBack: () => setStep(4), onNext: reviewBooking, nextLabel: submitting ? 'Confirming...' : 'Confirm booking', nextDisabled: submitting, icon: Check },
+  }[step]
+
   return (
     <div ref={bookingShellRef} className={classNames('booking-flow mx-auto max-w-5xl px-4 sm:px-6 lg:px-8', embedded ? 'py-16' : 'py-12')}>
       <StepIndicator step={step} maxStepReached={maxStepReached} onStepClick={setStep} />
+      <BookingNav {...topNavigation} top step={step} />
       <div>
       {step === 1 && (
         <>
@@ -3556,7 +3638,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             </div>
             {days === 2 && (
               <BookingMinimumNotice className="mt-5">
-                A 2-day rental can be requested. Minimum pricing is 3 days for most vehicles and 4 days for Compact cars. Please contact us directly if you would like a shorter rental duration.
+                A 2-day rental can be requested. Please contact us directly if you would like to discuss a different rental duration.
               </BookingMinimumNotice>
             )}
             {lastMinutePickup && <LastMinutePickupNotice className="mt-4" placement="booking_dates_last_minute" />}
@@ -3601,14 +3683,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             ))}
             {selectionCars.length === 0 && <p className="col-span-full py-12 text-center text-muted-foreground">No cars available for the selected dates.</p>}
           </div>
-          <BookingNav onBack={() => setStep(1)} onNext={() => {
-            trackStepCompleted(2, {
-              vehicle_id: selectedCar?.id,
-              vehicle_category: selectedCar?.category,
-              available_count: available.length,
-            })
-            goToStep(3)
-          }} nextDisabled={!carId} />
+          <BookingNav onBack={() => setStep(1)} onNext={continueFromCars} nextDisabled={!carId} />
         </section>
       )}
       {step === 3 && (
@@ -3664,18 +3739,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               )
             })}
           </div>
-          <BookingNav onBack={() => setStep(2)} onNext={() => {
-            trackStepCompleted(3, {
-              selected_addons_count: selectedAddons.length,
-            })
-            trackEvent('booking_customer_step_reached', {
-              vehicle_id: selectedCar?.id,
-              selected_addons_count: selectedAddons.length,
-              value: grandTotal,
-              currency: 'USD',
-            })
-            goToStep(4)
-          }} />
+          <BookingNav onBack={() => setStep(2)} onNext={continueFromAddons} />
         </section>
       )}
       {step === 4 && selectedCar && (
@@ -3786,7 +3850,11 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                 <div className="booking-trip-details-grid mt-6 grid gap-4 sm:grid-cols-2">
                   <Field label="Pickup date *" error={tripErrors.pickupDate}><DateInput value={trip.pickupDate} min={earliestPickupDate()} aria-invalid={!!tripErrors.pickupDate} style={fieldErrorStyle(tripErrors.pickupDate)} onChange={(event) => {
                     const normalized = normalizeRentalDates({ pickup: event.target.value, ret: trip.returnDate })
-                    setTrip({ ...trip, pickupDate: normalized.pickup, returnDate: normalized.ret, flightArrivalDate: trip.flightArrivalDate || normalized.pickup })
+                    const nextPickupTimes = eligiblePickupTimeOptions(normalized.pickup, trip.afterHoursPickup)
+                    const pickupTime = nextPickupTimes.some((option) => option.value === trip.pickupTime)
+                      ? trip.pickupTime
+                      : nextPickupTimes[0]?.value || ''
+                    setTrip({ ...trip, pickupDate: normalized.pickup, pickupTime, returnDate: normalized.ret, flightArrivalDate: trip.flightArrivalDate || normalized.pickup })
                     setTripErrors((current) => ({ ...current, pickupDate: undefined, returnDate: undefined }))
                     setPickup(normalized.pickup)
                     setRet(normalized.ret)
@@ -3794,6 +3862,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   <Field label="Pickup time *" error={tripErrors.pickupTime}>
                     <div>
                       <Select icon={Clock} aria-label="Pickup time *" aria-invalid={!!tripErrors.pickupTime} style={fieldErrorStyle(tripErrors.pickupTime)} value={trip.pickupTime} onChange={(event) => setTripField({ pickupTime: event.target.value })} className="h-11 w-full rounded-xl">
+                        {pickupTimeOptions.length === 0 && <option value="">No times available at least 6 hours from now</option>}
                         {pickupTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </Select>
                       <label className="mt-3 flex items-center gap-2 text-sm font-medium text-foreground">
@@ -3903,10 +3972,20 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       onChange={(preferredLanguage) => setTrip({ ...trip, preferredLanguage })}
                     />
                   </Field>
+                  <Field label="Additional information (optional)" full>
+                    <Textarea
+                      rows="4"
+                      value={trip.notes}
+                      onChange={(event) => setTripField({ notes: event.target.value })}
+                      maxLength="1000"
+                      placeholder="Share any additional rental details, accessibility needs, luggage notes, or special requests."
+                      className="min-h-28 rounded-xl"
+                    />
+                  </Field>
                 </div>
                 {quote.minimumChargeApplied && (
                   <BookingMinimumNotice className="mt-4">
-                    This {quote.actualRentalDays}-day request is priced at the {quote.chargedRentalDays}-day minimum for {selectedCar.name}. Please contact us directly if you would like a shorter rental duration.
+                    This {quote.actualRentalDays}-day request is priced at our {formatCurrency(quote.minimumRentalCharge)} minimum vehicle charge.
                   </BookingMinimumNotice>
                 )}
                 {lastMinutePickup && <LastMinutePickupNotice className="mt-4" placement="booking_trip_last_minute" />}
@@ -3933,9 +4012,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <SummaryRow k="Vehicle" v={selectedCar?.name || '-'} />
             <SummaryRow k="Pickup" v={`${formatDate(trip.pickupDate)} · ${formatTime(trip.pickupTime)}`} />
             <SummaryRow k="Return" v={`${formatDate(trip.returnDate)} · ${formatTime(trip.returnTime)}`} />
+            {trip.notes.trim() && <SummaryRow k="Additional information" v={trip.notes.trim()} />}
             {withoutCreditCardFee(quote.lineItems).map((item, index) => <SummaryRow key={`${item.type}-${index}`} k={item.label} v={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} />)}
             <SummaryRow k="Subtotal" v={formatCurrency(total)} />
-            <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(tax)} />
+            {tax > 0 && <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(tax)} />}
             {quote.creditCardFee > 0 && <SummaryRow k="Credit card processing fee (3.5%)" v={formatCurrency(quote.creditCardFee)} />}
             <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
               <span className="font-semibold">Estimated total</span>
@@ -3981,7 +4061,7 @@ function BookingSummary({ selectedCar, quote, pickup, ret, pickupLocation, showT
           {showTaxes && (
             <>
               <SummaryRow k="Subtotal" v={formatCurrency(quote.subtotal)} />
-              <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(quote.estimatedTax)} />
+              {quote.estimatedTax > 0 && <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(quote.estimatedTax)} />}
               {quote.creditCardFee > 0 && <SummaryRow k="Credit card processing fee (3.5%)" v={formatCurrency(quote.creditCardFee)} />}
             </>
           )}
@@ -4040,11 +4120,14 @@ function StepIndicator({ step, maxStepReached, onStepClick }) {
   )
 }
 
-function BookingNav({ onBack, onNext, nextDisabled, nextLabel = 'Continue', icon: Icon = ArrowRight }) {
+function BookingNav({ onBack, onNext, nextDisabled, nextLabel = 'Continue', icon: Icon = ArrowRight, showBack = true, top = false, step }) {
   return (
-    <div className="mt-8 flex items-center justify-between">
-      <Button variant="outline" className="rounded-full" onClick={onBack}><ArrowLeft className="mr-1 h-4 w-4" /> Back</Button>
-      <Button size="lg" className="rounded-full" disabled={nextDisabled} onClick={onNext}>{nextLabel} <Icon className="ml-1 h-4 w-4" /></Button>
+    <div className={classNames('booking-nav flex items-center justify-between', top ? 'booking-nav-top' : 'mt-8')} aria-label={top ? `Step ${step} navigation` : undefined}>
+      {top && <span className="booking-nav-step-label">Step {step} of 5</span>}
+      <div className={classNames('booking-nav-actions flex items-center gap-3', !top && 'w-full justify-between', !showBack && 'justify-end')}>
+        {showBack && <Button variant="outline" className="rounded-full" onClick={onBack}><ArrowLeft className="mr-1 h-4 w-4" /> Back</Button>}
+        <Button size={top ? 'default' : 'lg'} className="rounded-full" disabled={nextDisabled} onClick={onNext}>{nextLabel} <Icon className="ml-1 h-4 w-4" /></Button>
+      </div>
     </div>
   )
 }
@@ -4193,6 +4276,12 @@ function BookingConfirmed({ location, data }) {
               <Detail label="Preferred language" value={booking.preferredLanguage || 'English'} />
             </dl>
           </section>
+          {booking.notes && (
+            <section className="booking-confirmed-customer-card rounded-3xl border border-border bg-card p-6">
+              <h2 className="text-xl font-bold">Additional information</h2>
+              <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{booking.notes}</p>
+            </section>
+          )}
         </div>
 
         <aside className="booking-confirmed-price-card rounded-3xl border border-border bg-card p-6 lg:sticky lg:top-24 lg:h-fit">
@@ -4207,7 +4296,7 @@ function BookingConfirmed({ location, data }) {
                 : [{ type: 'vehicle_days', label: `Car rental (${days} day${days === 1 ? '' : 's'})`, total: carTotal }]
               ).map((item, index) => <SummaryRow key={`${item.type}-${item.id || index}`} k={item.label} v={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} />)}
               <SummaryRow k="Subtotal" v={formatCurrency(subtotal)} />
-              <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(tax)} />
+              {tax > 0 && <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(tax)} />}
               {creditCardFee > 0 && <SummaryRow k="Credit card processing fee (3.5%)" v={formatCurrency(creditCardFee)} />}
             </dl>
           </div>
@@ -4523,10 +4612,10 @@ function AboutClosingCta({ whatsappHref }) {
 function ContactPage({ data }) {
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
-  const [whatsappCountry, setWhatsappCountry] = useState('AW')
+  const [whatsappCountry, setWhatsappCountry] = useState('US')
   const [whatsappPhone, setWhatsappPhone] = useState('')
   const [noWhatsapp, setNoWhatsapp] = useState(false)
-  const [phoneCountry, setPhoneCountry] = useState('AW')
+  const [phoneCountry, setPhoneCountry] = useState('US')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
@@ -4597,7 +4686,7 @@ function ContactPage({ data }) {
             </p>
             <div className="contact-sent-actions">
               <a
-                href={`https://wa.me/${(data.settings.whatsapp || data.settings.phone).replace(/\D/g, '')}`}
+                href={`https://wa.me/${companyPhone.replace(/\D/g, '')}`}
                 target="_blank"
                 rel="noreferrer"
                 className="about-btn about-btn-whatsapp"
@@ -4674,8 +4763,8 @@ function ContactPage({ data }) {
         <div className="space-y-4">
           {[
             { icon: MapPin, label: 'Visit us', value: data.settings.address, href: data.settings.mapsUrl || googleMapsUrl, external: true },
-            { icon: WhatsAppIcon, label: 'WhatsApp', value: data.settings.whatsapp || data.settings.phone, href: `https://wa.me/${(data.settings.whatsapp || data.settings.phone).replace(/\D/g, '')}`, external: true },
-            { icon: Mail, label: 'Email', value: data.settings.email, href: `mailto:${data.settings.email}` },
+            { icon: WhatsAppIcon, label: 'WhatsApp', value: companyPhone, href: `https://wa.me/${companyPhone.replace(/\D/g, '')}`, external: true },
+            { icon: Mail, label: 'Email', value: reservationsEmail, href: `mailto:${reservationsEmail}` },
             { icon: Clock, label: 'Hours', value: data.settings.hours },
           ].map((item) => (
             <div key={item.label} className="flex items-start gap-4 rounded-2xl border border-border bg-card p-5">
@@ -4775,21 +4864,38 @@ function FaqPage() {
               <ol className="pickup-steps">
                 <li>
                   <span>1</span>
-                  <p><a href="https://wa.me/2977428545" target="_blank" rel="noreferrer" onClick={() => trackContactIntent('whatsapp', 'faq_pickup_instructions')}>Once you exit the airport, call or message us on WhatsApp at +297 742 8545.</a></p>
+                  <p><a href="https://wa.me/2975614064" target="_blank" rel="noreferrer" onClick={() => trackContactIntent('whatsapp', 'faq_pickup_instructions')}>Once you exit the airport, call or message us on WhatsApp at +297 561 4064.</a></p>
                 </li>
                 <li>
                   <span>2</span>
-                  <p>Cross the street once and turn right toward Hyatt Place Aruba Airport.</p>
+                  <p>After exiting the airport, turn right and walk towards the Hyatt Place Airport Hotel.</p>
                 </li>
                 <li>
                   <span>3</span>
-                  <p>Walk until you see the Aruba Lions Club sign.</p>
+                  <div className="pickup-step-copy">
+                    <p>At the hotel, you&apos;ll see the Aeromall entrance, where our team member Brandon will be waiting to greet you.</p>
+                    <p className="pickup-airport-warning">Please note: We DO NOT have an office inside the airport.</p>
+                  </div>
                 </li>
                 <li>
                   <span>4</span>
                   <p>Our shuttle will meet you there and bring you to our office, about two minutes away, to finalize the paperwork.</p>
                 </li>
               </ol>
+              <p className="pickup-whatsapp-note" role="note" aria-label="Pickup instructions delivery timing">You will receive these pickup instructions via WhatsApp two days before your pickup.</p>
+              <section className="pickup-video-card" aria-labelledby="pickup-walkthrough-title">
+                <h3 id="pickup-walkthrough-title">Watch the pickup walkthrough</h3>
+                <div className="pickup-video-frame">
+                  <iframe
+                    src="https://www.youtube-nocookie.com/embed/kvzWH-8ugeI"
+                    title="Pickup walkthrough video"
+                    loading="lazy"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
+                </div>
+              </section>
               <aside className="luggage-service-card">
                 <div className="luggage-service-icon"><Package className="h-6 w-6" /></div>
                 <div>
@@ -4828,7 +4934,7 @@ function FaqPage() {
               <Link to="/contact" className="inline-flex">
                 <Button className="rounded-full font-semibold">Contact us <ArrowRight className="ml-1 h-4 w-4" /></Button>
               </Link>
-              <a href="https://wa.me/2977428545" target="_blank" rel="noreferrer" className="faq-contact-whatsapp" onClick={() => trackContactIntent('whatsapp', 'faq_contact_cta')}>
+              <a href="https://wa.me/2975614064" target="_blank" rel="noreferrer" className="faq-contact-whatsapp" onClick={() => trackContactIntent('whatsapp', 'faq_contact_cta')}>
                 <WhatsAppIcon className="h-5 w-5" /> Message us
               </a>
             </div>
@@ -4945,7 +5051,7 @@ function RentalTermsPage() {
               <Link to="/booking" className="rental-terms-cta inline-flex shrink-0">
                 <Button className="rounded-full font-semibold">Book now <ArrowRight className="ml-1 h-4 w-4" /></Button>
               </Link>
-              <a href="https://wa.me/2977428545" target="_blank" rel="noreferrer" className="rental-ready-whatsapp" onClick={() => trackContactIntent('whatsapp', 'rental_terms_cta')}>
+              <a href="https://wa.me/2975614064" target="_blank" rel="noreferrer" className="rental-ready-whatsapp" onClick={() => trackContactIntent('whatsapp', 'rental_terms_cta')}>
                 <WhatsAppIcon className="h-5 w-5" /> Message us
               </a>
             </div>
@@ -5257,9 +5363,10 @@ function AdminPageHeader({ title, description, action }) {
   )
 }
 
-function StatusBadge({ status }) {
-  const label = statusBadgeLabels[status] || statusLabels[status] || status
-  return <span aria-label={`Status: ${label}`} className={classNames('admin-status-badge', `admin-status-badge--${status}`)}>{label}</span>
+function StatusBadge({ booking }) {
+  const { visualStatus, label: presentationLabel } = getAdminBookingStatusPresentation(booking)
+  const label = presentationLabel || statusBadgeLabels[booking.status] || statusLabels[booking.status] || booking.status
+  return <span aria-label={`Status: ${label}`} className={classNames('admin-status-badge', `admin-status-badge--${visualStatus}`)}>{label}</span>
 }
 
 function AdminDashboard({ data }) {
@@ -5298,7 +5405,7 @@ function AdminDashboard({ data }) {
                     <td className="px-6 py-4">{booking.vehicleName || car?.name || '-'}</td>
                     <td className="px-6 py-4 text-muted-foreground">{formatDate(booking.pickupDate)} → {formatDate(booking.returnDate)}</td>
                     <td className="px-6 py-4 font-semibold">{formatCurrency(bookingDailyRate(booking, car))}/day</td>
-                    <td className="px-6 py-4"><StatusBadge status={booking.status} /></td>
+                    <td className="px-6 py-4"><StatusBadge booking={booking} /></td>
                   </tr>
                 )
               })}</tbody>
@@ -5334,7 +5441,7 @@ function DashboardBookingCard({ booking, car, onOpen }) {
           <div className="truncate font-semibold">{booking.customerName || '-'}</div>
           <div className="mt-1 text-xs text-muted-foreground">{booking.vehicleName || car?.name || '-'} · {formatCurrency(bookingDailyRate(booking, car))}/day</div>
         </div>
-        <StatusBadge status={booking.status} />
+        <StatusBadge booking={booking} />
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
         <div><span className="block font-semibold uppercase tracking-wider text-muted-foreground">Requested</span><span className="mt-1 block">{formatCompactDateTime(booking.createdAt)}</span></div>
@@ -5801,7 +5908,7 @@ function AdminBookings({ data }) {
 
   function closeSelected() {
     setSelectedId(null)
-    if (window.location.search) navigate('/admin/bookings')
+    if (window.location.search) window.history.replaceState({}, '', '/admin/bookings')
   }
 
   function openBooking(id) {
@@ -5916,7 +6023,7 @@ function AdminBookings({ data }) {
                   <td className="px-4 py-4 text-muted-foreground">{formatDate(booking.returnDate)}{booking.returnTime ? `, ${formatTime(booking.returnTime)}` : ''}</td>
                   <td className="px-4 py-4 font-semibold">{formatCurrency(bookingDailyRate(booking, rowCar))}/day</td>
                   <td className="px-4 py-4 text-muted-foreground">{answeredAt(booking) ? formatDateTime(answeredAt(booking)) : '-'}</td>
-                  <td className="px-4 py-4"><StatusBadge status={booking.status} /></td>
+                  <td className="px-4 py-4"><StatusBadge booking={booking} /></td>
                 </tr>
               )
             })}</tbody>
@@ -5966,7 +6073,7 @@ function AdminBookingCard({ booking, car, onOpen }) {
         <CompactInfo label="Vehicle" value={vehicle} className="booking-card-field--vehicle" />
         <CompactInfo label="Rate" value={`${formatCurrency(dailyRate)}/day`} className="booking-card-field--rate" />
         <div className="admin-booking-card-actions flex shrink-0 items-center justify-end gap-2">
-          <StatusBadge status={booking.status} />
+          <StatusBadge booking={booking} />
           <button
             type="button"
             aria-label={expanded ? 'Collapse booking details' : 'Expand booking details'}
@@ -5984,7 +6091,7 @@ function AdminBookingCard({ booking, car, onOpen }) {
             <div className="truncate text-sm font-bold">{booking.customerName || '-'}</div>
             <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{formatCompactDateTime(booking.createdAt)} · <span className="font-mono">{bookingRef(booking)}</span></div>
           </div>
-          <StatusBadge status={booking.status} />
+          <StatusBadge booking={booking} />
         </div>
         <div className="mt-2 truncate text-xs font-semibold">
           {pickup} <span className="text-muted-foreground">→</span> {ret}
@@ -6080,11 +6187,17 @@ function AdminBookingActionModal({ selected, data, onClose }) {
   const [savingStatus, setSavingStatus] = useState(false)
   const [savingNote, setSavingNote] = useState(false)
   const [savingRc, setSavingRc] = useState(false)
+  const [savingPickupEmail, setSavingPickupEmail] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [deletingBooking, setDeletingBooking] = useState(false)
   // A booking only reaches RC once it has been confirmed; completed rentals stay
   // toggleable so a missed entry can still be recorded after the fact.
   const rcActionable = selected ? ['confirmed', 'active', 'completed'].includes(selected.status) : false
+  const pickupEmailState = selected?.emailState?.pickupInstructions || null
+  const pickupEmailEligible = selected?.status === 'confirmed' && selected?.pickupLocation === 'Aruba Airport (AUA) (Shuttle)'
+  const pickupEmailPending = ['queued', 'scheduled'].includes(pickupEmailState?.status)
+  const pickupEmailSendAt = selected ? pickupInstructionsSendAt(selected.pickupDate) : ''
+  const pickupEmailSendsImmediately = pickupEmailSendAt ? new Date(pickupEmailSendAt).getTime() <= Date.now() : false
   const car = selected ? data.cars.find((item) => item.id === selected.carId) : null
   const selectedDays = selected ? bookingDuration(selected) : 0
   const selectedDailyRate = selected ? bookingDailyRate(selected, car) : 0
@@ -6186,6 +6299,37 @@ function AdminBookingActionModal({ selected, data, onClose }) {
     }
   }
 
+  async function schedulePickupEmail() {
+    if (!selected) return
+    setSavingPickupEmail(true)
+    try {
+      const saved = await data.schedulePickupInstructions(selected.id)
+      const state = saved.emailState?.pickupInstructions
+      data.confirmAction(state?.status === 'sent'
+        ? 'Pickup instructions email sent.'
+        : state?.status === 'queued'
+          ? 'Pickup instructions email queued.'
+          : 'Pickup instructions email scheduled.')
+    } catch (error) {
+      data.toast(error.message || 'Unable to schedule pickup instructions email.', 'error')
+    } finally {
+      setSavingPickupEmail(false)
+    }
+  }
+
+  async function cancelPickupEmail() {
+    if (!selected) return
+    setSavingPickupEmail(true)
+    try {
+      await data.cancelPickupInstructions(selected.id)
+      data.confirmAction('Pickup instructions email cancelled.')
+    } catch (error) {
+      data.toast(error.message || 'Unable to cancel pickup instructions email.', 'error')
+    } finally {
+      setSavingPickupEmail(false)
+    }
+  }
+
   async function saveInternalNote() {
     if (!selected) return
     setSavingNote(true)
@@ -6230,7 +6374,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
               <div className="mt-1 truncate text-lg font-bold">{selectedVehicle.name}</div>
               <div className="mt-1 text-sm text-muted-foreground">{selectedDays} days · {formatCurrency(selectedDailyRate)}/day · {formatCurrency(selected.totalPrice)} estimated total</div>
             </div>
-            <div className="sm:justify-self-end"><StatusBadge status={selected.status} /></div>
+            <div className="sm:justify-self-end"><StatusBadge booking={selected} /></div>
           </div>
           <div className="grid gap-3 text-sm sm:grid-cols-3">
             <Info label="Requested at" value={formatDateTime(selected.createdAt)} />
@@ -6318,7 +6462,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                 {selected.pickupAccommodationAddress && <Info label="Pickup address" value={selected.pickupAccommodationAddress} full />}
                 {selected.returnAccommodationName && <Info label="Return Hotel/Airbnb" value={selected.returnAccommodationName} />}
                 {selected.returnAccommodationAddress && <Info label="Return address" value={selected.returnAccommodationAddress} full />}
-                {selected.notes && <Info label="Customer notes" value={selected.notes} full />}
+                {selected.notes && <Info label="Additional information" value={selected.notes} full />}
               </AdminDetailSection>
             </div>
             <div className="admin-booking-side-stack space-y-4">
@@ -6343,7 +6487,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                 )}
                 <div className="space-y-2 border-t border-border pt-3">
                   <PriceLine label="Subtotal" value={formatCurrency(selected.subtotalPrice)} />
-                  <PriceLine label="Estimated taxes" value={formatCurrency(selected.estimatedTax)} />
+                  {Number(selected.estimatedTax) > 0 && <PriceLine label="Estimated taxes" value={formatCurrency(selected.estimatedTax)} />}
                   {bookingCreditCardFee(selected) > 0 && <PriceLine label="Credit card processing fee (3.5%)" value={formatCurrency(bookingCreditCardFee(selected))} />}
                   <PriceLine label="Estimated total" value={formatCurrency(selected.totalPrice)} strong />
                 </div>
@@ -6384,6 +6528,34 @@ function AdminBookingActionModal({ selected, data, onClose }) {
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Cancel reason</Label>
               <Textarea rows="2" value={reason} onChange={(event) => setReason(event.target.value)} className="mt-2" placeholder="Optional reason..." />
             </div>
+          )}
+          {(pickupEmailEligible || pickupEmailState) && (
+            <section className="admin-pickup-email-status rounded-2xl border border-border bg-secondary/35 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 font-bold"><Mail className="h-4 w-4" /> Airport pickup instructions email</div>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {pickupEmailState?.status === 'queued' && `Queued for ${formatArubaDateTime(pickupEmailState.scheduledFor)}. ${pickupEmailState.lastError ? 'The last scheduling attempt failed and will retry automatically.' : 'It will move into Resend automatically.'}`}
+                    {pickupEmailState?.status === 'scheduled' && `Scheduled in Resend for ${formatArubaDateTime(pickupEmailState.scheduledFor)}.`}
+                    {pickupEmailState?.status === 'sent' && `Sent ${formatArubaDateTime(pickupEmailState.sentAt || pickupEmailState.requestedAt)}.`}
+                    {pickupEmailState?.status === 'cancelled' && `Cancelled ${formatArubaDateTime(pickupEmailState.cancelledAt)}.`}
+                    {!pickupEmailState && `Delivery time: ${formatArubaDateTime(pickupEmailSendAt)}.`}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {pickupEmailEligible && !pickupEmailPending && pickupEmailState?.status !== 'sent' && (
+                    <Button className="rounded-full" disabled={savingPickupEmail} onClick={schedulePickupEmail}>
+                      <Mail className="h-4 w-4" /> {savingPickupEmail ? 'Working...' : pickupEmailSendsImmediately ? 'Send pickup email now' : 'Schedule pickup email'}
+                    </Button>
+                  )}
+                  {pickupEmailPending && (
+                    <Button className="rounded-full" variant="outline" disabled={savingPickupEmail} onClick={cancelPickupEmail}>
+                      {savingPickupEmail ? 'Cancelling...' : 'Cancel pickup email'}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </section>
           )}
           <div className="admin-modal-actions border-t border-border pt-4">
             <div className="admin-modal-actions-primary">
@@ -6461,7 +6633,7 @@ function AdminCalendar({ data }) {
   }, [year, month])
   const calendarBookings = data.bookings
     .filter((booking) => ['pending', 'confirmed', 'active', 'completed', 'rejected', 'cancelled'].includes(booking.status))
-    .filter((booking) => statusFilter === 'all' || booking.status === statusFilter)
+    .filter((booking) => matchesBookingFilter(booking, statusFilter))
     .filter((booking) => carId === 'all' || booking.carId === carId)
     .filter((booking) => overlaps(dateValue(monthStart), dateValue(monthEndExclusive), booking.pickupDate, addDays(booking.returnDate, 1)))
   function move(delta) {
@@ -6538,6 +6710,7 @@ function AdminCalendar({ data }) {
         <div className="admin-calendar-legend flex flex-wrap gap-3 border-t border-border px-3 py-2.5 text-xs text-muted-foreground">
           <Legend color="admin-calendar-dot--pending" label="Requested" />
           <Legend color="admin-calendar-dot--confirmed" label="Confirmed" />
+          <Legend color="admin-calendar-dot--confirmed-in-rc" label="Confirmed · In RC" />
           <Legend color="admin-calendar-dot--active" label="Picked up" />
           <Legend color="admin-calendar-dot--completed" label="Completed" />
           <Legend color="admin-calendar-dot--cancelled" label="Rejected / cancelled" />
@@ -6617,15 +6790,18 @@ function CalendarWeek({ week, month, bookings, blocks, cars, onOpenBooking, onOp
   const weekStart = dateValue(week.days[0])
   const weekEnd = addDays(dateValue(week.days[6]), 1)
   const events = [
-    ...bookings.map((booking) => ({
-      id: booking.id,
-      type: 'booking',
-      status: booking.status,
-      start: booking.pickupDate,
-      end: addDays(booking.returnDate, 1),
-      title: `${booking.customerName || 'Customer'} · ${booking.vehicleName || cars.find((car) => car.id === booking.carId)?.name || 'Vehicle'}`,
-      booking,
-    })),
+    ...bookings.map((booking) => {
+      const { visualStatus } = getAdminBookingStatusPresentation(booking)
+      return {
+        id: booking.id,
+        type: 'booking',
+        status: visualStatus,
+        start: booking.pickupDate,
+        end: addDays(booking.returnDate, 1),
+        title: `${booking.customerName || 'Customer'} · ${booking.vehicleName || cars.find((car) => car.id === booking.carId)?.name || 'Vehicle'}`,
+        booking,
+      }
+    }),
     ...blocks.map((block) => ({
       id: block.id,
       type: 'block',
@@ -7159,6 +7335,32 @@ function AdminSettings({ data }) {
         <Field label="Address" full><Input value={form.address} onChange={(event) => updateForm({ ...form, address: event.target.value })} /></Field>
         <Field label="Google Maps listing" full><Input value={form.mapsUrl || ''} onChange={(event) => updateForm({ ...form, mapsUrl: event.target.value })} /></Field>
         <Field label="Hours" full><Input value={form.hours} onChange={(event) => updateForm({ ...form, hours: event.target.value })} /></Field>
+        <Field label="Minimum rental charge (USD)" full hint="If the vehicle rental is below this amount, the difference is added as a separate minimum-charge adjustment.">
+          <Input
+            type="number"
+            min="0"
+            step="0.01"
+            value={form.minimumRentalCharge ?? 185}
+            onChange={(event) => updateForm({ ...form, minimumRentalCharge: event.target.value })}
+          />
+        </Field>
+        <div className="admin-settings-toggle sm:col-span-2">
+          <div className="min-w-0">
+            <Label htmlFor="charge-tax-for-cash-payments" className="text-base font-semibold">Charge tax for cash payments</Label>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">When off, cash bookings exclude the 7% tax. Credit-card bookings always include tax.</p>
+          </div>
+          <label className="admin-settings-switch" htmlFor="charge-tax-for-cash-payments">
+            <input
+              id="charge-tax-for-cash-payments"
+              type="checkbox"
+              role="switch"
+              checked={form.chargeTaxForCashPayments !== false}
+              onChange={(event) => updateForm({ ...form, chargeTaxForCashPayments: event.target.checked })}
+            />
+            <span className="admin-settings-switch-track" aria-hidden="true"><span /></span>
+            <span className="admin-settings-switch-state">{form.chargeTaxForCashPayments !== false ? 'On' : 'Off'}</span>
+          </label>
+        </div>
         <div className="sm:col-span-2 flex flex-wrap gap-2 pt-2"><Button onClick={save} className="rounded-full">Save settings</Button></div>
       </div>
       <section className="admin-form-card rounded-3xl border border-border bg-card p-5 sm:p-8">

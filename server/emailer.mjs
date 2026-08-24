@@ -55,8 +55,8 @@ function envSettings(env = process.env) {
   return {
     companyName: env.COMPANY_NAME || 'Next Gen Car Rental Aruba',
     email: env.COMPANY_EMAIL || 'office@carsnextgen.com',
-    phone: env.COMPANY_PHONE || '+297 742 8545',
-    whatsapp: env.COMPANY_WHATSAPP || env.COMPANY_PHONE || '+297 742 8545',
+    phone: env.COMPANY_PHONE || '+297 561 4064',
+    whatsapp: env.COMPANY_WHATSAPP || env.COMPANY_PHONE || '+297 561 4064',
     address: env.COMPANY_ADDRESS || 'Hooiberg 26C, Santa Cruz, Aruba',
   }
 }
@@ -110,7 +110,7 @@ export function createEmailer(env = process.env) {
     }
   }
 
-  async function sendEmail({ to, subject, html, text, tags = [], idempotencyKey }) {
+  async function sendEmail({ to, subject, html, text, tags = [], idempotencyKey, scheduledAt }) {
     assertReady()
     const finalTo = hasOverrideTo ? overrideTo : recipients(to)
     const invalidTo = hasOverrideTo ? invalidRecipients(env.EMAIL_TO_OVERRIDE) : invalidRecipients(to)
@@ -126,6 +126,7 @@ export function createEmailer(env = process.env) {
       reply_to: replyTo,
       tags,
     }
+    if (scheduledAt) payload.scheduled_at = scheduledAt
     if (dryRun) {
       console.log('[email dry-run]', JSON.stringify({ to: finalTo, subject }, null, 2))
       return { skipped: true, reason: env.RESEND_API_KEY ? 'dry-run' : 'missing RESEND_API_KEY', to: finalTo, subject }
@@ -218,6 +219,33 @@ export function createEmailer(env = process.env) {
         tags: [{ name: 'category', value: 'booking_rejected' }],
         idempotencyKey: `booking-rejected/${booking.id}`,
       })
+    },
+    async schedulePickupInstructions({ booking, pickupEmail, scheduledAt, revision = 1 }) {
+      return sendEmail({
+        to: booking.customerEmail,
+        subject: pickupEmail.subject,
+        html: pickupEmail.html,
+        text: pickupEmail.text,
+        tags: [{ name: 'category', value: 'airport_pickup_instructions' }],
+        idempotencyKey: `booking-pickup-instructions/${booking.id}/${revision}`,
+        scheduledAt,
+      })
+    },
+    async cancelScheduledEmail(emailId) {
+      assertReady()
+      const id = compact(emailId)
+      if (!id) throw Object.assign(new Error('A scheduled email ID is required.'), { statusCode: 400 })
+      if (dryRun) return { skipped: true, reason: 'dry-run', id }
+      const response = await fetchWithTimeout(`https://api.resend.com/emails/${encodeURIComponent(id)}/cancel`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${env.RESEND_API_KEY}` },
+      })
+      const body = await response.json().catch(() => ({}))
+      if (!response.ok) throw Object.assign(new Error(body?.message || 'Unable to cancel scheduled email.'), {
+        statusCode: response.status,
+        details: body,
+      })
+      return body
     },
     async sendContactMessage(message) {
       const name = compact(`${message.firstName} ${message.lastName}`)

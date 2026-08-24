@@ -4,7 +4,6 @@ import test from 'node:test'
 import {
   calculateRentalQuote,
   dailyRateForDate,
-  minimumChargeDays,
   validateRentalDates,
 } from '../src/lib/rentalPricing.js'
 
@@ -32,12 +31,6 @@ test('return date must be at least two calendar days after pickup', () => {
   })
 })
 
-test('minimum charge is four days for compact cars and three for every other class', () => {
-  assert.equal(minimumChargeDays({ category: 'Compact' }), 4)
-  assert.equal(minimumChargeDays({ name: 'Compact' }), 4)
-  assert.equal(minimumChargeDays(midSize), 3)
-})
-
 test('dynamic rates apply only to rental days inside each configured date range', () => {
   const car = {
     ...midSize,
@@ -59,8 +52,9 @@ test('dynamic rates apply only to rental days inside each configured date range'
   })
 
   assert.equal(quote.actualRentalDays, 5)
-  assert.equal(quote.chargedRentalDays, 5)
   assert.equal(quote.vehicleDaysTotal, 305)
+  assert.equal(quote.vehicleRentalTotal, 305)
+  assert.equal(quote.minimumChargeApplied, false)
   assert.deepEqual(quote.dailyRates.map(({ date, rate }) => [date, rate]), [
     ['2026-08-10', 55],
     ['2026-08-11', 55],
@@ -70,7 +64,7 @@ test('dynamic rates apply only to rental days inside each configured date range'
   ])
 })
 
-test('two-day rentals remain selectable but use the vehicle minimum charge', () => {
+test('minimum charge adds a separate adjustment without changing the selected rental days', () => {
   const regular = calculateRentalQuote({
     car: midSize,
     pickupDate: '2026-08-10',
@@ -79,8 +73,8 @@ test('two-day rentals remain selectable but use the vehicle minimum charge', () 
     returnTime: '08:00',
     driverAge: 30,
   })
-  const compact = calculateRentalQuote({
-    car: { ...midSize, id: 'c1', name: 'Compact', category: 'Compact', pricePerDay: 39 },
+  const aboveMinimum = calculateRentalQuote({
+    car: { ...midSize, id: 'c5', name: 'Mini-Van', category: 'Mini-Van', pricePerDay: 119 },
     pickupDate: '2026-08-10',
     pickupTime: '08:00',
     returnDate: '2026-08-12',
@@ -89,11 +83,47 @@ test('two-day rentals remain selectable but use the vehicle minimum charge', () 
   })
 
   assert.equal(regular.actualRentalDays, 2)
-  assert.equal(regular.chargedRentalDays, 3)
-  assert.equal(regular.vehicleDaysTotal, 165)
+  assert.equal(regular.dailyRates.length, 2)
+  assert.equal(regular.vehicleDaysTotal, 110)
+  assert.equal(regular.minimumRentalCharge, 185)
+  assert.equal(regular.minimumChargeAdjustment, 75)
+  assert.equal(regular.vehicleRentalTotal, 185)
   assert.equal(regular.minimumChargeApplied, true)
-  assert.equal(compact.chargedRentalDays, 4)
-  assert.equal(compact.vehicleDaysTotal, 156)
+  assert.deepEqual(
+    regular.lineItems.filter((item) => item.type === 'minimum_charge'),
+    [{
+      type: 'minimum_charge',
+      label: 'Minimum charge adjustment (to $185)',
+      quantity: 1,
+      unitPrice: 75,
+      total: 75,
+    }],
+  )
+  assert.equal(aboveMinimum.vehicleDaysTotal, 238)
+  assert.equal(aboveMinimum.minimumChargeAdjustment, 0)
+  assert.equal(aboveMinimum.vehicleRentalTotal, 238)
+  assert.equal(aboveMinimum.minimumChargeApplied, false)
+  assert.equal(aboveMinimum.lineItems.some((item) => item.type === 'minimum_charge'), false)
+})
+
+test('minimum charge applies to the vehicle only and per-day fees use the actual duration', () => {
+  const quote = calculateRentalQuote({
+    car: midSize,
+    pickupDate: '2026-08-10',
+    pickupTime: '08:00',
+    returnDate: '2026-08-12',
+    returnTime: '08:00',
+    returnLocation: 'Hotel/Airbnb Pick-up',
+    driverAge: 24,
+    addonDetails: [{ id: 'child-seat', label: 'Child Seat (2 days)', pricePerDay: 5, quantity: 1, total: 10 }],
+  })
+
+  assert.equal(quote.vehicleRentalTotal, 185)
+  assert.equal(quote.under25FeeTotal, 36)
+  assert.equal(quote.hotelPickupFee, 15)
+  assert.equal(quote.addonTotal, 10)
+  assert.equal(quote.subtotal, 246)
+  assert.match(quote.lineItems.find((item) => item.type === 'under_25').label, /2 days/)
 })
 
 test('late-return pricing shows free grace hours separately and caps paid hours at the daily rate', () => {
@@ -137,7 +167,7 @@ test('hotel pickup and enabled under-25 charges are included as distinct line it
 
   assert.equal(quote.hotelPickupFee, 15)
   assert.equal(quote.under25FeeTotal, 54)
-  assert.equal(quote.subtotal, 234)
+  assert.equal(quote.subtotal, 254)
   assert.ok(quote.lineItems.some((item) => item.type === 'hotel_pickup' && item.total === 15))
   assert.ok(quote.lineItems.some((item) => item.type === 'under_25' && item.total === 54))
 
@@ -172,11 +202,43 @@ test('credit card payment adds a 3.5% processing fee after estimated tax', () =>
     paymentMethod: 'Cash',
   })
 
-  assert.equal(credit.subtotal, 165)
-  assert.equal(credit.estimatedTax, 11.55)
-  assert.equal(credit.creditCardFee, 6.18)
-  assert.equal(credit.total, 182.73)
-  assert.ok(credit.lineItems.some((item) => item.type === 'credit_card_fee' && item.total === 6.18))
+  assert.equal(credit.subtotal, 185)
+  assert.equal(credit.estimatedTax, 12.95)
+  assert.equal(credit.creditCardFee, 6.93)
+  assert.equal(credit.total, 204.88)
+  assert.ok(credit.lineItems.some((item) => item.type === 'credit_card_fee' && item.total === 6.93))
   assert.equal(cash.creditCardFee, 0)
-  assert.equal(cash.total, 176.55)
+  assert.equal(cash.total, 197.95)
+})
+
+test('disabling cash tax removes tax only from cash payments', () => {
+  const cash = calculateRentalQuote({
+    car: midSize,
+    pickupDate: '2026-08-10',
+    pickupTime: '08:00',
+    returnDate: '2026-08-13',
+    returnTime: '08:00',
+    driverAge: 30,
+    paymentMethod: 'Cash',
+    chargeTaxForCashPayments: false,
+  })
+  const credit = calculateRentalQuote({
+    car: midSize,
+    pickupDate: '2026-08-10',
+    pickupTime: '08:00',
+    returnDate: '2026-08-13',
+    returnTime: '08:00',
+    driverAge: 30,
+    paymentMethod: 'Credit',
+    chargeTaxForCashPayments: false,
+  })
+
+  assert.equal(cash.subtotal, 185)
+  assert.equal(cash.estimatedTax, 0)
+  assert.equal(cash.creditCardFee, 0)
+  assert.equal(cash.total, 185)
+  assert.equal(credit.subtotal, 185)
+  assert.equal(credit.estimatedTax, 12.95)
+  assert.equal(credit.creditCardFee, 6.93)
+  assert.equal(credit.total, 204.88)
 })

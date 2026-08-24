@@ -403,6 +403,22 @@
   line-height: 1.65;
 }
 
+.pickup-step-copy {
+  padding-top: 0.22rem;
+}
+
+.pickup-step-copy > p {
+  padding-top: 0;
+}
+
+.pickup-steps .pickup-airport-warning {
+  margin-top: 0.45rem;
+  color: #991b1b;
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
 .pickup-steps a {
   color: var(--foreground);
   font-weight: 700;
@@ -412,10 +428,61 @@
   text-underline-offset: 0.18rem;
 }
 
+.pickup-whatsapp-note {
+  width: min(100%, 47.5rem);
+  margin: 0 auto;
+  color: #111827;
+  font-size: 0.95rem;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1.6;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 212, 59, 0.8);
+  text-decoration-thickness: 0.18rem;
+  text-underline-offset: 0.18rem;
+}
+
+.pickup-video-card {
+  display: grid;
+  justify-items: center;
+  gap: 1.25rem;
+  padding: 1.15rem;
+  border: 1px solid var(--border);
+  border-radius: 1.5rem;
+  background: linear-gradient(145deg, #f8fafc, #fff);
+}
+
+.pickup-video-card h3 {
+  width: min(100%, 47.5rem);
+  color: #111827;
+  font-size: clamp(1.125rem, 1.6vw, 1.25rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.pickup-video-frame {
+  width: min(100%, 47.5rem);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: #111827;
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.16);
+}
+
+.pickup-video-frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
 .luggage-service-card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
+  align-items: start;
   gap: 1rem;
   padding: 1.25rem 1.35rem;
   border: 1px solid #dce9e1;
@@ -427,6 +494,7 @@
 .luggage-service-icon {
   width: 2.75rem;
   height: 2.75rem;
+  margin-top: 0.1rem;
   background: #e1f0e8;
   color: #075e54;
 }
@@ -710,7 +778,7 @@
   }
 
   .luggage-service-card {
-    align-items: center;
+    align-items: start;
   }
 
   .booking-benefits-grid {
@@ -867,6 +935,10 @@
 
   .luggage-service-card {
     gap: 0.75rem;
+    padding: 1rem;
+  }
+
+  .pickup-video-card {
     padding: 1rem;
   }
 
@@ -1387,6 +1459,7 @@
 .admin-status-badge {
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
   border-radius: 999px;
   padding: 0.25rem 0.65rem;
   font-size: 0.75rem;
@@ -1395,13 +1468,18 @@
 }
 
 .admin-status-badge--pending {
-  background: #dcfce7;
-  color: #14532d;
+  background: #fef3c7;
+  color: #78350f;
 }
 
 .admin-status-badge--confirmed {
   background: #dbeafe;
   color: #1e3a8a;
+}
+
+.admin-status-badge--confirmed-in-rc {
+  background: #dcfce7;
+  color: #14532d;
 }
 
 .admin-status-badge--active {
@@ -1794,6 +1872,11 @@ button.admin-calendar-agenda-item:hover {
   color: #1e3a8a;
 }
 
+.admin-calendar-event--confirmed-in-rc {
+  background: #dcfce7;
+  color: #14532d;
+}
+
 .admin-calendar-event--active {
   background: #ccfbf1;
   color: #134e4a;
@@ -1817,6 +1900,10 @@ button.admin-calendar-agenda-item:hover {
 
 .admin-calendar-dot--confirmed {
   background: #60a5fa;
+}
+
+.admin-calendar-dot--confirmed-in-rc {
+  background: #22c55e;
 }
 
 .admin-calendar-dot--active {
@@ -1875,6 +1962,87 @@ button.admin-calendar-agenda-item:hover {
   width: 1rem;
   height: 1rem;
   accent-color: var(--primary);
+}
+
+.admin-settings-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: color-mix(in srgb, var(--secondary) 55%, var(--card));
+  padding: 1rem 1.1rem;
+}
+
+.admin-settings-switch {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  cursor: pointer;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.admin-settings-switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.admin-settings-switch-track {
+  display: inline-flex;
+  width: 3rem;
+  height: 1.65rem;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #cbd5e1;
+  padding: 0.16rem;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.admin-settings-switch-track span {
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.24);
+  transition: transform 150ms ease;
+}
+
+.admin-settings-switch input:checked + .admin-settings-switch-track {
+  border-color: #15803d;
+  background: #15803d;
+}
+
+.admin-settings-switch input:checked + .admin-settings-switch-track span {
+  transform: translateX(1.34rem);
+}
+
+.admin-settings-switch input:focus-visible + .admin-settings-switch-track {
+  outline: 3px solid color-mix(in srgb, var(--ring) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.admin-settings-switch-state {
+  min-width: 1.7rem;
+  color: var(--muted-foreground);
+}
+
+@media (max-width: 640px) {
+  .admin-settings-toggle {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .admin-settings-switch {
+    align-self: flex-end;
+  }
 }
 
 .admin-car-image-uploader {
@@ -2698,7 +2866,24 @@ button.admin-calendar-agenda-item:hover {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.booking-nav-top {
   margin-bottom: 2.25rem;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: linear-gradient(135deg, rgba(255, 212, 59, 0.12), rgba(255, 255, 255, 0.92));
+  padding: 0.65rem 0.75rem 0.65rem 1rem;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+}
+
+.booking-nav-step-label {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .booking-step-item {
@@ -3105,7 +3290,25 @@ button.admin-calendar-agenda-item:hover {
 @media (max-width: 640px) {
   .booking-stepper {
     gap: 0.25rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .booking-nav-top {
     margin-bottom: 1.75rem;
+    padding: 0.55rem;
+  }
+
+  .booking-nav-step-label {
+    display: none;
+  }
+
+  .booking-nav-top .booking-nav-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .booking-nav-top .booking-nav-actions.justify-end {
+    justify-content: flex-end;
   }
 
   .booking-step-button,

@@ -29,14 +29,6 @@ function timeMinutes(value) {
   return (Number(match[1]) * 60) + Number(match[2])
 }
 
-function isCompact(car = {}) {
-  return String(car.category || car.name || '').trim().toLowerCase() === 'compact'
-}
-
-export function minimumChargeDays(car = {}) {
-  return isCompact(car) ? 4 : 3
-}
-
 export function validateRentalDates(pickupDate, returnDate) {
   const pickup = parseDate(pickupDate)
   const dropoff = parseDate(returnDate)
@@ -46,6 +38,10 @@ export function validateRentalDates(pickupDate, returnDate) {
     rentalDays: Math.max(0, rentalDays),
     minimumRentalDays: 2,
   }
+}
+
+export function afterHoursSelectionCount({ afterHoursPickup, afterHoursDropoff } = {}) {
+  return Number(afterHoursPickup === true) + Number(afterHoursDropoff === true)
 }
 
 export function dailyRateForDate(car = {}, date) {
@@ -92,17 +88,21 @@ export function calculateRentalQuote({
   paymentMethod = 'Cash',
   addonDetails = [],
   taxRate = 0.07,
+  chargeTaxForCashPayments = true,
+  minimumRentalCharge = 185,
 } = {}) {
   const dateValidation = validateRentalDates(pickupDate, returnDate)
   const actualRentalDays = dateValidation.rentalDays
-  const chargedRentalDays = Math.max(actualRentalDays, minimumChargeDays(car))
-  const minimumChargeApplied = chargedRentalDays > actualRentalDays
-  const dailyRates = Array.from({ length: chargedRentalDays }, (_, index) => {
+  const dailyRates = Array.from({ length: actualRentalDays }, (_, index) => {
     const date = addDays(pickupDate, index)
     return { date, rate: dailyRateForDate(car, date) }
   })
   const dailyRateGroups = groupDailyRates(dailyRates)
   const vehicleDaysTotal = money(dailyRates.reduce((total, item) => total + item.rate, 0))
+  const normalizedMinimumRentalCharge = Math.max(0, Number(minimumRentalCharge) || 0)
+  const minimumChargeAdjustment = money(Math.max(0, normalizedMinimumRentalCharge - vehicleDaysTotal))
+  const minimumChargeApplied = minimumChargeAdjustment > 0
+  const vehicleRentalTotal = money(vehicleDaysTotal + minimumChargeAdjustment)
 
   const laterMinutes = Math.max(0, timeMinutes(returnTime) - timeMinutes(pickupTime))
   const extraHours = laterMinutes > 0 ? Math.ceil(laterMinutes / 60) : 0
@@ -118,7 +118,7 @@ export function calculateRentalQuote({
   const under25FeeEnabled = car.under25FeeEnabled !== false
   const under25FeePerDay = Math.max(0, Number(car.under25FeePerDay ?? 18) || 0)
   const under25FeeTotal = under25FeeEnabled && Number(driverAge) >= 21 && Number(driverAge) < 25
-    ? money(under25FeePerDay * chargedRentalDays)
+    ? money(under25FeePerDay * actualRentalDays)
     : 0
 
   const hotelPickupFee = /hotel\/airbnb pick-?up/i.test(String(returnLocation || '')) ? 15 : 0
@@ -138,6 +138,15 @@ export function calculateRentalQuote({
       endDate: group.endDate,
     })),
   ]
+  if (minimumChargeApplied) {
+    lineItems.push({
+      type: 'minimum_charge',
+      label: `Minimum charge adjustment (to $${normalizedMinimumRentalCharge})`,
+      quantity: 1,
+      unitPrice: minimumChargeAdjustment,
+      total: minimumChargeAdjustment,
+    })
+  }
   if (freeGraceHours > 0) {
     lineItems.push({
       type: 'free_hours',
@@ -162,8 +171,8 @@ export function calculateRentalQuote({
   if (under25FeeTotal > 0) {
     lineItems.push({
       type: 'under_25',
-      label: `Under 25 fee (${chargedRentalDays} day${chargedRentalDays === 1 ? '' : 's'} × $${under25FeePerDay})`,
-      quantity: chargedRentalDays,
+      label: `Under 25 fee (${actualRentalDays} day${actualRentalDays === 1 ? '' : 's'} × $${under25FeePerDay})`,
+      quantity: actualRentalDays,
       unitPrice: under25FeePerDay,
       total: under25FeeTotal,
     })
@@ -177,9 +186,11 @@ export function calculateRentalQuote({
     id: addon.id,
   })))
 
-  const subtotal = money(vehicleDaysTotal + hourlyTotal + hotelPickupFee + under25FeeTotal + addonTotal)
-  const estimatedTax = money(subtotal * taxRate)
-  const creditCardFee = String(paymentMethod || '').toLowerCase() === 'credit'
+  const subtotal = money(vehicleRentalTotal + hourlyTotal + hotelPickupFee + under25FeeTotal + addonTotal)
+  const normalizedPaymentMethod = String(paymentMethod || '').toLowerCase()
+  const taxApplies = normalizedPaymentMethod !== 'cash' || chargeTaxForCashPayments !== false
+  const estimatedTax = taxApplies ? money(subtotal * taxRate) : 0
+  const creditCardFee = normalizedPaymentMethod === 'credit'
     ? money((subtotal + estimatedTax) * CREDIT_CARD_FEE_RATE)
     : 0
   if (creditCardFee > 0) {
@@ -197,10 +208,12 @@ export function calculateRentalQuote({
     valid: dateValidation.valid,
     minimumRentalDays: dateValidation.minimumRentalDays,
     actualRentalDays,
-    chargedRentalDays,
+    minimumRentalCharge: normalizedMinimumRentalCharge,
+    minimumChargeAdjustment,
     minimumChargeApplied,
     dailyRates,
     vehicleDaysTotal,
+    vehicleRentalTotal,
     extraHours,
     gracePeriodHours,
     freeGraceHours,

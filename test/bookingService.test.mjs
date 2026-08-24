@@ -6,13 +6,16 @@ import {
   renderBookingReceivedCustomerEmail,
   renderBookingRejectedEmail,
 } from '../server/emailTemplates.mjs'
+import * as emailTemplates from '../server/emailTemplates.mjs'
 import { createEmailer } from '../server/emailer.mjs'
 import { createServerAnalytics } from '../server/analytics.mjs'
 import { createAdminToken, getAdminSession, verifyAdminToken } from '../server/adminAuth.mjs'
 import { bookingToRow, rowToBooking } from '../server/bookingRows.mjs'
 import { toAvailabilityBookings } from '../server/publicBookings.mjs'
 import { createD1BookingStore } from '../server/d1BookingStore.mjs'
+import { normalizeSiteData } from '../server/siteDataCore.mjs'
 import worker from '../worker/index.mjs'
+import * as bookingApi from '../src/lib/bookingApi.js'
 
 const sampleBooking = {
   id: 'abc123',
@@ -48,6 +51,38 @@ const sampleBooking = {
   addonTotalPrice: 25,
   addonDetails: [{ id: 'after-hours', label: 'After Hours Pickup/Dropoff', price: 25, total: 25 }],
 }
+
+test('airport pickup instructions email maps reservation details and safe contact links', () => {
+  assert.equal(typeof emailTemplates.renderPickupInstructionsEmail, 'function')
+  const email = emailTemplates.renderPickupInstructionsEmail({
+    ...sampleBooking,
+    customerFirstName: '<Jane>',
+  })
+
+  assert.match(email.subject, /Airport pickup instructions #ABC123/)
+  assert.match(email.html, /Dear <strong>&lt;Jane&gt;<\/strong>/)
+  assert.match(email.html, /Aug 10, 2026 at 8:00 AM/)
+  assert.match(email.html, /ABC123/)
+  assert.match(email.html, /Aruba Airport \(AUA\) \(Shuttle\)/)
+  assert.match(email.html, /https:\/\/carsnextgen\.com\/faqs#pickup-instructions/)
+  assert.match(email.html, /https:\/\/wa\.me\/2975614064/)
+  assert.match(email.html, /\+297 561 4064/)
+  assert.doesNotMatch(email.html, /742 8545|2977428545|Unsubscribe/i)
+  assert.match(email.text, /Aug 10, 2026 at 8:00 AM/)
+  assert.match(email.text, /Detailed instructions: https:\/\/carsnextgen\.com\/faqs#pickup-instructions/)
+})
+
+test('airport pickup instructions email follows the reservation language', () => {
+  const spanish = emailTemplates.renderPickupInstructionsEmail({ ...sampleBooking, preferredLanguage: 'Spanish' })
+  const dutch = emailTemplates.renderPickupInstructionsEmail({ ...sampleBooking, preferredLanguage: 'Dutch' })
+
+  assert.match(spanish.subject, /Instrucciones de recogida en el aeropuerto/)
+  assert.match(spanish.html, /Dónde encontrarnos/)
+  assert.match(spanish.text, /DETALLES DE SU RECOGIDA/)
+  assert.match(dutch.subject, /Ophaalinstructies luchthaven/)
+  assert.match(dutch.html, /Waar u ons vindt/)
+  assert.match(dutch.text, /UW OPHAALGEGEVENS/)
+})
 
 function memoryStore() {
   const bookings = new Map()
@@ -144,6 +179,12 @@ function fakeD1() {
   }
 }
 
+test('site settings default the minimum rental charge to $185', () => {
+  const siteData = normalizeSiteData({ settings: { companyName: 'Configured company' } })
+
+  assert.equal(siteData.settings.minimumRentalCharge, 185)
+})
+
 function fakeBookingD1() {
   const rows = new Map()
   const insertKeys = [
@@ -174,6 +215,13 @@ function fakeBookingD1() {
     'created_at',
     'updated_at',
   ]
+  const updateKeys = [
+    'reservation_number', 'car_id', 'pickup_date', 'pickup_time', 'return_date', 'return_time',
+    'pickup_location', 'return_location', 'customer_first_name', 'customer_last_name', 'customer_name',
+    'customer_email', 'customer_whatsapp', 'customer_phone', 'driver_age', 'subtotal_price',
+    'estimated_tax', 'total_price', 'status', 'rejection_reason', 'rejection_category', 'email_state',
+    'raw_payload', 'updated_at',
+  ]
   function statement(sql, args = []) {
     return {
       bind(...nextArgs) {
@@ -195,6 +243,11 @@ function fakeBookingD1() {
         if (/INSERT INTO bookings/i.test(sql)) {
           const row = Object.fromEntries(insertKeys.map((key, index) => [key, args[index]]))
           rows.set(row.id, row)
+        }
+        if (/UPDATE bookings SET/i.test(sql)) {
+          const id = args.at(-1)
+          const current = rows.get(id)
+          if (current) rows.set(id, { ...current, ...Object.fromEntries(updateKeys.map((key, index) => [key, args[index]])) })
         }
         if (/DELETE FROM bookings WHERE id = \?/i.test(sql)) rows.delete(args[0])
         return { success: true }
@@ -330,17 +383,546 @@ test('server rejects short rentals and sold-out cars, then replaces browser tota
   })
 
   assert.equal(saved.actualRentalDays, 2)
-  assert.equal(saved.chargedRentalDays, 3)
-  assert.equal(saved.carTotal, 165)
+  assert.equal(saved.vehicleDaysTotal, 110)
+  assert.equal(saved.minimumRentalCharge, 185)
+  assert.equal(saved.minimumChargeAdjustment, 75)
+  assert.equal(saved.minimumChargeApplied, true)
+  assert.equal(saved.carTotal, 185)
   assert.equal(saved.hourlyTotal, 10)
   assert.equal(saved.hotelPickupFee, 15)
-  assert.equal(saved.under25FeeTotal, 54)
-  assert.equal(saved.subtotalPrice, 244)
-  assert.equal(saved.estimatedTax, 17.08)
-  assert.equal(saved.creditCardFee, 9.14)
-  assert.equal(saved.totalPrice, 270.22)
+  assert.equal(saved.under25FeeTotal, 36)
+  assert.equal(saved.subtotalPrice, 246)
+  assert.equal(saved.estimatedTax, 17.22)
+  assert.equal(saved.creditCardFee, 9.21)
+  assert.equal(saved.totalPrice, 272.43)
+  assert.ok(saved.pricingLineItems.some((item) => item.type === 'minimum_charge' && item.total === 75))
   assert.ok(saved.pricingLineItems.some((item) => item.type === 'free_hours'))
-  assert.ok(saved.pricingLineItems.some((item) => item.type === 'credit_card_fee' && item.total === 9.14))
+  assert.ok(saved.pricingLineItems.some((item) => item.type === 'credit_card_fee' && item.total === 9.21))
+})
+
+test('server uses the saved minimum rental charge instead of a submitted customer value', async () => {
+  const car = {
+    id: 'c2',
+    name: 'Mid-Size',
+    category: 'Mid-Size',
+    status: 'active',
+    soldOut: false,
+    pricePerDay: 55,
+    hourlyRate: 10,
+    gracePeriodHours: 2,
+    under25FeeEnabled: true,
+    under25FeePerDay: 18,
+    dynamicPricing: [],
+  }
+  const service = createBookingService({
+    store: memoryStore(),
+    emailer: recordingEmailer([]),
+    getSiteData: async () => ({
+      cars: [car],
+      addons: [],
+      settings: { minimumRentalCharge: 200, chargeTaxForCashPayments: false },
+    }),
+    now: () => new Date('2026-07-03T12:00:00.000Z'),
+  })
+
+  const saved = await service.createBookingRequest({
+    ...sampleBooking,
+    id: 'saved-minimum-charge',
+    carId: 'c2',
+    pickupDate: '2026-08-10',
+    pickupTime: '08:00',
+    returnDate: '2026-08-12',
+    returnTime: '08:00',
+    returnLocation: 'Office to Airport Shuttle',
+    driverAge: 30,
+    paymentMethod: 'Cash',
+    minimumRentalCharge: 1,
+    minimumChargeAdjustment: 0,
+    subtotalPrice: 1,
+    totalPrice: 1,
+  })
+
+  assert.equal(saved.minimumRentalCharge, 200)
+  assert.equal(saved.minimumChargeAdjustment, 90)
+  assert.equal(saved.carTotal, 200)
+  assert.equal(saved.subtotalPrice, 200)
+  assert.equal(saved.totalPrice, 200)
+})
+
+test('after-hours pickup and drop-off are charged once per selected service', async () => {
+  const car = {
+    id: 'c2',
+    name: 'Mid-Size',
+    category: 'Mid-Size',
+    status: 'active',
+    soldOut: false,
+    pricePerDay: 55,
+    hourlyRate: 10,
+    gracePeriodHours: 2,
+    under25FeeEnabled: true,
+    under25FeePerDay: 18,
+    dynamicPricing: [],
+  }
+  const afterHours = { id: 'after-hours', name: 'After Hours Pickup/Dropoff', pricePerDay: 25 }
+
+  async function createAfterHoursCase(id, afterHoursPickup, afterHoursDropoff) {
+    const service = createBookingService({
+      store: memoryStore(),
+      emailer: recordingEmailer([]),
+      getSiteData: async () => ({ cars: [car], addons: [afterHours] }),
+      now: () => new Date('2026-07-03T12:00:00.000Z'),
+    })
+    return service.createBookingRequest({
+      ...sampleBooking,
+      id,
+      carId: car.id,
+      pickupDate: '2026-08-10',
+      pickupTime: '08:00',
+      returnDate: '2026-08-14',
+      returnTime: '08:00',
+      paymentMethod: 'Cash',
+      addons: ['after-hours'],
+      addonQuantities: { 'after-hours': 99 },
+      afterHoursPickup,
+      afterHoursDropoff,
+    })
+  }
+
+  const pickupOnly = await createAfterHoursCase('pickup-only', true, false)
+  const dropoffOnly = await createAfterHoursCase('dropoff-only', false, true)
+  const both = await createAfterHoursCase('both', true, true)
+
+  assert.equal(pickupOnly.addonDetails[0].quantity, 1)
+  assert.equal(pickupOnly.addonTotalPrice, 25)
+  assert.equal(dropoffOnly.addonDetails[0].quantity, 1)
+  assert.equal(dropoffOnly.addonTotalPrice, 25)
+  assert.equal(both.addonDetails[0].quantity, 2)
+  assert.equal(both.addonDetails[0].total, 50)
+  assert.equal(both.addonTotalPrice, 50)
+  assert.match(both.pricingLineItems.find((item) => item.id === 'after-hours').label, /2.*\$25|\$25.*2/)
+  const bothEmail = renderBookingReceivedCustomerEmail(both)
+  assert.match(bothEmail.html, /After Hours Pickup\/Dropoff \(2 × \$25\)/)
+  assert.match(bothEmail.text, /After Hours Pickup\/Dropoff \(2 × \$25\)/)
+})
+
+test('server rejects pickup times with less than six hours of lead time', async () => {
+  const car = {
+    id: 'c2', name: 'Mid-Size', category: 'Mid-Size', status: 'active', soldOut: false,
+    pricePerDay: 55, dynamicPricing: [],
+  }
+  const service = createBookingService({
+    store: memoryStore(),
+    emailer: recordingEmailer([]),
+    getSiteData: async () => ({ cars: [car], addons: [] }),
+    now: () => new Date('2026-08-10T14:00:00.000Z'),
+  })
+
+  await assert.rejects(
+    service.createBookingRequest({
+      ...sampleBooking,
+      id: 'under-six-hours',
+      carId: car.id,
+      pickupDate: '2026-08-10',
+      pickupTime: '15:59',
+      returnDate: '2026-08-13',
+    }),
+    /at least 6 hours/i,
+  )
+
+  const accepted = await service.createBookingRequest({
+    ...sampleBooking,
+    id: 'exactly-six-hours',
+    carId: car.id,
+    pickupDate: '2026-08-10',
+    pickupTime: '16:00',
+    returnDate: '2026-08-13',
+  })
+  assert.equal(accepted.pickupTime, '16:00')
+})
+
+test('admin schedules airport pickup instructions in Resend for a confirmed reservation within 30 days', async () => {
+  const store = memoryStore()
+  await store.create({ ...sampleBooking, status: 'confirmed', emailState: {}, events: [] })
+  const calls = []
+  const service = createBookingService({
+    store,
+    emailer: {
+      assertReady() {},
+      async schedulePickupInstructions(payload) {
+        calls.push(payload)
+        return { id: 'pickup_scheduled_1' }
+      },
+    },
+    now: () => new Date('2026-07-20T14:00:00.000Z'),
+  })
+
+  assert.equal(typeof service.schedulePickupInstructions, 'function')
+  const updated = await service.schedulePickupInstructions(sampleBooking.id, { actor: 'admin@example.com' })
+
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].scheduledAt, '2026-08-08T12:00:00.000Z')
+  assert.equal(calls[0].revision, 1)
+  assert.match(calls[0].pickupEmail.subject, /Airport pickup instructions #ABC123/)
+  assert.deepEqual(updated.emailState.pickupInstructions, {
+    status: 'scheduled',
+    scheduledFor: '2026-08-08T12:00:00.000Z',
+    requestedAt: '2026-07-20T14:00:00.000Z',
+    requestedBy: 'admin@example.com',
+    revision: 1,
+    resendEmailId: 'pickup_scheduled_1',
+  })
+})
+
+test('rescheduling pickup instructions cancels the previous Resend email and increments its revision', async () => {
+  const store = memoryStore()
+  await store.create({
+    ...sampleBooking,
+    status: 'confirmed',
+    emailState: {
+      pickupInstructions: {
+        status: 'scheduled',
+        scheduledFor: '2026-08-08T12:00:00.000Z',
+        revision: 1,
+        resendEmailId: 'pickup_old',
+      },
+    },
+    events: [],
+  })
+  const calls = []
+  const service = createBookingService({
+    store,
+    emailer: {
+      assertReady() {},
+      async cancelScheduledEmail(id) { calls.push({ type: 'cancel', id }) },
+      async schedulePickupInstructions(payload) {
+        calls.push({ type: 'schedule', revision: payload.revision })
+        return { id: 'pickup_new' }
+      },
+    },
+    now: () => new Date('2026-07-20T14:00:00.000Z'),
+  })
+
+  const updated = await service.schedulePickupInstructions(sampleBooking.id, { actor: 'admin@example.com' })
+
+  assert.deepEqual(calls, [
+    { type: 'cancel', id: 'pickup_old' },
+    { type: 'schedule', revision: 2 },
+  ])
+  assert.equal(updated.emailState.pickupInstructions.revision, 2)
+  assert.equal(updated.emailState.pickupInstructions.resendEmailId, 'pickup_new')
+})
+
+test('changing the preferred language recreates an unsent pickup email with updated content', async () => {
+  const store = memoryStore()
+  await store.create({
+    ...sampleBooking,
+    status: 'confirmed',
+    preferredLanguage: 'English',
+    emailState: {
+      pickupInstructions: {
+        status: 'scheduled',
+        scheduledFor: '2026-08-08T12:00:00.000Z',
+        revision: 1,
+        resendEmailId: 'pickup_english',
+      },
+    },
+    events: [],
+  })
+  const calls = []
+  const service = createBookingService({
+    store,
+    emailer: {
+      async cancelScheduledEmail(id) { calls.push({ type: 'cancel', id }) },
+      async schedulePickupInstructions(payload) {
+        calls.push({ type: 'schedule', subject: payload.pickupEmail.subject, revision: payload.revision })
+        return { id: 'pickup_spanish' }
+      },
+    },
+    now: () => new Date('2026-07-20T14:00:00.000Z'),
+  })
+
+  const updated = await service.updateBookingDetails(sampleBooking.id, {
+    preferredLanguage: 'Spanish',
+    actor: 'admin@example.com',
+  })
+
+  assert.deepEqual(calls, [
+    { type: 'cancel', id: 'pickup_english' },
+    { type: 'schedule', subject: 'Instrucciones de recogida en el aeropuerto #ABC123 | Next Gen Car Rental Aruba', revision: 2 },
+  ])
+  assert.equal(updated.preferredLanguage, 'Spanish')
+  assert.equal(updated.emailState.pickupInstructions.revision, 2)
+  assert.equal(updated.emailState.pickupInstructions.resendEmailId, 'pickup_spanish')
+})
+
+test('pickup instructions send immediately after the 8 AM two-day cutoff', async () => {
+  const store = memoryStore()
+  await store.create({ ...sampleBooking, status: 'confirmed', emailState: {}, events: [] })
+  const calls = []
+  const service = createBookingService({
+    store,
+    emailer: {
+      assertReady() {},
+      async schedulePickupInstructions(payload) {
+        calls.push(payload)
+        return { id: 'pickup_immediate' }
+      },
+    },
+    now: () => new Date('2026-08-08T12:01:00.000Z'),
+  })
+
+  const updated = await service.schedulePickupInstructions(sampleBooking.id)
+
+  assert.equal(calls[0].scheduledAt, undefined)
+  assert.equal(updated.emailState.pickupInstructions.status, 'sent')
+  assert.equal(updated.emailState.pickupInstructions.sentAt, '2026-08-08T12:01:00.000Z')
+})
+
+test('pickup instructions stay queued locally until they enter Resend’s 30-day window', async () => {
+  const store = memoryStore()
+  await store.create({ ...sampleBooking, status: 'confirmed', emailState: {}, events: [] })
+  const service = createBookingService({
+    store,
+    emailer: { assertReady() {} },
+    now: () => new Date('2026-07-01T12:00:00.000Z'),
+  })
+
+  const updated = await service.schedulePickupInstructions(sampleBooking.id)
+
+  assert.equal(updated.emailState.pickupInstructions.status, 'queued')
+  assert.equal(updated.emailState.pickupInstructions.scheduledFor, '2026-08-08T12:00:00.000Z')
+  assert.equal(updated.emailState.pickupInstructions.resendEmailId, undefined)
+})
+
+test('pickup instructions are limited to confirmed Aruba Airport reservations', async () => {
+  const store = memoryStore()
+  await store.create({ ...sampleBooking, id: 'pending-airport', status: 'pending' })
+  await store.create({ ...sampleBooking, id: 'confirmed-hotel', status: 'confirmed', pickupLocation: 'Hotel/Airbnb Drop Off' })
+  const service = createBookingService({ store, emailer: { assertReady() {} } })
+
+  await assert.rejects(service.schedulePickupInstructions('pending-airport'), /confirmed reservation/i)
+  await assert.rejects(service.schedulePickupInstructions('confirmed-hotel'), /Aruba Airport pickup/i)
+})
+
+test('scheduled worker promotes a long-range queued pickup email into Resend', async () => {
+  const store = memoryStore()
+  await store.create({
+    ...sampleBooking,
+    status: 'confirmed',
+    emailState: {
+      pickupInstructions: {
+        status: 'queued',
+        scheduledFor: '2026-08-08T12:00:00.000Z',
+        requestedAt: '2026-07-01T12:00:00.000Z',
+        requestedBy: 'admin@example.com',
+        revision: 1,
+      },
+    },
+    events: [],
+  })
+  const calls = []
+  const service = createBookingService({
+    store,
+    emailer: {
+      assertReady() {},
+      async schedulePickupInstructions(payload) {
+        calls.push(payload)
+        return { id: 'pickup_scheduled_from_queue' }
+      },
+    },
+    now: () => new Date('2026-07-20T12:00:00.000Z'),
+  })
+
+  assert.equal(typeof service.processPickupInstructionsQueue, 'function')
+  const processed = await service.processPickupInstructionsQueue()
+  const updated = await store.get(sampleBooking.id)
+
+  assert.equal(processed.length, 1)
+  assert.equal(calls[0].scheduledAt, '2026-08-08T12:00:00.000Z')
+  assert.equal(calls[0].revision, 1)
+  assert.equal(updated.emailState.pickupInstructions.status, 'scheduled')
+  assert.equal(updated.emailState.pickupInstructions.resendEmailId, 'pickup_scheduled_from_queue')
+})
+
+test('scheduled worker keeps a failed pickup email queued and continues processing other reservations', async () => {
+  const store = memoryStore()
+  const queuedState = {
+    status: 'queued',
+    scheduledFor: '2026-08-08T12:00:00.000Z',
+    requestedAt: '2026-07-01T12:00:00.000Z',
+    revision: 1,
+  }
+  await store.create({ ...sampleBooking, id: 'fails', status: 'confirmed', emailState: { pickupInstructions: queuedState }, events: [] })
+  await store.create({ ...sampleBooking, id: 'succeeds', status: 'confirmed', emailState: { pickupInstructions: queuedState }, events: [] })
+  const service = createBookingService({
+    store,
+    emailer: {
+      assertReady() {},
+      async schedulePickupInstructions({ booking }) {
+        if (booking.id === 'fails') throw new Error('Resend temporarily unavailable')
+        return { id: 'pickup_success' }
+      },
+    },
+    now: () => new Date('2026-07-20T12:00:00.000Z'),
+  })
+
+  const processed = await service.processPickupInstructionsQueue()
+  const failed = await store.get('fails')
+  const succeeded = await store.get('succeeds')
+
+  assert.deepEqual(processed.map((booking) => booking.id), ['succeeds'])
+  assert.equal(failed.emailState.pickupInstructions.status, 'queued')
+  assert.equal(failed.emailState.pickupInstructions.lastError, 'Resend temporarily unavailable')
+  assert.equal(failed.emailState.pickupInstructions.lastAttemptAt, '2026-07-20T12:00:00.000Z')
+  assert.equal(succeeded.emailState.pickupInstructions.status, 'scheduled')
+})
+
+test('admin can cancel an unsent airport pickup instructions email', async () => {
+  const store = memoryStore()
+  await store.create({
+    ...sampleBooking,
+    status: 'confirmed',
+    emailState: {
+      pickupInstructions: {
+        status: 'scheduled',
+        scheduledFor: '2026-08-08T12:00:00.000Z',
+        requestedAt: '2026-07-20T12:00:00.000Z',
+        requestedBy: 'admin@example.com',
+        revision: 1,
+        resendEmailId: 'pickup_scheduled_1',
+      },
+    },
+    events: [],
+  })
+  const cancelled = []
+  const service = createBookingService({
+    store,
+    emailer: {
+      assertReady() {},
+      async cancelScheduledEmail(id) {
+        cancelled.push(id)
+        return { id }
+      },
+    },
+    now: () => new Date('2026-07-21T12:00:00.000Z'),
+  })
+
+  assert.equal(typeof service.cancelPickupInstructions, 'function')
+  const updated = await service.cancelPickupInstructions(sampleBooking.id, { actor: 'admin@example.com' })
+
+  assert.deepEqual(cancelled, ['pickup_scheduled_1'])
+  assert.equal(updated.emailState.pickupInstructions.status, 'cancelled')
+  assert.equal(updated.emailState.pickupInstructions.cancelledAt, '2026-07-21T12:00:00.000Z')
+  assert.equal(updated.emailState.pickupInstructions.cancelledBy, 'admin@example.com')
+})
+
+test('cancelling a reservation also cancels its unsent pickup email', async () => {
+  const store = memoryStore()
+  await store.create({
+    ...sampleBooking,
+    status: 'confirmed',
+    emailState: {
+      pickupInstructions: {
+        status: 'scheduled',
+        scheduledFor: '2026-08-08T12:00:00.000Z',
+        revision: 1,
+        resendEmailId: 'pickup_scheduled_1',
+      },
+    },
+    events: [],
+  })
+  const cancelled = []
+  const service = createBookingService({
+    store,
+    emailer: {
+      async cancelScheduledEmail(id) {
+        cancelled.push(id)
+        return { id }
+      },
+    },
+    now: () => new Date('2026-07-21T12:00:00.000Z'),
+  })
+
+  const updated = await service.updateBookingStatus(sampleBooking.id, {
+    status: 'cancelled',
+    actor: 'admin@example.com',
+  })
+
+  assert.deepEqual(cancelled, ['pickup_scheduled_1'])
+  assert.equal(updated.status, 'cancelled')
+  assert.equal(updated.emailState.pickupInstructions.status, 'cancelled')
+})
+
+test('deleting a reservation cancels its unsent pickup email first', async () => {
+  const store = memoryStore()
+  await store.create({
+    ...sampleBooking,
+    status: 'confirmed',
+    emailState: { pickupInstructions: { status: 'scheduled', resendEmailId: 'pickup_scheduled_1' } },
+    events: [],
+  })
+  const cancelled = []
+  const service = createBookingService({
+    store,
+    emailer: {
+      async cancelScheduledEmail(id) {
+        cancelled.push(id)
+        return { id }
+      },
+    },
+  })
+
+  await service.deleteBooking(sampleBooking.id)
+
+  assert.deepEqual(cancelled, ['pickup_scheduled_1'])
+  assert.equal(await store.get(sampleBooking.id), null)
+})
+
+test('server removes tax from cash bookings only when the saved setting disables it', async () => {
+  const car = {
+    id: 'c2',
+    name: 'Mid-Size',
+    category: 'Mid-Size',
+    status: 'active',
+    soldOut: false,
+    pricePerDay: 55,
+    hourlyRate: 10,
+    gracePeriodHours: 2,
+    under25FeeEnabled: true,
+    under25FeePerDay: 18,
+    dynamicPricing: [],
+  }
+  const service = createBookingService({
+    store: memoryStore(),
+    emailer: recordingEmailer([]),
+    getSiteData: async () => ({
+      cars: [car],
+      addons: [],
+      settings: { chargeTaxForCashPayments: false, minimumRentalCharge: 0 },
+    }),
+    now: () => new Date('2026-07-03T12:00:00.000Z'),
+  })
+
+  const saved = await service.createBookingRequest({
+    ...sampleBooking,
+    id: 'cash-no-tax',
+    carId: 'c2',
+    pickupDate: '2026-08-10',
+    pickupTime: '08:00',
+    returnDate: '2026-08-13',
+    returnTime: '08:00',
+    returnLocation: 'Office to Airport Shuttle',
+    driverAge: 30,
+    paymentMethod: 'Cash',
+    subtotalPrice: 1,
+    estimatedTax: 99,
+    totalPrice: 100,
+  })
+
+  assert.equal(saved.subtotalPrice, 165)
+  assert.equal(saved.estimatedTax, 0)
+  assert.equal(saved.creditCardFee, 0)
+  assert.equal(saved.totalPrice, 165)
 })
 
 test('booking lifecycle analytics tracks created, accepted, and rejected without blocking booking flow', async (t) => {
@@ -498,6 +1080,29 @@ test('customer email includes dynamic name, details, 24-hour copy, and pricing b
   assert.match(email.text, /Pricing:/)
 })
 
+test('customer email labels and includes optional rental information', () => {
+  const email = renderBookingReceivedCustomerEmail({
+    ...sampleBooking,
+    notes: 'Please include space for a folding wheelchair.',
+  })
+
+  assert.match(email.html, /Additional information/)
+  assert.match(email.html, /Please include space for a folding wheelchair\./)
+  assert.match(email.text, /Additional information/)
+})
+
+test('cash promotion emails omit the zero-value tax row', () => {
+  const email = renderBookingReceivedCustomerEmail({
+    ...sampleBooking,
+    paymentMethod: 'Cash',
+    estimatedTax: 0,
+    totalPrice: 181,
+  })
+
+  assert.doesNotMatch(email.html, /Estimated taxes/)
+  assert.doesNotMatch(email.text, /Estimated taxes/)
+})
+
 test('confirmed and rejected emails keep pricing and customer-facing decision content', () => {
   const confirmed = renderBookingConfirmedEmail(sampleBooking)
   const rejected = renderBookingRejectedEmail({
@@ -560,6 +1165,34 @@ test('customer emails use the horizontal logo, include new booking fields, and s
   assert.match(confirmed.html, /Next steps to confirm your reservation/i)
   assert.match(confirmed.html, /will not be confirmed until this email is completed/i)
   assert.match(confirmed.html, /WhatsApp/i)
+})
+
+test('customer emails keep actual rental days and show the minimum charge adjustment', () => {
+  const booking = {
+    ...sampleBooking,
+    pickupDate: '2026-08-10',
+    returnDate: '2026-08-12',
+    days: 2,
+    actualRentalDays: 2,
+    chargedRentalDays: 4,
+    carTotal: 185,
+    subtotalPrice: 185,
+    estimatedTax: 12.95,
+    totalPrice: 197.95,
+    pricingLineItems: [
+      { type: 'vehicle_days', label: 'Vehicle rental (2 days × $55)', total: 110 },
+      { type: 'minimum_charge', label: 'Minimum charge adjustment (to $185)', total: 75 },
+    ],
+  }
+  const email = renderBookingReceivedCustomerEmail(booking)
+  const spanish = renderBookingReceivedCustomerEmail({ ...booking, preferredLanguage: 'Spanish' })
+  const dutch = renderBookingReceivedCustomerEmail({ ...booking, preferredLanguage: 'Dutch' })
+
+  assert.match(email.text, /Rental days: 2 days/)
+  assert.match(email.text, /Vehicle rental \(2 days × \$55\): \$110/)
+  assert.match(email.text, /Minimum charge adjustment \(to \$185\): \$75/)
+  assert.match(spanish.text, /Ajuste por cargo mínimo \(hasta \$185\): \$75/)
+  assert.match(dutch.text, /Aanpassing minimumtarief \(tot \$185\): \$75/)
 })
 
 test('Spanish preference renders the complete customer email lifecycle in Spanish', () => {
@@ -731,6 +1364,36 @@ test('resend sender validates recipients and uses idempotency key', async (t) =>
     }),
     /recipient list/i,
   )
+})
+
+test('resend sender schedules and cancels airport pickup instructions', async (t) => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push({ url, options, body: options.body ? JSON.parse(options.body) : null })
+    return new Response(JSON.stringify({ id: 'pickup_email_123' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  })
+  const emailer = createEmailer({
+    ENVIRONMENT: 'production',
+    RESEND_API_KEY: 're_test',
+    RESEND_FROM: 'Next Gen Car Rental Aruba <reservations@carsnextgen.com>',
+    RESEND_REPLY_TO: 'reservations@carsnextgen.com',
+    BOOKING_TEAM_EMAIL: 'reservations@carsnextgen.com',
+  })
+
+  const result = await emailer.schedulePickupInstructions({
+    booking: sampleBooking,
+    pickupEmail: emailTemplates.renderPickupInstructionsEmail(sampleBooking),
+    scheduledAt: '2026-08-08T12:00:00.000Z',
+    revision: 3,
+  })
+  await emailer.cancelScheduledEmail(result.id)
+
+  assert.equal(calls[0].url, 'https://api.resend.com/emails')
+  assert.equal(calls[0].body.scheduled_at, '2026-08-08T12:00:00.000Z')
+  assert.equal(calls[0].body.tags[0].value, 'airport_pickup_instructions')
+  assert.equal(calls[0].options.headers['Idempotency-Key'], 'booking-pickup-instructions/abc123/3')
+  assert.equal(calls[1].url, 'https://api.resend.com/emails/pickup_email_123/cancel')
+  assert.equal(calls[1].options.method, 'POST')
 })
 
 test('production emailer routes customers directly and admin notifications to reservations', async (t) => {
@@ -1431,6 +2094,8 @@ test('every admin PATCH action routes to its own service call', async () => {
   await applyBookingPatch(spy, 'b1', { action: 'internal_note', internalNote: 'x' })
   await applyBookingPatch(spy, 'b1', { action: 'booking_details' })
   await applyBookingPatch(spy, 'b1', { action: 'rc_state', addedToRc: true })
+  await applyBookingPatch(spy, 'b1', { action: 'pickup_instructions_schedule' })
+  await applyBookingPatch(spy, 'b1', { action: 'pickup_instructions_cancel' })
   await applyBookingPatch(spy, 'b1', { status: 'confirmed' })
   await applyBookingPatch(spy, 'b1')
 
@@ -1438,6 +2103,8 @@ test('every admin PATCH action routes to its own service call', async () => {
     'updateBookingInternalNote',
     'updateBookingDetails',
     'updateBookingRcState',
+    'schedulePickupInstructions',
+    'cancelPickupInstructions',
     'updateBookingStatus',
     'updateBookingStatus',
   ])
@@ -1474,4 +2141,56 @@ test('worker accepts the Added to RC patch instead of rejecting it as a status c
   assert.equal(body.booking.addedToRc, true)
   // The flag must not disturb the booking's status.
   assert.equal(body.booking.status, 'confirmed')
+})
+
+test('Cloudflare scheduled handler promotes queued pickup instructions into Resend', async () => {
+  const env = {
+    DB: fakeBookingD1(),
+    RESEND_DRY_RUN: 'true',
+  }
+  const store = createD1BookingStore(env.DB)
+  await store.create({
+    ...sampleBooking,
+    status: 'confirmed',
+    emailState: {
+      pickupInstructions: {
+        status: 'queued',
+        scheduledFor: '2026-08-08T12:00:00.000Z',
+        requestedAt: '2026-07-01T12:00:00.000Z',
+        revision: 1,
+      },
+    },
+    events: [],
+    createdAt: '2026-07-01T12:00:00.000Z',
+    updatedAt: '2026-07-01T12:00:00.000Z',
+  })
+
+  assert.equal(typeof worker.scheduled, 'function')
+  await worker.scheduled({ scheduledTime: new Date('2026-07-20T12:00:00.000Z').getTime() }, env, {})
+
+  const updated = await store.get(sampleBooking.id)
+  assert.equal(updated.emailState.pickupInstructions.status, 'scheduled')
+  assert.equal(updated.emailState.pickupInstructions.scheduledFor, '2026-08-08T12:00:00.000Z')
+})
+
+test('admin booking API exposes schedule and cancel pickup email actions', async (t) => {
+  assert.equal(typeof bookingApi.scheduleBookingPickupInstructions, 'function')
+  assert.equal(typeof bookingApi.cancelBookingPickupInstructions, 'function')
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push({ url, options, body: JSON.parse(options.body) })
+    return new Response(JSON.stringify({ booking: { ...sampleBooking, status: 'confirmed' } }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  })
+
+  await bookingApi.scheduleBookingPickupInstructions('abc123', 'admin@example.com')
+  await bookingApi.cancelBookingPickupInstructions('abc123', 'admin@example.com')
+
+  assert.deepEqual(calls.map((call) => call.body.action), [
+    'pickup_instructions_schedule',
+    'pickup_instructions_cancel',
+  ])
+  assert.ok(calls.every((call) => call.options.credentials === 'include'))
 })

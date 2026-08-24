@@ -106,6 +106,25 @@ export async function updateBookingDetails(id, payload) {
   return body.booking
 }
 
+async function updatePickupInstructions(id, action, actor) {
+  const response = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, actor }),
+  })
+  const body = await parseResponse(response)
+  return body.booking
+}
+
+export function scheduleBookingPickupInstructions(id, actor) {
+  return updatePickupInstructions(id, 'pickup_instructions_schedule', actor)
+}
+
+export function cancelBookingPickupInstructions(id, actor) {
+  return updatePickupInstructions(id, 'pickup_instructions_cancel', actor)
+}
+
 export async function deleteBookingRequest(id) {
   const response = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
     method: 'DELETE',
