@@ -67,7 +67,7 @@ test('Spanish translations cover navigation, booking, validation, and legal copy
   assert.equal(translateText('Minimum charge adjustment (to $185)', 'es'), 'Ajuste por cargo mínimo (hasta $185)')
   assert.match(translateText('This 2-day request is priced at our $185 minimum vehicle charge.', 'es'), /\$185/)
   assert.equal(translateText('Additional information (optional)', 'es'), 'Información adicional (opcional)')
-  assert.equal(translateText('Pickup time must be at least 6 hours from now.', 'es'), 'La hora de recogida debe ser al menos 6 horas después de este momento.')
+  assert.equal(translateText('Pickup time must be at or after the current time rounded up to the next half-hour.', 'es'), 'La hora de recogida debe ser igual o posterior a la hora actual redondeada hacia arriba a la próxima media hora.')
 })
 
 test('Spanish vehicle pages translate every visible pricing and navigation label', () => {
@@ -88,7 +88,7 @@ test('Dutch translations cover navigation, booking, validation, legal, and vehic
   assert.equal(translateText('Watch the pickup walkthrough', 'nl'), 'Bekijk de uitleg voor het ophalen')
   assert.match(translateText('You will receive these pickup instructions via WhatsApp two days before your pickup.', 'nl'), /twee dagen/)
   assert.equal(translateText('Additional information (optional)', 'nl'), 'Aanvullende informatie (optioneel)')
-  assert.equal(translateText('Pickup time must be at least 6 hours from now.', 'nl'), 'De ophaaltijd moet minimaal 6 uur vanaf nu zijn.')
+  assert.equal(translateText('Pickup time must be at or after the current time rounded up to the next half-hour.', 'nl'), 'De ophaaltijd moet op of na de huidige tijd liggen, naar boven afgerond op het volgende halve uur.')
   assert.equal(translateText('← Back to fleet', 'nl'), '← Terug naar het wagenpark')
   assert.equal(translateText('Available add-ons', 'nl'), 'Beschikbare extra’s')
   assert.equal(translateText('4 days', 'nl'), '4 dagen')

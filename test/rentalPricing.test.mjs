@@ -18,16 +18,16 @@ const midSize = {
   dynamicPricing: [],
 }
 
-test('return date must be at least two calendar days after pickup', () => {
+test('return date must be at least one calendar day after pickup', () => {
   assert.deepEqual(validateRentalDates('2026-08-10', '2026-08-11'), {
-    valid: false,
+    valid: true,
     rentalDays: 1,
-    minimumRentalDays: 2,
+    minimumRentalDays: 1,
   })
   assert.deepEqual(validateRentalDates('2026-08-10', '2026-08-12'), {
     valid: true,
     rentalDays: 2,
-    minimumRentalDays: 2,
+    minimumRentalDays: 1,
   })
 })
 
@@ -241,4 +241,12 @@ test('disabling cash tax removes tax only from cash payments', () => {
   assert.equal(credit.estimatedTax, 12.95)
   assert.equal(credit.creditCardFee, 6.93)
   assert.equal(credit.total, 204.88)
+})
+
+test('one-day rentals retain the existing minimum vehicle charge', () => {
+  const quote = calculateRentalQuote({ car: midSize, pickupDate: '2026-08-10', returnDate: '2026-08-11', minimumRentalCharge: 185 })
+  assert.equal(quote.actualRentalDays, 1)
+  assert.equal(quote.minimumChargeAdjustment, 130)
+  assert.equal(quote.vehicleRentalTotal, 185)
+  assert.equal(validateRentalDates('2026-08-10', '2026-08-10').valid, false)
 })

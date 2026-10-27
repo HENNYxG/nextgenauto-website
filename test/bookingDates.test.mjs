@@ -25,12 +25,16 @@ test('pickup allows same-day booking', () => {
   assert.equal(earliestPickupDate('2026-07-24'), '2026-07-24')
 })
 
-test('same-day pickup requires at least six hours of lead time', () => {
-  assert.equal(typeof bookingDates.hasMinimumPickupLeadTime, 'function')
-  const now = new Date('2026-07-24T10:00:00-04:00')
-  assert.equal(bookingDates.hasMinimumPickupLeadTime('2026-07-24', '15:59', 6, now), false)
-  assert.equal(bookingDates.hasMinimumPickupLeadTime('2026-07-24', '16:00', 6, now), true)
-  assert.equal(bookingDates.hasMinimumPickupLeadTime('2026-07-25', '08:00', 6, now), true)
+test('pickup rounds up to the next half-hour, including midnight and seconds', () => {
+  const allowed = bookingDates.hasMinimumPickupLeadTime
+  const now = new Date('2026-07-24T10:07:00-04:00')
+  assert.equal(allowed('2026-07-24', '10:00', now), false)
+  assert.equal(allowed('2026-07-24', '10:29', now), false)
+  assert.equal(allowed('2026-07-24', '10:30', now), true)
+  assert.equal(allowed('2026-07-24', '10:30', new Date('2026-07-24T10:30:00-04:00')), true)
+  assert.equal(allowed('2026-07-24', '10:30', new Date('2026-07-24T10:30:01-04:00')), false)
+  assert.equal(allowed('2026-07-25', '00:00', new Date('2026-07-24T23:59:00-04:00')), true)
+  assert.equal(allowed('2026-07-24', '23:30', new Date('2026-07-24T23:59:00-04:00')), false)
 })
 
 test('booking date boundaries use Aruba local time', () => {
@@ -48,8 +52,8 @@ test('flight arrival times run from 7 AM through 10 PM in 15-minute intervals', 
   assert.deepEqual(options.at(-1), { value: '22:00', label: '10:00 PM' })
 })
 
-test('return date is at least two days after pickup', () => {
-  assert.equal(minimumReturnDate('2026-07-26'), '2026-07-28')
+test('return date is at least one day after pickup', () => {
+  assert.equal(minimumReturnDate('2026-07-26'), '2026-07-27')
 })
 
 test('return date defaults to three days after pickup', () => {
@@ -78,7 +82,7 @@ test('changing pickup automatically moves an invalid return date', () => {
   assert.deepEqual(
     normalizeRentalDates({
       pickup: '2026-08-10',
-      ret: '2026-08-11',
+      ret: '2026-08-10',
       today: '2026-07-24',
     }),
     {
@@ -129,4 +133,8 @@ test('choosing a date sooner than the two-day default flags a short-lead request
   assert.equal(isShortLeadPickup('2026-07-26', '2026-07-24'), false)
   assert.equal(isShortLeadPickup('2026-08-10', '2026-07-24'), false)
   assert.equal(isShortLeadPickup('', '2026-07-24'), false)
+})
+
+test('normalization preserves a one-day rental', () => {
+  assert.deepEqual(normalizeRentalDates({ pickup: '2026-08-10', ret: '2026-08-11', today: '2026-07-24' }), { pickup: '2026-08-10', ret: '2026-08-11' })
 })

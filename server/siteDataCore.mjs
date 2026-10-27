@@ -34,8 +34,6 @@ export function normalizeSiteData(input = {}) {
     data.settings.minimumRentalCharge = Number.isFinite(minimumRentalCharge)
       ? Math.round(Math.max(0, minimumRentalCharge) * 100) / 100
       : defaultSiteData.settings.minimumRentalCharge
-    if (data.settings.phone === '+297 742 8545') data.settings.phone = '+297 561 4064'
-    if (data.settings.whatsapp === '+297 742 8545') data.settings.whatsapp = '+297 561 4064'
   }
   if (input.templates && typeof input.templates === 'object') {
     data.templates = {

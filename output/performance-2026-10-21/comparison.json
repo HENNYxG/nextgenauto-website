@@ -1,0 +1,4209 @@
+[
+  {
+    "variant": "before",
+    "locale": "en",
+    "device": "desktop",
+    "head": {
+      "title": "Next Gen Car Rental Aruba | Airport Pickup and Hotel Delivery",
+      "canonical": "https://carsnextgen.com/",
+      "h1": "Drive the islandyour way.",
+      "alternates": [
+        [
+          "en-AW",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "x-default",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "en",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "es",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "es-AW",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "nl",
+          "https://carsnextgen.com/nl"
+        ],
+        [
+          "nl-AW",
+          "https://carsnextgen.com/nl"
+        ]
+      ]
+    },
+    "errors": [],
+    "buttons": [
+      "DatesDates",
+      "2Pick a carCar",
+      " Back",
+      "Continue ",
+      "CompactKia Picanto, Nissan March or similar5Automatic$39/day",
+      "Mid-SizeHyundai Accent, Kia Rio or similar5Automatic$55/day",
+      "Full-SizeHyundai Sonata, Hyundai Elantra or similar5Automatic$69/day",
+      "SUVMazda CX-5, Kia Sportage or similar5Automatic$79/day",
+      "Mini-VanKia Carnival or similar9Automatic$119/day",
+      "Sprinter VanHyundai H-1 or similar12Automatic$149/day",
+      " Back",
+      "Continue "
+    ],
+    "events": [
+      {
+        "name": "pointerdown",
+        "duration": 104,
+        "processing": 1.6999999284744263,
+        "target": "Oct 23, 2026"
+      },
+      {
+        "name": "pointerup",
+        "duration": 104,
+        "processing": 0.6000000238418579,
+        "target": "Oct 23, 2026"
+      },
+      {
+        "name": "click",
+        "duration": 104,
+        "processing": 5,
+        "target": "Oct 23, 2026"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 56,
+        "processing": 0.7999999523162842
+      },
+      {
+        "name": "pointerup",
+        "duration": 56,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 56,
+        "processing": 4.899999976158142
+      },
+      {
+        "name": "pointerdown",
+        "duration": 64,
+        "processing": 0.8999999761581421
+      },
+      {
+        "name": "pointerup",
+        "duration": 64,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 64,
+        "processing": 7.5
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.10000002384185791,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.7000000476837158
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.1999999284744263
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.3999999761581421,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 3.1999999284744263,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 1.1999999284744263
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.6999999284744263
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 6.200000047683716
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.7000000476837158,
+        "target": "Hotel/Airbnb Drop Off"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "Hotel/Airbnb Drop Off"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.3000000715255737,
+        "target": "Hotel/Airbnb Drop Off"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 40,
+        "processing": 0.5
+      },
+      {
+        "name": "pointerup",
+        "duration": 40,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 40,
+        "processing": 4.799999952316284
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.3999999761581421,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.299999952316284,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.399999976158142
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.5
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 4.700000047683716
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.10000002384185791,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.5999999046325684,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 0.7000000476837158,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.8000000715255737
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 5
+      },
+      {
+        "name": "pointerdown",
+        "duration": 80,
+        "processing": 0,
+        "target": "Search cars "
+      },
+      {
+        "name": "pointerup",
+        "duration": 80,
+        "processing": 0,
+        "target": "Search cars "
+      },
+      {
+        "name": "click",
+        "duration": 80,
+        "processing": 22.399999976158142,
+        "target": "Search cars "
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.7000000476837158,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.10000002384185791,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 3.899999976158142,
+        "target": ""
+      }
+    ],
+    "scanned": 281,
+    "scans": 1,
+    "longTasks": [
+      {
+        "start": 253.80000007152557,
+        "duration": 159
+      },
+      {
+        "start": 415.90000009536743,
+        "duration": 61
+      },
+      {
+        "start": 1131.6000000238419,
+        "duration": 51
+      }
+    ]
+  },
+  {
+    "variant": "after",
+    "locale": "en",
+    "device": "desktop",
+    "head": {
+      "title": "Next Gen Car Rental Aruba | Airport Pickup and Hotel Delivery",
+      "canonical": "https://carsnextgen.com/",
+      "h1": "Drive the islandyour way.",
+      "alternates": [
+        [
+          "en-AW",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "x-default",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "en",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "es",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "es-AW",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "nl",
+          "https://carsnextgen.com/nl"
+        ],
+        [
+          "nl-AW",
+          "https://carsnextgen.com/nl"
+        ]
+      ]
+    },
+    "errors": [],
+    "buttons": [
+      "DatesDates",
+      "2Pick a carCar",
+      " Back",
+      "Continue ",
+      "CompactKia Picanto, Nissan March or similar5Automatic$39/day",
+      "Mid-SizeHyundai Accent, Kia Rio or similar5Automatic$55/day",
+      "Full-SizeHyundai Sonata, Hyundai Elantra or similar5Automatic$69/day",
+      "SUVMazda CX-5, Kia Sportage or similar5Automatic$79/day",
+      "Mini-VanKia Carnival or similar9Automatic$119/day",
+      "Sprinter VanHyundai H-1 or similar12Automatic$149/day",
+      " Back",
+      "Continue "
+    ],
+    "events": [
+      {
+        "name": "pointerdown",
+        "duration": 64,
+        "processing": 0.5,
+        "target": "Oct 23, 2026"
+      },
+      {
+        "name": "pointerup",
+        "duration": 64,
+        "processing": 0,
+        "target": "Oct 23, 2026"
+      },
+      {
+        "name": "click",
+        "duration": 64,
+        "processing": 2.3000000715255737,
+        "target": "Oct 23, 2026"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 24,
+        "processing": 1.0999999046325684,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 24,
+        "processing": 0.5,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 24,
+        "processing": 3,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 24,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "pointerup",
+        "duration": 24,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 24,
+        "processing": 3.600000023841858
+      },
+      {
+        "name": "pointerdown",
+        "duration": 24,
+        "processing": 1.100000023841858,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 24,
+        "processing": 0,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "click",
+        "duration": 24,
+        "processing": 1.6999999284744263,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.30000007152557373
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 1.3000000715255737
+      },
+      {
+        "name": "pointerdown",
+        "duration": 24,
+        "processing": 0.8000000715255737,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 24,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 24,
+        "processing": 1.5999999046325684,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 24,
+        "processing": 0.10000002384185791,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 24,
+        "processing": 0.10000002384185791,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 24,
+        "processing": 1.399999976158142,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.7000000476837158
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 2.399999976158142
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.5,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 1,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 24,
+        "processing": 0
+      },
+      {
+        "name": "pointerup",
+        "duration": 24,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 24,
+        "processing": 1.8000000715255737
+      },
+      {
+        "name": "pointerdown",
+        "duration": 24,
+        "processing": 0.09999990463256836,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 16,
+        "processing": 0.10000002384185791,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 16,
+        "processing": 1.2999999523162842,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 16,
+        "processing": 0.10000002384185791,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 16,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 16,
+        "processing": 2,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 16,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "pointerup",
+        "duration": 16,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "click",
+        "duration": 16,
+        "processing": 2.100000023841858
+      },
+      {
+        "name": "pointerdown",
+        "duration": 16,
+        "processing": 0.10000002384185791,
+        "target": "Hotel/Airbnb Drop Off"
+      },
+      {
+        "name": "pointerup",
+        "duration": 16,
+        "processing": 0,
+        "target": "Hotel/Airbnb Drop Off"
+      },
+      {
+        "name": "click",
+        "duration": 16,
+        "processing": 0.8999999761581421,
+        "target": "Hotel/Airbnb Drop Off"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 24,
+        "processing": 0.3999999761581421
+      },
+      {
+        "name": "pointerup",
+        "duration": 24,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 24,
+        "processing": 2
+      },
+      {
+        "name": "pointerdown",
+        "duration": 64,
+        "processing": 0.6999999284744263,
+        "target": "Search cars "
+      },
+      {
+        "name": "pointerup",
+        "duration": 64,
+        "processing": 0,
+        "target": "Search cars "
+      },
+      {
+        "name": "click",
+        "duration": 64,
+        "processing": 20.5,
+        "target": "Search cars "
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.8999999761581421,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 4.5,
+        "target": ""
+      }
+    ],
+    "scanned": 281,
+    "scans": 1,
+    "longTasks": [
+      {
+        "start": 118.90000009536743,
+        "duration": 91
+      }
+    ]
+  },
+  {
+    "variant": "before",
+    "locale": "es",
+    "device": "desktop",
+    "head": {
+      "title": "Alquiler de Autos en Aruba | Next Gen Auto",
+      "canonical": "https://carsnextgen.com/es",
+      "h1": "Recorre la islaa tu manera.",
+      "alternates": [
+        [
+          "en-AW",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "x-default",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "en",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "es",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "es-AW",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "nl",
+          "https://carsnextgen.com/nl"
+        ],
+        [
+          "nl-AW",
+          "https://carsnextgen.com/nl"
+        ]
+      ]
+    },
+    "errors": [],
+    "buttons": [
+      "FechasFechas",
+      "2Elige un autoAuto",
+      " Atrás",
+      "Continuar ",
+      "CompactoKia Picanto, Nissan March o similar5Automático$39/día",
+      "MedianoHyundai Accent, Kia Rio o similar5Automático$55/día",
+      "Tamaño completoHyundai Sonata, Hyundai Elantra o similar5Automático$69/día",
+      "SUVMazda CX-5, Kia Sportage o similar5Automático$79/día",
+      "MinivánKia Carnival o similar9Automático$119/día",
+      "Van SprinterHyundai H-1 o similar12Automático$149/día",
+      " Atrás",
+      "Continuar "
+    ],
+    "events": [
+      {
+        "name": "pointerdown",
+        "duration": 64,
+        "processing": 0.6999999284744263,
+        "target": "Oct 23, 2026"
+      },
+      {
+        "name": "pointerup",
+        "duration": 64,
+        "processing": 0.09999990463256836,
+        "target": "Oct 23, 2026"
+      },
+      {
+        "name": "click",
+        "duration": 64,
+        "processing": 3.5999999046325684,
+        "target": "Oct 23, 2026"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 64,
+        "processing": 1.399999976158142,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 64,
+        "processing": 0.6000000238418579,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 64,
+        "processing": 15.399999976158142,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.7999999523162842
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.09999990463256836
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 8.5
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.7000000476837158,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.600000023841858,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.5
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.6999999284744263,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 3.399999976158142,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 40,
+        "processing": 0.10000002384185791,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 40,
+        "processing": 0.10000002384185791,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 40,
+        "processing": 9.200000047683716,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 5.799999952316284
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.09999990463256836,
+        "target": "Entrega en hotel/Airbnb"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "Entrega en hotel/Airbnb"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.100000023841858,
+        "target": "Entrega en hotel/Airbnb"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 40,
+        "processing": 1
+      },
+      {
+        "name": "pointerup",
+        "duration": 40,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 40,
+        "processing": 6.100000023841858
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.10000002384185791,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.5
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 8.399999976158142
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.20000004768371582
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 5.800000071525574
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.6000000238418579,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.5,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.5
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 5.200000047683716
+      },
+      {
+        "name": "pointerdown",
+        "duration": 80,
+        "processing": 0.6000000238418579,
+        "target": "Buscar autos "
+      },
+      {
+        "name": "pointerup",
+        "duration": 80,
+        "processing": 0,
+        "target": "Buscar autos "
+      },
+      {
+        "name": "click",
+        "duration": 80,
+        "processing": 22.5,
+        "target": "Buscar autos "
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.10000002384185791,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 4.200000047683716,
+        "target": ""
+      }
+    ],
+    "scanned": 8003,
+    "scans": 218,
+    "longTasks": [
+      {
+        "start": 116.60000002384186,
+        "duration": 103
+      }
+    ]
+  },
+  {
+    "variant": "after",
+    "locale": "es",
+    "device": "desktop",
+    "head": {
+      "title": "Alquiler de Autos en Aruba | Next Gen Auto",
+      "canonical": "https://carsnextgen.com/es",
+      "h1": "Recorre la islaa tu manera.",
+      "alternates": [
+        [
+          "en-AW",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "x-default",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "en",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "es",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "es-AW",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "nl",
+          "https://carsnextgen.com/nl"
+        ],
+        [
+          "nl-AW",
+          "https://carsnextgen.com/nl"
+        ]
+      ]
+    },
+    "errors": [],
+    "buttons": [
+      "FechasFechas",
+      "2Elige un autoAuto",
+      " Atrás",
+      "Continuar ",
+      "CompactoKia Picanto, Nissan March o similar5Automático$39/día",
+      "MedianoHyundai Accent, Kia Rio o similar5Automático$55/día",
+      "Tamaño completoHyundai Sonata, Hyundai Elantra o similar5Automático$69/día",
+      "SUVMazda CX-5, Kia Sportage o similar5Automático$79/día",
+      "MinivánKia Carnival o similar9Automático$119/día",
+      "Van SprinterHyundai H-1 o similar12Automático$149/día",
+      " Atrás",
+      "Continuar "
+    ],
+    "events": [
+      {
+        "name": "pointerdown",
+        "duration": 72,
+        "processing": 1.3000000715255737,
+        "target": "Oct 23, 2026"
+      },
+      {
+        "name": "pointerup",
+        "duration": 72,
+        "processing": 0.6000000238418579,
+        "target": "Oct 23, 2026"
+      },
+      {
+        "name": "click",
+        "duration": 72,
+        "processing": 3.8000000715255737,
+        "target": "Oct 23, 2026"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 64,
+        "processing": 1.1999999284744263
+      },
+      {
+        "name": "pointerup",
+        "duration": 64,
+        "processing": 0.3999999761581421
+      },
+      {
+        "name": "click",
+        "duration": 64,
+        "processing": 5
+      },
+      {
+        "name": "pointerdown",
+        "duration": 64,
+        "processing": 1.5
+      },
+      {
+        "name": "pointerup",
+        "duration": 64,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 64,
+        "processing": 3.1999999284744263
+      },
+      {
+        "name": "pointerdown",
+        "duration": 64,
+        "processing": 0.9000000953674316,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 64,
+        "processing": 0,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "click",
+        "duration": 64,
+        "processing": 2.4000000953674316,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 64,
+        "processing": 0.7999999523162842
+      },
+      {
+        "name": "pointerup",
+        "duration": 64,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 64,
+        "processing": 1.2999999523162842
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.19999992847442627,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.200000047683716,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.399999976158142
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.7999999523162842
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.09999990463256836
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.7000000476837158
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.10000002384185791,
+        "target": "Entrega en hotel/Airbnb"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "Entrega en hotel/Airbnb"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 0.8000000715255737,
+        "target": "Entrega en hotel/Airbnb"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.6999999284744263
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.899999976158142
+      },
+      {
+        "name": "pointerdown",
+        "duration": 24,
+        "processing": 0.6000000238418579,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 24,
+        "processing": 0.10000002384185791,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 24,
+        "processing": 2,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 16,
+        "processing": 0.10000002384185791,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 16,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 16,
+        "processing": 2.600000023841858,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 16,
+        "processing": 0.7999999523162842
+      },
+      {
+        "name": "pointerup",
+        "duration": 16,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 16,
+        "processing": 2.399999976158142
+      },
+      {
+        "name": "pointerdown",
+        "duration": 16,
+        "processing": 0.3999999761581421,
+        "target": "Entrega en hotel/Airbnb"
+      },
+      {
+        "name": "pointerup",
+        "duration": 16,
+        "processing": 0,
+        "target": "Entrega en hotel/Airbnb"
+      },
+      {
+        "name": "click",
+        "duration": 16,
+        "processing": 1.399999976158142,
+        "target": "Entrega en hotel/Airbnb"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 24,
+        "processing": 0.5
+      },
+      {
+        "name": "pointerup",
+        "duration": 24,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 24,
+        "processing": 1.3000000715255737
+      },
+      {
+        "name": "pointerdown",
+        "duration": 72,
+        "processing": 0.5,
+        "target": "Buscar autos "
+      },
+      {
+        "name": "pointerup",
+        "duration": 72,
+        "processing": 0,
+        "target": "Buscar autos "
+      },
+      {
+        "name": "click",
+        "duration": 72,
+        "processing": 23.799999952316284,
+        "target": "Buscar autos "
+      },
+      {
+        "name": "pointerdown",
+        "duration": 40,
+        "processing": 0.5999999046325684,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 40,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 40,
+        "processing": 4.199999928474426,
+        "target": ""
+      }
+    ],
+    "scanned": 730,
+    "scans": 105,
+    "longTasks": [
+      {
+        "start": 119.10000002384186,
+        "duration": 85
+      }
+    ]
+  },
+  {
+    "variant": "before",
+    "locale": "nl",
+    "device": "desktop",
+    "head": {
+      "title": "Auto huren op Aruba | Next Gen Auto autoverhuur",
+      "canonical": "https://carsnextgen.com/nl",
+      "h1": "Ontdek het eilandop uw manier.",
+      "alternates": [
+        [
+          "en-AW",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "x-default",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "en",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "es",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "es-AW",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "nl",
+          "https://carsnextgen.com/nl"
+        ],
+        [
+          "nl-AW",
+          "https://carsnextgen.com/nl"
+        ]
+      ]
+    },
+    "errors": [],
+    "buttons": [
+      "DatumsDatums",
+      "2Kies een autoAuto",
+      " Terug",
+      "Doorgaan ",
+      "CompactKia Picanto, Nissan March of vergelijkbaar5Automaat$39/dag",
+      "MiddenklasseHyundai Accent, Kia Rio of vergelijkbaar5Automaat$55/dag",
+      "Grote middenklasseHyundai Sonata, Hyundai Elantra of vergelijkbaar5Automaat$69/dag",
+      "SUVMazda CX-5, Kia Sportage of vergelijkbaar5Automaat$79/dag",
+      "MinivanKia Carnival of vergelijkbaar9Automaat$119/dag",
+      "PersonenbusHyundai H-1 of vergelijkbaar12Automaat$149/dag",
+      " Terug",
+      "Doorgaan "
+    ],
+    "events": [
+      {
+        "name": "pointerdown",
+        "duration": 64,
+        "processing": 0.10000002384185791,
+        "target": "Oct 23, 2026"
+      },
+      {
+        "name": "pointerup",
+        "duration": 64,
+        "processing": 0.10000002384185791,
+        "target": "Oct 23, 2026"
+      },
+      {
+        "name": "click",
+        "duration": 64,
+        "processing": 4.299999952316284,
+        "target": "Oct 23, 2026"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 64,
+        "processing": 1.1999999284744263,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 64,
+        "processing": 0.7000000476837158,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 64,
+        "processing": 13,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 1
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 8
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.09999990463256836,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.7000000476837158,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.5,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.2999999523162842
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.8999999761581421,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.4000000953674316,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.5,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 9.100000023841858,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 6.5
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.3999999761581421,
+        "target": "Bezorging bij hotel/Airbnb"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "Bezorging bij hotel/Airbnb"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.2000000476837158,
+        "target": "Bezorging bij hotel/Airbnb"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.6000000238418579
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 6.399999976158142
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.8999999761581421,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.799999952316284,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.20000004768371582,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 8,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.7999999523162842
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 5
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.10000002384185791,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 0.6999999284744263,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.8999999761581421
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 5.5
+      },
+      {
+        "name": "pointerdown",
+        "duration": 72,
+        "processing": 0.8000000715255737,
+        "target": "Auto’s zoeken "
+      },
+      {
+        "name": "pointerup",
+        "duration": 72,
+        "processing": 0,
+        "target": "Auto’s zoeken "
+      },
+      {
+        "name": "click",
+        "duration": 72,
+        "processing": 23.59999990463257,
+        "target": "Auto’s zoeken "
+      },
+      {
+        "name": "pointerdown",
+        "duration": 40,
+        "processing": 0.20000004768371582,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 40,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 40,
+        "processing": 4.299999952316284,
+        "target": ""
+      }
+    ],
+    "scanned": 8003,
+    "scans": 218,
+    "longTasks": [
+      {
+        "start": 116.89999997615814,
+        "duration": 98
+      }
+    ]
+  },
+  {
+    "variant": "after",
+    "locale": "nl",
+    "device": "desktop",
+    "head": {
+      "title": "Auto huren op Aruba | Next Gen Auto autoverhuur",
+      "canonical": "https://carsnextgen.com/nl",
+      "h1": "Ontdek het eilandop uw manier.",
+      "alternates": [
+        [
+          "en-AW",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "x-default",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "en",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "es",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "es-AW",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "nl",
+          "https://carsnextgen.com/nl"
+        ],
+        [
+          "nl-AW",
+          "https://carsnextgen.com/nl"
+        ]
+      ]
+    },
+    "errors": [],
+    "buttons": [
+      "DatumsDatums",
+      "2Kies een autoAuto",
+      " Terug",
+      "Doorgaan ",
+      "CompactKia Picanto, Nissan March of vergelijkbaar5Automaat$39/dag",
+      "MiddenklasseHyundai Accent, Kia Rio of vergelijkbaar5Automaat$55/dag",
+      "Grote middenklasseHyundai Sonata, Hyundai Elantra of vergelijkbaar5Automaat$69/dag",
+      "SUVMazda CX-5, Kia Sportage of vergelijkbaar5Automaat$79/dag",
+      "MinivanKia Carnival of vergelijkbaar9Automaat$119/dag",
+      "PersonenbusHyundai H-1 of vergelijkbaar12Automaat$149/dag",
+      " Terug",
+      "Doorgaan "
+    ],
+    "events": [
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 1,
+        "target": "Oct 23, 2026"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.20000004768371582,
+        "target": "Oct 23, 2026"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 3.299999952316284,
+        "target": "Oct 23, 2026"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 64,
+        "processing": 1.3000000715255737
+      },
+      {
+        "name": "pointerup",
+        "duration": 64,
+        "processing": 0.5
+      },
+      {
+        "name": "click",
+        "duration": 64,
+        "processing": 4.399999976158142
+      },
+      {
+        "name": "pointerdown",
+        "duration": 64,
+        "processing": 1.100000023841858
+      },
+      {
+        "name": "pointerup",
+        "duration": 64,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 64,
+        "processing": 3.9000000953674316
+      },
+      {
+        "name": "pointerdown",
+        "duration": 64,
+        "processing": 0.10000002384185791,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 64,
+        "processing": 0,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "click",
+        "duration": 64,
+        "processing": 1.3000000715255737,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 56,
+        "processing": 1.600000023841858
+      },
+      {
+        "name": "pointerup",
+        "duration": 56,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 56,
+        "processing": 2.3000000715255737
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.8999999761581421,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.10000002384185791,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.5,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.09999990463256836
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.6000000238418579
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.399999976158142
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.3999999761581421
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.5
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.5
+      },
+      {
+        "name": "pointerdown",
+        "duration": 40,
+        "processing": 0.7000000476837158,
+        "target": "Bezorging bij hotel/Airbnb"
+      },
+      {
+        "name": "pointerup",
+        "duration": 40,
+        "processing": 0.30000007152557373,
+        "target": "Bezorging bij hotel/Airbnb"
+      },
+      {
+        "name": "click",
+        "duration": 40,
+        "processing": 1.100000023841858,
+        "target": "Bezorging bij hotel/Airbnb"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 40,
+        "processing": 0.3999999761581421
+      },
+      {
+        "name": "pointerup",
+        "duration": 40,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 40,
+        "processing": 1.5
+      },
+      {
+        "name": "pointerdown",
+        "duration": 24,
+        "processing": 0.7999999523162842,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 24,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 24,
+        "processing": 2.399999976158142,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 16,
+        "processing": 0.2999999523162842,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 16,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 16,
+        "processing": 2.700000047683716,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 16,
+        "processing": 0.09999990463256836
+      },
+      {
+        "name": "pointerup",
+        "duration": 16,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 16,
+        "processing": 2.100000023841858
+      },
+      {
+        "name": "pointerdown",
+        "duration": 16,
+        "processing": 0.10000002384185791,
+        "target": "Bezorging bij hotel/Airbnb"
+      },
+      {
+        "name": "pointerup",
+        "duration": 16,
+        "processing": 0,
+        "target": "Bezorging bij hotel/Airbnb"
+      },
+      {
+        "name": "click",
+        "duration": 16,
+        "processing": 1.100000023841858,
+        "target": "Bezorging bij hotel/Airbnb"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 16,
+        "processing": 0.09999990463256836
+      },
+      {
+        "name": "pointerup",
+        "duration": 16,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 16,
+        "processing": 1.6999999284744263
+      },
+      {
+        "name": "pointerdown",
+        "duration": 64,
+        "processing": 1,
+        "target": "Auto’s zoeken "
+      },
+      {
+        "name": "pointerup",
+        "duration": 64,
+        "processing": 0,
+        "target": "Auto’s zoeken "
+      },
+      {
+        "name": "click",
+        "duration": 64,
+        "processing": 22.09999990463257,
+        "target": "Auto’s zoeken "
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.8999999761581421,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.3999999761581421,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 4.800000071525574,
+        "target": ""
+      }
+    ],
+    "scanned": 730,
+    "scans": 105,
+    "longTasks": [
+      {
+        "start": 121.90000009536743,
+        "duration": 86
+      },
+      {
+        "start": 211.10000002384186,
+        "duration": 53
+      }
+    ]
+  },
+  {
+    "variant": "before",
+    "locale": "en",
+    "device": "mobile",
+    "head": {
+      "title": "Next Gen Car Rental Aruba | Airport Pickup and Hotel Delivery",
+      "canonical": "https://carsnextgen.com/",
+      "h1": "Drive the islandyour way.",
+      "alternates": [
+        [
+          "en-AW",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "x-default",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "en",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "es",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "es-AW",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "nl",
+          "https://carsnextgen.com/nl"
+        ],
+        [
+          "nl-AW",
+          "https://carsnextgen.com/nl"
+        ]
+      ]
+    },
+    "errors": [],
+    "buttons": [
+      "DatesDates",
+      "2Pick a carCar",
+      " Back",
+      "Continue ",
+      "CompactKia Picanto, Nissan March or similar5Automatic$39/day",
+      "Mid-SizeHyundai Accent, Kia Rio or similar5Automatic$55/day",
+      "Full-SizeHyundai Sonata, Hyundai Elantra or similar5Automatic$69/day",
+      "SUVMazda CX-5, Kia Sportage or similar5Automatic$79/day",
+      "Mini-VanKia Carnival or similar9Automatic$119/day",
+      "Sprinter VanHyundai H-1 or similar12Automatic$149/day",
+      " Back",
+      "Continue "
+    ],
+    "events": [
+      {
+        "name": "pointerdown",
+        "duration": 56,
+        "processing": 0.8999999761581421,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 56,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 56,
+        "processing": 3.8000000715255737,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.8999999761581421
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 4
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.8000000715255737
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 7.299999952316284
+      },
+      {
+        "name": "pointerdown",
+        "duration": 176,
+        "processing": 0.09999990463256836,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 176,
+        "processing": 0,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "click",
+        "duration": 176,
+        "processing": 2,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 128,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "pointerup",
+        "duration": 128,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 128,
+        "processing": 1.8000000715255737
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.7999999523162842,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.899999976158142,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.20000004768371582,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 2.299999952316284,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.7000000476837158
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 5.899999976158142
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.10000002384185791,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 0.7999999523162842,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.5
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 5.599999904632568
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.9000000953674316,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 1.600000023841858,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.5,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 2,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.3999999761581421
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 4.800000071525574
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.10000002384185791,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 0.8999999761581421,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 4.600000023841858
+      },
+      {
+        "name": "pointerdown",
+        "duration": 56,
+        "processing": 0.10000002384185791,
+        "target": "Search cars "
+      },
+      {
+        "name": "pointerup",
+        "duration": 56,
+        "processing": 0.2999999523162842,
+        "target": "Search cars "
+      },
+      {
+        "name": "click",
+        "duration": 56,
+        "processing": 19.59999990463257,
+        "target": "Search cars "
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 1,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 4.299999952316284,
+        "target": ""
+      }
+    ],
+    "scanned": 281,
+    "scans": 1,
+    "longTasks": [
+      {
+        "start": 121.80000007152557,
+        "duration": 100
+      }
+    ]
+  },
+  {
+    "variant": "after",
+    "locale": "en",
+    "device": "mobile",
+    "head": {
+      "title": "Next Gen Car Rental Aruba | Airport Pickup and Hotel Delivery",
+      "canonical": "https://carsnextgen.com/",
+      "h1": "Drive the islandyour way.",
+      "alternates": [
+        [
+          "en-AW",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "x-default",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "en",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "es",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "es-AW",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "nl",
+          "https://carsnextgen.com/nl"
+        ],
+        [
+          "nl-AW",
+          "https://carsnextgen.com/nl"
+        ]
+      ]
+    },
+    "errors": [],
+    "buttons": [
+      "DatesDates",
+      "2Pick a carCar",
+      " Back",
+      "Continue ",
+      "CompactKia Picanto, Nissan March or similar5Automatic$39/day",
+      "Mid-SizeHyundai Accent, Kia Rio or similar5Automatic$55/day",
+      "Full-SizeHyundai Sonata, Hyundai Elantra or similar5Automatic$69/day",
+      "SUVMazda CX-5, Kia Sportage or similar5Automatic$79/day",
+      "Mini-VanKia Carnival or similar9Automatic$119/day",
+      "Sprinter VanHyundai H-1 or similar12Automatic$149/day",
+      " Back",
+      "Continue "
+    ],
+    "events": [
+      {
+        "name": "pointerdown",
+        "duration": 64,
+        "processing": 0.7000000476837158,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 64,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 64,
+        "processing": 3.299999952316284,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.8000000715255737,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 3.5,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.20000004768371582
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 3.100000023841858
+      },
+      {
+        "name": "pointerdown",
+        "duration": 40,
+        "processing": 0.10000002384185791,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 40,
+        "processing": 0,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "click",
+        "duration": 40,
+        "processing": 0.5,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 1
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 1.2999999523162842
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.3999999761581421,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 1.7000000476837158,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.5,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0.09999990463256836,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 2.3000000715255737,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.7999999523162842
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 2
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.8999999761581421,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 1.100000023841858,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 1
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 2
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 1.100000023841858,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 1.4000000953674316,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.7000000476837158,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 1.7999999523162842,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.6999999284744263
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 2
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.6000000238418579,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 1,
+        "target": "Aruba Airport (AUA) (Shuttle)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.5
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 1.2999999523162842
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 1,
+        "target": "Search cars "
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.20000004768371582,
+        "target": "Search cars "
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 22.5,
+        "target": "Search cars "
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.5,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 3.799999952316284,
+        "target": ""
+      }
+    ],
+    "scanned": 281,
+    "scans": 1,
+    "longTasks": [
+      {
+        "start": 116.20000004768372,
+        "duration": 87
+      }
+    ]
+  },
+  {
+    "variant": "before",
+    "locale": "es",
+    "device": "mobile",
+    "head": {
+      "title": "Alquiler de Autos en Aruba | Next Gen Auto",
+      "canonical": "https://carsnextgen.com/es",
+      "h1": "Recorre la islaa tu manera.",
+      "alternates": [
+        [
+          "en-AW",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "x-default",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "en",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "es",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "es-AW",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "nl",
+          "https://carsnextgen.com/nl"
+        ],
+        [
+          "nl-AW",
+          "https://carsnextgen.com/nl"
+        ]
+      ]
+    },
+    "errors": [],
+    "buttons": [
+      "FechasFechas",
+      "2Elige un autoAuto",
+      " Atrás",
+      "Continuar ",
+      "CompactoKia Picanto, Nissan March o similar5Automático$39/día",
+      "MedianoHyundai Accent, Kia Rio o similar5Automático$55/día",
+      "Tamaño completoHyundai Sonata, Hyundai Elantra o similar5Automático$69/día",
+      "SUVMazda CX-5, Kia Sportage o similar5Automático$79/día",
+      "MinivánKia Carnival o similar9Automático$119/día",
+      "Van SprinterHyundai H-1 o similar12Automático$149/día",
+      " Atrás",
+      "Continuar "
+    ],
+    "events": [
+      {
+        "name": "pointerdown",
+        "duration": 64,
+        "processing": 0.7000000476837158,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 64,
+        "processing": 0.3999999761581421,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 64,
+        "processing": 3.799999952316284,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.09999990463256836,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 13.800000071525574,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 1
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 7.600000023841858
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.6000000238418579,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0.10000002384185791,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 1.5,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.6999999284744263
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 1.6999999284744263
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.6999999284744263,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 2.700000047683716,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.19999992847442627,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 9.600000023841858,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.20000004768371582
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 6.200000047683716
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.6000000238418579,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 1.3000000715255737,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.5
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 5.400000095367432
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.7000000476837158,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 2.600000023841858,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.6000000238418579,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0.10000002384185791,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 8.200000047683716,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 5.300000071525574
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.40000009536743164,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0.40000009536743164,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 0.5999999046325684,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 5.100000023841858
+      },
+      {
+        "name": "pointerdown",
+        "duration": 56,
+        "processing": 0.7000000476837158,
+        "target": "Buscar autos "
+      },
+      {
+        "name": "pointerup",
+        "duration": 56,
+        "processing": 0,
+        "target": "Buscar autos "
+      },
+      {
+        "name": "click",
+        "duration": 56,
+        "processing": 24.100000023841858,
+        "target": "Buscar autos "
+      },
+      {
+        "name": "pointerdown",
+        "duration": 24,
+        "processing": 2.100000023841858,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 24,
+        "processing": 0.10000002384185791,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 24,
+        "processing": 6,
+        "target": ""
+      }
+    ],
+    "scanned": 8003,
+    "scans": 218,
+    "longTasks": [
+      {
+        "start": 117.20000004768372,
+        "duration": 101
+      }
+    ]
+  },
+  {
+    "variant": "after",
+    "locale": "es",
+    "device": "mobile",
+    "head": {
+      "title": "Alquiler de Autos en Aruba | Next Gen Auto",
+      "canonical": "https://carsnextgen.com/es",
+      "h1": "Recorre la islaa tu manera.",
+      "alternates": [
+        [
+          "en-AW",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "x-default",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "en",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "es",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "es-AW",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "nl",
+          "https://carsnextgen.com/nl"
+        ],
+        [
+          "nl-AW",
+          "https://carsnextgen.com/nl"
+        ]
+      ]
+    },
+    "errors": [],
+    "buttons": [
+      "FechasFechas",
+      "2Elige un autoAuto",
+      " Atrás",
+      "Continuar ",
+      "CompactoKia Picanto, Nissan March o similar5Automático$39/día",
+      "MedianoHyundai Accent, Kia Rio o similar5Automático$55/día",
+      "Tamaño completoHyundai Sonata, Hyundai Elantra o similar5Automático$69/día",
+      "SUVMazda CX-5, Kia Sportage o similar5Automático$79/día",
+      "MinivánKia Carnival o similar9Automático$119/día",
+      "Van SprinterHyundai H-1 o similar12Automático$149/día",
+      " Atrás",
+      "Continuar "
+    ],
+    "events": [
+      {
+        "name": "pointerdown",
+        "duration": 72,
+        "processing": 0.8999999761581421,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 72,
+        "processing": 0.09999990463256836,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 72,
+        "processing": 3.899999976158142,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.5
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 5
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 1.399999976158142
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 3.1999999284744263
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.7000000476837158,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.8000000715255737,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.20000004768371582
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.3000000715255737
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 1,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.5,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.7000000476837158
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.6999999284744263
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.600000023841858
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.3999999761581421,
+        "target": "Entrega en hotel/Airbnb"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "Entrega en hotel/Airbnb"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1,
+        "target": "Entrega en hotel/Airbnb"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 1.100000023841858
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.8000000715255737
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.7999999523162842,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.100000023841858
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.6999999284744263
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.600000023841858
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.3999999761581421,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.5,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 0.6999999284744263,
+        "target": "Aeropuerto de Aruba (AUA) (traslado)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.7999999523162842
+      },
+      {
+        "name": "pointerdown",
+        "duration": 56,
+        "processing": 0.20000004768371582,
+        "target": "Buscar autos "
+      },
+      {
+        "name": "pointerup",
+        "duration": 56,
+        "processing": 0.10000002384185791,
+        "target": "Buscar autos "
+      },
+      {
+        "name": "click",
+        "duration": 56,
+        "processing": 24,
+        "target": "Buscar autos "
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.10000002384185791,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 4.300000071525574,
+        "target": ""
+      }
+    ],
+    "scanned": 730,
+    "scans": 105,
+    "longTasks": [
+      {
+        "start": 197.69999992847443,
+        "duration": 85
+      }
+    ]
+  },
+  {
+    "variant": "before",
+    "locale": "nl",
+    "device": "mobile",
+    "head": {
+      "title": "Auto huren op Aruba | Next Gen Auto autoverhuur",
+      "canonical": "https://carsnextgen.com/nl",
+      "h1": "Ontdek het eilandop uw manier.",
+      "alternates": [
+        [
+          "en-AW",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "x-default",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "en",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "es",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "es-AW",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "nl",
+          "https://carsnextgen.com/nl"
+        ],
+        [
+          "nl-AW",
+          "https://carsnextgen.com/nl"
+        ]
+      ]
+    },
+    "errors": [],
+    "buttons": [
+      "DatumsDatums",
+      "2Kies een autoAuto",
+      " Terug",
+      "Doorgaan ",
+      "CompactKia Picanto, Nissan March of vergelijkbaar5Automaat$39/dag",
+      "MiddenklasseHyundai Accent, Kia Rio of vergelijkbaar5Automaat$55/dag",
+      "Grote middenklasseHyundai Sonata, Hyundai Elantra of vergelijkbaar5Automaat$69/dag",
+      "SUVMazda CX-5, Kia Sportage of vergelijkbaar5Automaat$79/dag",
+      "MinivanKia Carnival of vergelijkbaar9Automaat$119/dag",
+      "PersonenbusHyundai H-1 of vergelijkbaar12Automaat$149/dag",
+      " Terug",
+      "Doorgaan "
+    ],
+    "events": [
+      {
+        "name": "pointerdown",
+        "duration": 64,
+        "processing": 0.6999999284744263,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 64,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 64,
+        "processing": 3.799999952316284,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 1.7000000476837158,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 16.100000023841858,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 1
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 9.700000047683716
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.7000000476837158,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 1.5,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 1.0999999046325684
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 1.6999999284744263
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 1,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 3,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.19999992847442627,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0.09999990463256836,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 8.800000071525574,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.7000000476837158
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 6.199999928474426
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.5999999046325684,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 1,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 5.899999976158142
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.8999999761581421,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 3,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.7999999523162842,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 7.399999976158142,
+        "target": ""
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.6999999284744263
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 6.399999976158142
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.7999999523162842,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 0.8999999761581421,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 32,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "pointerup",
+        "duration": 32,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 32,
+        "processing": 4.700000047683716
+      },
+      {
+        "name": "pointerdown",
+        "duration": 56,
+        "processing": 0.3999999761581421,
+        "target": "Auto’s zoeken "
+      },
+      {
+        "name": "pointerup",
+        "duration": 56,
+        "processing": 0,
+        "target": "Auto’s zoeken "
+      },
+      {
+        "name": "click",
+        "duration": 56,
+        "processing": 25.399999976158142,
+        "target": "Auto’s zoeken "
+      },
+      {
+        "name": "pointerdown",
+        "duration": 16,
+        "processing": 0.10000002384185791,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 16,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 16,
+        "processing": 4,
+        "target": ""
+      }
+    ],
+    "scanned": 8003,
+    "scans": 218,
+    "longTasks": [
+      {
+        "start": 113.39999997615814,
+        "duration": 107
+      },
+      {
+        "start": 223.59999990463257,
+        "duration": 54
+      }
+    ]
+  },
+  {
+    "variant": "after",
+    "locale": "nl",
+    "device": "mobile",
+    "head": {
+      "title": "Auto huren op Aruba | Next Gen Auto autoverhuur",
+      "canonical": "https://carsnextgen.com/nl",
+      "h1": "Ontdek het eilandop uw manier.",
+      "alternates": [
+        [
+          "en-AW",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "x-default",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "en",
+          "https://carsnextgen.com/"
+        ],
+        [
+          "es",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "es-AW",
+          "https://carsnextgen.com/es"
+        ],
+        [
+          "nl",
+          "https://carsnextgen.com/nl"
+        ],
+        [
+          "nl-AW",
+          "https://carsnextgen.com/nl"
+        ]
+      ]
+    },
+    "errors": [],
+    "buttons": [
+      "DatumsDatums",
+      "2Kies een autoAuto",
+      " Terug",
+      "Doorgaan ",
+      "CompactKia Picanto, Nissan March of vergelijkbaar5Automaat$39/dag",
+      "MiddenklasseHyundai Accent, Kia Rio of vergelijkbaar5Automaat$55/dag",
+      "Grote middenklasseHyundai Sonata, Hyundai Elantra of vergelijkbaar5Automaat$69/dag",
+      "SUVMazda CX-5, Kia Sportage of vergelijkbaar5Automaat$79/dag",
+      "MinivanKia Carnival of vergelijkbaar9Automaat$119/dag",
+      "PersonenbusHyundai H-1 of vergelijkbaar12Automaat$149/dag",
+      " Terug",
+      "Doorgaan "
+    ],
+    "events": [
+      {
+        "name": "pointerdown",
+        "duration": 56,
+        "processing": 0.5999999046325684,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 56,
+        "processing": 0.7999999523162842,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 56,
+        "processing": 3.299999952316284,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.5
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.30000007152557373
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 4
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.799999952316284
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 1,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.399999976158142,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.6000000238418579
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.09999990463256836
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.100000023841858
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.2999999523162842,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.09999990463256836,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.100000023841858,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.6999999284744263
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.299999952316284
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.600000023841858
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 1,
+        "target": "Bezorging bij hotel/Airbnb"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "Bezorging bij hotel/Airbnb"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.5,
+        "target": "Bezorging bij hotel/Airbnb"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.8999999761581421
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.200000047683716
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.8999999761581421,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.10000002384185791,
+        "target": "pickup"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.6999999284744263,
+        "target": "pickup"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.7000000476837158
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.5
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 2.100000023841858
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.10000002384185791,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 0.9000000953674316,
+        "target": "Luchthaven Aruba (AUA) (shuttle)"
+      },
+      {
+        "name": "pointerdown",
+        "duration": 48,
+        "processing": 0.5
+      },
+      {
+        "name": "pointerup",
+        "duration": 48,
+        "processing": 0.10000002384185791
+      },
+      {
+        "name": "click",
+        "duration": 48,
+        "processing": 1.600000023841858
+      },
+      {
+        "name": "pointerdown",
+        "duration": 56,
+        "processing": 0.7999999523162842,
+        "target": "Auto’s zoeken "
+      },
+      {
+        "name": "pointerup",
+        "duration": 56,
+        "processing": 0,
+        "target": "Auto’s zoeken "
+      },
+      {
+        "name": "click",
+        "duration": 56,
+        "processing": 24.700000047683716,
+        "target": "Auto’s zoeken "
+      },
+      {
+        "name": "pointerdown",
+        "duration": 24,
+        "processing": 0.6999999284744263,
+        "target": ""
+      },
+      {
+        "name": "pointerup",
+        "duration": 24,
+        "processing": 0,
+        "target": ""
+      },
+      {
+        "name": "click",
+        "duration": 24,
+        "processing": 4.5,
+        "target": ""
+      }
+    ],
+    "scanned": 730,
+    "scans": 105,
+    "longTasks": [
+      {
+        "start": 114.10000002384186,
+        "duration": 86
+      }
+    ]
+  }
+]

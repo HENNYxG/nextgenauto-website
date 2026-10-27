@@ -15,8 +15,14 @@
   opacity: 0;
 }
 
+.modal-backdrop {
+  z-index: 60;
+}
+
 .public-locale-shell {
-  animation: locale-content-reveal 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* Release the opacity stacking context after entry so dialogs can sit above
+     the cookie banner, which is outside this shell. */
+  animation: locale-content-reveal 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes locale-content-reveal {

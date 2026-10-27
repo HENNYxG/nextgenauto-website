@@ -185,6 +185,15 @@ test('site settings default the minimum rental charge to $185', () => {
   assert.equal(siteData.settings.minimumRentalCharge, 185)
 })
 
+test('site data normalization preserves a client-configured phone number', () => {
+  const siteData = normalizeSiteData({
+    settings: { phone: '+297 742 8545', whatsapp: '+297 742 8545' },
+  })
+
+  assert.equal(siteData.settings.phone, '+297 742 8545')
+  assert.equal(siteData.settings.whatsapp, '+297 742 8545')
+})
+
 function fakeBookingD1() {
   const rows = new Map()
   const insertKeys = [
@@ -280,6 +289,36 @@ test('creating a booking persists pending request and queues customer/team recei
   assert.match(sent[0].payload.teamEmail.html, /New booking request/)
 })
 
+test('customer emails use the phone saved in site settings', async () => {
+  const sent = []
+  const service = createBookingService({
+    store: memoryStore(),
+    emailer: recordingEmailer(sent),
+    getSiteData: async () => ({
+      cars: [{
+        id: 'c1',
+        name: 'Compact',
+        status: 'active',
+        soldOut: false,
+        pricePerDay: 39,
+        hourlyRate: 10,
+        gracePeriodHours: 2,
+        under25FeeEnabled: true,
+        under25FeePerDay: 18,
+        dynamicPricing: [],
+      }],
+      addons: [],
+      settings: { phone: '+297 7428545', minimumRentalCharge: 185 },
+    }),
+    now: () => new Date('2026-07-03T12:00:00.000Z'),
+  })
+
+  await service.createBookingRequest(sampleBooking)
+
+  assert.match(sent[0].payload.customerEmail.html, /\+297 7428545/)
+  assert.doesNotMatch(sent[0].payload.customerEmail.html, /2975614064/)
+})
+
 test('booking creation forwards consented Meta context without storing network identifiers', async () => {
   const analyticsCalls = []
   const service = createBookingService({
@@ -343,9 +382,9 @@ test('server rejects short rentals and sold-out cars, then replaces browser tota
       id: 'too-short',
       carId: 'c2',
       pickupDate: '2026-08-10',
-      returnDate: '2026-08-11',
+      returnDate: '2026-08-10',
     }),
-    /at least 2 days/i,
+    /at least 1 day/i,
   )
   await assert.rejects(
     makeService({ soldOut: true }).createBookingRequest({
@@ -505,7 +544,7 @@ test('after-hours pickup and drop-off are charged once per selected service', as
   assert.match(bothEmail.text, /After Hours Pickup\/Dropoff \(2 × \$25\)/)
 })
 
-test('server rejects pickup times with less than six hours of lead time', async () => {
+test('server enforces the rounded half-hour pickup and accepts one-day rentals', async () => {
   const car = {
     id: 'c2', name: 'Mid-Size', category: 'Mid-Size', status: 'active', soldOut: false,
     pricePerDay: 55, dynamicPricing: [],
@@ -514,30 +553,32 @@ test('server rejects pickup times with less than six hours of lead time', async 
     store: memoryStore(),
     emailer: recordingEmailer([]),
     getSiteData: async () => ({ cars: [car], addons: [] }),
-    now: () => new Date('2026-08-10T14:00:00.000Z'),
+    now: () => new Date('2026-08-10T14:07:00.000Z'),
   })
 
   await assert.rejects(
     service.createBookingRequest({
       ...sampleBooking,
-      id: 'under-six-hours',
+      id: 'before-half-hour',
       carId: car.id,
       pickupDate: '2026-08-10',
-      pickupTime: '15:59',
+      pickupTime: '10:29',
       returnDate: '2026-08-13',
     }),
-    /at least 6 hours/i,
+    /next half-hour/i,
   )
 
   const accepted = await service.createBookingRequest({
     ...sampleBooking,
-    id: 'exactly-six-hours',
+    id: 'next-half-hour',
     carId: car.id,
     pickupDate: '2026-08-10',
-    pickupTime: '16:00',
-    returnDate: '2026-08-13',
+    pickupTime: '10:30',
+    returnDate: '2026-08-11',
   })
-  assert.equal(accepted.pickupTime, '16:00')
+  assert.equal(accepted.pickupTime, '10:30')
+  assert.equal(accepted.minimumRentalCharge, 185)
+  assert.equal(accepted.minimumChargeAdjustment, 130)
 })
 
 test('admin schedules airport pickup instructions in Resend for a confirmed reservation within 30 days', async () => {
@@ -1741,6 +1782,48 @@ test('worker site data persists admin catalog changes and sanitizes public outpu
   assert.deepEqual(publicBody.siteData.cars.map((car) => car.id), ['c1'])
   assert.equal(publicBody.siteData.blocks[0].reason, undefined)
   assert.equal(publicBody.siteData.templates, undefined)
+})
+
+test('worker injects the saved site phone into crawlable HTML and schema', async () => {
+  const env = {
+    DB: fakeD1(),
+    ADMIN_EMAIL: 'office@carsnextgen.com',
+    ADMIN_API_TOKEN: 'admin-token',
+    ASSETS: {
+      async fetch(request) {
+        if (new URL(request.url).pathname === '/llms.txt') {
+          return new Response('Phone and WhatsApp: +297 561 4064', {
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+          })
+        }
+        return new Response('<!doctype html><html><head><script type="application/ld+json">{"telephone":"+297 561 4064"}</script></head><body><a href="https://wa.me/2975614064">+297 561 4064</a></body></html>', {
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        })
+      },
+    },
+  }
+  await worker.fetch(new Request('https://admin.carsnextgen.com/api/site-data', {
+    method: 'PATCH',
+    headers: {
+      authorization: 'Bearer admin-token',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ siteData: { settings: { phone: '+297 7428545' } } }),
+  }), env)
+
+  const response = await worker.fetch(new Request('https://carsnextgen.com/contact', {
+    headers: { accept: 'text/html' },
+  }), env)
+  const html = await response.text()
+
+  assert.match(html, /href="https:\/\/wa\.me\/2977428545"/)
+  assert.match(html, /"telephone":"\+297 7428545"/)
+  assert.doesNotMatch(html, /2975614064/)
+
+  const llms = await worker.fetch(new Request('https://carsnextgen.com/llms.txt', {
+    headers: { accept: 'text/plain' },
+  }), env)
+  assert.match(await llms.text(), /Phone and WhatsApp: \+297 7428545/)
 })
 
 test('worker stores authenticated car image uploads in R2 and serves them publicly', async () => {

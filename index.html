@@ -2,6 +2,40 @@
 <html lang="en-AW">
   <head>
     <meta charset="UTF-8" />
+    <!-- Google Tag Manager: consent must be queued before the container starts. -->
+    <script data-nga-gtm="true">
+      (function () {
+        if (location.pathname.startsWith('/admin') || location.hostname === 'admin.carsnextgen.com') return
+        window.dataLayer = window.dataLayer || []
+        window.gtag = window.gtag || function () { window.dataLayer.push(arguments) }
+        var country = (document.querySelector('meta[name="nga-country"]')?.content || '').trim().toUpperCase()
+        var required = new Set([
+          'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR',
+          'HU', 'IS', 'IE', 'IT', 'LV', 'LI', 'LT', 'LU', 'MT', 'NL', 'NO', 'PL',
+          'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'GB', 'CH',
+        ])
+        var choice = ''
+        try { choice = localStorage.getItem('nga.cookieConsent') || '' } catch {}
+        if (!['accepted', 'rejected', 'analytics_only', 'marketing_only'].includes(choice)) choice = ''
+        var analytics = choice ? choice === 'accepted' || choice === 'analytics_only' : !required.has(country)
+        var marketing = choice ? choice === 'accepted' || choice === 'marketing_only' : !required.has(country)
+        window.gtag('consent', 'default', {
+          analytics_storage: analytics ? 'granted' : 'denied',
+          ad_storage: marketing ? 'granted' : 'denied',
+          ad_user_data: marketing ? 'granted' : 'denied',
+          ad_personalization: marketing ? 'granted' : 'denied',
+          functionality_storage: 'granted',
+          security_storage: 'granted',
+          wait_for_update: 500,
+        })
+        window.NGA_GOOGLE_CONSENT_INITIALIZED = true
+        ;(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+        new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+        j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+        'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+        })(window,document,'script','dataLayer','GTM-MF748QNR');
+      })()
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
       // The built pages pre-render a plain SEO document inside #root for crawlers
@@ -90,6 +124,8 @@
     </script>
   </head>
   <body class="font-sans antialiased">
+    <!-- Google Tag Manager (noscript) -->
+    <noscript data-nga-gtm="true"><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-MF748QNR" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

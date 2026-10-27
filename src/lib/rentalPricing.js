@@ -34,9 +34,9 @@ export function validateRentalDates(pickupDate, returnDate) {
   const dropoff = parseDate(returnDate)
   const rentalDays = pickup && dropoff ? Math.round((dropoff.getTime() - pickup.getTime()) / DAY_MS) : 0
   return {
-    valid: rentalDays >= 2,
+    valid: rentalDays >= 1,
     rentalDays: Math.max(0, rentalDays),
-    minimumRentalDays: 2,
+    minimumRentalDays: 1,
   }
 }
 

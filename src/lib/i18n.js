@@ -189,7 +189,6 @@ const spanishText = new Map([
   ['Pickup instructions', 'Instrucciones de recogida'],
   ['Aruba Airport shuttle pickup', 'Recogida con traslado desde el Aeropuerto de Aruba'],
   ['Follow these steps after leaving the arrivals hall and we will bring you to our nearby office.', 'Sigue estos pasos al salir de la sala de llegadas y te llevaremos a nuestra oficina cercana.'],
-  ['Once you exit the airport, call or message us on WhatsApp at +297 561 4064.', 'Al salir del aeropuerto, llámanos o escríbenos por WhatsApp al +297 561 4064.'],
   ['After exiting the airport, turn right and walk towards the Hyatt Place Airport Hotel.', 'Después de salir del aeropuerto, gira a la derecha y camina hacia el Hotel Hyatt Place Airport.'],
   ["At the hotel, you'll see the Aeromall entrance, where our team member Brandon will be waiting to greet you.", 'En el hotel verás la entrada de Aeromall, donde nuestro compañero Brandon estará esperando para recibirte.'],
   ['Please note: We DO NOT have an office inside the airport.', 'Ten en cuenta: NO tenemos una oficina dentro del aeropuerto.'],
@@ -207,8 +206,8 @@ const spanishText = new Map([
   ['Important note', 'Nota importante'],
   ['Page not found', 'Página no encontrada'],
   ['Select valid pickup and return dates.', 'Selecciona fechas válidas de recogida y devolución.'],
-  ['The return date must be at least 2 days after pickup.', 'La fecha de devolución debe ser al menos 2 días después de la recogida.'],
-  ['Return date must be at least 2 days after pickup.', 'La fecha de devolución debe ser al menos 2 días después de la recogida.'],
+  ['The return date must be at least 1 day after pickup.', 'La fecha de devolución debe ser al menos 1 día después de la recogida.'],
+  ['Return date must be at least 1 day after pickup.', 'La fecha de devolución debe ser al menos 1 día después de la recogida.'],
   ['First name is required.', 'El nombre es obligatorio.'],
   ['Last name is required.', 'El apellido es obligatorio.'],
   ['Email is required.', 'El correo electrónico es obligatorio.'],
@@ -253,7 +252,7 @@ const spanishText = new Map([
   ['Tell us your dates and preferred vehicle for a personalized monthly or extended-stay quote.', 'Indícanos tus fechas y vehículo preferido para recibir una cotización mensual o de estadía prolongada.'],
   ['Included benefits', 'Beneficios incluidos'],
   ['A 2-day rental can be requested. Please contact us directly if you would like to discuss a different rental duration.', 'Puedes solicitar un alquiler de 2 días. Contáctanos directamente si deseas consultar una duración de alquiler diferente.'],
-  ['Minimum rental duration is 2 days', 'La duración mínima del alquiler es de 2 días'],
+  ['Minimum rental duration is 1 day', 'La duración mínima del alquiler es de 1 día'],
   ['Choose your extras', 'Elige tus extras'],
   ['No extras selected', 'No seleccionaste extras'],
   ['Complete your details', 'Completa tus datos'],
@@ -448,8 +447,8 @@ const spanishText = new Map([
   ['Additional information', 'Información adicional'],
   ['Additional information (optional)', 'Información adicional (opcional)'],
   ['Anything else we should know about this rental?', '¿Hay algo más que debamos saber sobre este alquiler?'],
-  ['Pickup time must be at least 6 hours from now.', 'La hora de recogida debe ser al menos 6 horas después de este momento.'],
-  ['No times available at least 6 hours from now', 'No hay horarios disponibles con al menos 6 horas de antelación'],
+  ['Pickup time must be at or after the current time rounded up to the next half-hour.', 'La hora de recogida debe ser igual o posterior a la hora actual redondeada hacia arriba a la próxima media hora.'],
+  ['No pickup times remaining for this date', 'No quedan horarios de recogida para esta fecha'],
   ['Standard pickup and return times are available from 8:00 AM to 5:00 PM.', 'El horario habitual de recogida y devolución es de 8:00 a. m. a 5:00 p. m.'],
   ['Last-minute request', 'Solicitud de última hora'],
   ['Pickups less than two days away are not guaranteed. Message us on WhatsApp and we will confirm availability.', 'Las recogidas con menos de dos días de antelación no están garantizadas. Escríbenos por WhatsApp y confirmaremos la disponibilidad.'],
@@ -728,7 +727,6 @@ const dutchText = new Map([
   ['Pickup instructions', 'Ophaalinstructies'],
   ['Aruba Airport shuttle pickup', 'Ophalen met shuttle bij de luchthaven van Aruba'],
   ['Follow these steps after leaving the arrivals hall and we will bring you to our nearby office.', 'Volg deze stappen nadat u de aankomsthal verlaat; wij brengen u naar ons nabijgelegen kantoor.'],
-  ['Once you exit the airport, call or message us on WhatsApp at +297 561 4064.', 'Zodra u de luchthaven verlaat, belt of WhatsAppt u ons op +297 561 4064.'],
   ['After exiting the airport, turn right and walk towards the Hyatt Place Airport Hotel.', 'Na het verlaten van de luchthaven slaat u rechtsaf en loopt u richting het Hyatt Place Airport Hotel.'],
   ["At the hotel, you'll see the Aeromall entrance, where our team member Brandon will be waiting to greet you.", 'Bij het hotel ziet u de ingang van Aeromall, waar ons teamlid Brandon klaarstaat om u te verwelkomen.'],
   ['Please note: We DO NOT have an office inside the airport.', 'Let op: wij hebben GEEN kantoor in de luchthaven.'],
@@ -746,8 +744,8 @@ const dutchText = new Map([
   ['Important note', 'Belangrijke opmerking'],
   ['Page not found', 'Pagina niet gevonden'],
   ['Select valid pickup and return dates.', 'Selecteer geldige ophaal- en inleverdatums.'],
-  ['The return date must be at least 2 days after pickup.', 'De inleverdatum moet minimaal 2 dagen na de ophaaldatum liggen.'],
-  ['Return date must be at least 2 days after pickup.', 'De inleverdatum moet minimaal 2 dagen na de ophaaldatum liggen.'],
+  ['The return date must be at least 1 day after pickup.', 'De inleverdatum moet minimaal 1 dag na de ophaaldatum liggen.'],
+  ['Return date must be at least 1 day after pickup.', 'De inleverdatum moet minimaal 1 dag na de ophaaldatum liggen.'],
   ['First name is required.', 'Voornaam is verplicht.'],
   ['Last name is required.', 'Achternaam is verplicht.'],
   ['Email is required.', 'E-mailadres is verplicht.'],
@@ -784,7 +782,7 @@ const dutchText = new Map([
   ['For long term booking, contact us for special rates.', 'Neem voor langdurige autohuur contact met ons op voor speciale tarieven.'],
   ['Tell us your dates and preferred vehicle for a personalized monthly or extended-stay quote.', 'Geef uw datums en gewenste voertuig door voor een persoonlijke offerte voor een maand of langer verblijf.'],
   ['Included benefits', 'Inbegrepen voordelen'],
-  ['Minimum rental duration is 2 days', 'De minimale huurperiode is 2 dagen'],
+  ['Minimum rental duration is 1 day', 'De minimale huurperiode is 1 dag'],
   ['Choose your extras', 'Kies uw extra’s'],
   ['No extras selected', 'Geen extra’s geselecteerd'],
   ['Complete your details', 'Vul uw gegevens in'],
@@ -1035,8 +1033,8 @@ const dutchAdditionalText = [
   ['Additional information', 'Aanvullende informatie'],
   ['Additional information (optional)', 'Aanvullende informatie (optioneel)'],
   ['Anything else we should know about this rental?', 'Is er nog iets dat we over deze huur moeten weten?'],
-  ['Pickup time must be at least 6 hours from now.', 'De ophaaltijd moet minimaal 6 uur vanaf nu zijn.'],
-  ['No times available at least 6 hours from now', 'Geen tijden beschikbaar met minimaal 6 uur voorbereidingstijd'],
+  ['Pickup time must be at or after the current time rounded up to the next half-hour.', 'De ophaaltijd moet op of na de huidige tijd liggen, naar boven afgerond op het volgende halve uur.'],
+  ['No pickup times remaining for this date', 'Geen ophaaltijden meer beschikbaar voor deze datum'],
   ['Standard pickup and return times are available from 8:00 AM to 5:00 PM.', 'Standaard ophalen en inleveren is mogelijk van 08.00 tot 17.00 uur.'],
   ['Last-minute request', 'Lastminuteaanvraag'],
   ['Pickups less than two days away are not guaranteed. Message us on WhatsApp and we will confirm availability.', 'Ophalen binnen twee dagen is niet gegarandeerd. Stuur ons een WhatsApp-bericht, dan bevestigen wij de beschikbaarheid.'],
@@ -1146,6 +1144,11 @@ export function translateText(value, locale = 'en') {
 
 export function translatePublicDom(root, locale = 'en') {
   if (!root || !localizedText[locale]) return
+  if (root.nodeType === 3) {
+    const translated = translateText(root.nodeValue, locale)
+    if (translated !== root.nodeValue) root.nodeValue = translated
+    return
+  }
   const translateElement = (element) => {
     for (const attribute of ['aria-label', 'placeholder', 'title']) {
       if (!element.hasAttribute?.(attribute)) continue
@@ -1162,4 +1165,22 @@ export function translatePublicDom(root, locale = 'en') {
   }
   translateElement(root)
   root.querySelectorAll?.('*').forEach(translateElement)
+}
+
+// React can emit many records for a single commit. Translate only new/changed
+// nodes, once per subtree; scanning each mutation's parent repeatedly revisits
+// the whole booking form before the browser can paint the interaction.
+export function translatePublicMutations(root, mutations, locale = 'en') {
+  const candidates = new Set()
+  for (const mutation of mutations) {
+    if (mutation.type === 'characterData') candidates.add(mutation.target)
+    if (mutation.type === 'childList') {
+      for (const node of mutation.addedNodes) candidates.add(node)
+    }
+  }
+  const connected = [...candidates].filter((node) => root.contains(node))
+  for (const node of connected) {
+    if (connected.some((parent) => parent !== node && parent.contains(node))) continue
+    translatePublicDom(node, locale)
+  }
 }

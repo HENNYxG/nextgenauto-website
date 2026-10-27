@@ -8,6 +8,7 @@ function resetBrowserGlobals() {
   delete globalThis.gtag
   delete globalThis.dataLayer
   delete globalThis.NGA_GA_MEASUREMENT_ID
+  delete globalThis.NGA_GOOGLE_CONSENT_INITIALIZED
 }
 
 async function importAnalytics() {

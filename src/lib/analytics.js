@@ -294,10 +294,13 @@ function ensureGtag(pathname) {
   }
   if (loaded) return true
   const consentState = currentConsentDefaults()
-  globalThis.gtag('consent', 'default', {
-    ...consentState,
-    wait_for_update: 500,
-  })
+  if (!globalThis.NGA_GOOGLE_CONSENT_INITIALIZED) {
+    globalThis.gtag('consent', 'default', {
+      ...consentState,
+      wait_for_update: 500,
+    })
+    globalThis.NGA_GOOGLE_CONSENT_INITIALIZED = true
+  }
   const script = document.createElement('script')
   script.async = true
   script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`

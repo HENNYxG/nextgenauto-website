@@ -90,6 +90,22 @@ function normalizeMetaTracking(value) {
 }
 
 export function createBookingService({ store, emailer, analytics, settings = {}, getSiteData, now = () => new Date(), uuid = () => crypto.randomUUID() }) {
+  async function currentContactSettings() {
+    if (!getSiteData) return settings
+    try {
+      const siteData = await getSiteData()
+      const phone = siteData?.settings?.phone || settings.phone
+      return {
+        ...settings,
+        ...(siteData?.settings || {}),
+        phone,
+        whatsapp: phone,
+      }
+    } catch {
+      return settings
+    }
+  }
+
   async function createBookingRequest(payload) {
     const input = payload?.booking || payload
     const metaTracking = normalizeMetaTracking(payload?.tracking)
@@ -97,9 +113,9 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     const missing = ['carId', 'pickupDate', 'pickupTime', 'returnDate', 'customerName', 'customerEmail', 'passengerCount', 'luggageCount', 'paymentMethod', 'preferredLanguage'].filter((key) => !required(input[key]))
     if (missing.length > 0) throw Object.assign(new Error(`Missing required booking fields: ${missing.join(', ')}`), { statusCode: 400 })
     const dateValidation = validateRentalDates(input.pickupDate, input.returnDate)
-    if (!dateValidation.valid) throw Object.assign(new Error('Rental duration must be at least 2 days.'), { statusCode: 400 })
-    if (!hasMinimumPickupLeadTime(input.pickupDate, input.pickupTime, 6, now())) {
-      throw Object.assign(new Error('Pickup time must be at least 6 hours from now.'), { statusCode: 400 })
+    if (!dateValidation.valid) throw Object.assign(new Error('Rental duration must be at least 1 day.'), { statusCode: 400 })
+    if (!hasMinimumPickupLeadTime(input.pickupDate, input.pickupTime, now())) {
+      throw Object.assign(new Error('Pickup time must be at or after the current time rounded up to the next half-hour.'), { statusCode: 400 })
     }
     if (!Number.isInteger(Number(input.passengerCount)) || Number(input.passengerCount) < 1) {
       throw Object.assign(new Error('Passenger count must be at least 1.'), { statusCode: 400 })
@@ -225,9 +241,10 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     }
 
     await store.create(booking)
-    const customerEmail = renderBookingReceivedCustomerEmail(booking, settings)
-    const teamEmail = renderBookingReceivedTeamEmail(booking, settings)
-    const emailResults = await emailer.sendBookingReceived({ booking, customerEmail, teamEmail, settings })
+    const contactSettings = await currentContactSettings()
+    const customerEmail = renderBookingReceivedCustomerEmail(booking, contactSettings)
+    const teamEmail = renderBookingReceivedTeamEmail(booking, contactSettings)
+    const emailResults = await emailer.sendBookingReceived({ booking, customerEmail, teamEmail, settings: contactSettings })
     const emailState = {
       receivedCustomer: emailResults?.customer || null,
       receivedTeam: emailResults?.team || null,
@@ -357,8 +374,9 @@ export function createBookingService({ store, emailer, analytics, settings = {},
 
     if (nextStatus === 'confirmed') {
       const decisionBooking = { ...current, ...patch }
-      const confirmationEmail = renderBookingConfirmedEmail(decisionBooking, settings)
-      const result = await emailer.sendBookingConfirmed({ booking: decisionBooking, confirmationEmail, settings })
+      const contactSettings = await currentContactSettings()
+      const confirmationEmail = renderBookingConfirmedEmail(decisionBooking, contactSettings)
+      const result = await emailer.sendBookingConfirmed({ booking: decisionBooking, confirmationEmail, settings: contactSettings })
       const updated = await store.update(id, {
         ...patch,
         emailState: { ...(current.emailState || {}), confirmation: result || null },
@@ -369,8 +387,9 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     }
     if (nextStatus === 'rejected') {
       const decisionBooking = { ...current, ...patch }
-      const rejectionEmail = renderBookingRejectedEmail(decisionBooking, settings)
-      const result = await emailer.sendBookingRejected({ booking: decisionBooking, rejectionEmail, settings })
+      const contactSettings = await currentContactSettings()
+      const rejectionEmail = renderBookingRejectedEmail(decisionBooking, contactSettings)
+      const result = await emailer.sendBookingRejected({ booking: decisionBooking, rejectionEmail, settings: contactSettings })
       const updated = await store.update(id, {
         ...patch,
         emailState: { ...(current.emailState || {}), rejection: result || null },
@@ -427,9 +446,10 @@ export function createBookingService({ store, emailer, analytics, settings = {},
       const scheduledAt = new Date(pickupInstructionsState.scheduledFor).getTime() > now().getTime()
         ? pickupInstructionsState.scheduledFor
         : undefined
+      const contactSettings = await currentContactSettings()
       const result = await emailer.schedulePickupInstructions({
         booking: updatedBooking,
-        pickupEmail: renderPickupInstructionsEmail(updatedBooking, settings),
+        pickupEmail: renderPickupInstructionsEmail(updatedBooking, contactSettings),
         scheduledAt,
         revision,
       })
@@ -470,7 +490,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     let result = null
     let status = 'queued'
     if (millisecondsUntilSend <= resendScheduleWindowMs) {
-      const pickupEmail = renderPickupInstructionsEmail(current, settings)
+      const pickupEmail = renderPickupInstructionsEmail(current, await currentContactSettings())
       const scheduledAt = millisecondsUntilSend > 0 ? scheduledFor : undefined
       result = await emailer.schedulePickupInstructions({
         booking: current,
@@ -510,6 +530,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
       return new Date(scheduledFor).getTime() - currentTime.getTime() <= resendScheduleWindowMs
     })
     if (queued.length) emailer.assertReady?.()
+    const contactSettings = queued.length ? await currentContactSettings() : settings
     const processed = []
     for (const booking of queued) {
       const state = booking.emailState.pickupInstructions
@@ -517,7 +538,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
       const scheduledAt = new Date(scheduledFor).getTime() > currentTime.getTime() ? scheduledFor : undefined
       const at = currentTime.toISOString()
       try {
-        const pickupEmail = renderPickupInstructionsEmail(booking, settings)
+        const pickupEmail = renderPickupInstructionsEmail(booking, contactSettings)
         const result = await emailer.schedulePickupInstructions({
           booking,
           pickupEmail,

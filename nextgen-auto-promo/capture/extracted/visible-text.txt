@@ -1,0 +1,162 @@
+[button] Book Now
+[span] Aruba's modern car rental
+[h1] Drive the island
+[span] your way.
+[p] From weekend trips to monthly rentals; compact cars to 12-seater vans, our family-owned rental agency makes pickup fast, easy and FREE to help you start discovering Aruba as soon as you land! Message us directly on WhatsApp for special pricing.
+[label] Pick-up location
+[option] Aruba Airport (AUA) (Shuttle)
+[option] Hotel/Airbnb Drop Off
+[option] Hotel/Airbnb (Pick-Up → Office)
+[option] NextGen Rental Office Walk-In
+[label] Pick-up date
+[label] Return date
+[button] Search cars
+[div] Insurance included
+[div] Basic Third-Party Liability on every booking
+[div] Competitive rates
+[div] Some of the best prices on the island, with no hidden fees
+[div] Aruba-Wide Delivery
+[div] Easy airport, hotel, Airbnb, and office pickup options
+[div] Free cancellation
+[div] Up to 48h before pickup
+[span] Popular rentals in Aruba
+[h2] Pick your ride
+[p] Hand-picked vehicles maintained to the highest standard. All categories available year-round.
+[button] View all cars
+[span] Compact
+[h3] Compact
+[span] seats
+[span] Automatic
+[span] doors
+[span] Kia Picanto, Nissan March or similar
+[span] /day
+[button] View
+[button] Reserve
+[span] Mid-Size
+[h3] Mid-Size
+[span] seats
+[span] Automatic
+[span] doors
+[span] Hyundai Accent, Kia Rio or similar
+[span] /day
+[button] View
+[button] Reserve
+[span] Full-Size
+[h3] Full-Size
+[span] seats
+[span] Automatic
+[span] doors
+[span] Hyundai Sonata, Hyundai Elantra or similar
+[span] /day
+[button] View
+[button] Reserve
+[span] SUV
+[h3] SUV
+[span] seats
+[span] Automatic
+[span] doors
+[span] Mazda CX-5, Kia Sportage or similar
+[span] /day
+[button] View
+[button] Reserve
+[span] Mini-Van
+[h3] Mini-Van
+[span] seats
+[span] Automatic
+[span] doors
+[span] Kia Carnival or similar
+[div] 119
+[span] /day
+[button] View
+[button] Reserve
+[span] Sprinter Van
+[h3] Sprinter Van
+[span] seats
+[span] Automatic
+[span] doors
+[span] Hyundai H-1 or similar
+[div] 149
+[span] /day
+[button] View
+[button] Reserve
+[h2] Explore Aruba without the fine print.
+[p] The rental details travelers ask about first, organized by what usually matters most once you land.
+[span] Island-ready
+[span] AUA
+[span] Beach stop
+[span] Land
+[span] Pickup
+[span] Explore
+[h3] Included with your rental
+[p] Clear terms and practical perks before you send a request.
+[div] Pickup
+[div] FREE
+[div] Unlimited mileage
+[p] Explore beaches, restaurants, and scenic stops without watching the odometer.
+[div] No hidden fees
+[p] Clear pricing before you reserve, with add-ons shown up front.
+[div] Third-Party Liability included
+[p] Basic Third-Party Liability is included with every booking.
+[div] Flexible rental lengths
+[p] Book for a weekend, a full vacation, or a longer monthly stay.
+[h3] Backed by real support
+[div] 24-hour roadside assistance
+[p] Support is available if something unexpected happens while you are out exploring.
+[div] Family-owned service
+[p] Local care, fast replies, and a team that treats your trip personally.
+[div] Special rate
+[div] Special pricing is available.
+[p] Weekend and monthly renters can message us directly on WhatsApp.
+[span] Google reviews
+[h2] 305+ happy drivers. 5.0 stars.
+[p] Customers consistently rate Next Gen Auto five stars for clean cars, clear pricing, and easy Aruba pickup.
+[a] View Google listing
+[div] 5.0
+[div] Google rating
+[div] 305+
+[div] Five-star reviews
+[p] Smoothest rental we've ever had in the Caribbean. The car was spotless and they delivered it right to our hotel.
+[p] Sarah & Mike
+[p] Boston, USA
+[p] Easy pickup, clear pricing, and the car was ready exactly when promised. We would book with Next Gen again.
+[p] Daniela R.
+[p] Toronto, Canada
+[p] Five-star service from start to finish. The team made exploring Aruba completely stress-free.
+[p] Marc V.
+[p] Amsterdam, Netherlands
+[p] Clean car, friendly handoff, and quick replies whenever we had a question. Excellent local rental company.
+[p] Priya S.
+[p] New York, USA
+[p] Smoothest rental we've ever had in the Caribbean. The car was spotless and they delivered it right to our hotel.
+[p] Sarah & Mike
+[p] Boston, USA
+[p] Easy pickup, clear pricing, and the car was ready exactly when promised. We would book with Next Gen again.
+[p] Daniela R.
+[p] Toronto, Canada
+[p] Five-star service from start to finish. The team made exploring Aruba completely stress-free.
+[p] Marc V.
+[p] Amsterdam, Netherlands
+[p] Clean car, friendly handoff, and quick replies whenever we had a question. Excellent local rental company.
+[p] Priya S.
+[p] New York, USA
+[p] "Smoothest rental we've ever had in the Caribbean. The car was spotless and they delivered it right to our hotel."
+[p] Sarah & Mike · Boston, USA
+[h3] Ready to ride?
+[p] Reserve in under two minutes. No deposit required at booking.
+[button] Book your car
+[p] Premium car rentals in Aruba. From compact cars to group vans, pick up at the airport or your hotel and start exploring the One Happy Island.
+[a] Our Fleet
+[a] Book a Car
+[a] About Us
+[h4] Learn More
+[a] Rental Terms
+[a] Privacy Policy
+[a] Hooiberg 26C, Santa Cruz, Aruba
+[a] +297 742 8545
+[a] office@carsnextgen.com
+[p] © 2026 Next Gen Auto. All rights reserved.
+[p] Made in Aruba 🇦🇼
+[h2] Cookie preferences
+[p] We use necessary storage to run the site. With your consent, we may also use Google Analytics and the Meta/Facebook Pixel to understand visits, measure bookings, and improve ads.
+[a] Read our privacy policy
+[button] Reject non-essential

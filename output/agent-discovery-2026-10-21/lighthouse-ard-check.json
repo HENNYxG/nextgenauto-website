@@ -1,0 +1,56 @@
+{
+  "productionBefore": {
+    "status": 200,
+    "contentType": "text/html",
+    "audit": {
+      "score": 0,
+      "details": {
+        "type": "table",
+        "headings": [
+          {
+            "key": "element",
+            "valueType": "text",
+            "label": {
+              "i18nId": "core/lib/i18n/i18n.js | columnElement",
+              "formattedDefault": "Element"
+            }
+          },
+          {
+            "key": "issue",
+            "valueType": "text",
+            "label": {
+              "i18nId": "core/audits/agentic/ard-schema.js | columnIssue",
+              "formattedDefault": "Issue"
+            }
+          },
+          {
+            "key": "severity",
+            "valueType": "text",
+            "label": {
+              "i18nId": "core/audits/agentic/ard-schema.js | columnSeverity",
+              "formattedDefault": "Severity"
+            }
+          }
+        ],
+        "items": [
+          {
+            "element": "Root",
+            "issue": "Malformed JSON in manifest: SyntaxError: Unexpected token '<', \"<!doctype \"... is not valid JSON",
+            "severity": {
+              "i18nId": "core/audits/agentic/ard-schema.js | itemSeverityError",
+              "formattedDefault": "Error"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "localWorkerAfter": {
+    "status": 404,
+    "contentType": "text/plain; charset=utf-8",
+    "audit": {
+      "score": 1,
+      "notApplicable": true
+    }
+  }
+}

@@ -43,7 +43,7 @@ export function pickupInstructionsSendAt(pickupDate) {
 }
 
 // The soonest pickup a guest may select at all. Same-day stays selectable so
-// last-minute rentals remain possible — pickup time still needs six hours' lead.
+// last-minute rentals remain possible — pickup time rounds up to the next half-hour.
 export function earliestPickupDate(today) {
   return today || arubaTodayIso()
 }
@@ -62,7 +62,7 @@ export function isShortLeadPickup(pickupDate, today) {
 }
 
 export function minimumReturnDate(pickup) {
-  return addIsoDays(pickup, 2)
+  return addIsoDays(pickup, 1)
 }
 
 export function defaultReturnDate(pickup) {
@@ -93,8 +93,11 @@ export function pickupLeadTimeHours(pickupDate, pickupTime = '08:00', now = new 
   return (pickupTimestamp - nowTimestamp) / (60 * 60 * 1000)
 }
 
-export function hasMinimumPickupLeadTime(pickupDate, pickupTime, hours = 6, now = new Date()) {
-  return pickupLeadTimeHours(pickupDate, pickupTime, now) >= hours
+export function hasMinimumPickupLeadTime(pickupDate, pickupTime, now = new Date()) {
+  const halfHourMs = 30 * 60 * 1000
+  const earliestTimestamp = Math.ceil(new Date(now).getTime() / halfHourMs) * halfHourMs
+  const pickupTimestamp = Date.parse(`${pickupDate}T${pickupTime}:00-04:00`)
+  return Number.isFinite(pickupTimestamp) && pickupTimestamp >= earliestTimestamp
 }
 
 export function isLastMinutePickup(pickupDate, pickupTime = '08:00', hours = 16, now = new Date()) {

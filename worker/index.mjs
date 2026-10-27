@@ -457,7 +457,7 @@ function withHeaders(response, headers, status = response.status) {
   })
 }
 
-async function withNoindexHeaders(response, headers, status = response.status) {
+async function withNoindexHeaders(response, headers, status = response.status, excludeTracking = false) {
   const contentType = response.headers.get('content-type') || ''
   if (!contentType.includes('text/html')) return withHeaders(response, headers, status)
 
@@ -466,7 +466,12 @@ async function withNoindexHeaders(response, headers, status = response.status) {
   nextHeaders.delete('content-length')
 
   const noindexMeta = '<meta name="robots" content="noindex, nofollow" />'
-  const html = await response.text()
+  let html = await response.text()
+  if (excludeTracking) {
+    html = html
+      .replace(/<script\b[^>]*data-nga-gtm="true"[^>]*>[\s\S]*?<\/script>/gi, '')
+      .replace(/<noscript\b[^>]*data-nga-gtm="true"[^>]*>[\s\S]*?<\/noscript>/gi, '')
+  }
   const body = /<meta\s+name=["']robots["'][^>]*>/i.test(html)
     ? html.replace(/<meta\s+name=["']robots["'][^>]*>/i, noindexMeta)
     : html.replace(/<head([^>]*)>/i, `<head$1>\n    ${noindexMeta}`)
@@ -497,14 +502,54 @@ async function withRuntimeMeta(response, request, env, headers = {}) {
     : ''
   const pixelMeta = pixelId ? `\n    <meta name="nga-meta-pixel-id" content="${pixelId}" />` : ''
   const html = await response.text()
+  const runtimePhone = await runtimePublicPhone(env)
+  const runtimePhoneDigits = runtimePhone.replace(/\D/g, '')
+  const runtimeHtml = html
+    .replaceAll('+297 561 4064', runtimePhone)
+    .replaceAll('2975614064', runtimePhoneDigits)
   let body = /<meta\s+name=["']nga-country["'][^>]*>/i.test(html)
-    ? html.replace(/<meta\s+name=["']nga-country["'][^>]*>/i, countryMeta)
-    : html.replace(/<head([^>]*)>/i, `<head$1>\n    ${countryMeta}`)
+    ? runtimeHtml.replace(/<meta\s+name=["']nga-country["'][^>]*>/i, countryMeta)
+    : runtimeHtml.replace(/<head([^>]*)>/i, `<head$1>\n    ${countryMeta}`)
   if (pixelMeta) {
     body = /<meta\s+name=["']nga-meta-pixel-id["'][^>]*>/i.test(body)
       ? body.replace(/<meta\s+name=["']nga-meta-pixel-id["'][^>]*>/i, pixelMeta.trim())
       : body.replace(/<head([^>]*)>/i, `<head$1>${pixelMeta}`)
   }
+  return new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: nextHeaders,
+  })
+}
+
+function validPublicPhone(value) {
+  const phone = String(value || '').replace(/[\u0000-\u001f\u007f]/g, '').trim()
+  const digits = phone.replace(/\D/g, '')
+  return /^[+0-9][0-9+ ().-]{5,39}$/.test(phone) && digits.length >= 7 && digits.length <= 15
+    ? phone
+    : ''
+}
+
+async function runtimePublicPhone(env) {
+  const fallback = '+297 561 4064'
+  if (!env.DB) return fallback
+  try {
+    const siteData = await siteDataStore(env).getAll()
+    return validPublicPhone(siteData?.settings?.phone) || fallback
+  } catch (error) {
+    console.warn('Runtime site phone unavailable:', error?.message || error)
+    return fallback
+  }
+}
+
+async function withRuntimePhoneText(response, env, headers = {}) {
+  const nextHeaders = new Headers(response.headers)
+  Object.entries(headers).forEach(([key, value]) => nextHeaders.set(key, value))
+  nextHeaders.delete('content-length')
+  const runtimePhone = await runtimePublicPhone(env)
+  const body = (await response.text())
+    .replaceAll('+297 561 4064', runtimePhone)
+    .replaceAll('2975614064', runtimePhone.replace(/\D/g, ''))
   return new Response(body, {
     status: response.status,
     statusText: response.statusText,
@@ -567,11 +612,33 @@ export default {
       : request
     const response = await env.ASSETS.fetch(assetRequest)
     const headers = staticHeaders(path)
+    // The asset binding uses an SPA fallback for admin routes. Missing resource
+    // files must not inherit that fallback: a 200 HTML response for a JSON URL
+    // is mistaken for a published, malformed manifest by discovery clients.
+    if (isStaticAssetPath(url.pathname)
+      && (response.ok || response.status === 404)
+      && (response.headers.get('content-type') || '').includes('text/html')) {
+      return new Response(request.method === 'HEAD' ? null : 'Not found', {
+        status: 404,
+        headers: {
+          ...headers,
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'public, max-age=60',
+          'X-Robots-Tag': 'noindex, nofollow',
+        },
+      })
+    }
     if (shouldNoindex(path, url.hostname, env)) {
       headers['X-Robots-Tag'] = 'noindex, nofollow'
-      if (request.method !== 'HEAD') return withNoindexHeaders(response, headers)
+      if (request.method !== 'HEAD') {
+        const documentResponse = publicDocumentAsset
+          ? await withRuntimeMeta(response, request, env, headers)
+          : response
+        return withNoindexHeaders(documentResponse, headers, response.status, adminRequest)
+      }
     }
     if (publicDocumentAsset) return withRuntimeMeta(response, request, env, headers)
+    if (!adminRequest && path === '/llms.txt' && request.method !== 'HEAD') return withRuntimePhoneText(response, env, headers)
     return withHeaders(response, headers)
   },
   async scheduled(controller, env) {

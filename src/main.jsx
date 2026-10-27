@@ -10,7 +10,7 @@ import {
   isConsentRequiredCountry,
 } from './lib/consent.js'
 import { createMetaEventId, getMetaTrackingSnapshot } from './lib/metaPixel.js'
-import { getLocaleSuggestion, localeFromPath, localizedPath, shouldShowLocaleSuggestion, stripLocalePath, translatePublicDom, translateText } from './lib/i18n.js'
+import { getLocaleSuggestion, localeFromPath, localizedPath, shouldShowLocaleSuggestion, stripLocalePath, translatePublicDom, translatePublicMutations, translateText } from './lib/i18n.js'
 import { isCarAvailable } from './lib/availability.js'
 import { getAdminBookingStatusPresentation } from './lib/adminBookingPresentation.js'
 import { defaultPickupDate, defaultReturnDate, earliestPickupDate, flightArrivalTimeOptions, hasMinimumPickupLeadTime, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates, pickupInstructionsSendAt } from './lib/bookingDates.js'
@@ -222,6 +222,27 @@ const initialSettings = {
   chargeTaxForCashPayments: true,
   policies:
     "Minimum age: 21 years. Valid driver's license held for at least 2 years required. Credit card in driver's name for security deposit. Fuel policy: full-to-full. Free cancellation up to 48 hours before pickup. Late returns charged at hourly rate. Off-road driving is not permitted. All vehicles include Basic Third-Party Liability; optional coverage upgrades are available at pickup.",
+}
+
+const SiteSettingsContext = React.createContext(initialSettings)
+
+function sitePhone(settings = {}) {
+  return String(settings.phone || companyPhone).trim()
+}
+
+function whatsappHrefFor(settings = {}, message = '') {
+  const digits = sitePhone(settings).replace(/\D/g, '')
+  const query = message ? `?text=${encodeURIComponent(message)}` : ''
+  return `https://wa.me/${digits}${query}`
+}
+
+function useSiteContact() {
+  const settings = React.useContext(SiteSettingsContext)
+  const phone = sitePhone(settings)
+  return {
+    phone,
+    whatsappHref: whatsappHrefFor(settings),
+  }
 }
 
 const reviewHighlights = [
@@ -561,13 +582,16 @@ const countryNameFormatter = new Intl.DisplayNames(['en'], { type: 'region' })
 const priorityCountries = ['AW', 'US', 'CA', 'NL', 'CO', 'VE', 'GB']
 const countryCallingOptions = getCountries()
   .map((country) => {
-    const example = getExampleNumber(country, examples)
+    // Only format the example for countries actually selected by a renter.
+    // Eagerly formatting every country's number adds work to every page load.
+    let phoneExample
+    const exampleNumber = () => (phoneExample ??= getExampleNumber(country, examples) || null)
     return {
       country,
       name: countryNameFormatter.of(country) || country,
       callingCode: `+${getCountryCallingCode(country)}`,
-      example: example?.formatNational() || '',
-      digits: example?.nationalNumber?.length || 10,
+      get example() { return exampleNumber()?.formatNational() || '' },
+      get digits() { return exampleNumber()?.nationalNumber?.length || 10 },
     }
   })
   .sort((a, b) => {
@@ -625,7 +649,7 @@ function buildTimeOptions(startHour, endHour, minutesStep, includeFullEndHour = 
 
 function eligiblePickupTimeOptions(pickupDate, afterHoursPickup, now = new Date()) {
   const options = afterHoursPickup ? allDayTimeOptions : rentalTimeOptions
-  return options.filter((option) => hasMinimumPickupLeadTime(pickupDate, option.value, 6, now))
+  return options.filter((option) => hasMinimumPickupLeadTime(pickupDate, option.value, now))
 }
 
 function onlyDigits(value) {
@@ -971,13 +995,16 @@ function addMonths(date, amount) {
   return new Date(date.getFullYear(), date.getMonth() + amount, 1)
 }
 
+const monthFormatter = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' })
+const dateInputFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+
 function monthName(date) {
-  return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+  return monthFormatter.format(date)
 }
 
 function formatDateValue(value) {
   const date = parseDateValue(value)
-  return date ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''
+  return date ? dateInputFormatter.format(date) : ''
 }
 
 function navigate(to, { localeAware = true, replace = false, scroll = true } = {}) {
@@ -1096,7 +1123,7 @@ function DateInput({ className = '', style, value, onChange, min, max, id, disab
   const firstOfMonth = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1)
   const startOffset = firstOfMonth.getDay()
   const daysInView = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0).getDate()
-  const cells = Array.from({ length: startOffset + daysInView }, (_, index) => (
+  const cells = Array.from({ length: open ? startOffset + daysInView : 0 }, (_, index) => (
     index < startOffset ? null : new Date(viewDate.getFullYear(), viewDate.getMonth(), index - startOffset + 1)
   ))
 
@@ -1459,10 +1486,10 @@ function App() {
   }, [isAdmin, session])
 
   useEffect(() => {
-    applySeo(location.pathname)
+    applySeo(location.pathname, settings)
     if (isAdmin) return
     trackPageView(location.pathname, location.search)
-  }, [isAdmin, location.pathname, location.search])
+  }, [isAdmin, location.pathname, location.search, settings.phone])
 
   useEffect(() => {
     if (isAdmin) return undefined
@@ -1658,10 +1685,7 @@ function PublicShell({ location, data }) {
     const observerOptions = { childList: true, subtree: true, characterData: true }
     const observer = new MutationObserver((mutations) => {
       observer.disconnect()
-      mutations.forEach((mutation) => {
-        const target = mutation.target?.nodeType === 1 ? mutation.target : mutation.target?.parentElement
-        translatePublicDom(target || root, locale)
-      })
+      translatePublicMutations(root, mutations, locale)
       observer.observe(root, observerOptions)
     })
     translatePublicDom(root, locale)
@@ -1705,6 +1729,7 @@ function PublicShell({ location, data }) {
   }, [locale])
 
   return (
+    <SiteSettingsContext.Provider value={data.settings}>
     <div key={locale} ref={shellRef} className="public-locale-shell flex min-h-screen flex-col">
       <Header pathname={location.pathname} />
       {shouldShowLocaleSuggestion(location.pathname, languageSuggestion) && (
@@ -1754,6 +1779,7 @@ function PublicShell({ location, data }) {
       <Footer settings={data.settings} />
       <WhatsAppWidget />
     </div>
+    </SiteSettingsContext.Provider>
   )
 }
 
@@ -1880,8 +1906,8 @@ function BrandLogo({ compact = false, tight = false, markOnly = false, className
     : { width: 146, height: 43, objectFit: 'contain' }
   return (
     <span className={classNames('inline-flex items-center', tight ? 'gap-0.5' : 'gap-1.5', className)}>
-      <img src={logoMark} alt="" style={markStyle} />
-      {!markOnly && <img src={logoWordmark} alt="Next Gen Auto" style={wordmarkStyle} />}
+      <img src={logoMark} alt="" width="410" height="330" style={markStyle} />
+      {!markOnly && <img src={logoWordmark} alt="Next Gen Auto" width="590" height="175" style={wordmarkStyle} />}
     </span>
   )
 }
@@ -2053,6 +2079,7 @@ function Header({ pathname }) {
 }
 
 function Footer({ settings }) {
+  const phone = sitePhone(settings)
   return (
     <footer className="border-t border-border bg-secondary/40">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-5 lg:px-8">
@@ -2099,7 +2126,7 @@ function Footer({ settings }) {
             </li>
             <li className="flex items-start gap-2">
               <WhatsAppIcon className="mt-0.5 h-4 w-4 shrink-0" />
-              <a href={`https://wa.me/${settings.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="hover:text-foreground" onClick={() => trackContactIntent('whatsapp', 'footer')}>{settings.phone}</a>
+              <a href={whatsappHrefFor(settings)} target="_blank" rel="noreferrer" className="hover:text-foreground" onClick={() => trackContactIntent('whatsapp', 'footer')}>{phone}</a>
             </li>
             <li className="flex items-start gap-2">
               <Mail className="mt-0.5 h-4 w-4 shrink-0" />
@@ -2138,10 +2165,11 @@ function GoogleGlyph({ className = '' }) {
 }
 
 function WhatsAppWidget() {
+  const { phone, whatsappHref } = useSiteContact()
   return (
     <a
       className="whatsapp-widget"
-      href="https://wa.me/2975614064"
+      href={whatsappHref}
       target="_blank"
       rel="noreferrer"
       aria-label="Chat on WhatsApp"
@@ -2152,7 +2180,7 @@ function WhatsAppWidget() {
       <span className="whatsapp-widget-icon" aria-hidden="true"><WhatsAppIcon className="h-6 w-6" /></span>
       <span className="whatsapp-widget-copy">
         <strong>Message us for instant booking</strong>
-        <small>WhatsApp · +297 561 4064</small>
+        <small>WhatsApp · {phone}</small>
       </span>
     </a>
   )
@@ -2176,36 +2204,7 @@ function PublicRoutes({ location, data }) {
 
 function Home({ data }) {
   const featured = data.cars.filter((car) => car.status === 'active' && car.featured)
-  const [pickup, setPickup] = useState(defaultPickupDate())
-  const [ret, setRet] = useState(defaultReturnDate(defaultPickupDate()))
-  const [location, setLocation] = useState(pickupLocationOptions[0])
   const [searchQuery, setSearchQuery] = useState(null)
-  const days = dayCount(pickup, ret)
-  const lastMinutePickup = isShortLeadPickup(pickup) || isLastMinutePickup(pickup, '08:00', 16)
-
-  function searchCars() {
-    if (days < 2) {
-      data.toast('Select a return date at least 2 days after pickup.', 'error')
-      return
-    }
-    const nextQuery = `?pickup=${encodeURIComponent(pickup)}&return=${encodeURIComponent(ret)}&location=${encodeURIComponent(location)}`
-    trackEvent('booking_dates_selected', {
-      pickup_date: pickup,
-      return_date: ret,
-      pickup_location: location,
-      duration_days: days,
-      source: 'home_search',
-    })
-    trackEvent('home_search_submit', {
-      pickup_date: pickup,
-      return_date: ret,
-      pickup_location: location,
-      duration_days: days,
-      available_featured_count: featured.length,
-    })
-    setSearchQuery(nextQuery)
-    setTimeout(() => document.getElementById('home-search-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0)
-  }
 
   return (
     <>
@@ -2227,31 +2226,7 @@ function Home({ data }) {
               From weekend trips to monthly rentals; compact cars to 12-seater vans, our family-owned rental agency makes pickup fast, easy and FREE to help you start discovering Aruba as soon as you land! Message us directly on WhatsApp for special pricing.
             </p>
           </div>
-          <div className="mt-10 rounded-3xl border border-border bg-card/95 p-6 shadow-2xl shadow-primary/10 backdrop-blur-xl lg:p-8">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Field label="Pick-up location" id="loc">
-                <Select id="loc" icon={MapPin} value={location} onChange={(event) => setLocation(event.target.value)} className="h-12 w-full rounded-xl">
-                  {pickupLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
-                </Select>
-              </Field>
-              <Field label="Pick-up date" id="pickup">
-                <DateInput id="pickup" value={pickup} min={earliestPickupDate()} onChange={(event) => {
-                  const normalized = normalizeRentalDates({ pickup: event.target.value, ret })
-                  setPickup(normalized.pickup)
-                  setRet(normalized.ret)
-                }} className="h-12 rounded-xl" />
-              </Field>
-              <Field label="Return date" id="ret">
-                <DateInput id="ret" value={ret} min={minimumReturnDate(pickup)} onChange={(event) => setRet(event.target.value)} className="h-12 rounded-xl" />
-              </Field>
-              <div className="flex items-end">
-                <Button size="lg" className="h-12 w-full rounded-xl text-base font-semibold" onClick={searchCars}>
-                  Search cars <ArrowRight className="ml-1 h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-            {lastMinutePickup && <LastMinutePickupNotice className="mt-4" placement="home_search_last_minute" />}
-          </div>
+          <HomeSearch toast={data.toast} featuredCount={featured.length} onSearch={setSearchQuery} />
         </div>
       </section>
       {searchQuery && (
@@ -2320,9 +2295,72 @@ function Home({ data }) {
   )
 }
 
+// Keep date/location edits local so each keystroke or selection does not
+// reconcile the fleet, reviews, and animated content below the search form.
+function HomeSearch({ toast, featuredCount, onSearch }) {
+  const [pickup, setPickup] = useState(defaultPickupDate())
+  const [ret, setRet] = useState(defaultReturnDate(defaultPickupDate()))
+  const [location, setLocation] = useState(pickupLocationOptions[0])
+  const days = dayCount(pickup, ret)
+  const lastMinutePickup = isShortLeadPickup(pickup) || isLastMinutePickup(pickup, '08:00', 16)
+
+  function searchCars() {
+    if (days < 1) {
+      toast('Select a return date at least 1 day after pickup.', 'error')
+      return
+    }
+    const nextQuery = `?pickup=${encodeURIComponent(pickup)}&return=${encodeURIComponent(ret)}&location=${encodeURIComponent(location)}`
+    trackEvent('booking_dates_selected', {
+      pickup_date: pickup,
+      return_date: ret,
+      pickup_location: location,
+      duration_days: days,
+      source: 'home_search',
+    })
+    trackEvent('home_search_submit', {
+      pickup_date: pickup,
+      return_date: ret,
+      pickup_location: location,
+      duration_days: days,
+      available_featured_count: featuredCount,
+    })
+    onSearch(nextQuery)
+    setTimeout(() => document.getElementById('home-search-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0)
+  }
+
+  return (
+    <div className="mt-10 rounded-3xl border border-border bg-card/95 p-6 shadow-2xl shadow-primary/10 backdrop-blur-xl lg:p-8">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Field label="Pick-up location" id="loc">
+          <Select id="loc" icon={MapPin} value={location} onChange={(event) => setLocation(event.target.value)} className="h-12 w-full rounded-xl">
+            {pickupLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+          </Select>
+        </Field>
+        <Field label="Pick-up date" id="pickup">
+          <DateInput id="pickup" value={pickup} min={earliestPickupDate()} onChange={(event) => {
+            const normalized = normalizeRentalDates({ pickup: event.target.value, ret })
+            setPickup(normalized.pickup)
+            setRet(normalized.ret)
+          }} className="h-12 rounded-xl" />
+        </Field>
+        <Field label="Return date" id="ret">
+          <DateInput id="ret" value={ret} min={minimumReturnDate(pickup)} onChange={(event) => setRet(event.target.value)} className="h-12 rounded-xl" />
+        </Field>
+        <div className="flex items-end">
+          <Button size="lg" className="h-12 w-full rounded-xl text-base font-semibold" onClick={searchCars}>
+            Search cars <ArrowRight className="ml-1 h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+      {lastMinutePickup && <LastMinutePickupNotice className="mt-4" placement="home_search_last_minute" />}
+    </div>
+  )
+}
+
 // The same three actions appear on the fleet page and under the home page's
 // review panel, so they live in one component with a per-placement analytics tag.
 function FleetActionCards({ fleetContent, placement = 'fleet_action_card', className = '' }) {
+  const { whatsappHref } = useSiteContact()
   return (
       <nav className={classNames("fleet-action-grid", className)} aria-label="Aruba car rental actions">
         <Link to="/booking" className="fleet-action-card fleet-action-card--book">
@@ -2350,7 +2388,7 @@ function FleetActionCards({ fleetContent, placement = 'fleet_action_card', class
           </span>
         </Link>
         <a
-          href="https://wa.me/2975614064"
+          href={whatsappHref}
           target="_blank"
           rel="noreferrer"
           className="fleet-action-card fleet-action-card--chat"
@@ -2495,6 +2533,7 @@ function FeatureStripItem({ icon: Icon, title, desc }) {
 }
 
 function RenterValueSection() {
+  const { whatsappHref } = useSiteContact()
   const valueBenefits = [
     renterValueReasons[0],
     renterValueReasons[1],
@@ -2559,7 +2598,7 @@ function RenterValueSection() {
                     <div className="text-xl font-bold">Special pricing is available.</div>
                     <p className="mt-1 text-sm leading-6">Weekend and monthly renters can message us directly on WhatsApp.</p>
                   </div>
-                  <a href={`https://wa.me/${companyPhone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="special-pricing-button" onClick={() => trackContactIntent('whatsapp', 'special_pricing')}>
+                  <a href={whatsappHref} target="_blank" rel="noreferrer" className="special-pricing-button" onClick={() => trackContactIntent('whatsapp', 'special_pricing')}>
                     <WhatsAppIcon className="h-5 w-5" />
                     Message us
                   </a>
@@ -2766,6 +2805,7 @@ function BookingTrustPanel() {
 }
 
 function LongTermRateCard() {
+  const { whatsappHref } = useSiteContact()
   return (
     <aside className="long-term-rate-card mt-6 rounded-3xl p-4 sm:px-5 sm:py-4">
       <div className="long-term-rate-copy">
@@ -2776,7 +2816,7 @@ function LongTermRateCard() {
           <p className="mt-1 text-sm opacity-80">Tell us your dates and preferred vehicle for a personalized monthly or extended-stay quote.</p>
         </div>
       </div>
-      <a href="https://wa.me/2975614064" target="_blank" rel="noreferrer" className="long-term-rate-action rental-ready-whatsapp" onClick={() => trackContactIntent('whatsapp', 'booking_long_term')}>
+      <a href={whatsappHref} target="_blank" rel="noreferrer" className="long-term-rate-action rental-ready-whatsapp" onClick={() => trackContactIntent('whatsapp', 'booking_long_term')}>
         <WhatsAppIcon className="h-5 w-5" /> Message us
       </a>
     </aside>
@@ -2793,6 +2833,7 @@ function BookingMinimumNotice({ className = '', children }) {
 }
 
 function LastMinutePickupNotice({ className = '', placement = 'booking' }) {
+  const settings = React.useContext(SiteSettingsContext)
   return (
     <div className={classNames('last-minute-pickup-notice rounded-2xl', className)}>
       <span className="last-minute-pickup-icon" aria-hidden="true"><Clock className="h-5 w-5" /></span>
@@ -2801,7 +2842,7 @@ function LastMinutePickupNotice({ className = '', placement = 'booking' }) {
         <p>Pickups less than two days away are not guaranteed. Message us on WhatsApp and we will confirm availability.</p>
       </div>
       <a
-        href="https://wa.me/2975614064?text=Hi%20Next%20Gen%20Auto%2C%20I%20would%20like%20to%20confirm%20a%20last-minute%20car%20rental."
+        href={whatsappHrefFor(settings, 'Hi Next Gen Auto, I would like to confirm a last-minute car rental.')}
         target="_blank"
         rel="noreferrer"
         className="last-minute-pickup-action"
@@ -2814,6 +2855,7 @@ function LastMinutePickupNotice({ className = '', placement = 'booking' }) {
 }
 
 function CarCard({ car }) {
+  const { whatsappHref } = useSiteContact()
   function openCar() {
     navigate(carPath(car.id))
   }
@@ -2838,7 +2880,7 @@ function CarCard({ car }) {
       className="fleet-card group flex cursor-pointer flex-col overflow-hidden rounded-3xl border border-border bg-card transition-all hover:-translate-y-1 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="fleet-card-media relative overflow-hidden bg-secondary">
-        <img src={car.image} alt={car.name} loading="lazy" className="fleet-card-image transition-transform duration-500 group-hover:scale-105" />
+        <img src={car.image} alt={car.name} loading="lazy" decoding="async" className="fleet-card-image transition-transform duration-500 group-hover:scale-105" />
         {car.soldOut && <span className="fleet-sold-out-badge">Sold out</span>}
         <span className="fleet-card-arrow absolute right-3 top-3 inline-flex items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm transition-colors group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
           <ArrowRight className="h-3.5 w-3.5 -rotate-45" />
@@ -2856,7 +2898,7 @@ function CarCard({ car }) {
           <div className="fleet-card-price font-bold text-foreground">${car.pricePerDay}<span className="text-xs font-normal text-muted-foreground sm:text-sm">/day</span></div>
           {car.soldOut ? (
             <a
-              href="https://wa.me/2975614064"
+              href={whatsappHref}
               target="_blank"
               rel="noreferrer"
               className="fleet-card-soldout-cta"
@@ -2880,6 +2922,7 @@ function CarCard({ car }) {
 }
 
 function CarsPage({ data }) {
+  const { whatsappHref } = useSiteContact()
   const active = data.cars.filter((car) => car.status === 'active')
   const fleetContent = getFleetPageContent(localeFromPath(window.location.pathname))
   const [category, setCategory] = useState('All')
@@ -2897,7 +2940,7 @@ function CarsPage({ data }) {
           {fleetContent.introLead}{' '}
           <strong className="font-semibold text-foreground">{fleetContent.longTerm}</strong>{' '}
           (<a
-            href="https://wa.me/2975614064"
+            href={whatsappHref}
             target="_blank"
             rel="noreferrer"
             className="font-semibold text-foreground underline decoration-primary decoration-2 underline-offset-4"
@@ -2926,6 +2969,7 @@ function CarsPage({ data }) {
 }
 
 function CarDetail({ id, data }) {
+  const { whatsappHref } = useSiteContact()
   const car = data.cars.find((item) => item.id === id)
   if (!car) {
     return <CarsPage data={data} />
@@ -2965,7 +3009,7 @@ function CarDetail({ id, data }) {
             {car.soldOut ? (
               <div className="mt-5">
                 <a
-                  href="https://wa.me/2975614064"
+                  href={whatsappHref}
                   target="_blank"
                   rel="noreferrer"
                   className="car-detail-soldout-cta rental-ready-whatsapp"
@@ -3024,7 +3068,7 @@ function CarDetail({ id, data }) {
 function BookingPage({ location, data, startAtCars = false, embedded = false }) {
   const params = new URLSearchParams(location.search)
   const initialDates = normalizeRentalDates({ pickup: params.get('pickup'), ret: params.get('return') })
-  const activeCars = data.cars.filter((car) => car.status === 'active')
+  const activeCars = useMemo(() => data.cars.filter((car) => car.status === 'active'), [data.cars])
   const bookingAddons = [...data.addons].sort((a, b) => (a.id === afterHoursAddon.id ? -1 : b.id === afterHoursAddon.id ? 1 : 0))
   const initialStep = startAtCars ? 2 : 1
   const [step, setStep] = useState(initialStep)
@@ -3081,7 +3125,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const days = dayCount(pickup, ret)
   const selectedCar = activeCars.find((car) => car.id === carId)
   const afterHoursQuantity = afterHoursSelectionCount(trip)
-  const selectedAddonQuoteDetails = selectedAddons.map((id) => {
+  const selectedAddonQuoteDetails = useMemo(() => selectedAddons.map((id) => {
     const addon = data.addons.find((item) => item.id === id)
     if (!addon) return null
     const quantity = addon.id === afterHoursAddon.id ? afterHoursQuantity : addonQuantities[id] || 1
@@ -3095,8 +3139,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       pricePerDay: addon.pricePerDay,
       total: addonTotal(addon, days, quantity),
     }
-  }).filter(Boolean)
-  const quote = calculateRentalQuote({
+  }).filter(Boolean), [selectedAddons, data.addons, afterHoursQuantity, addonQuantities, days])
+  const quote = useMemo(() => calculateRentalQuote({
     car: selectedCar,
     pickupDate: trip.pickupDate || pickup,
     pickupTime: trip.pickupTime,
@@ -3108,7 +3152,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     addonDetails: selectedAddonQuoteDetails,
     chargeTaxForCashPayments: data.settings.chargeTaxForCashPayments !== false,
     minimumRentalCharge: data.settings.minimumRentalCharge ?? 185,
-  })
+  }), [selectedCar, trip.pickupDate, pickup, trip.pickupTime, trip.returnDate, ret,
+    trip.returnTime, trip.returnLocation, customer.driverAge, trip.paymentMethod,
+    selectedAddonQuoteDetails, data.settings.chargeTaxForCashPayments, data.settings.minimumRentalCharge])
   const total = selectedCar ? quote.subtotal : 0
   const tax = selectedCar ? quote.estimatedTax : 0
   const grandTotal = selectedCar ? quote.total : 0
@@ -3320,12 +3366,15 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         step_name: bookingStepLabels[1],
         reason: 'invalid_dates',
       }))
-      data.toast('The return date must be at least 2 days after pickup.', 'error')
+      data.toast('The return date must be at least 1 day after pickup.', 'error')
       return
     }
     setTrip((current) => ({
       ...current,
       pickupDate: pickup,
+      pickupTime: eligiblePickupTimeOptions(pickup, current.afterHoursPickup).some((option) => option.value === current.pickupTime)
+        ? current.pickupTime
+        : eligiblePickupTimeOptions(pickup, current.afterHoursPickup)[0]?.value || '',
       returnDate: ret,
       pickupLocation,
       returnLocation: dropoffLocationOptions[0],
@@ -3407,15 +3456,15 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     const errors = {}
     if (!trip.pickupDate) errors.pickupDate = 'Pickup date is required.'
     if (!trip.pickupTime) errors.pickupTime = 'Pickup time is required.'
-    if (trip.pickupDate && trip.pickupTime && !hasMinimumPickupLeadTime(trip.pickupDate, trip.pickupTime, 6)) {
-      errors.pickupTime = 'Pickup time must be at least 6 hours from now.'
+    if (trip.pickupDate && trip.pickupTime && !hasMinimumPickupLeadTime(trip.pickupDate, trip.pickupTime)) {
+      errors.pickupTime = 'Pickup time must be at or after the current time rounded up to the next half-hour.'
     }
     if (!trip.returnDate) errors.returnDate = 'Return date is required.'
     if (!trip.returnTime) errors.returnTime = 'Return time is required.'
     if (!trip.pickupLocation) errors.pickupLocation = 'Pickup location is required.'
     if (!trip.returnLocation) errors.returnLocation = 'Return location is required.'
     if (trip.pickupDate && trip.returnDate && !validateRentalDates(trip.pickupDate, trip.returnDate).valid) {
-      errors.returnDate = 'Return date must be at least 2 days after pickup.'
+      errors.returnDate = 'Return date must be at least 1 day after pickup.'
     }
     if (needsPickupAccommodation && !trip.pickupAccommodationName.trim()) {
       errors.pickupAccommodationName = 'Pickup Hotel/Airbnb name is required.'
@@ -3606,7 +3655,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   const topNavigation = {
-    1: { showBack: false, onNext: continueFromDates, nextDisabled: days < 2 },
+    1: { showBack: false, onNext: continueFromDates, nextDisabled: days < 1 },
     2: { onBack: () => setStep(1), onNext: continueFromCars, nextDisabled: !carId },
     3: { onBack: () => setStep(2), onNext: continueFromAddons },
     4: { onBack: () => setStep(3), onNext: continueFromCustomer },
@@ -3643,8 +3692,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             )}
             {lastMinutePickup && <LastMinutePickupNotice className="mt-4" placement="booking_dates_last_minute" />}
             <div className="mt-8 flex items-center justify-between">
-              <div className="text-sm text-muted-foreground">{days >= 2 ? `${days} day${days > 1 ? 's' : ''}` : 'Minimum rental duration is 2 days'}</div>
-              <Button size="lg" className="rounded-full" disabled={days < 2} onClick={continueFromDates}>Continue <ArrowRight className="ml-1 h-4 w-4" /></Button>
+              <div className="text-sm text-muted-foreground">{days >= 1 ? `${days} day${days > 1 ? 's' : ''}` : 'Minimum rental duration is 1 day'}</div>
+              <Button size="lg" className="rounded-full" disabled={days < 1} onClick={continueFromDates}>Continue <ArrowRight className="ml-1 h-4 w-4" /></Button>
             </div>
           </section>
           <LongTermRateCard />
@@ -3659,7 +3708,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             {selectionCars.map((car) => (
               <button key={car.id} disabled={!!car.soldOut} aria-label={car.soldOut ? `${car.name} is sold out` : `Select ${car.name}: ${car.similarModels}`} onClick={() => chooseCar(car.id)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border', carSelectionPulse === car.id && 'is-just-selected', car.soldOut && 'cursor-not-allowed opacity-70')}>
                 <div className="car-select-image w-full overflow-hidden rounded-2xl bg-secondary p-2">
-                  <img src={car.image} alt={car.name} className="h-full w-full object-contain" />
+                  <img src={car.image} alt={car.name} decoding="async" className="h-full w-full object-contain" />
                 </div>
                 <div className="flex-1">
                   <div className="text-lg font-bold">{car.name}</div>
@@ -3862,7 +3911,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   <Field label="Pickup time *" error={tripErrors.pickupTime}>
                     <div>
                       <Select icon={Clock} aria-label="Pickup time *" aria-invalid={!!tripErrors.pickupTime} style={fieldErrorStyle(tripErrors.pickupTime)} value={trip.pickupTime} onChange={(event) => setTripField({ pickupTime: event.target.value })} className="h-11 w-full rounded-xl">
-                        {pickupTimeOptions.length === 0 && <option value="">No times available at least 6 hours from now</option>}
+                        {pickupTimeOptions.length === 0 && <option value="">No pickup times remaining for this date</option>}
                         {pickupTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </Select>
                       <label className="mt-3 flex items-center gap-2 text-sm font-medium text-foreground">
@@ -4438,7 +4487,7 @@ function AboutTileGrid({ items }) {
 }
 
 function AboutPage() {
-  const whatsappHref = `https://wa.me/${companyPhone.replace(/\D/g, '')}`
+  const { whatsappHref } = useSiteContact()
   return (
     <>
       <section className="mx-auto max-w-7xl px-4 pt-16 sm:px-6 lg:px-8">
@@ -4610,6 +4659,7 @@ function AboutClosingCta({ whatsappHref }) {
 }
 
 function ContactPage({ data }) {
+  const { phone: publicPhone, whatsappHref } = useSiteContact()
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [whatsappCountry, setWhatsappCountry] = useState('US')
@@ -4686,7 +4736,7 @@ function ContactPage({ data }) {
             </p>
             <div className="contact-sent-actions">
               <a
-                href={`https://wa.me/${companyPhone.replace(/\D/g, '')}`}
+                href={whatsappHref}
                 target="_blank"
                 rel="noreferrer"
                 className="about-btn about-btn-whatsapp"
@@ -4763,7 +4813,7 @@ function ContactPage({ data }) {
         <div className="space-y-4">
           {[
             { icon: MapPin, label: 'Visit us', value: data.settings.address, href: data.settings.mapsUrl || googleMapsUrl, external: true },
-            { icon: WhatsAppIcon, label: 'WhatsApp', value: companyPhone, href: `https://wa.me/${companyPhone.replace(/\D/g, '')}`, external: true },
+            { icon: WhatsAppIcon, label: 'WhatsApp', value: publicPhone, href: whatsappHref, external: true },
             { icon: Mail, label: 'Email', value: reservationsEmail, href: `mailto:${reservationsEmail}` },
             { icon: Clock, label: 'Hours', value: data.settings.hours },
           ].map((item) => (
@@ -4817,6 +4867,13 @@ function ContactPage({ data }) {
 }
 
 function FaqPage() {
+  const { phone, whatsappHref } = useSiteContact()
+  const locale = localeFromPath(window.location.pathname)
+  const pickupContactText = locale === 'es'
+    ? `Al salir del aeropuerto, llámanos o escríbenos por WhatsApp al ${phone}.`
+    : locale === 'nl'
+      ? `Zodra u de luchthaven verlaat, belt of WhatsAppt u ons op ${phone}.`
+      : `Once you exit the airport, call or message us on WhatsApp at ${phone}.`
   const activeSection = useActivePageSection('pickup-instructions', 'frequently-asked-questions', 'faq-contact')
 
   return (
@@ -4864,7 +4921,7 @@ function FaqPage() {
               <ol className="pickup-steps">
                 <li>
                   <span>1</span>
-                  <p><a href="https://wa.me/2975614064" target="_blank" rel="noreferrer" onClick={() => trackContactIntent('whatsapp', 'faq_pickup_instructions')}>Once you exit the airport, call or message us on WhatsApp at +297 561 4064.</a></p>
+                  <p><a href={whatsappHref} target="_blank" rel="noreferrer" onClick={() => trackContactIntent('whatsapp', 'faq_pickup_instructions')}>{pickupContactText}</a></p>
                 </li>
                 <li>
                   <span>2</span>
@@ -4934,7 +4991,7 @@ function FaqPage() {
               <Link to="/contact" className="inline-flex">
                 <Button className="rounded-full font-semibold">Contact us <ArrowRight className="ml-1 h-4 w-4" /></Button>
               </Link>
-              <a href="https://wa.me/2975614064" target="_blank" rel="noreferrer" className="faq-contact-whatsapp" onClick={() => trackContactIntent('whatsapp', 'faq_contact_cta')}>
+              <a href={whatsappHref} target="_blank" rel="noreferrer" className="faq-contact-whatsapp" onClick={() => trackContactIntent('whatsapp', 'faq_contact_cta')}>
                 <WhatsAppIcon className="h-5 w-5" /> Message us
               </a>
             </div>
@@ -4968,6 +5025,7 @@ function useActivePageSection(...sectionIds) {
 }
 
 function RentalTermsPage() {
+  const { whatsappHref } = useSiteContact()
   const activeSection = useActivePageSection('terms-conditions', 'insurance')
 
   return (
@@ -5051,7 +5109,7 @@ function RentalTermsPage() {
               <Link to="/booking" className="rental-terms-cta inline-flex shrink-0">
                 <Button className="rounded-full font-semibold">Book now <ArrowRight className="ml-1 h-4 w-4" /></Button>
               </Link>
-              <a href="https://wa.me/2975614064" target="_blank" rel="noreferrer" className="rental-ready-whatsapp" onClick={() => trackContactIntent('whatsapp', 'rental_terms_cta')}>
+              <a href={whatsappHref} target="_blank" rel="noreferrer" className="rental-ready-whatsapp" onClick={() => trackContactIntent('whatsapp', 'rental_terms_cta')}>
                 <WhatsAppIcon className="h-5 w-5" /> Message us
               </a>
             </div>
@@ -7275,7 +7333,7 @@ function AdminSettings({ data }) {
   }, [data.templates, templatesDirty])
   async function save() {
     try {
-      await data.saveSiteData({ settings: form })
+      await data.saveSiteData({ settings: { ...form, whatsapp: form.phone } })
       setSettingsDirty(false)
       data.confirmAction('Settings saved.')
     } catch (error) {
@@ -7330,8 +7388,7 @@ function AdminSettings({ data }) {
       <div className="admin-form-card grid gap-4 rounded-3xl border border-border bg-card p-8 sm:grid-cols-2">
         <Field label="Company name"><Input value={form.companyName} onChange={(event) => updateForm({ ...form, companyName: event.target.value })} /></Field>
         <Field label="Email"><Input type="email" value={form.email} onChange={(event) => updateForm({ ...form, email: event.target.value })} /></Field>
-        <Field label="Phone"><Input value={form.phone} onChange={(event) => updateForm({ ...form, phone: event.target.value })} /></Field>
-        <Field label="WhatsApp"><Input value={form.whatsapp} onChange={(event) => updateForm({ ...form, whatsapp: event.target.value })} /></Field>
+        <Field label="Site phone / WhatsApp" hint="This number is shown across the public site and used by every WhatsApp and phone link."><Input value={form.phone} onChange={(event) => updateForm({ ...form, phone: event.target.value })} /></Field>
         <Field label="Address" full><Input value={form.address} onChange={(event) => updateForm({ ...form, address: event.target.value })} /></Field>
         <Field label="Google Maps listing" full><Input value={form.mapsUrl || ''} onChange={(event) => updateForm({ ...form, mapsUrl: event.target.value })} /></Field>
         <Field label="Hours" full><Input value={form.hours} onChange={(event) => updateForm({ ...form, hours: event.target.value })} /></Field>

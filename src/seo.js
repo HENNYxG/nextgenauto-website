@@ -186,9 +186,9 @@ const carLocalGuidance = {
 }
 
 const sharedRentalGuidance = {
-  en: 'Next Gen Auto offers airport shuttle pickup, hotel or Airbnb delivery, and office pickup in Aruba. Booking requests start with a two-day selectable rental period; minimum charges and any optional delivery or after-hours costs are shown before the request is submitted. Basic Third-Party Liability, unlimited island mileage, and roadside help are described in the rental information. Availability is reviewed by the local team, and a request becomes a reservation only after a confirmation email is sent.',
-  es: 'Next Gen Auto ofrece recogida con traslado desde el aeropuerto, entrega en hotel o Airbnb y recogida en la oficina en Aruba. Las solicitudes permiten seleccionar desde dos días; los cargos mínimos y los costos opcionales de entrega u horario especial se muestran antes de enviar. La información del alquiler explica la responsabilidad civil básica, el kilometraje ilimitado en la isla y la asistencia en carretera. La reserva queda confirmada únicamente después de recibir el correo de confirmación.',
-  nl: 'Next Gen Auto biedt op Aruba een shuttleservice vanaf de luchthaven, bezorging bij uw hotel of Airbnb en ophalen bij het kantoor. U kunt een huurperiode vanaf twee dagen aanvragen; minimumtarieven en eventuele kosten voor bezorging of ophalen buiten openingstijden worden vóór het versturen getoond. De huurinformatie beschrijft de basis WA-verzekering, onbeperkte kilometers op het eiland en pechhulp. Een aanvraag wordt pas een reservering nadat de bevestigingsmail is verstuurd.',
+  en: 'Next Gen Auto offers airport shuttle pickup, hotel or Airbnb delivery, and office pickup in Aruba. Booking requests start with a one-day selectable rental period; minimum charges and any optional delivery or after-hours costs are shown before the request is submitted. Basic Third-Party Liability, unlimited island mileage, and roadside help are described in the rental information. Availability is reviewed by the local team, and a request becomes a reservation only after a confirmation email is sent.',
+  es: 'Next Gen Auto ofrece recogida con traslado desde el aeropuerto, entrega en hotel o Airbnb y recogida en la oficina en Aruba. Las solicitudes permiten seleccionar desde un día; los cargos mínimos y los costos opcionales de entrega u horario especial se muestran antes de enviar. La información del alquiler explica la responsabilidad civil básica, el kilometraje ilimitado en la isla y la asistencia en carretera. La reserva queda confirmada únicamente después de recibir el correo de confirmación.',
+  nl: 'Next Gen Auto biedt op Aruba een shuttleservice vanaf de luchthaven, bezorging bij uw hotel of Airbnb en ophalen bij het kantoor. U kunt een huurperiode vanaf één dag aanvragen; minimumtarieven en eventuele kosten voor bezorging of ophalen buiten openingstijden worden vóór het versturen getoond. De huurinformatie beschrijft de basis WA-verzekering, onbeperkte kilometers op het eiland en pechhulp. Een aanvraag wordt pas een reservering nadat de bevestigingsmail is verstuurd.',
 }
 
 export function getCarSeoContent(carId, locale = 'en') {
@@ -594,7 +594,7 @@ export function getSeoMeta(pathname) {
   }
 }
 
-export function getSeoHead(pathname) {
+export function getSeoHead(pathname, settings = {}) {
   const meta = getSeoMeta(pathname)
   const locale = meta.locale || 'en'
   const basePath = normalizePath(stripLocalePath(meta.canonicalPath))
@@ -647,7 +647,7 @@ export function getSeoHead(pathname) {
       image,
       imageAlt,
     },
-    jsonLd: buildJsonLd(meta, canonical),
+    jsonLd: buildJsonLd(meta, canonical, settings),
   }
 }
 
@@ -747,9 +747,9 @@ export function renderStaticSeoBody(pathname) {
 </div>`
 }
 
-export function applySeo(pathname) {
+export function applySeo(pathname, settings = {}) {
   if (typeof document === 'undefined') return
-  const head = getSeoHead(pathname)
+  const head = getSeoHead(pathname, settings)
 
   document.documentElement.lang = head.language
   document.title = head.title
@@ -919,7 +919,7 @@ function staticRouteContent(basePath, meta, locale) {
       en: {
         heading: 'Send an Aruba car rental request',
         paragraphs: [
-          'Start by choosing pickup and return dates at least two rental days apart. The booking flow then shows available vehicle categories, transparent daily rates, optional add-ons, and the pickup or delivery choices that match your trip.',
+          'Start by choosing pickup and return dates at least one rental day apart. The booking flow then shows available vehicle categories, transparent daily rates, optional add-ons, and the pickup or delivery choices that match your trip.',
           'Provide the primary driver’s contact details, age, preferred language, passenger and luggage totals, and any relevant flight or hotel information. These details help the team prepare the right vehicle and coordinate an efficient handoff.',
           'Submitting the form sends a booking request, not an instant confirmation or payment. The local team reviews availability and responds by email, normally within 24 hours. For long-term rentals or special arrangements, contact Next Gen Auto directly.',
         ],
@@ -927,7 +927,7 @@ function staticRouteContent(basePath, meta, locale) {
       es: {
         heading: 'Envía una solicitud de alquiler de auto en Aruba',
         paragraphs: [
-          'Comienza eligiendo fechas de recogida y devolución con al menos dos días de alquiler. El proceso muestra las categorías disponibles, tarifas diarias transparentes, extras opcionales y opciones de recogida o entrega para tu viaje.',
+          'Comienza eligiendo fechas de recogida y devolución con al menos un día de alquiler. El proceso muestra las categorías disponibles, tarifas diarias transparentes, extras opcionales y opciones de recogida o entrega para tu viaje.',
           'Indica los datos de contacto y la edad del conductor principal, el idioma preferido, el número de pasajeros y maletas y, cuando corresponda, la información del vuelo, hotel o Airbnb. Así el equipo puede preparar el vehículo y coordinar la entrega.',
           'Enviar el formulario crea una solicitud, no una confirmación inmediata ni un pago. El equipo local revisa la disponibilidad y responde por correo, normalmente dentro de 24 horas. Para alquileres largos o necesidades especiales, contáctanos directamente.',
         ],
@@ -935,7 +935,7 @@ function staticRouteContent(basePath, meta, locale) {
       nl: {
         heading: 'Verstuur een aanvraag voor een huurauto op Aruba',
         paragraphs: [
-          'Kies eerst ophaal- en inleverdatums met minimaal twee huurdagen ertussen. Daarna toont de boekingsflow beschikbare categorieën, transparante dagtarieven, optionele extra’s en passende ophaal- of bezorgmogelijkheden.',
+          'Kies eerst ophaal- en inleverdatums met minimaal één huurdag ertussen. Daarna toont de boekingsflow beschikbare categorieën, transparante dagtarieven, optionele extra’s en passende ophaal- of bezorgmogelijkheden.',
           'Vul de contactgegevens en leeftijd van de hoofdbestuurder, voorkeurstaal, aantallen passagiers en bagage en eventuele vlucht-, hotel- of Airbnb-gegevens in. Zo kan het team de juiste auto voorbereiden en de overdracht goed afstemmen.',
           'Het formulier verstuurt een aanvraag, geen directe bevestiging of betaling. Het lokale team controleert de beschikbaarheid en antwoordt normaal binnen 24 uur per e-mail. Neem voor langetermijnhuur, speciale tarieven of bijzondere afspraken rechtstreeks contact met ons op.',
         ],
@@ -1001,8 +1001,9 @@ function staticRouteContent(basePath, meta, locale) {
   return `<section><h2>${byLocale(locale, { en: 'Car rental in Aruba', es: 'Alquiler de autos en Aruba', nl: 'Auto huren op Aruba' })}</h2><p>${escapeHtml(localeInfo[locale].siteDescription)}</p></section>`
 }
 
-function buildJsonLd(meta, canonicalUrl) {
+function buildJsonLd(meta, canonicalUrl, settings = {}) {
   const locale = meta.locale || 'en'
+  const phone = String(settings.phone || '+297 561 4064').trim()
   const language = localeInfo[locale].htmlLanguage
   const description = localeInfo[locale].siteDescription
   const basePath = normalizePath(stripLocalePath(meta.canonicalPath))
@@ -1018,7 +1019,7 @@ function buildJsonLd(meta, canonicalUrl) {
       sameAs: [googleMapsUrl],
       logo: logoUrl,
       image: heroUrl,
-      telephone: '+297 561 4064',
+      telephone: phone,
       email: 'office@carsnextgen.com',
       priceRange: '$',
       currenciesAccepted: 'USD, AWG',
@@ -1087,7 +1088,7 @@ function buildJsonLd(meta, canonicalUrl) {
       },
       contactPoint: [{
         '@type': 'ContactPoint',
-        telephone: '+297 561 4064',
+        telephone: phone,
         email: 'office@carsnextgen.com',
         contactType: 'customer service',
         areaServed: 'AW',
@@ -1132,7 +1133,7 @@ function buildJsonLd(meta, canonicalUrl) {
         serviceUrl: originUrl(localizedPath('/booking', locale)),
         servicePhone: {
           '@type': 'ContactPoint',
-          telephone: '+297 561 4064',
+          telephone: phone,
           contactType: 'reservations',
           availableLanguage: ['English', 'Spanish', 'Dutch'],
         },
