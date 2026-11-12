@@ -2,7 +2,7 @@
 
 Installed container `GTM-MF748QNR` and deployed production version `18381d5c-c687-4686-811f-8456fddc321d` of `nextgenauto-website` using `wrangler deploy --keep-vars`.
 
-Cloudflare authentication was verified as `soliman95m@gmail.com`, account `3b44cf721cb343a32959ad32e5d70a83`, matching the project's configured account. Previous production version: `69eea59d-a959-46d6-959d-54d82ae13e76`.
+Cloudflare authentication matched the project's configured account `3b44cf721cb343a32959ad32e5d70a83`. The previous production version was `69eea59d-a959-46d6-959d-54d82ae13e76`.
 
 The asynchronous container bootstrap is near the top of the shared head, after the character encoding declaration. The noscript iframe is immediately after the opening body tag. Generated localized pages inherit both. Existing regional consent defaults and saved choices are queued before the container starts; subsequent preferences continue through the existing consent update mechanism. Admin HTML strips both snippets, and the bootstrap also guards admin surfaces. Booking confirmation pages retain GTM and receive regional metadata before initialization.
 
@@ -16,4 +16,4 @@ Validation:
 - Live admin dashboard remained accessible and noindexed, with both GTM snippets absent.
 - Google's container script endpoint returned HTTP 200.
 
-[Live verification results](../output/gtm-2026-10-24/live-verification.json). These checks verify installation and delivery; they do not establish that each tag configured inside the partner's GTM container fires correctly.
+The live checks verified container installation and delivery. Individual tags in the partner's GTM container require separate verification.
