@@ -18,6 +18,7 @@ import { normalizeSiteData } from '../server/siteDataCore.mjs'
 import worker from '../worker/index.mjs'
 import * as bookingApi from '../src/lib/bookingApi.js'
 
+
 const sampleBooking = {
   id: 'abc123',
   carId: 'c1',
