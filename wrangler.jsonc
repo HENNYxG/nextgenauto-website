@@ -47,6 +47,7 @@
     "CONTACT_TEAM_EMAIL": "reservations@carsnextgen.com",
     "RESEND_FROM": "Next Gen Car Rental Aruba <reservations@carsnextgen.com>",
     "RESEND_REPLY_TO": "reservations@carsnextgen.com",
+    "RESEND_TEMPLATE_MODE": "hosted",
     "ADMIN_EMAIL": "office@carsnextgen.com",
     "GA_MEASUREMENT_ID": "G-84PQG35QL5",
     "GA_DEBUG_MODE": "false",

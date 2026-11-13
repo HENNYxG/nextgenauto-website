@@ -4,7 +4,7 @@ import {
   renderBookingReceivedTeamEmail,
   renderBookingRejectedEmail,
   renderPickupInstructionsEmail,
-} from './emailTemplates.mjs'
+} from './hostedEmailRenderers.mjs'
 import { hasMinimumPickupLeadTime, pickupInstructionsSendAt } from '../src/lib/bookingDates.js'
 import { AFTER_HOURS_ADDON_ID, buildAddonDetail } from '../src/lib/addonPricing.js'
 import { afterHoursSelectionCount, calculateRentalQuote, validateRentalDates } from '../src/lib/rentalPricing.js'
@@ -439,6 +439,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
         pickupEmail: renderPickupInstructionsEmail(updatedBooking, contactSettings),
         scheduledAt,
         revision,
+        contentMode: pickupInstructionsState.contentMode || 'inline',
       })
       patch.emailState = {
         ...(current.emailState || {}),
@@ -484,6 +485,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
         pickupEmail,
         scheduledAt,
         revision,
+        contentMode: emailer.templateMode || 'inline',
       })
       status = scheduledAt ? 'scheduled' : 'sent'
     }
@@ -493,6 +495,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
       requestedAt,
       requestedBy: payload.actor || 'admin',
       revision,
+      ...(emailer.templateMode === 'hosted' ? { contentMode: 'hosted' } : {}),
       ...(result?.id ? { resendEmailId: result.id } : {}),
       ...(status === 'sent' ? { sentAt: requestedAt } : {}),
     }
@@ -531,6 +534,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
           pickupEmail,
           scheduledAt,
           revision: state.revision || 1,
+          contentMode: state.contentMode || 'inline',
         })
         const status = scheduledAt ? 'scheduled' : 'sent'
         const pickupInstructions = {

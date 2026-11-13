@@ -1,17 +1,11 @@
+import { prepareHostedEmail, renderContactNotificationEmail } from './emailTemplates.mjs'
+import { publishedTemplateId } from './resendTemplateRegistry.mjs'
+
 const emailPattern = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/
 const transientStatusCodes = new Set([408, 409, 425, 429, 500, 502, 503, 504])
 
 function compact(value) {
   return String(value ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()
-}
-
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;')
 }
 
 function extractEmail(value) {
@@ -66,6 +60,7 @@ export function createSettingsFromEnv(env = process.env) {
 }
 
 export function createEmailer(env = process.env) {
+  const templateMode = env.RESEND_TEMPLATE_MODE === 'hosted' ? 'hosted' : 'inline'
   const environment = String(env.ENVIRONMENT || env.NODE_ENV || env.CF_ENV || '').toLowerCase()
   const production = environment === 'production' || environment === 'prod'
   const explicitDryRun = env.RESEND_DRY_RUN === 'true' || env.EMAIL_DELIVERY_MODE === 'log'
@@ -110,7 +105,7 @@ export function createEmailer(env = process.env) {
     }
   }
 
-  async function sendEmail({ to, subject, html, text, tags = [], idempotencyKey, scheduledAt }) {
+  async function sendEmail({ to, subject, html, text, tags = [], idempotencyKey, scheduledAt, templateContext, contentMode = templateMode }) {
     assertReady()
     const finalTo = hasOverrideTo ? overrideTo : recipients(to)
     const invalidTo = hasOverrideTo ? invalidRecipients(env.EMAIL_TO_OVERRIDE) : invalidRecipients(to)
@@ -125,6 +120,14 @@ export function createEmailer(env = process.env) {
       text,
       reply_to: replyTo,
       tags,
+    }
+    if (contentMode === 'hosted') {
+      if (!templateContext) throw configurationError('Hosted email template context is missing.')
+      payload.template = prepareHostedEmail(templateContext.kind, templateContext.booking, templateContext.settings)
+      payload.template.id = publishedTemplateId(payload.template.id)
+      delete payload.html
+      delete payload.text
+      delete payload.subject
     }
     if (scheduledAt) payload.scheduled_at = scheduledAt
     if (dryRun) {
@@ -175,6 +178,7 @@ export function createEmailer(env = process.env) {
   }
 
   return {
+    templateMode,
     assertReady,
     async sendBookingReceived({ booking, customerEmail, teamEmail }) {
       assertReady()
@@ -183,6 +187,7 @@ export function createEmailer(env = process.env) {
           to: booking.customerEmail,
           subject: customerEmail.subject,
           html: customerEmail.html,
+          templateContext: customerEmail.templateContext,
           text: customerEmail.text,
           tags: [{ name: 'category', value: 'booking_received_customer' }],
           idempotencyKey: `booking-received-customer/${booking.id}`,
@@ -191,6 +196,7 @@ export function createEmailer(env = process.env) {
           to: teamTo,
           subject: teamEmail.subject,
           html: teamEmail.html,
+          templateContext: teamEmail.templateContext,
           text: teamEmail.text,
           tags: [{ name: 'category', value: 'booking_received_team' }],
           idempotencyKey: `booking-received-team/${booking.id}`,
@@ -205,6 +211,7 @@ export function createEmailer(env = process.env) {
         to: booking.customerEmail,
         subject: confirmationEmail.subject,
         html: confirmationEmail.html,
+        templateContext: confirmationEmail.templateContext,
         text: confirmationEmail.text,
         tags: [{ name: 'category', value: 'booking_confirmed' }],
         idempotencyKey: `booking-confirmed/${booking.id}`,
@@ -215,20 +222,23 @@ export function createEmailer(env = process.env) {
         to: booking.customerEmail,
         subject: rejectionEmail.subject,
         html: rejectionEmail.html,
+        templateContext: rejectionEmail.templateContext,
         text: rejectionEmail.text,
         tags: [{ name: 'category', value: 'booking_rejected' }],
         idempotencyKey: `booking-rejected/${booking.id}`,
       })
     },
-    async schedulePickupInstructions({ booking, pickupEmail, scheduledAt, revision = 1 }) {
+    async schedulePickupInstructions({ booking, pickupEmail, scheduledAt, revision = 1, contentMode = templateMode }) {
       return sendEmail({
         to: booking.customerEmail,
         subject: pickupEmail.subject,
         html: pickupEmail.html,
+        templateContext: pickupEmail.templateContext,
         text: pickupEmail.text,
         tags: [{ name: 'category', value: 'airport_pickup_instructions' }],
         idempotencyKey: `booking-pickup-instructions/${booking.id}/${revision}`,
         scheduledAt,
+        contentMode,
       })
     },
     async cancelScheduledEmail(emailId) {
@@ -248,37 +258,13 @@ export function createEmailer(env = process.env) {
       return body
     },
     async sendContactMessage(message) {
-      const name = compact(`${message.firstName} ${message.lastName}`)
-      const subject = `Website contact from ${name}`
-      const html = `
-        <div style="max-width:640px;margin:0 auto;border:1px solid #d9dee7;border-top:6px solid #ffd21f;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#15181d;">
-          <div style="padding:24px 32px 18px;border-bottom:1px solid #edf0f4;">
-            <table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
-              <tr>
-                <td width="82" valign="middle" style="width:82px;padding:0 12px 0 0;">
-                  <img src="https://carsnextgen.com/assets/next-gen-logo-mark.png" width="82" alt="" style="display:block;width:82px;height:auto;border:0;outline:none;text-decoration:none;">
-                </td>
-                <td width="190" valign="middle" style="width:190px;padding:0;">
-                  <img src="https://carsnextgen.com/assets/next-gen-logo-wordmark.png" width="190" alt="Next Gen Car Rental Aruba" style="display:block;width:190px;height:auto;border:0;outline:none;text-decoration:none;">
-                </td>
-              </tr>
-            </table>
-          </div>
-          <div style="padding:26px 32px 32px;">
-            <h1 style="margin:0 0 20px;font-size:30px;line-height:1.15;">New website contact</h1>
-            <p><strong>Name:</strong> ${escapeHtml(name)}</p>
-            <p><strong>Email:</strong> ${escapeHtml(message.email)}</p>
-            <p><strong>${escapeHtml(message.contactMethod)}:</strong> ${escapeHtml(message.phone)}</p>
-            <p><strong>Message:</strong><br>${escapeHtml(message.message)}</p>
-          </div>
-        </div>
-      `
-      const text = `New website contact\n\nName: ${name}\nEmail: ${message.email}\n${message.contactMethod}: ${message.phone}\n\nMessage:\n${message.message}\n`
+      const { subject, html, text } = renderContactNotificationEmail(message)
       return sendEmail({
         to: contactTo,
         subject,
         html,
         text,
+        templateContext: { kind: 'website-contact', booking: message },
         tags: [{ name: 'category', value: 'website_contact' }],
       })
     },

@@ -13,6 +13,23 @@ const text = '#343a46'
 const muted = '#667085'
 const line = '#d9dee7'
 const lineSoft = '#edf0f4'
+const definitionMode = Symbol('resend-template-definition')
+const detailChunkCount = 32
+const detailChunkSize = 1900
+const detailTokens = () => Array.from({ length: detailChunkCount }, (_, i) => `{{{BOOKING_DETAILS_${i + 1}}}}`).join('')
+
+// Resend's visual editor wraps variables in markup. Never place a boundary
+// inside an HTML tag, an escaped entity or a Unicode surrogate pair.
+export function splitHostedHtml(value, count = detailChunkCount) {
+  const chunks = ['']
+  for (const token of String(value).match(/<!--[\s\S]*?-->|<[^>]*>|&(?:#[0-9]+|#x[0-9a-f]+|[a-z]+);|[\s\S]/giu) || []) {
+    if (token.length > detailChunkSize) throw new Error('An email HTML token exceeds the hosted template variable capacity.')
+    if (chunks[chunks.length - 1].length + token.length > detailChunkSize) chunks.push('')
+    chunks[chunks.length - 1] += token
+  }
+  if (chunks.length > count) throw new Error('Email content exceeds the hosted template capacity.')
+  return Array.from({ length: count }, (_, i) => chunks[i] || '')
+}
 
 function colorLock(color) {
   return `color:${color} !important;-webkit-text-fill-color:${color} !important;`
@@ -372,6 +389,7 @@ function pricingSection(booking) {
 }
 
 function detailsSections(booking) {
+  if (booking[definitionMode]) return detailTokens()
   return `${metaSection(booking)}${tripSection(booking)}${infoRowsSection('Customer information', customerInfoRows(booking))}${pricingSection(booking)}`
 }
 
@@ -837,9 +855,9 @@ export function renderPickupInstructionsEmail(booking, settings) {
   const site = bookingSettings(settings)
   const name = firstName(booking) || 'Guest'
   const reservation = reservationNumber(booking)
-  const pickupDateTime = `${formatDate(booking.pickupDate)} at ${formatTime(booking.pickupTime)}`
+  const pickupDateTime = booking[definitionMode] ? '{{{PICKUP_DATE_TIME}}}' : `${formatDate(booking.pickupDate)} at ${formatTime(booking.pickupTime)}`
   const pickupLocation = cleanText(booking.pickupLocation, { max: 180 }) || 'Aruba Airport (AUA) (Shuttle)'
-  const whatsappDigits = String(site.whatsapp || site.phone || '').replace(/\D/g, '')
+  const whatsappDigits = booking[definitionMode] ? '{{{WHATSAPP_DIGITS}}}' : String(site.whatsapp || site.phone || '').replace(/\D/g, '')
   const instructionsUrl = 'https://carsnextgen.com/faqs#pickup-instructions'
   const contactEmail = 'reservations@carsnextgen.com'
   const subject = normalizeSubject(`Airport pickup instructions #${reservation} | ${site.companyName}`)
@@ -1117,4 +1135,151 @@ export function renderBookingRejectedEmail(booking, settings) {
     finePrint: 'This update only applies to the request listed above. Contact us if you would like help choosing another option.',
     footerNote: 'Please contact us if you would like help choosing another vehicle or date.',
   })
+}
+
+// The published template owns prose/layout; the application owns validated data,
+// quote snapshots, localization and variable-length booking detail tables.
+const hostedRenderers = {
+  'booking-received-customer': renderBookingReceivedCustomerEmail,
+  'booking-received-team': renderBookingReceivedTeamEmail,
+  'booking-confirmed': renderBookingConfirmedEmail,
+  'booking-rejected': renderBookingRejectedEmail,
+  'airport-pickup': renderPickupInstructionsEmail,
+}
+
+function languageCode(booking) {
+  return isSpanish(booking) ? 'es' : isDutch(booking) ? 'nl' : 'en'
+}
+
+function localizeTemplateValue(value, booking, pickup = false) {
+  if (pickup) return translatePickupInstructions(value, languageCode(booking))
+  return isSpanish(booking) ? translateSpanish(value) : isDutch(booking) ? translateDutch(value) : value
+}
+
+export function hostedTemplateAlias(kind, language) {
+  if (!hostedRenderers[kind]) throw new Error('Unknown hosted email template.')
+  return `nextgen-${kind}-${language}-v1`
+}
+
+export function createHostedTemplateDefinition(kind, language = 'en') {
+  if (kind === 'website-contact') {
+    const rendered = renderContactNotificationEmail({ firstName: '{{{CUSTOMER_NAME}}}', lastName: '{{{CUSTOMER_LAST_NAME}}}', email: '{{{CUSTOMER_EMAIL}}}', contactMethod: '{{{CONTACT_METHOD}}}', phone: '{{{CUSTOMER_PHONE}}}', message: Array.from({ length: 7 }, (_, i) => `{{{MESSAGE_${i + 1}}}}`).join('') })
+    const subject = rendered.subject.replaceAll('{{{CUSTOMER_NAME}}}', '{{{SUBJECT_CUSTOMER_NAME}}}').replaceAll('{{{CUSTOMER_LAST_NAME}}}', '{{{SUBJECT_CUSTOMER_LAST_NAME}}}')
+    const keys = [...new Set([...`${rendered.html}\n${subject}`.matchAll(/\{\{\{([A-Z_0-9]+)\}\}\}/g)].map((match) => match[1]))]
+    return { name: 'Next Gen website contact', alias: 'nextgen-website-contact-v1', from: 'Next Gen Car Rental Aruba <reservations@carsnextgen.com>', reply_to: 'reservations@carsnextgen.com', subject, html: rendered.html, variables: keys.map((key) => ({ key, type: 'string' })) }
+  }
+  const preferredLanguage = { en: 'English', es: 'Spanish', nl: 'Dutch' }[language]
+  if (!preferredLanguage || !hostedRenderers[kind]) throw new Error('Unknown email template or language.')
+  const booking = {
+    [definitionMode]: true,
+    id: '{{{RESERVATION_NUMBER}}}',
+    customerFirstName: '{{{CUSTOMER_NAME}}}',
+    customerName: '{{{CUSTOMER_FULL_NAME}}}',
+    rejectionReason: '{{{REJECTION_REASON}}}',
+    pickupLocation: '{{{PICKUP_LOCATION}}}',
+    preferredLanguage,
+  }
+  const settings = {
+    companyName: '{{{COMPANY_NAME}}}', email: '{{{COMPANY_EMAIL}}}',
+    phone: '{{{COMPANY_PHONE}}}', whatsapp: '{{{COMPANY_WHATSAPP}}}', address: '{{{COMPANY_ADDRESS}}}',
+  }
+  const rendered = hostedRenderers[kind](booking, settings)
+  // Subject variables are plain text; body variables are HTML escaped.
+  const subject = rendered.subject.replace(/\{\{\{([A-Z_]+)\}\}\}/g, '{{{SUBJECT_$1}}}')
+  const keys = [...new Set([...`${rendered.html}\n${subject}`.matchAll(/\{\{\{([A-Z_0-9]+)\}\}\}/g)].map((match) => match[1]))]
+  if (keys.length > 50) throw new Error('Resend template exceeds 50 variables.')
+  return {
+    name: `Next Gen ${kind} (${language.toUpperCase()})`,
+    alias: hostedTemplateAlias(kind, language),
+    from: 'Next Gen Car Rental Aruba <reservations@carsnextgen.com>',
+    reply_to: 'reservations@carsnextgen.com',
+    subject, html: rendered.html,
+    variables: keys.map((key) => ({ key, type: 'string', ...(key.startsWith('BOOKING_DETAILS_') ? { fallback_value: '' } : {}) })),
+  }
+}
+
+export function prepareHostedEmail(kind, booking, settings) {
+  if (kind === 'website-contact') {
+    const values = { CUSTOMER_NAME: booking.firstName, CUSTOMER_LAST_NAME: booking.lastName, CUSTOMER_EMAIL: booking.email, CONTACT_METHOD: booking.contactMethod, CUSTOMER_PHONE: booking.phone }
+    const variables = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, escapeHtml(compact(value))]))
+    const message = escapeHtml(String(booking.message ?? ''))
+    splitHostedHtml(message, 7).forEach((chunk, i) => { variables[`MESSAGE_${i + 1}`] = chunk })
+    variables.SUBJECT_CUSTOMER_NAME = compact(booking.firstName)
+    variables.SUBJECT_CUSTOMER_LAST_NAME = compact(booking.lastName)
+    if (Object.values(variables).some((value) => value.length > 2000)) throw new Error('Contact message exceeds the hosted template variable capacity.')
+    return { id: 'nextgen-website-contact-v1', variables }
+  }
+  const site = bookingSettings(settings)
+  const pickup = kind === 'airport-pickup'
+  const values = {
+    RESERVATION_NUMBER: reservationNumber(booking),
+    CUSTOMER_NAME: firstName(booking) || (pickup ? 'Guest' : ''),
+    CUSTOMER_FULL_NAME: cleanText(booking.customerName || 'Customer', { max: 120 }),
+    REJECTION_REASON: booking.rejectionReason || (isSpanish(booking)
+      ? 'No pudimos aceptar esta solicitud para el vehículo, las fechas o los detalles seleccionados.'
+      : 'We were unable to accept this request for the selected vehicle, dates, or booking details.'),
+    PICKUP_DATE_TIME: `${formatDate(booking.pickupDate)} at ${formatTime(booking.pickupTime)}`,
+    PICKUP_LOCATION: cleanText(booking.pickupLocation, { max: 180 }) || 'Aruba Airport (AUA) (Shuttle)',
+    WHATSAPP_DIGITS: String(site.whatsapp || site.phone || '').replace(/\D/g, ''),
+    COMPANY_NAME: site.companyName, COMPANY_EMAIL: site.email, COMPANY_PHONE: site.phone,
+    COMPANY_WHATSAPP: site.whatsapp || site.phone || site.email, COMPANY_ADDRESS: site.address,
+  }
+  const definition = createHostedTemplateDefinition(kind, languageCode(booking))
+  const variables = {}
+  for (const [key, value] of Object.entries(values)) {
+    variables[key] = localizeTemplateValue(escapeHtml(value), booking, pickup)
+    variables[`SUBJECT_${key}`] = normalizeSubject(localizeTemplateValue(String(value), booking, pickup))
+  }
+  if (!pickup) {
+    const details = localizeTemplateValue(detailsSections(booking), booking)
+    splitHostedHtml(details).forEach((chunk, i) => { variables[`BOOKING_DETAILS_${i + 1}`] = chunk })
+  }
+  return {
+    id: definition.alias,
+    variables: Object.fromEntries(definition.variables.map(({ key }) => {
+      const value = variables[key]
+      if (value === undefined || String(value).length > 2000) throw new Error(`Invalid hosted email variable: ${key}`)
+      return [key, value]
+    })),
+  }
+}
+
+export function renderHostedReadyEmail(kind, booking, settings) {
+  const renderer = hostedRenderers[kind]
+  if (!renderer) throw new Error('Unknown hosted email template.')
+  return { ...renderer(booking, settings), templateContext: { kind, booking, settings } }
+}
+
+export function listHostedTemplateDefinitions() {
+  return [...Object.keys(hostedRenderers).flatMap((kind) => ['en', 'es', 'nl'].map((language) => createHostedTemplateDefinition(kind, language))), createHostedTemplateDefinition('website-contact')]
+}
+
+export function renderContactNotificationEmail(message) {
+      const name = compact(`${message.firstName} ${message.lastName}`)
+      const subject = `Website contact from ${name}`
+      const html = `
+        <div style="max-width:640px;margin:0 auto;border:1px solid #d9dee7;border-top:6px solid #ffd21f;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#15181d;">
+          <div style="padding:24px 32px 18px;border-bottom:1px solid #edf0f4;">
+            <table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
+              <tr>
+                <td width="82" valign="middle" style="width:82px;padding:0 12px 0 0;">
+                  <img src="https://carsnextgen.com/assets/next-gen-logo-mark.png" width="82" alt="" style="display:block;width:82px;height:auto;border:0;outline:none;text-decoration:none;">
+                </td>
+                <td width="190" valign="middle" style="width:190px;padding:0;">
+                  <img src="https://carsnextgen.com/assets/next-gen-logo-wordmark.png" width="190" alt="Next Gen Car Rental Aruba" style="display:block;width:190px;height:auto;border:0;outline:none;text-decoration:none;">
+                </td>
+              </tr>
+            </table>
+          </div>
+          <div style="padding:26px 32px 32px;">
+            <h1 style="margin:0 0 20px;font-size:30px;line-height:1.15;">New website contact</h1>
+            <p><strong>Name:</strong> ${escapeHtml(name)}</p>
+            <p><strong>Email:</strong> ${escapeHtml(message.email)}</p>
+            <p><strong>${escapeHtml(message.contactMethod)}:</strong> ${escapeHtml(message.phone)}</p>
+            <p><strong>Message:</strong><br>${escapeHtml(message.message)}</p>
+          </div>
+        </div>
+      `
+      const text = `New website contact\n\nName: ${name}\nEmail: ${message.email}\n${message.contactMethod}: ${message.phone}\n\nMessage:\n${message.message}\n`
+      return { subject, html, text }
 }
