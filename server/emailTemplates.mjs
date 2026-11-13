@@ -197,11 +197,13 @@ function addonName(addon) {
 
 function addonPricingLabel(addon, days) {
   const name = addonName(addon)
+  if (addon.billingType && addon.label) return `Add-on: ${name}`
   const total = Number(addon.total)
   const unit = Number(addon.pricePerDay || addon.price || addon.unitPrice)
   const quantity = Math.max(1, Number(addon.quantity || 1))
   const dayCount = Math.max(1, days)
-  const isDaily = Number.isFinite(unit) && unit > 0 && Number.isFinite(total) && Math.abs((unit * dayCount * quantity) - total) < 0.01
+  const isDaily = (!addon.billingType || addon.billingType === 'daily')
+    && Number.isFinite(unit) && unit > 0 && Number.isFinite(total) && Math.abs((unit * dayCount * quantity) - total) < 0.01
   const quantityText = quantity > 1 ? ` x ${quantity}` : ''
   if (isDaily) return `Add-on: ${name} (${formatCurrency(unit)} x ${dayCount} ${dayCount === 1 ? 'day' : 'days'}${quantityText})`
   if (Number.isFinite(unit) && unit > 0 && quantity > 1) return `Add-on: ${name} (${formatCurrency(unit)} x ${quantity})`
@@ -628,6 +630,7 @@ function translateSpanish(value) {
     ['Rental days', 'Días de alquiler'],
     ['Add-ons', 'Extras'],
     ['Add-on:', 'Extra:'],
+    ['(one-time)', '(cargo único)'],
     ['Passengers', 'Pasajeros'],
     ['Luggage', 'Equipaje'],
     ['Reservation', 'Reserva'],
@@ -684,6 +687,7 @@ function translateDutch(value) {
     ['Rental days', 'Huurdagen'],
     ['Add-ons', 'Extra’s'],
     ['Add-on:', 'Extra:'],
+    ['(one-time)', '(eenmalig)'],
     ['Passengers', 'Passagiers'],
     ['Luggage', 'Bagage'],
     ['Reservation', 'Reservering'],

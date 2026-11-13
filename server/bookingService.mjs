@@ -6,6 +6,7 @@ import {
   renderPickupInstructionsEmail,
 } from './emailTemplates.mjs'
 import { hasMinimumPickupLeadTime, pickupInstructionsSendAt } from '../src/lib/bookingDates.js'
+import { AFTER_HOURS_ADDON_ID, buildAddonDetail } from '../src/lib/addonPricing.js'
 import { afterHoursSelectionCount, calculateRentalQuote, validateRentalDates } from '../src/lib/rentalPricing.js'
 
 const allowedStatuses = new Set(['pending', 'confirmed', 'active', 'completed', 'cancelled', 'rejected'])
@@ -154,29 +155,15 @@ export function createBookingService({ store, emailer, analytics, settings = {},
       const afterHoursQuantity = afterHoursSelectionCount(input)
       const submittedAddonIds = Array.isArray(input.addons) ? input.addons : []
       const authoritativeAddonIds = [
-        ...(afterHoursQuantity > 0 ? ['after-hours'] : []),
-        ...submittedAddonIds.filter((addonId) => addonId !== 'after-hours'),
+        ...(afterHoursQuantity > 0 ? [AFTER_HOURS_ADDON_ID] : []),
+        ...submittedAddonIds.filter((addonId) => addonId !== AFTER_HOURS_ADDON_ID),
       ].filter((addonId, index, items) => items.indexOf(addonId) === index)
       const addonDetails = authoritativeAddonIds.map((addonId) => {
         const addon = siteData?.addons?.find((item) => item.id === addonId)
-        if (!addon) return null
-        const quantity = addon.id === 'after-hours'
-          ? afterHoursQuantity
-          : Math.max(1, Number(input.addonQuantities?.[addonId]) || 1)
-        const unitPrice = Number(addon.pricePerDay || 0)
-        const total = addon.id === 'after-hours'
-          ? unitPrice * quantity
-          : unitPrice * dateValidation.rentalDays * quantity
-        return {
-          id: addon.id,
-          name: addon.name,
-          label: addon.id === 'after-hours'
-            ? `${addon.name} (${quantity} × $${unitPrice})`
-            : `${addon.name}${quantity > 1 ? ` x${quantity}` : ''} (${dateValidation.rentalDays} day${dateValidation.rentalDays === 1 ? '' : 's'})`,
-          quantity,
-          pricePerDay: unitPrice,
-          total,
-        }
+        return buildAddonDetail(addon, dateValidation.rentalDays, {
+          quantity: input.addonQuantities?.[addonId],
+          afterHoursQuantity,
+        })
       }).filter(Boolean)
       const quote = calculateRentalQuote({
         car,

@@ -9,8 +9,8 @@ import {
   changeAdminPassword,
   clearAdminCookie,
   createAdminCookie,
-  createAdminToken,
   getAdminSession,
+  refreshAdminSession,
   requireAdminSession,
 } from './adminAuth.mjs'
 import { toAvailabilityBookings } from './publicBookings.mjs'
@@ -69,6 +69,7 @@ function toAuthRequest(req) {
 }
 
 export async function handleAdminLogin(req, res) {
+  res.setHeader('Cache-Control', 'no-store')
   try {
     if (req.method !== 'POST') {
       res.setHeader('Allow', 'POST')
@@ -76,8 +77,7 @@ export async function handleAdminLogin(req, res) {
       return
     }
     const authRequest = toAuthRequest(req)
-    const session = await authenticateAdminCredentials(await readJson(req), process.env, adminAuthStore())
-    const token = await createAdminToken(session.email, process.env)
+    const { session, token } = await authenticateAdminCredentials(await readJson(req), process.env, adminAuthStore())
     sendJson(res, 200, { session }, { 'Set-Cookie': createAdminCookie(token, authRequest) })
   } catch (error) {
     handleError(res, error)
@@ -85,21 +85,25 @@ export async function handleAdminLogin(req, res) {
 }
 
 export async function handleAdminPassword(req, res) {
+  res.setHeader('Cache-Control', 'no-store')
   try {
     if (req.method !== 'POST') {
       res.setHeader('Allow', 'POST')
       sendJson(res, 405, { error: 'Method not allowed.' })
       return
     }
-    await requireAdminSession(toAuthRequest(req), process.env)
-    await changeAdminPassword(await readJson(req), process.env, adminAuthStore())
-    sendJson(res, 200, { ok: true })
+    const authRequest = toAuthRequest(req)
+    const authStore = adminAuthStore()
+    await requireAdminSession(authRequest, process.env, authStore)
+    const token = await changeAdminPassword(await readJson(req), process.env, authStore)
+    sendJson(res, 200, { ok: true }, { 'Set-Cookie': createAdminCookie(token, authRequest) })
   } catch (error) {
     handleError(res, error)
   }
 }
 
 export async function handleAdminLogout(req, res) {
+  res.setHeader('Cache-Control', 'no-store')
   try {
     if (req.method !== 'POST') {
       res.setHeader('Allow', 'POST')
@@ -113,14 +117,17 @@ export async function handleAdminLogout(req, res) {
 }
 
 export async function handleAdminSession(req, res) {
+  res.setHeader('Cache-Control', 'no-store')
   try {
     if (req.method !== 'GET') {
       res.setHeader('Allow', 'GET')
       sendJson(res, 405, { error: 'Method not allowed.' })
       return
     }
-    const session = await getAdminSession(toAuthRequest(req), process.env)
-    sendJson(res, session ? 200 : 401, { session: session || null })
+    const authRequest = toAuthRequest(req)
+    const { session, token } = await refreshAdminSession(authRequest, process.env, adminAuthStore())
+    const headers = token ? { 'Set-Cookie': createAdminCookie(token, authRequest) } : {}
+    sendJson(res, session ? 200 : 401, { session }, headers)
   } catch (error) {
     handleError(res, error)
   }
@@ -133,7 +140,7 @@ export async function handleAdminMessages(req, res) {
       sendJson(res, 405, { error: 'Method not allowed.' })
       return
     }
-    await requireAdminSession(toAuthRequest(req), process.env)
+    await requireAdminSession(toAuthRequest(req), process.env, adminAuthStore())
     const messages = await fetchAdminMessagesFromN8n(process.env)
     sendJson(res, 200, { messages })
   } catch (error) {
@@ -158,13 +165,13 @@ export async function handleContact(req, res) {
 export async function handleSiteData(req, res) {
   try {
     if (req.method === 'GET') {
-      const session = await getAdminSession(toAuthRequest(req), process.env)
+      const session = await getAdminSession(toAuthRequest(req), process.env, adminAuthStore())
       const data = await siteDataStore().getAll()
       sendJson(res, 200, { siteData: sanitizeSiteData(data, { admin: Boolean(session) }) })
       return
     }
     if (req.method === 'PATCH') {
-      await requireAdminSession(toAuthRequest(req), process.env)
+      await requireAdminSession(toAuthRequest(req), process.env, adminAuthStore())
       const body = await readJson(req)
       const data = await siteDataStore().update(body?.siteData || body)
       sendJson(res, 200, { siteData: sanitizeSiteData(data, { admin: true }) })
@@ -181,7 +188,7 @@ export async function handleBookingsCollection(req, res) {
   try {
     if (req.method === 'GET') {
       const bookings = await service().listBookings()
-      const session = await getAdminSession(toAuthRequest(req), process.env)
+      const session = await getAdminSession(toAuthRequest(req), process.env, adminAuthStore())
       sendJson(res, 200, { bookings: session ? bookings : toAvailabilityBookings(bookings) })
       return
     }
@@ -208,14 +215,14 @@ export async function handleBookingsCollection(req, res) {
 export async function handleBookingItem(req, res, id) {
   try {
     if (req.method === 'PATCH') {
-      await requireAdminSession(toAuthRequest(req), process.env)
+      await requireAdminSession(toAuthRequest(req), process.env, adminAuthStore())
       const payload = await readJson(req)
       const booking = await applyBookingPatch(service(), id, payload)
       sendJson(res, 200, { booking })
       return
     }
     if (req.method === 'DELETE') {
-      await requireAdminSession(toAuthRequest(req), process.env)
+      await requireAdminSession(toAuthRequest(req), process.env, adminAuthStore())
       const booking = await service().deleteBooking(id)
       sendJson(res, 200, { booking })
       return

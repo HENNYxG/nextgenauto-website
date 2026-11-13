@@ -15,6 +15,7 @@ import { isCarAvailable } from './lib/availability.js'
 import { getAdminBookingStatusPresentation } from './lib/adminBookingPresentation.js'
 import { defaultPickupDate, defaultReturnDate, earliestPickupDate, flightArrivalTimeOptions, hasMinimumPickupLeadTime, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates, pickupInstructionsSendAt } from './lib/bookingDates.js'
 import { afterHoursSelectionCount, calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
+import { AFTER_HOURS_ADDON_ID, addonPriceLabel, addonQuantity, addonShowsQuantity, buildAddonDetail, isAfterHoursAddon } from './lib/addonPricing.js'
 import { applySeo, carIdFromRoute, carPath, getCarSeoContent, getFleetPageContent } from './seo.js'
 import {
   Armchair,
@@ -95,7 +96,7 @@ const companyPhone = '+297 561 4064'
 const reservationsEmail = 'reservations@carsnextgen.com'
 const companyHours = 'Mon–Sun · 7:00 AM – 9:00 PM · After hours pickup/drop-off available'
 const afterHoursAddon = {
-  id: 'after-hours',
+  id: AFTER_HOURS_ADDON_ID,
   name: 'After Hours Pickup/Dropoff',
   description: 'Unlock pickup or return times outside the standard 8:00 AM to 5:00 PM window.',
   pricePerDay: 25,
@@ -702,23 +703,6 @@ function isValidNationalPhone(value, country) {
 
 function fieldErrorStyle(error) {
   return error ? { borderColor: '#ef4444' } : undefined
-}
-
-function addonTotal(addon, days, quantity = 1) {
-  if (!addon) return 0
-  if (addon.id === afterHoursAddon.id) return addon.pricePerDay * Math.max(0, quantity)
-  return addon.pricePerDay * days * Math.max(1, quantity)
-}
-
-function addonPriceLabel(addon, quantity = 1) {
-  if (addon.pricePerDay === 0) return 'FREE'
-  if (addon.quantity) return `$${addon.pricePerDay * Math.max(1, quantity)}/day`
-  return addon.id === afterHoursAddon.id ? `$${addon.pricePerDay} each` : `$${addon.pricePerDay}/day`
-}
-
-function addonDisplayName(addon, quantity = 1) {
-  if (!addon) return ''
-  return addon.quantity ? `${addon.name} x${quantity}` : addon.name
 }
 
 function estimatedTax(subtotal) {
@@ -1441,6 +1425,8 @@ function App() {
   const [settings, setSettings] = useState(initialSettings)
   const [templates, setTemplates] = useState(rejectionTemplates)
   const [session, setSession] = useStoredState('nga.session', null)
+  const sessionCheck = useRef(null)
+  const signingOut = useRef(false)
   const [toasts, setToasts] = useState([])
   const [successNotice, setSuccessNotice] = useState(null)
   const [siteDataLoaded, setSiteDataLoaded] = useState(false)
@@ -1499,19 +1485,48 @@ function App() {
   }, [isAdmin, location.pathname, location.search])
 
   useEffect(() => {
-    let cancelled = false
     if (!isAdmin) return undefined
-    fetchAdminSession()
-      .then((remoteSession) => {
-        if (!cancelled && remoteSession) setSession(remoteSession)
-      })
-      .catch(() => {
-        if (!cancelled) setSession(null)
-      })
+    async function refreshSession() {
+      if (sessionCheck.current || signingOut.current) return
+      const controller = new AbortController()
+      sessionCheck.current = controller
+      try {
+        const remoteSession = await fetchAdminSession(controller.signal)
+        if (!controller.signal.aborted) {
+          setSession((current) => current?.email === remoteSession?.email ? current : remoteSession)
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) console.warn('Admin session check failed:', error)
+      } finally {
+        if (sessionCheck.current === controller) sessionCheck.current = null
+      }
+    }
+    refreshSession()
+    window.addEventListener('focus', refreshSession)
+    const interval = window.setInterval(refreshSession, 60 * 60 * 1000)
     return () => {
-      cancelled = true
+      sessionCheck.current?.abort()
+      sessionCheck.current = null
+      window.removeEventListener('focus', refreshSession)
+      window.clearInterval(interval)
     }
   }, [isAdmin, setSession])
+
+  function setAdminSession(nextSession) {
+    sessionCheck.current?.abort()
+    setSession(nextSession)
+  }
+
+  async function signOutAdmin() {
+    signingOut.current = true
+    sessionCheck.current?.abort()
+    try {
+      await adminLogout()
+      setAdminSession(null)
+    } finally {
+      signingOut.current = false
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -1631,7 +1646,7 @@ function App() {
     }
   }, [isAdmin, session, location.pathname])
 
-  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, templates, setTemplates, session, setSession, toast, confirmAction, saveBookingRequest, updateBookingStatus, saveBookingNote, saveBookingDetails, saveBookingRcState, schedulePickupInstructions, cancelPickupInstructions, deleteBooking, saveSiteData, refreshAdminData, siteDataLoaded, bookingsLoaded }
+  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, templates, setTemplates, session, setSession: setAdminSession, signOutAdmin, toast, confirmAction, saveBookingRequest, updateBookingStatus, saveBookingNote, saveBookingDetails, saveBookingRcState, schedulePickupInstructions, cancelPickupInstructions, deleteBooking, saveSiteData, refreshAdminData, siteDataLoaded, bookingsLoaded }
 
   return (
     <>
@@ -3122,23 +3137,12 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const bookingShellRef = useRef(null)
   const formStartTrackedRef = useRef(false)
   const noVehicleTrackedKeyRef = useRef('')
-  const days = dayCount(pickup, ret)
+  const days = validateRentalDates(pickup, ret).rentalDays
   const selectedCar = activeCars.find((car) => car.id === carId)
   const afterHoursQuantity = afterHoursSelectionCount(trip)
   const selectedAddonQuoteDetails = useMemo(() => selectedAddons.map((id) => {
     const addon = data.addons.find((item) => item.id === id)
-    if (!addon) return null
-    const quantity = addon.id === afterHoursAddon.id ? afterHoursQuantity : addonQuantities[id] || 1
-    return {
-      id: addon.id,
-      name: addon.name,
-      label: addon.id === afterHoursAddon.id
-        ? `${addon.name} (${quantity} × $${addon.pricePerDay})`
-        : `${addonDisplayName(addon, quantity)} (${days} day${days === 1 ? '' : 's'})`,
-      quantity,
-      pricePerDay: addon.pricePerDay,
-      total: addonTotal(addon, days, quantity),
-    }
+    return buildAddonDetail(addon, days, { quantity: addonQuantities[id], afterHoursQuantity })
   }).filter(Boolean), [selectedAddons, data.addons, afterHoursQuantity, addonQuantities, days])
   const quote = useMemo(() => calculateRentalQuote({
     car: selectedCar,
@@ -3304,7 +3308,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     })
     setAddonQuantities((items) => {
       const next = { ...items }
-      if (checked && addon?.quantity) next[id] = next[id] || 1
+      if (checked && addonShowsQuantity(addon)) next[id] = next[id] || 1
       if (!checked) delete next[id]
       return next
     })
@@ -3318,15 +3322,15 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   function setAddonQuantity(id, quantity) {
-    const nextQuantity = Math.max(1, Number(quantity) || 1)
     const addon = data.addons.find((item) => item.id === id)
+    const nextQuantity = addonQuantity(addon, quantity)
     trackEvent('booking_addon_quantity_changed', {
       addon_id: id,
       addon_name: addon?.name,
       quantity: nextQuantity,
       vehicle_id: selectedCar?.id,
       duration_days: days,
-      value: addonTotal(addon, days, nextQuantity),
+      value: buildAddonDetail(addon, days, { quantity: nextQuantity })?.total ?? 0,
       currency: 'USD',
     })
     setAddonQuantities((items) => ({ ...items, [id]: nextQuantity }))
@@ -3742,7 +3746,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             {bookingAddons.map((addon) => {
               const checked = selectedAddons.includes(addon.id)
-              const quantity = addonQuantities[addon.id] || 1
+              const quantity = addonQuantity(addon, addonQuantities[addon.id])
               return (
                 <label key={addon.id} className={classNames('flex cursor-pointer items-start gap-3 rounded-2xl border-2 bg-card p-5 transition-all', checked ? 'border-primary ring-2 ring-primary/30' : 'border-border')}>
                   <input type="checkbox" checked={checked} onChange={(event) => setAddonChecked(addon.id, event.target.checked)} className="mt-1 h-4 w-4 accent-primary" />
@@ -3752,7 +3756,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       <div className="text-sm font-semibold">{addonPriceLabel(addon, quantity)}</div>
                     </div>
                     <div className="mt-1 text-sm text-muted-foreground">{addon.description}</div>
-                    {checked && addon.quantity && (
+                    {checked && addonShowsQuantity(addon) && (
                       <div className="mt-4 flex items-center justify-between rounded-xl bg-secondary px-3 py-2">
                         <span className="text-sm font-medium">Quantity</span>
                         <div className="flex items-center gap-2">
@@ -3760,6 +3764,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                             type="button"
                             variant="outline"
                             size="icon"
+                            aria-label="Decrease quantity"
                             className="h-8 w-8 rounded-full"
                             onClick={(event) => {
                               event.preventDefault()
@@ -3773,6 +3778,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                             type="button"
                             variant="outline"
                             size="icon"
+                            aria-label="Increase quantity"
                             className="h-8 w-8 rounded-full"
                             onClick={(event) => {
                               event.preventDefault()
@@ -5220,9 +5226,12 @@ function AdminApp({ location, data }) {
   ]
   async function signOut() {
     setMobileMenuOpen(false)
-    await adminLogout()
-    data.setSession(null)
-    navigate('/admin/login')
+    try {
+      await data.signOutAdmin()
+      navigate('/admin/login')
+    } catch (error) {
+      data.toast(error.message || 'Unable to sign out.', 'error')
+    }
   }
   function toggleSidebar() {
     setSidebarCollapsed((current) => {
@@ -6530,13 +6539,17 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                 )) : (
                   <PriceLine label={`Car (${formatCurrency(selectedDailyRate)}/day x ${selectedDays || 0})`} value={formatCurrency(selectedDailyRate * selectedDays)} />
                 )}
-                {!selected.pricingLineItems?.length && (selected.addonDetails || selected.addons || []).length > 0 && (
+                {!selected.pricingLineItems?.length && (selected.addonDetails?.length || selected.addons?.length || 0) > 0 && (
                   <div className="space-y-2 border-t border-border pt-3">
                     {(selected.addonDetails?.length
                       ? selected.addonDetails
                       : (selected.addons || []).map((id) => {
                           const addon = data.addons.find((item) => item.id === id)
-                          return addon ? { ...addon, label: addonDisplayName(addon, selected.addonQuantities?.[id] || 1), total: addonTotal(addon, selectedDays, selected.addonQuantities?.[id] || 1) } : null
+                          if (!addon) return null
+                          const quantity = selected.addonQuantities?.[id]
+                          const afterHoursQuantity = afterHoursSelectionCount(selected) || Number(quantity) || 1
+                          // Bookings without a pricing snapshot predate configurable billing.
+                          return buildAddonDetail({ ...addon, billingType: 'daily', quantity: true }, selectedDays, { quantity, afterHoursQuantity })
                         }).filter(Boolean)
                     ).map((addon, index) => (
                       <PriceLine key={`${addon.id || addon.label}-${index}`} label={addon.label || addon.name} value={formatCurrency(addon.total ?? addon.price ?? addon.pricePerDay ?? 0)} muted />
@@ -7227,29 +7240,59 @@ function AdminCars({ data }) {
 }
 
 function AdminAddons({ data }) {
-  const blank = { name: '', description: '', pricePerDay: 0, icon: 'Package' }
+  const blank = { name: '', description: '', pricePerDay: 0, billingType: 'daily', quantity: false }
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(blank)
-  async function save() {
-    if (!form.name) return data.toast('Name required.', 'error')
+  const [saving, setSaving] = useState(false)
+  const afterHours = editing && isAfterHoursAddon(editing)
+  const oneTime = form.billingType === 'one-time'
+  const priceLabel = afterHours
+    ? 'Price per pickup or drop-off (USD)'
+    : oneTime ? 'One-time price (USD)' : 'Price per day (USD)'
+
+  function openEditor(addon = null) {
+    setEditing(addon)
+    setForm(addon ? {
+      ...blank,
+      ...addon,
+      billingType: addon.billingType === 'one-time' ? 'one-time' : 'daily',
+      quantity: addonShowsQuantity(addon),
+    } : blank)
+    setOpen(true)
+  }
+
+  async function save(event) {
+    event.preventDefault()
+    if (saving) return
+    const name = form.name.trim()
+    if (!name) return data.toast('Name required.', 'error')
+    const fields = {
+      name,
+      description: form.description,
+      pricePerDay: Number(form.pricePerDay),
+      ...(afterHours ? {} : { billingType: form.billingType, quantity: form.quantity }),
+    }
     const nextAddons = editing
-      ? data.addons.map((addon) => addon.id === editing.id ? { ...form, id: editing.id } : addon)
-      : [...data.addons, { ...form, id: `a${Date.now()}` }]
+      ? data.addons.map((addon) => addon.id === editing.id ? { ...addon, ...fields } : addon)
+      : [...data.addons, { ...fields, icon: 'Package', id: `a${Date.now()}` }]
+    setSaving(true)
     try {
       await data.saveSiteData({ addons: nextAddons })
       data.confirmAction('Changes saved.')
       setOpen(false)
     } catch (error) {
       data.toast(error.message || 'Unable to save add-on.', 'error')
+    } finally {
+      setSaving(false)
     }
   }
   return (
     <div className="admin-page admin-addons-page space-y-6">
       <AdminPageHeader
         title="Add-ons"
-        description="Extras customers can add at booking (per day)."
-        action={<Button onClick={() => { setEditing(null); setForm(blank); setOpen(true) }} className="rounded-full"><Plus className="mr-1 h-4 w-4" /> Add add-on</Button>}
+        description="Manage the extras customers can add when booking."
+        action={<Button onClick={() => openEditor()} className="rounded-full"><Plus className="mr-1 h-4 w-4" /> Add add-on</Button>}
       />
       <div className="overflow-hidden rounded-3xl border border-border bg-card">
         <div className="admin-addons-mobile-list divide-y divide-border">
@@ -7263,7 +7306,7 @@ function AdminAddons({ data }) {
                 <div className="shrink-0 text-sm font-bold">{addonPriceLabel(addon)}</div>
               </div>
               <div className="mt-3 flex gap-2">
-                <Button className="admin-icon-button" variant="outline" size="icon" aria-label={`Edit ${addon.name}`} onClick={() => { setEditing(addon); setForm(addon); setOpen(true) }}><Pencil className="h-3 w-3" /></Button>
+                <Button className="admin-icon-button" variant="outline" size="icon" aria-label={`Edit ${addon.name}`} onClick={() => openEditor(addon)}><Pencil className="h-3 w-3" /></Button>
                 <Button className="admin-icon-button" variant="outline" size="icon" aria-label={`Delete ${addon.name}`} onClick={async () => {
                   if (!confirm('Delete this add-on?')) return
                   try {
@@ -7278,7 +7321,7 @@ function AdminAddons({ data }) {
           ))}
         </div>
         <Table className="admin-addons-table">
-          <thead className="bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground"><tr><th className="px-6 py-3 text-left">Name</th><th className="px-6 py-3 text-left">Description</th><th className="px-6 py-3 text-left">Price/day</th><th className="px-6 py-3" /></tr></thead>
+          <thead className="bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground"><tr><th className="px-6 py-3 text-left">Name</th><th className="px-6 py-3 text-left">Description</th><th className="px-6 py-3 text-left">Price</th><th className="px-6 py-3" /></tr></thead>
           <tbody className="divide-y divide-border">
             {data.addons.map((addon) => (
               <tr key={addon.id}>
@@ -7286,7 +7329,7 @@ function AdminAddons({ data }) {
                 <td className="px-6 py-4 text-muted-foreground">{addon.description}</td>
                 <td className="px-6 py-4 font-semibold">{addonPriceLabel(addon)}</td>
                 <td className="admin-addon-actions px-6 py-4 text-right">
-                  <Button className="admin-icon-button" variant="ghost" size="icon" aria-label={`Edit ${addon.name}`} onClick={() => { setEditing(addon); setForm(addon); setOpen(true) }}><Pencil className="h-3 w-3" /></Button>
+                  <Button className="admin-icon-button" variant="ghost" size="icon" aria-label={`Edit ${addon.name}`} onClick={() => openEditor(addon)}><Pencil className="h-3 w-3" /></Button>
                   <Button className="admin-icon-button" variant="ghost" size="icon" aria-label={`Delete ${addon.name}`} onClick={async () => {
                     if (!confirm('Delete this add-on?')) return
                     try {
@@ -7302,13 +7345,37 @@ function AdminAddons({ data }) {
           </tbody>
         </Table>
       </div>
-      <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'Edit add-on' : 'New add-on'}>
-        <div className="space-y-3">
-          <Field label="Name"><Input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
-          <Field label="Description"><Textarea rows="2" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
-          <Field label="Price per day (USD)"><Input type="number" value={form.pricePerDay} onChange={(event) => setForm({ ...form, pricePerDay: +event.target.value })} /></Field>
-        </div>
-        <div className="admin-addons-form-actions mt-4 flex justify-end gap-2"><Button variant="outline" className="rounded-full" onClick={() => setOpen(false)}>Cancel</Button><Button className="rounded-full" onClick={save}>Save</Button></div>
+      <Modal open={open} onClose={() => { if (!saving) setOpen(false) }} title={editing ? 'Edit add-on' : 'New add-on'}>
+        <form onSubmit={save}>
+          <fieldset className="space-y-3" disabled={saving}>
+            <Field label="Name"><Input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
+            <Field label="Description"><Textarea rows="2" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
+            {!afterHours && (
+              <div className="space-y-2">
+                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Billing</div>
+                <PillChoice
+                  label="Billing"
+                  options={['Daily', 'One-time']}
+                  value={oneTime ? 'One-time' : 'Daily'}
+                  onChange={(billing) => setForm({ ...form, billingType: billing === 'One-time' ? 'one-time' : 'daily' })}
+                />
+              </div>
+            )}
+            <Field label={priceLabel} hint={afterHours ? 'Automatically applied for each after-hours pickup or drop-off.' : undefined}>
+              <Input type="number" required min="0" step="0.01" value={form.pricePerDay} onChange={(event) => setForm({ ...form, pricePerDay: event.target.value })} />
+            </Field>
+            {!afterHours && (
+              <label className="admin-checkbox">
+                <input type="checkbox" checked={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.checked })} />
+                Show quantity picker
+              </label>
+            )}
+          </fieldset>
+          <div className="admin-addons-form-actions mt-4 flex justify-end gap-2">
+            <Button type="button" variant="outline" className="rounded-full" onClick={() => setOpen(false)} disabled={saving}>Cancel</Button>
+            <Button type="submit" className="rounded-full" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+          </div>
+        </form>
       </Modal>
     </div>
   )

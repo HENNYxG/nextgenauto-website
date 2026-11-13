@@ -146,7 +146,8 @@ export async function adminLogin(credentials) {
 }
 
 export async function adminLogout() {
-  await fetch('/api/admin/logout', { method: 'POST', credentials: 'include' }).catch(() => {})
+  const response = await fetch('/api/admin/logout', { method: 'POST', credentials: 'include' })
+  await parseResponse(response)
 }
 
 export async function changeAdminPassword(payload) {
@@ -160,8 +161,9 @@ export async function changeAdminPassword(payload) {
   return true
 }
 
-export async function fetchAdminSession() {
-  const response = await fetch('/api/admin/session', { credentials: 'include' })
+export async function fetchAdminSession(signal) {
+  const response = await fetch('/api/admin/session', { credentials: 'include', signal })
+  if (response.status === 401) return null
   const body = await parseResponse(response)
   return body.session
 }

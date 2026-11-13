@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { pbkdf2Sync } from 'node:crypto'
 import test from 'node:test'
 import { applyBookingPatch, createBookingService } from '../server/bookingService.mjs'
 import {
@@ -162,8 +163,10 @@ function fakeD1() {
           siteData.set(key, value)
         }
         if (/INSERT INTO admin_auth/i.test(sql)) {
-          const [key, value] = args
+          const [key, value, , previousHash] = args
+          if (adminAuth.has(key) && adminAuth.get(key) !== previousHash) return { success: true, meta: { changes: 0 } }
           adminAuth.set(key, value)
+          return { success: true, meta: { changes: 1 } }
         }
         return { success: true }
       },
@@ -502,7 +505,7 @@ test('after-hours pickup and drop-off are charged once per selected service', as
     under25FeePerDay: 18,
     dynamicPricing: [],
   }
-  const afterHours = { id: 'after-hours', name: 'After Hours Pickup/Dropoff', pricePerDay: 25 }
+  const afterHours = { id: 'after-hours', name: 'After Hours Pickup/Dropoff', pricePerDay: 25, billingType: 'daily', quantity: true }
 
   async function createAfterHoursCase(id, afterHoursPickup, afterHoursDropoff) {
     const service = createBookingService({
@@ -530,6 +533,7 @@ test('after-hours pickup and drop-off are charged once per selected service', as
   const pickupOnly = await createAfterHoursCase('pickup-only', true, false)
   const dropoffOnly = await createAfterHoursCase('dropoff-only', false, true)
   const both = await createAfterHoursCase('both', true, true)
+  const neither = await createAfterHoursCase('neither', false, false)
 
   assert.equal(pickupOnly.addonDetails[0].quantity, 1)
   assert.equal(pickupOnly.addonTotalPrice, 25)
@@ -538,10 +542,53 @@ test('after-hours pickup and drop-off are charged once per selected service', as
   assert.equal(both.addonDetails[0].quantity, 2)
   assert.equal(both.addonDetails[0].total, 50)
   assert.equal(both.addonTotalPrice, 50)
+  assert.equal(neither.addonTotalPrice, 0)
   assert.match(both.pricingLineItems.find((item) => item.id === 'after-hours').label, /2.*\$25|\$25.*2/)
   const bothEmail = renderBookingReceivedCustomerEmail(both)
   assert.match(bothEmail.html, /After Hours Pickup\/Dropoff \(2 × \$25\)/)
   assert.match(bothEmail.text, /After Hours Pickup\/Dropoff \(2 × \$25\)/)
+})
+
+test('add-on pricing uses the catalog billing type and quantity setting', async () => {
+  const car = { id: 'c2', name: 'Mid-Size', category: 'Mid-Size', status: 'active', pricePerDay: 55 }
+  const addons = [
+    { id: 'child-seat', name: 'Child Seat', pricePerDay: 5 },
+    { id: 'beach-chairs', name: 'Beach Chairs', pricePerDay: 5, quantity: true },
+    { id: 'kit', name: 'Welcome Kit', pricePerDay: 12.35, billingType: 'one-time', quantity: true },
+    { id: 'map', name: 'Map', pricePerDay: 7.25, billingType: 'one-time', quantity: false },
+    { id: 'umbrella', name: 'Umbrella', pricePerDay: 2.15, billingType: 'daily', quantity: true },
+  ]
+  const service = createBookingService({
+    store: memoryStore(),
+    emailer: recordingEmailer([]),
+    getSiteData: async () => ({ cars: [car], addons }),
+    now: () => new Date('2026-07-03T12:00:00.000Z'),
+  })
+  const saved = await service.createBookingRequest({
+    ...sampleBooking,
+    id: 'addon-billing-types',
+    carId: car.id,
+    pickupDate: '2026-08-10',
+    pickupTime: '08:00',
+    returnDate: '2026-08-14',
+    returnTime: '08:00',
+    addons: addons.map(({ id }) => id),
+    addonQuantities: { 'child-seat': 9, 'beach-chairs': 2, kit: 3, map: 9, umbrella: 1.5 },
+    addonDetails: [],
+    addonTotalPrice: 1,
+  })
+
+  assert.deepEqual(saved.addonQuantities, { 'child-seat': 1, 'beach-chairs': 2, kit: 3, map: 1, umbrella: 1 })
+  assert.deepEqual(saved.addonDetails.map(({ billingType, total }) => [billingType, total]), [
+    ['daily', 20], ['daily', 40], ['one-time', 37.05], ['one-time', 7.25], ['daily', 8.6],
+  ])
+  assert.equal(saved.addonTotalPrice, 112.9)
+  assert.deepEqual(saved.pricingLineItems.find((item) => item.id === 'kit'), {
+    type: 'addon', id: 'kit', label: 'Welcome Kit x3 (one-time)', quantity: 3, unitPrice: 12.35, total: 37.05,
+  })
+  assert.match(renderBookingReceivedCustomerEmail(saved).text, /Welcome Kit x3 \(one-time\)/)
+  assert.match(renderBookingReceivedCustomerEmail({ ...saved, pricingLineItems: [], days: 1 }).text,
+    /Add-on: Welcome Kit x3 \(one-time\): \$37\.05/)
 })
 
 test('server enforces the rounded half-hour pickup and accepts one-day rentals', async () => {
@@ -1861,7 +1908,12 @@ test('worker stores authenticated car image uploads in R2 and serves them public
   assert.equal(served.headers.get('cache-control'), 'public, max-age=31536000, immutable')
 })
 
-test('worker lets an authenticated admin change password into D1-backed hash', async () => {
+test('worker changes the admin password within the production PBKDF2 limit and renews this browser', async (t) => {
+  const deriveBits = crypto.subtle.deriveBits.bind(crypto.subtle)
+  t.mock.method(crypto.subtle, 'deriveBits', (algorithm, ...args) => {
+    if (algorithm.iterations > 100000) throw new DOMException('PBKDF2 iteration limit exceeded', 'NotSupportedError')
+    return deriveBits(algorithm, ...args)
+  })
   const env = {
     DB: fakeD1(),
     ADMIN_EMAIL: 'office@carsnextgen.com',
@@ -1875,26 +1927,83 @@ test('worker lets an authenticated admin change password into D1-backed hash', a
   }), env)
 
   const initialLogin = await login('old-admin-password')
-  const cookie = initialLogin.headers.get('set-cookie')
   assert.equal(initialLogin.status, 200)
+  const cookie = initialLogin.headers.get('set-cookie').split(';', 1)[0]
 
-  const changed = await worker.fetch(new Request('https://admin.carsnextgen.com/api/admin/password', {
+  const updatePassword = (currentPassword, newPassword) => worker.fetch(new Request('https://admin.carsnextgen.com/api/admin/password', {
     method: 'POST',
     headers: {
       cookie,
       'content-type': 'application/json',
     },
-    body: JSON.stringify({
-      currentPassword: 'old-admin-password',
-      newPassword: 'new-admin-password-2026',
-    }),
+    body: JSON.stringify({ currentPassword, newPassword }),
   }), env)
+  const rejected = await updatePassword('wrong-admin-password', 'new-admin-password-2026')
+  assert.equal(rejected.status, 401)
+
+  const changed = await updatePassword('old-admin-password', 'new-admin-password-2026')
   assert.equal(changed.status, 200)
+  const renewedCookie = changed.headers.get('set-cookie').split(';', 1)[0]
+  const session = (cookie) => worker.fetch(new Request('https://admin.carsnextgen.com/api/admin/session', {
+    headers: { cookie },
+  }), env)
+  assert.equal((await session(cookie)).status, 401)
+  assert.equal((await session(renewedCookie)).status, 200)
 
   assert.equal((await login('old-admin-password')).status, 401)
   const newLogin = await login('new-admin-password-2026')
   assert.equal(newLogin.status, 200)
   assert.equal((await newLogin.json()).session.email, env.ADMIN_EMAIL)
+})
+
+test('worker verifies legacy PBKDF2 hashes even when the runtime rejects their iteration count', async (t) => {
+  const deriveBits = crypto.subtle.deriveBits.bind(crypto.subtle)
+  t.mock.method(crypto.subtle, 'deriveBits', (algorithm, ...args) => {
+    if (algorithm.iterations > 100000) throw new DOMException('PBKDF2 iteration limit exceeded', 'NotSupportedError')
+    return deriveBits(algorithm, ...args)
+  })
+  const env = {
+    DB: fakeD1(),
+    ADMIN_EMAIL: 'office@carsnextgen.com',
+    ADMIN_SESSION_SECRET: 'test-session-secret',
+  }
+  const password = 'legacy-admin-password'
+  const salt = Buffer.from('fixed-salt-for-test')
+  const digest = pbkdf2Sync(password, salt, 210000, 32, 'sha256').toString('base64url')
+  const hash = `PBKDF2-SHA256$210000$${salt.toString('base64url')}$${digest}`
+  await env.DB.prepare('INSERT INTO admin_auth').bind('admin_password_hash', hash).run()
+
+  const login = await worker.fetch(new Request('https://admin.carsnextgen.com/api/admin/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: env.ADMIN_EMAIL, password }),
+  }), env)
+  assert.equal(login.status, 200)
+  assert.equal((await login.json()).session.email, env.ADMIN_EMAIL)
+})
+
+test('worker keeps the browser signed in past 12 hours and refreshes the persistent cookie', async () => {
+  const env = {
+    DB: fakeD1(),
+    ADMIN_EMAIL: 'office@carsnextgen.com',
+    ADMIN_SESSION_SECRET: 'test-session-secret',
+  }
+  const dayMs = 24 * 60 * 60 * 1000
+  const token = await createAdminToken(env.ADMIN_EMAIL, env, Date.now() - 2 * dayMs)
+  const session = await worker.fetch(new Request('https://admin.carsnextgen.com/api/admin/session', {
+    headers: { cookie: `nga_admin=${token}` },
+  }), env)
+
+  assert.equal(session.status, 200)
+  assert.equal(session.headers.get('cache-control'), 'no-store')
+  const renewedCookie = session.headers.get('set-cookie')
+  assert.match(renewedCookie, /HttpOnly; SameSite=Lax; Path=\/; Max-Age=31536000; Secure/)
+  const renewedToken = renewedCookie.split(';', 1)[0].slice('nga_admin='.length)
+  assert.deepEqual(await verifyAdminToken(renewedToken, env, Date.now() + 364 * dayMs), { email: env.ADMIN_EMAIL })
+  assert.equal(await verifyAdminToken(renewedToken, env, Date.now() + 366 * dayMs), null)
+
+  const signedOut = await worker.fetch(new Request('https://admin.carsnextgen.com/api/admin/logout', { method: 'POST' }), env)
+  assert.match(signedOut.headers.get('set-cookie'), /^nga_admin=; .*Max-Age=0; Secure$/)
 })
 
 test('worker keeps admin host private without exposing it from public admin paths', async () => {

@@ -8,9 +8,9 @@ import {
   changeAdminPassword,
   clearAdminCookie,
   createAdminCookie,
-  createAdminToken,
   createD1AdminAuthStore,
   getAdminSession,
+  refreshAdminSession,
   requireAdminSession,
 } from '../server/adminAuth.mjs'
 import { toAvailabilityBookings } from '../server/publicBookings.mjs'
@@ -46,6 +46,7 @@ function json(request, env, body, status = 200, extraHeaders = {}) {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'X-Robots-Tag': 'noindex, nofollow',
+      ...(new URL(request.url).pathname.startsWith('/api/admin/') ? { 'Cache-Control': 'no-store' } : {}),
       ...corsHeaders(request, env),
       ...extraHeaders,
     },
@@ -123,6 +124,7 @@ async function handleApi(request, env) {
 
   const url = new URL(request.url)
   const adminRequest = isAdminHost(url.hostname, env)
+  const authStore = adminAuthStore(env)
   const bookingMatch = url.pathname.match(/^\/api\/bookings\/([^/]+)$/)
   const requireAdminHost = () => {
     if (!adminRequest) throw Object.assign(new Error('Not found'), { statusCode: 404 })
@@ -139,16 +141,15 @@ async function handleApi(request, env) {
 
     if (url.pathname === '/api/admin/login' && request.method === 'POST') {
       requireAdminHost()
-      const session = await authenticateAdminCredentials(await readJson(request), env, adminAuthStore(env))
-      const token = await createAdminToken(session.email, env)
+      const { session, token } = await authenticateAdminCredentials(await readJson(request), env, authStore)
       return json(request, env, { session }, 200, { 'Set-Cookie': createAdminCookie(token, request) })
     }
 
     if (url.pathname === '/api/admin/password' && request.method === 'POST') {
       requireAdminHost()
-      await requireAdminSession(request, env)
-      await changeAdminPassword(await readJson(request), env, adminAuthStore(env))
-      return json(request, env, { ok: true })
+      await requireAdminSession(request, env, authStore)
+      const token = await changeAdminPassword(await readJson(request), env, authStore)
+      return json(request, env, { ok: true }, 200, { 'Set-Cookie': createAdminCookie(token, request) })
     }
 
     if (url.pathname === '/api/admin/logout' && request.method === 'POST') {
@@ -158,19 +159,20 @@ async function handleApi(request, env) {
 
     if (url.pathname === '/api/admin/session' && request.method === 'GET') {
       requireAdminHost()
-      const session = await getAdminSession(request, env)
-      return session ? json(request, env, { session }) : json(request, env, { session: null }, 401)
+      const { session, token } = await refreshAdminSession(request, env, authStore)
+      const headers = token ? { 'Set-Cookie': createAdminCookie(token, request) } : {}
+      return json(request, env, { session }, session ? 200 : 401, headers)
     }
 
     if (url.pathname === '/api/admin/messages' && request.method === 'GET') {
       requireAdminHost()
-      await requireAdminSession(request, env)
+      await requireAdminSession(request, env, authStore)
       return json(request, env, { messages: await fetchAdminMessagesFromN8n(env) })
     }
 
     if (url.pathname === '/api/admin/car-images' && request.method === 'POST') {
       requireAdminHost()
-      await requireAdminSession(request, env)
+      await requireAdminSession(request, env, authStore)
       return json(request, env, { url: await uploadCarImage(request, env) }, 201)
     }
 
@@ -181,13 +183,13 @@ async function handleApi(request, env) {
 
     if (url.pathname === '/api/site-data') {
       if (request.method === 'GET') {
-        const session = await getAdminSession(request, env)
+        const session = await getAdminSession(request, env, authStore)
         const data = await siteDataStore(env).getAll()
         return json(request, env, { siteData: sanitizeSiteData(data, { admin: Boolean(session) }) })
       }
       if (request.method === 'PATCH') {
         requireAdminHost()
-        await requireAdminSession(request, env)
+        await requireAdminSession(request, env, authStore)
         const patch = await readJson(request)
         const data = await siteDataStore(env).update(patch?.siteData || patch)
         return json(request, env, { siteData: sanitizeSiteData(data, { admin: true }) })
@@ -197,7 +199,7 @@ async function handleApi(request, env) {
     if (url.pathname === '/api/bookings') {
       if (request.method === 'GET') {
         const bookings = await service(env).listBookings()
-        const session = await getAdminSession(request, env)
+        const session = await getAdminSession(request, env, authStore)
         return json(request, env, { bookings: session ? bookings : toAvailabilityBookings(bookings) })
       }
       if (request.method === 'POST') {
@@ -217,14 +219,14 @@ async function handleApi(request, env) {
       const id = decodeURIComponent(bookingMatch[1])
       if (request.method === 'PATCH') {
         requireAdminHost()
-        await requireAdminSession(request, env)
+        await requireAdminSession(request, env, authStore)
         const payload = await readJson(request)
         const booking = await applyBookingPatch(service(env), id, payload)
         return json(request, env, { booking })
       }
       if (request.method === 'DELETE') {
         requireAdminHost()
-        await requireAdminSession(request, env)
+        await requireAdminSession(request, env, authStore)
         return json(request, env, { booking: await service(env).deleteBooking(id) })
       }
     }
