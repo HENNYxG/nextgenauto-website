@@ -1,9 +1,10 @@
+import { isDeletedBooking, partitionBookings } from './lib/bookingDeletion.js'
 import { AIRPORT_SHUTTLE_PICKUP, FLIGHT_NOT_BOOKED_LABEL, FLIGHT_FOLLOWUP_MESSAGE, requiresAirportFlightDetails, airportFlightErrors } from './lib/airportFlight.js'
 import { bookingSteps, driverAgeValidationMessage } from './lib/bookingFlow.js'
 import { defaultServiceSettings, hotelServiceCharge, normalizeServiceSettings, validateServiceSettingsPatch } from './lib/servicePricing.js'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, scheduleBookingPickupInstructions, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
+import { adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, restoreBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, scheduleBookingPickupInstructions, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import {
   consentChoiceFromPreferences,
@@ -482,7 +483,7 @@ const addonsDataVersion = 'nextgen-addons-2026-07-04-v4'
 const contactDataVersion = 'nextgen-contact-2026-06-29-v1'
 const siteContentDataVersion = 'nextgen-site-content-2026-06-29-v1'
 const taxRate = 0.07
-const statuses = ['all', 'pending', 'confirmed', 'active', 'completed', 'rejected', 'cancelled', 'not_in_rc', 'in_rc']
+const statuses = ['all', 'pending', 'confirmed', 'active', 'completed', 'rejected', 'cancelled', 'deleted', 'not_in_rc', 'in_rc']
 const statusLabels = {
   all: 'All',
   pending: 'Requests',
@@ -491,6 +492,7 @@ const statusLabels = {
   completed: 'Completed',
   rejected: 'Rejected',
   cancelled: 'Cancelled',
+  deleted: 'Deleted',
   not_in_rc: 'Not in RC',
   in_rc: 'In RC',
 }
@@ -510,6 +512,8 @@ const rcFilters = {
 }
 
 function matchesBookingFilter(booking, filter) {
+  if (filter === 'deleted') return isDeletedBooking(booking)
+  if (isDeletedBooking(booking)) return false
   if (filter === 'all') return true
   if (rcFilters[filter]) return rcFilters[filter](booking)
   return booking.status === filter
@@ -949,6 +953,8 @@ function lifecycleLabel(type) {
     status_active: 'Marked picked up',
     status_completed: 'Rental completed',
     internal_note_updated: 'Internal note updated',
+    booking_deleted: 'Moved to Deleted',
+    booking_restored: 'Booking restored',
     added_to_rc: 'Added to RC',
     removed_from_rc: 'Removed from RC',
     confirmation_email_sent: 'Confirmation email sent',
@@ -1422,6 +1428,7 @@ function App() {
   const [cars, setCars] = useState(initialCars)
   const [addons, setAddons] = useState(initialAddons)
   const [bookings, setBookings] = useStoredState('nga.bookings', [])
+  const bookingViews = useMemo(() => partitionBookings(bookings), [bookings])
   const [blocks, setBlocks] = useState([])
   const [settings, setSettings] = useState(initialSettings)
   const [templates, setTemplates] = useState(rejectionTemplates)
@@ -1610,8 +1617,14 @@ function App() {
 
   async function deleteBooking(id) {
     const deleted = await deleteBookingRequest(id)
-    setBookings((items) => items.filter((item) => item.id !== id))
+    setBookings((items) => items.map((item) => item.id === id ? deleted : item))
     return deleted
+  }
+
+  async function restoreBooking(id) {
+    const restored = await restoreBookingRequest(id, session?.email)
+    setBookings((items) => items.map((item) => item.id === id ? restored : item))
+    return restored
   }
 
   async function saveSiteData(patch) {
@@ -1647,7 +1660,7 @@ function App() {
     }
   }, [isAdmin, session, location.pathname])
 
-  const data = { cars, setCars, addons, setAddons, bookings, setBookings, blocks, setBlocks, settings, setSettings, templates, setTemplates, session, setSession: setAdminSession, signOutAdmin, toast, confirmAction, saveBookingRequest, updateBookingStatus, saveBookingNote, saveBookingDetails, saveBookingRcState, schedulePickupInstructions, cancelPickupInstructions, deleteBooking, saveSiteData, refreshAdminData, siteDataLoaded, bookingsLoaded }
+  const data = { cars, setCars, addons, setAddons, bookings: bookingViews.bookings, deletedBookings: bookingViews.deletedBookings, setBookings, blocks, setBlocks, settings, setSettings, templates, setTemplates, session, setSession: setAdminSession, signOutAdmin, toast, confirmAction, saveBookingRequest, updateBookingStatus, saveBookingNote, saveBookingDetails, saveBookingRcState, schedulePickupInstructions, cancelPickupInstructions, deleteBooking, restoreBooking, saveSiteData, refreshAdminData, siteDataLoaded, bookingsLoaded }
 
   return (
     <>
@@ -6013,13 +6026,13 @@ function AdminBookings({ data }) {
   const [dateTo, setDateTo] = useState('')
   const [sortConfig, setSortConfig] = useState({ key: 'createdAt', direction: 'desc' })
   const [selectedId, setSelectedId] = useState(() => new URLSearchParams(window.location.search).get('booking'))
-  const adminBookings = data.bookings.filter((booking) => booking?.id)
+  const adminBookings = [...data.bookings, ...(data.deletedBookings || [])].filter((booking) => booking?.id)
   const selected = adminBookings.find((booking) => booking.id === selectedId)
   useEffect(() => {
     data.refreshAdminData?.().catch(() => {})
   }, [filter])
   const counts = statuses.reduce((acc, status) => {
-    acc[status] = status === 'all' ? adminBookings.length : adminBookings.filter((booking) => matchesBookingFilter(booking, status)).length
+    acc[status] = adminBookings.filter((booking) => matchesBookingFilter(booking, status)).length
     return acc
   }, {})
   const rows = useMemo(() => {
@@ -6034,6 +6047,7 @@ function AdminBookings({ data }) {
       if (sortConfig.key === 'dailyRate') return bookingDailyRate(booking, rowCar)
       if (sortConfig.key === 'status') return booking.status || ''
       if (sortConfig.key === 'answeredAt') return answeredAt(booking)
+      if (sortConfig.key === 'deletedAt') return booking.deletedAt || ''
       return booking.createdAt || ''
     }
     return adminBookings
@@ -6075,7 +6089,7 @@ function AdminBookings({ data }) {
     }))
   }
   const tableColumns = [
-    { key: 'createdAt', label: 'Requested' },
+    { key: filter === 'deleted' ? 'deletedAt' : 'createdAt', label: filter === 'deleted' ? 'Deleted' : 'Requested' },
     { key: 'customer', label: 'Customer' },
     { key: 'car', label: 'Car' },
     { key: 'pickup', label: 'Pickup' },
@@ -6096,7 +6110,11 @@ function AdminBookings({ data }) {
           <button
             key={status}
             type="button"
-            onClick={() => setFilter(status)}
+            aria-pressed={filter === status}
+            onClick={() => {
+              setFilter(status)
+              setSortConfig((current) => status === 'deleted' ? { key: 'deletedAt', direction: 'desc' } : current.key === 'deletedAt' ? { key: 'createdAt', direction: 'desc' } : current)
+            }}
             className={classNames(
               'admin-status-filter flex min-w-fit items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               filter === status ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
@@ -6124,11 +6142,12 @@ function AdminBookings({ data }) {
         <Field label="Pickup from" className="admin-filter-control"><DateInput value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} /></Field>
         <Field label="Pickup to" className="admin-filter-control"><DateInput value={dateTo} onChange={(event) => setDateTo(event.target.value)} /></Field>
         <div className="admin-bookings-clear-filter flex items-end">
-          <Button variant="outline" className="w-full rounded-full" size="sm" onClick={() => { setSearchTerm(''); setCarFilter('all'); setDateFrom(''); setDateTo(''); setFilter('all') }}>Clear</Button>
+          <Button variant="outline" className="w-full rounded-full" size="sm" onClick={() => { setSearchTerm(''); setCarFilter('all'); setDateFrom(''); setDateTo(''); setFilter(filter === 'deleted' ? 'deleted' : 'all') }}>Clear</Button>
         </div>
       </div>
+      {filter === 'deleted' && <p className="text-sm text-muted-foreground">Deleted bookings are kept here and can be restored.</p>}
       <div className="admin-bookings-card overflow-hidden rounded-3xl border border-border bg-card">
-        {rows.length === 0 ? <p className="p-12 text-center text-muted-foreground">No bookings yet.</p> : (
+        {rows.length === 0 ? <p className="p-12 text-center text-muted-foreground">{filter === 'deleted' ? 'No deleted bookings found.' : 'No bookings yet.'}</p> : (
           <Table className="admin-bookings-table">
             <thead className="bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground">
               <tr>
@@ -6155,7 +6174,7 @@ function AdminBookings({ data }) {
                   onKeyDown={(event) => openBookingFromKeyboard(event, booking.id)}
                 >
                   <td className="px-4 py-4">
-                    <div className="font-medium">{formatDateTime(booking.createdAt)}</div>
+                    <div className="font-medium">{formatDateTime(filter === 'deleted' ? booking.deletedAt : booking.createdAt)}</div>
                     <div className="mt-1 font-mono text-xs text-muted-foreground">{bookingRef(booking)}</div>
                   </td>
                   <td className="max-w-48 px-4 py-4 font-medium">
@@ -6339,12 +6358,14 @@ function AdminBookingActionModal({ selected, data, onClose }) {
   const [savingPickupEmail, setSavingPickupEmail] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [deletingBooking, setDeletingBooking] = useState(false)
+  const [restoringBooking, setRestoringBooking] = useState(false)
+  const selectedDeleted = isDeletedBooking(selected)
   // A booking only reaches RC once it has been confirmed; completed rentals stay
   // toggleable so a missed entry can still be recorded after the fact.
-  const rcActionable = selected ? ['confirmed', 'active', 'completed'].includes(selected.status) : false
+  const rcActionable = selected && !selectedDeleted ? ['confirmed', 'active', 'completed'].includes(selected.status) : false
   const pickupEmailState = selected?.emailState?.pickupInstructions || null
-  const pickupEmailEligible = selected?.status === 'confirmed' && selected?.pickupLocation === 'Aruba Airport (AUA) (Shuttle)'
-  const pickupEmailPending = ['queued', 'scheduled'].includes(pickupEmailState?.status)
+  const pickupEmailEligible = !selectedDeleted && selected?.status === 'confirmed' && selected?.pickupLocation === 'Aruba Airport (AUA) (Shuttle)'
+  const pickupEmailPending = !selectedDeleted && ['queued', 'scheduled'].includes(pickupEmailState?.status)
   const pickupEmailSendAt = selected ? pickupInstructionsSendAt(selected.pickupDate) : ''
   const pickupEmailSendsImmediately = pickupEmailSendAt ? new Date(pickupEmailSendAt).getTime() <= Date.now() : false
   const car = selected ? data.cars.find((item) => item.id === selected.carId) : null
@@ -6493,12 +6514,26 @@ function AdminBookingActionModal({ selected, data, onClose }) {
     }
   }
 
+  async function restoreSelectedBooking() {
+    if (!selected) return
+    setRestoringBooking(true)
+    try {
+      await data.restoreBooking(selected.id)
+      data.confirmAction('Booking restored. No emails were sent.')
+      closeModal()
+    } catch (error) {
+      data.toast(error.message || 'Unable to restore booking.', 'error')
+    } finally {
+      setRestoringBooking(false)
+    }
+  }
+
   async function confirmDeleteBooking() {
     if (!selected) return
     setDeletingBooking(true)
     try {
       await data.deleteBooking(selected.id)
-      data.confirmAction('Reservation deleted.')
+      data.confirmAction('Reservation moved to Deleted.')
       closeModal()
     } catch (error) {
       data.toast(error.message || 'Unable to delete reservation.', 'error')
@@ -6512,6 +6547,13 @@ function AdminBookingActionModal({ selected, data, onClose }) {
       <Modal open={!!selected} onClose={closeModal} title={selected ? `Booking ${bookingRef(selected)}` : ''} className="admin-booking-modal max-w-6xl">
         {selected && selectedVehicle && (
           <div className="space-y-5">
+          {selectedDeleted && <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-secondary/40 p-4">
+            <div>
+              <p className="font-bold">Deleted {formatDateTime(selected.deletedAt)}</p>
+              <p className="mt-1 text-sm text-muted-foreground">Restore this booking to its previous status. No customer emails will be sent, and cancelled pickup emails stay cancelled.</p>
+            </div>
+            <Button className="rounded-full" disabled={restoringBooking} onClick={restoreSelectedBooking}>{restoringBooking ? 'Restoring...' : 'Restore booking'}</Button>
+          </div>}
           <div className="admin-booking-vehicle-summary grid gap-4 rounded-2xl border border-border bg-secondary/35 p-4">
             {selectedVehicle.image ? (
               <img src={selectedVehicle.image} alt={selectedVehicle.name} className="h-20 w-28 rounded-xl bg-background object-contain p-2" />
@@ -6530,7 +6572,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
             <Info label="Last updated" value={formatDateTime(selected.updatedAt)} />
             <Info label="Answered at" value={answeredAt(selected) ? formatDateTime(answeredAt(selected)) : 'Not answered yet'} />
           </div>
-          {selected.status === 'pending' && (
+          {!selectedDeleted && selected.status === 'pending' && (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
@@ -6660,8 +6702,8 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                 <h3 className="text-sm font-bold">Internal notes</h3>
                 <span className="admin-internal-note-hint inline-flex items-center gap-1 text-xs text-muted-foreground"><StickyNote className="h-3 w-3" /> Not shared with customer</span>
               </div>
-              <Textarea rows="4" value={internalNote} onChange={(event) => setInternalNote(event.target.value)} className="admin-note-textarea mt-3" placeholder="Vehicle assignment, rate adjustment, call notes, or anything the team needs to know." />
-              <div className="mt-3 flex justify-end"><Button className="rounded-full" variant="outline" disabled={savingNote} onClick={saveInternalNote}>{savingNote ? 'Saving...' : 'Save note'}</Button></div>
+              <Textarea rows="4" readOnly={selectedDeleted} value={internalNote} onChange={(event) => setInternalNote(event.target.value)} className="admin-note-textarea mt-3" placeholder="Vehicle assignment, rate adjustment, call notes, or anything the team needs to know." />
+              {!selectedDeleted && <div className="mt-3 flex justify-end"><Button className="rounded-full" variant="outline" disabled={savingNote} onClick={saveInternalNote}>{savingNote ? 'Saving...' : 'Save note'}</Button></div>}
             </section>
             <AdminDetailSection title="Activity log" columns="one">
               <ol className="space-y-3">
@@ -6677,7 +6719,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
               </ol>
             </AdminDetailSection>
           </div>
-          {['confirmed', 'active'].includes(selected.status) && (
+          {!selectedDeleted && ['confirmed', 'active'].includes(selected.status) && (
             <div className="border-t border-border pt-4">
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Cancel reason</Label>
               <Textarea rows="2" value={reason} onChange={(event) => setReason(event.target.value)} className="mt-2" placeholder="Optional reason..." />
@@ -6711,7 +6753,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
               </div>
             </section>
           )}
-          <div className="admin-modal-actions border-t border-border pt-4">
+          {!selectedDeleted && <div className="admin-modal-actions border-t border-border pt-4">
             <div className="admin-modal-actions-primary">
               {selected.status === 'confirmed' && <Button className="rounded-full" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'active')}>Mark picked up</Button>}
               {rcActionable && (
@@ -6731,11 +6773,11 @@ function AdminBookingActionModal({ selected, data, onClose }) {
               {['confirmed', 'active'].includes(selected.status) && <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={cancelBooking}>Cancel booking</Button>}
               <Button className="rounded-full" disabled={savingStatus || deletingBooking} variant="destructive" onClick={() => setDeleteConfirmOpen(true)}><Trash2 className="h-4 w-4" /> Delete reservation</Button>
             </div>
-          </div>
+          </div>}
           </div>
         )}
       </Modal>
-      <Modal open={deleteConfirmOpen && !!selected} onClose={() => setDeleteConfirmOpen(false)} title="Delete reservation?" className="max-w-md">
+      <Modal open={deleteConfirmOpen && !!selected && !selectedDeleted} onClose={() => setDeleteConfirmOpen(false)} title="Delete reservation?" className="max-w-md">
         {selected && (
           <div className="space-y-4">
             <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-950">
@@ -6743,7 +6785,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                 <Trash2 className="mt-0.5 h-5 w-5 shrink-0" />
                 <div>
                   <p className="font-bold">Are you sure you want to delete this reservation?</p>
-                  <p className="mt-1 text-red-900/80">This removes {bookingRef(selected)} from bookings, dashboard, and calendar. This cannot be undone.</p>
+                  <p className="mt-1 text-red-900/80">This moves {bookingRef(selected)} out of bookings, dashboard, and calendar into Deleted. You can restore it there. Unsent pickup emails will be cancelled.</p>
                 </div>
               </div>
             </div>

@@ -226,8 +226,8 @@ async function handleApi(request, env) {
       }
       if (request.method === 'DELETE') {
         requireAdminHost()
-        await requireAdminSession(request, env, authStore)
-        return json(request, env, { booking: await service(env).deleteBooking(id) })
+        const session = await requireAdminSession(request, env, authStore)
+        return json(request, env, { booking: await service(env).deleteBooking(id, { actor: session.email }) })
       }
     }
 

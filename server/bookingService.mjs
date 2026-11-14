@@ -1,3 +1,4 @@
+import { isDeletedBooking } from '../src/lib/bookingDeletion.js'
 import { AIRPORT_SHUTTLE_PICKUP, airportFlightErrors } from '../src/lib/airportFlight.js'
 import {
   renderBookingConfirmedEmail,
@@ -43,6 +44,7 @@ function arubaToday(date) {
 // point and silently fall through to updateBookingStatus in the other.
 export function applyBookingPatch(bookingService, id, payload = {}) {
   switch (payload?.action) {
+    case 'restore': return bookingService.restoreBooking(id, payload)
     case 'internal_note': return bookingService.updateBookingInternalNote(id, payload)
     case 'booking_details': return bookingService.updateBookingDetails(id, payload)
     case 'rc_state': return bookingService.updateBookingRcState(id, payload)
@@ -236,6 +238,8 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     const booking = {
       ...input,
       ...authoritativePricing,
+      deletedAt: null,
+      deletedBy: null,
       flightNotBooked,
       flightNumber: flightNotBooked ? undefined : String(input.flightNumber || '').trim() || undefined,
       airline: flightNotBooked ? undefined : String(input.airline || '').trim() || undefined,
@@ -279,7 +283,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
   async function autoCompleteFinishedBookings(bookings) {
     const today = arubaToday(now())
     const due = bookings.filter((booking) => (
-      autoCompletableStatuses.has(booking?.status)
+      !isDeletedBooking(booking) && autoCompletableStatuses.has(booking?.status)
       && isoDatePattern.test(String(booking?.returnDate || ''))
       && booking.returnDate < today
     ))
@@ -316,6 +320,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
   async function updateBookingRcState(id, payload = {}) {
     const current = await store.get(id)
     if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    if (isDeletedBooking(current)) throw Object.assign(new Error('Restore this deleted booking before making changes.'), { statusCode: 409 })
     const addedToRc = payload.addedToRc !== false
     const at = now().toISOString()
     const actor = payload.actor || 'admin'
@@ -336,6 +341,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     if (!allowedStatuses.has(nextStatus)) throw Object.assign(new Error('Invalid booking status.'), { statusCode: 400 })
     const current = await store.get(id)
     if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    if (isDeletedBooking(current)) throw Object.assign(new Error('Restore this deleted booking before making changes.'), { statusCode: 409 })
     if (nextStatus === 'rejected' && !required(payload.rejectionReason)) {
       throw Object.assign(new Error('A rejection reason is required.'), { statusCode: 400 })
     }
@@ -423,6 +429,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
   async function updateBookingInternalNote(id, payload = {}) {
     const current = await store.get(id)
     if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    if (isDeletedBooking(current)) throw Object.assign(new Error('Restore this deleted booking before making changes.'), { statusCode: 409 })
     const at = now().toISOString()
     const note = String(payload.internalNote || '').trim()
     const patch = {
@@ -439,6 +446,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
   async function updateBookingDetails(id, payload = {}) {
     const current = await store.get(id)
     if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    if (isDeletedBooking(current)) throw Object.assign(new Error('Restore this deleted booking before making changes.'), { statusCode: 409 })
     const preferredLanguage = payload.preferredLanguage
     if (!['English', 'Spanish', 'Dutch'].includes(preferredLanguage)) {
       throw Object.assign(new Error('Preferred language must be English, Spanish, or Dutch.'), { statusCode: 400 })
@@ -487,6 +495,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
   async function schedulePickupInstructions(id, payload = {}) {
     const current = await store.get(id)
     if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    if (isDeletedBooking(current)) throw Object.assign(new Error('Restore this deleted booking before making changes.'), { statusCode: 409 })
     if (current.status !== 'confirmed') {
       throw Object.assign(new Error('Pickup instructions can only be scheduled for a confirmed reservation.'), { statusCode: 400 })
     }
@@ -542,7 +551,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     const bookings = await store.list()
     const queued = bookings.filter((booking) => {
       const state = booking.emailState?.pickupInstructions
-      if (booking.status !== 'confirmed' || booking.pickupLocation !== airportPickupLocation || state?.status !== 'queued') return false
+      if (isDeletedBooking(booking) || booking.status !== 'confirmed' || booking.pickupLocation !== airportPickupLocation || state?.status !== 'queued') return false
       const scheduledFor = pickupInstructionsSendAt(booking.pickupDate)
       if (!scheduledFor) return false
       return new Date(scheduledFor).getTime() - currentTime.getTime() <= resendScheduleWindowMs
@@ -602,6 +611,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
   async function cancelPickupInstructions(id, payload = {}) {
     const current = await store.get(id)
     if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    if (isDeletedBooking(current)) throw Object.assign(new Error('Restore this deleted booking before making changes.'), { statusCode: 409 })
     const state = current.emailState?.pickupInstructions
     if (!['queued', 'scheduled'].includes(state?.status)) {
       throw Object.assign(new Error('There is no unsent pickup instructions email to cancel.'), { statusCode: 400 })
@@ -627,18 +637,42 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     })
   }
 
-  async function deleteBooking(id) {
+  async function deleteBooking(id, payload = {}) {
     const current = await store.get(id)
     if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    if (isDeletedBooking(current)) return current
     const pickupInstructionsState = current.emailState?.pickupInstructions
     if (pickupInstructionsState?.status === 'scheduled' && pickupInstructionsState.resendEmailId) {
       emailer.assertReady?.()
       await emailer.cancelScheduledEmail(pickupInstructionsState.resendEmailId)
     }
-    const deleted = await store.delete(id)
-    if (!deleted) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
-    return deleted
+    const at = now().toISOString()
+    const actor = payload.actor || 'admin'
+    const emailState = { ...(current.emailState || {}) }
+    if (['queued', 'scheduled'].includes(pickupInstructionsState?.status)) {
+      emailState.pickupInstructions = { ...pickupInstructionsState, status: 'cancelled', cancelledAt: at, cancelledBy: actor }
+    }
+    return store.update(id, {
+      deletedAt: at,
+      deletedBy: actor,
+      emailState,
+      updatedAt: at,
+      events: [...(Array.isArray(current.events) ? current.events : []), { type: 'booking_deleted', at, by: actor }],
+    })
   }
 
-  return { createBookingRequest, listBookings, updateBookingStatus, updateBookingInternalNote, updateBookingDetails, updateBookingRcState, schedulePickupInstructions, cancelPickupInstructions, processPickupInstructionsQueue, deleteBooking }
+  async function restoreBooking(id, payload = {}) {
+    const current = await store.get(id)
+    if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    if (!isDeletedBooking(current)) return current
+    const at = now().toISOString()
+    return store.update(id, {
+      deletedAt: null,
+      deletedBy: null,
+      updatedAt: at,
+      events: [...(Array.isArray(current.events) ? current.events : []), { type: 'booking_restored', at, by: payload.actor || 'admin' }],
+    })
+  }
+
+  return { createBookingRequest, listBookings, updateBookingStatus, updateBookingInternalNote, updateBookingDetails, updateBookingRcState, schedulePickupInstructions, cancelPickupInstructions, processPickupInstructionsQueue, deleteBooking, restoreBooking }
 }

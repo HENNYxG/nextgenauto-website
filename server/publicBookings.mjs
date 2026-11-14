@@ -1,7 +1,9 @@
+import { isDeletedBooking } from '../src/lib/bookingDeletion.js'
+
 const availabilityBlockingStatuses = new Set(['pending', 'confirmed', 'active'])
 
 export function isAvailabilityBlockingBooking(booking) {
-  return availabilityBlockingStatuses.has(booking?.status)
+  return !isDeletedBooking(booking) && availabilityBlockingStatuses.has(booking?.status)
 }
 
 export function toAvailabilityBooking(booking) {

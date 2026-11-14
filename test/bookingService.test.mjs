@@ -963,7 +963,9 @@ test('deleting a reservation cancels its unsent pickup email first', async () =>
   await service.deleteBooking(sampleBooking.id)
 
   assert.deepEqual(cancelled, ['pickup_scheduled_1'])
-  assert.equal(await store.get(sampleBooking.id), null)
+  const deleted = await store.get(sampleBooking.id)
+  assert.ok(deleted.deletedAt)
+  assert.equal(deleted.emailState.pickupInstructions.status, 'cancelled')
 })
 
 test('server removes tax from cash bookings only when the saved setting disables it', async () => {
@@ -1706,7 +1708,7 @@ test('admin can save internal booking notes without resending customer emails', 
   assert.deepEqual(sent, [])
 })
 
-test('admin can delete a booking request from storage', async () => {
+test('admin deletion retains the booking in Deleted until restored', async () => {
   const store = memoryStore()
   const service = createBookingService({
     store,
@@ -1719,8 +1721,12 @@ test('admin can delete a booking request from storage', async () => {
   const remaining = await service.listBookings()
 
   assert.equal(deleted.id, sampleBooking.id)
-  assert.deepEqual(remaining, [])
-  await assert.rejects(service.deleteBooking(sampleBooking.id), /Booking not found/)
+  assert.equal(remaining.length, 1)
+  assert.equal(remaining[0].deletedAt, '2026-07-03T14:30:00.000Z')
+  assert.deepEqual(await service.deleteBooking(sampleBooking.id), deleted)
+  const restored = await service.restoreBooking(sampleBooking.id)
+  assert.equal(restored.deletedAt, null)
+  assert.equal(restored.status, 'pending')
 })
 
 test('public availability feed only includes blocking booking statuses', () => {
@@ -2557,4 +2563,89 @@ test('pickup contact requires authentication and persists independently of offic
   assert.deepEqual(after.cars, saved.cars)
   assert.deepEqual(after.addons, saved.addons)
   assert.deepEqual(after.blocks, saved.blocks)
+})
+
+
+test('deleted bookings retain their snapshots and RC state, block ordinary edits, and restore without emails', async () => {
+  const store = memoryStore()
+  const sent = []
+  const original = { ...sampleBooking, status: 'confirmed', addedToRc: true, internalNote: 'Keep this note', events: [] }
+  await store.create(original)
+  const service = createBookingService({ store, emailer: recordingEmailer(sent), now: () => new Date('2026-07-03T14:30:00Z') })
+  const deleted = await service.deleteBooking(original.id, { actor: 'admin@example.com' })
+  assert.equal(deleted.deletedBy, 'admin@example.com')
+  assert.equal(deleted.status, 'confirmed')
+  for (const change of [
+    () => service.updateBookingStatus(original.id, { status: 'confirmed' }),
+    () => service.updateBookingRcState(original.id, { addedToRc: false }),
+    () => service.updateBookingInternalNote(original.id, { internalNote: 'Changed' }),
+    () => service.updateBookingDetails(original.id, { preferredLanguage: 'Dutch' }),
+    () => service.schedulePickupInstructions(original.id),
+    () => service.cancelPickupInstructions(original.id),
+  ]) await assert.rejects(change(), { statusCode: 409 })
+  const restored = await applyBookingPatch(service, original.id, { action: 'restore', actor: 'admin@example.com' })
+  for (const key of ['status', 'addedToRc', 'internalNote', 'totalPrice', 'addonDetails', 'pickupDate', 'customerEmail']) assert.deepEqual(restored[key], original[key])
+  assert.equal(restored.deletedAt, null)
+  assert.deepEqual(restored.events.map(event => event.type), ['booking_deleted', 'booking_restored'])
+  assert.deepEqual(sent, [])
+  assert.deepEqual(await service.restoreBooking(original.id), restored)
+})
+
+test('deletion cancels queued pickup instructions and restoration leaves them cancelled', async () => {
+  const store = memoryStore()
+  const sent = []
+  await store.create({ ...sampleBooking, status: 'confirmed', emailState: { pickupInstructions: { status: 'queued', scheduledFor: '2026-08-08T12:00:00Z' } } })
+  const service = createBookingService({ store, emailer: recordingEmailer(sent), now: () => new Date('2026-07-03T12:00:00Z') })
+  assert.equal((await service.deleteBooking(sampleBooking.id)).emailState.pickupInstructions.status, 'cancelled')
+  assert.equal((await service.restoreBooking(sampleBooking.id)).emailState.pickupInstructions.status, 'cancelled')
+  assert.deepEqual(await service.processPickupInstructionsQueue(), [])
+  assert.deepEqual(sent, [])
+})
+
+test('failed provider cancellation leaves a booking outside Deleted', async () => {
+  const store = memoryStore()
+  await store.create({ ...sampleBooking, emailState: { pickupInstructions: { status: 'scheduled', resendEmailId: 'scheduled-1' } } })
+  const service = createBookingService({ store, emailer: { async cancelScheduledEmail() { throw new Error('Cancellation failed') } } })
+  await assert.rejects(service.deleteBooking(sampleBooking.id), /Cancellation failed/)
+  assert.equal((await store.get(sampleBooking.id)).deletedAt, undefined)
+})
+
+test('deleted bookings are skipped by completion and pickup-email scheduling sweeps', async () => {
+  const store = memoryStore()
+  await store.create({ ...sampleBooking, status: 'confirmed', deletedAt: '2026-07-01T12:00:00Z', emailState: { pickupInstructions: { status: 'queued' } } })
+  const service = createBookingService({ store, emailer: { assertReady() { throw new Error('Must not send emails') } }, now: () => new Date('2026-09-01T12:00:00Z') })
+  assert.equal((await service.listBookings())[0].status, 'confirmed')
+  assert.deepEqual(await service.processPickupInstructionsQueue(), [])
+  assert.equal((await store.get(sampleBooking.id)).status, 'confirmed')
+})
+
+test('public requests cannot inject deletion metadata to hide a booking', async () => {
+  const service = createBookingService({ store: memoryStore(), emailer: recordingEmailer([]), now: () => new Date('2026-07-03T12:00:00Z') })
+  const saved = await service.createBookingRequest({ ...sampleBooking, deletedAt: '2026-07-03T12:00:00Z', deletedBy: 'attacker' })
+  assert.equal(saved.deletedAt, null)
+  assert.equal(saved.deletedBy, null)
+})
+
+test('admin DELETE and restore require authentication, persist in D1, and exclude deleted data from public output', async () => {
+  const env = { DB: fakeBookingD1(), ADMIN_EMAIL: 'admin@example.com', ADMIN_API_TOKEN: 'admin-token' }
+  const store = createD1BookingStore(env.DB)
+  await store.create({ ...sampleBooking, pickupDate: '2099-01-01', returnDate: '2099-01-04', status: 'confirmed', internalNote: 'Private note' })
+  const request = (method, body, authenticated = true) => worker.fetch(new Request(`https://admin.carsnextgen.com/api/bookings/${sampleBooking.id}`, {
+    method, headers: { 'content-type': 'application/json', ...(authenticated ? { authorization: 'Bearer admin-token' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}),
+  }), env)
+  const publicBefore = await (await worker.fetch(new Request('https://carsnextgen.com/api/bookings'), env)).json()
+  assert.equal(publicBefore.bookings.length, 1)
+  assert.equal((await request('DELETE', null, false)).status, 401)
+  assert.equal((await request('DELETE')).status, 200)
+  assert.equal((await store.get(sampleBooking.id)).deletedBy, 'admin@example.com')
+  const publicList = await (await worker.fetch(new Request('https://carsnextgen.com/api/bookings'), env)).json()
+  assert.deepEqual(publicList.bookings, [])
+  const adminList = await (await worker.fetch(new Request('https://admin.carsnextgen.com/api/bookings', { headers: { authorization: 'Bearer admin-token' } }), env)).json()
+  assert.ok(adminList.bookings[0].deletedAt)
+  assert.equal((await request('PATCH', { action: 'restore' }, false)).status, 401)
+  assert.equal((await request('PATCH', { action: 'restore' })).status, 200)
+  const restored = await store.get(sampleBooking.id)
+  assert.equal(restored.deletedAt, null)
+  assert.equal(restored.status, 'confirmed')
+  assert.equal(restored.internalNote, 'Private note')
 })

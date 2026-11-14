@@ -125,6 +125,10 @@ export function cancelBookingPickupInstructions(id, actor) {
   return updatePickupInstructions(id, 'pickup_instructions_cancel', actor)
 }
 
+export function restoreBookingRequest(id, actor) {
+  return updatePickupInstructions(id, 'restore', actor)
+}
+
 export async function deleteBookingRequest(id) {
   const response = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
     method: 'DELETE',

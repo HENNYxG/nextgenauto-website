@@ -222,8 +222,8 @@ export async function handleBookingItem(req, res, id) {
       return
     }
     if (req.method === 'DELETE') {
-      await requireAdminSession(toAuthRequest(req), process.env, adminAuthStore())
-      const booking = await service().deleteBooking(id)
+      const session = await requireAdminSession(toAuthRequest(req), process.env, adminAuthStore())
+      const booking = await service().deleteBooking(id, { actor: session.email })
       sendJson(res, 200, { booking })
       return
     }
