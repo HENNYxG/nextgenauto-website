@@ -3095,7 +3095,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const addonPosition = (addon) => addon.id === 'additional-driver' ? 6 : isLuggageTransferAddon(addon) ? 5 : addonOrder[addon.id] ?? 4
   const bookingAddons = data.addons.filter((addon) => !isAfterHoursAddon(addon))
     .sort((a, b) => addonPosition(a) - addonPosition(b))
-  const initialStep = startAtCars && !driverAgeValidationMessage(params.get('driverAge')) ? 2 : 1
+  const previewAfterHours = import.meta.env.VITE_BOOKING_PREVIEW === 'true' && params.get('preview') === 'after-hours'
+  const initialStep = previewAfterHours && params.get('car') && !driverAgeValidationMessage(params.get('driverAge')) ? 3 : startAtCars && !driverAgeValidationMessage(params.get('driverAge')) ? 2 : 1
   const [step, setStep] = useState(initialStep)
   const [maxStepReached, setMaxStepReached] = useState(initialStep)
   const [pickup, setPickup] = useState(initialDates.pickup)
@@ -3680,6 +3681,30 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   return (
     <div ref={bookingShellRef} className={classNames('booking-flow mx-auto max-w-7xl px-4 sm:px-6 lg:px-8', selectedCar && step >= 2 && 'has-visible-estimate', embedded ? 'py-16' : 'py-12')}>
       {import.meta.env.VITE_BOOKING_PREVIEW === 'true' && <div className="booking-preview-notice">Local test preview · Requests are saved locally and emails are not sent.</div>}
+      {previewAfterHours && <section className="mb-8 rounded-3xl border border-border bg-card p-6">
+        <h2 className="text-xl font-bold">After-hours wording comparison</h2>
+        <p className="mt-2 text-sm text-muted-foreground">Try either checkbox. Both examples show the same pickup selection.</p>
+        <div className="mt-6 grid items-start gap-6 sm:grid-cols-2">
+          {[
+            ['Option 1', 'Select for pickup outside 8 AM–5 PM'],
+            ['Option 3', 'Need an earlier or later pickup? Select here'],
+          ].map(([title, copy]) => (
+            <div key={title} className="min-w-0 rounded-2xl border border-border p-5">
+              <h3 className="mb-4 font-semibold">{title}</h3>
+              <Field label="Pickup time *">
+                <Select icon={Clock} aria-label={`${title}: Pickup time`} value={trip.pickupTime} onChange={(event) => setTripField({ pickupTime: event.target.value })} className="h-11 w-full rounded-xl">
+                  {pickupTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </Select>
+              </Field>
+              <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm font-medium text-foreground">
+                <input type="checkbox" checked={trip.afterHoursPickup} onChange={(event) => setAfterHoursChoice('pickup', event.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-primary" />
+                <span>{copy} <span className="whitespace-nowrap">(+{formatCurrency(data.settings.afterHoursFee ?? 25)})</span></span>
+              </label>
+            </div>
+          ))}
+        </div>
+        <p className="mt-5 text-sm font-semibold" aria-live="polite">After-hours pickup charge: {formatCurrency(trip.afterHoursPickup ? data.settings.afterHoursFee ?? 25 : 0)}</p>
+      </section>}
       <StepIndicator step={step} maxStepReached={maxStepReached} onStepClick={(nextStep) => { if (nextStep === 1 || validateDriverAge()) setStep(nextStep) }} />
       <BookingNav {...topNavigation} top step={step} />
       <div className={selectedCar && step >= 2 ? 'booking-estimate-layout' : undefined}>
