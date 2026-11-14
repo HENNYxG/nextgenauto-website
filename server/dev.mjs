@@ -1,10 +1,12 @@
 import http from 'node:http'
+import react from '@vitejs/plugin-react'
 import { createServer as createViteServer } from 'vite'
 import { handleAdminLogin, handleAdminLogout, handleAdminMessages, handleAdminPassword, handleAdminSession, handleBookingItem, handleBookingsCollection, handleContact, handleSiteData } from './httpHandler.mjs'
 
 const port = Number(process.env.PORT || 5173)
 const host = process.env.HOST || '127.0.0.1'
 const vite = await createViteServer({
+  plugins: [react()],
   server: {
     middlewareMode: true,
     hmr: { port: Number(process.env.HMR_PORT || 24679) },
