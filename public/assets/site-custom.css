@@ -1539,6 +1539,48 @@
   max-width: 768px;
 }
 
+.referral-code-actions {
+  position: relative;
+  font-size: 0.875rem;
+}
+
+.referral-code-actions summary {
+  cursor: pointer;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+}
+
+.referral-code-actions summary:hover,
+.referral-code-actions summary:focus-visible {
+  background: var(--secondary);
+}
+
+.referral-code-actions-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.25rem);
+  z-index: 10;
+  min-width: 11rem;
+  padding: 0.375rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--card);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+.referral-code-actions-menu button {
+  width: 100%;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.referral-code-actions-menu button:hover,
+.referral-code-actions-menu button:focus-visible {
+  background: var(--secondary);
+}
+
 .referral-report-filters > * {
   min-width: 0;
 }

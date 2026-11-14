@@ -19,6 +19,9 @@ export default function AdminReferrals({ data, components }) {
   const [form, setForm] = useState(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [codeAction, setCodeAction] = useState(null)
+  const [codeSaving, setCodeSaving] = useState(false)
+  const [codeError, setCodeError] = useState('')
   const [payoutBusy, setPayoutBusy] = useState(null)
   const [paying, setPaying] = useState(null)
   const partners = data.partners || []
@@ -54,6 +57,18 @@ export default function AdminReferrals({ data, components }) {
     finally { setPayoutBusy(null) }
   }
 
+  async function changeCodeStatus() {
+    setCodeSaving(true); setCodeError('')
+    try {
+      const enabled = !codeAction.enabled
+      const next = partners.map((partner) => partner.id === codeAction.id ? { ...partner, enabled } : partner)
+      await data.saveSiteData({ partners: next })
+      setCodeAction(null)
+      data.confirmAction(enabled ? 'Referral code reactivated.' : 'Referral code deactivated.')
+    } catch (failure) { setCodeError(failure.message || 'Unable to update referral code.') }
+    finally { setCodeSaving(false) }
+  }
+
   function exportCsv() {
     const url = URL.createObjectURL(new Blob([referralReportCsv(rows)], { type: 'text/csv;charset=utf-8;' }))
     const link = document.createElement('a')
@@ -75,14 +90,22 @@ export default function AdminReferrals({ data, components }) {
     {tab === 'partners' ? <>
       <div className="rounded-2xl border border-border bg-card p-5 text-sm leading-6">
         <p className="font-semibold">Discounts and referral commissions are separate.</p>
-        <p>Turn off the customer discount during high season and keep the code enabled to continue tracking referrals. Commission is a percentage of the vehicle rental after discount, before tax, excluding all extras and fees.</p>
+        <p>Customers can use partner codes with or without a discount. Turn off the customer discount during high season; referral tracking and commission continue. Commission is a percentage of the vehicle rental after discount, before tax, excluding all extras and fees.</p>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         {partners.length === 0 && <p className="rounded-2xl border border-border bg-card p-6">No partners yet. Add a partner to create your first code.</p>}
         {partners.map((partner) => <article key={partner.id} className="rounded-3xl border border-border bg-card p-6">
           <div className="flex items-start justify-between gap-4"><div><h2 className="text-xl font-bold">{partner.name}</h2><p className="mt-2 inline-block rounded-full bg-secondary px-3 py-1 font-mono font-bold">{partner.code}</p></div><Button type="button" variant="outline" className="rounded-full" aria-label={`Edit ${partner.name}`} onClick={() => edit(partner)}>Edit</Button></div>
           <dl className="mt-5 grid grid-cols-2 gap-4 text-sm"><div><dt className="text-muted-foreground">Customer discount</dt><dd className="mt-1 font-semibold">{partner.discountEnabled ? partner.discountType === 'percent' ? `${partner.discountValue}%` : money(partner.discountValue) : 'None · referral only'}</dd></div><div><dt className="text-muted-foreground">Partner commission</dt><dd className="mt-1 font-semibold">{partner.commissionPercent}% of vehicle rental after discount</dd></div></dl>
-          <p className="mt-4 text-sm text-muted-foreground">{partner.enabled ? 'Code enabled' : 'Code disabled · existing bookings stay tracked'}{partner.discountBlackouts.length > 0 ? ` · ${partner.discountBlackouts.length} high-season period(s)` : ''}</p>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">{partner.enabled ? 'Referral tracking active' : 'Code deactivated · existing referrals remain in your report'}{partner.discountBlackouts.length > 0 ? ` · ${partner.discountBlackouts.length} high-season period(s)` : ''}</p>
+            <details className="referral-code-actions">
+              <summary aria-label={`More options for ${partner.name}`}>More options</summary>
+              <div className="referral-code-actions-menu">
+                <button type="button" aria-haspopup="dialog" onClick={(event) => { event.currentTarget.closest('details').open = false; setCodeError(''); setCodeAction(partner) }}>{partner.enabled ? 'Deactivate code' : 'Reactivate code'}</button>
+              </div>
+            </details>
+          </div>
         </article>)}
       </div>
     </> : <>
@@ -121,11 +144,11 @@ export default function AdminReferrals({ data, components }) {
           <Field label="Partner name *"><Input value={form.name} maxLength="100" onChange={(event) => change({ name: event.target.value })} /></Field>
           <Field label="Referral code *" hint="3–32 letters, numbers, hyphens or underscores."><Input value={form.code} maxLength="32" onChange={(event) => change({ code: event.target.value.toUpperCase() })} /></Field>
           <Field label="Commission percentage *" hint="Vehicle rental after discount only. Tax, extras and fees are excluded."><Input type="number" min="0" max="100" step="0.01" value={form.commissionPercent} onChange={(event) => change({ commissionPercent: event.target.value })} /></Field>
-          <label className="flex items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={form.enabled} onChange={(event) => change({ enabled: event.target.checked })} className="h-4 w-4 accent-primary" />Code enabled for new bookings</label>
         </div>
+        {!form.enabled && <p className="rounded-2xl border border-border bg-secondary/50 p-4 text-sm">This code is deactivated. To accept new referrals, choose Reactivate code from More options on the partner card.</p>}
         <div className="rounded-2xl border border-border p-4">
-          <label className="flex items-center gap-3 font-semibold"><input type="checkbox" checked={form.discountEnabled} onChange={(event) => change({ discountEnabled: event.target.checked })} className="h-4 w-4 accent-primary" />Customer discount enabled</label>
-          <p className="mt-2 text-sm text-muted-foreground">Turn off for referral tracking without a discount. Your saved discount rate is retained.</p>
+          <label className="flex items-center gap-3 font-semibold"><input type="checkbox" checked={form.discountEnabled} onChange={(event) => change({ discountEnabled: event.target.checked })} className="h-4 w-4 accent-primary" />Give customers a discount</label>
+          <p className="mt-2 text-sm text-muted-foreground">Turn this off to charge the normal rental price. Referral tracking and commission continue, and your discount rate is saved for later.</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Field label="Discount type"><Select className="h-9 w-full" value={form.discountType} onChange={(event) => change({ discountType: event.target.value })}><option value="percent">Percentage</option><option value="fixed">Fixed amount (USD)</option></Select></Field>
             <Field label={form.discountType === 'percent' ? 'Customer discount (%)' : 'Customer discount (USD)'}><Input type="number" min="0" max={form.discountType === 'percent' ? '100' : undefined} step="0.01" value={form.discountValue} onChange={(event) => change({ discountValue: event.target.value })} /></Field>
@@ -140,6 +163,14 @@ export default function AdminReferrals({ data, components }) {
         </div>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <div className="flex justify-end gap-3"><Button type="button" variant="outline" className="rounded-full" disabled={saving} onClick={() => setForm(null)}>Cancel</Button><Button type="button" className="rounded-full" disabled={saving} onClick={savePartner}>{saving ? 'Saving…' : 'Save partner'}</Button></div>
+      </div>}
+    </Modal>
+    <Modal open={Boolean(codeAction)} onClose={() => !codeSaving && setCodeAction(null)} title={codeAction?.enabled ? 'Deactivate referral code?' : 'Reactivate referral code?'}>
+      {codeAction && <div className="space-y-5">
+        <p>{codeAction.enabled ? <>Stop accepting <strong>{codeAction.code}</strong> for new bookings? Only deactivate a code when you no longer want referrals from this partner.</> : <>Allow customers to use <strong>{codeAction.code}</strong> for new bookings again?</>}</p>
+        <p className="text-sm text-muted-foreground">Existing referred bookings and saved commissions remain in your reports. Customer discount settings are kept.</p>
+        {codeError && <p role="alert" className="text-sm text-red-700">{codeError}</p>}
+        <div className="flex justify-end gap-3"><Button type="button" variant="outline" disabled={codeSaving} onClick={() => setCodeAction(null)}>Cancel</Button><Button type="button" disabled={codeSaving} onClick={changeCodeStatus}>{codeSaving ? 'Saving…' : codeAction.enabled ? 'Deactivate code' : 'Reactivate code'}</Button></div>
       </div>}
     </Modal>
     <Modal open={Boolean(paying)} onClose={() => !payoutBusy && setPaying(null)} title="Mark commission paid?" className="max-w-md">
