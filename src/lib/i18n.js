@@ -1188,6 +1188,7 @@ const serviceTranslations = [
 ]
 serviceTranslations.push(['For luggage that will not fit comfortably in your rental car. Select transfer at pickup, at return, or both.', 'Para el equipaje que no quepa cómodamente en el vehículo de alquiler. Selecciona el traslado al recoger, al devolver o en ambos trayectos.', 'Voor bagage die niet goed in uw huurauto past. Kies vervoer bij ophalen, bij inleveren of beide.'])
 serviceTranslations.push(['Both ways', 'Ambos trayectos', 'Heen en terug'], ['Save', 'Ahorra', 'Bespaar'], ['Round trip', 'Ida y vuelta', 'Heen en terug'])
+serviceTranslations.push(['View breakdown', 'Ver desglose', 'Prijsopbouw bekijken'], ['Price breakdown', 'Desglose del precio', 'Prijsopbouw'], ['Review request', 'Revisar solicitud', 'Aanvraag controleren'], ['Estimate updates as you choose trip services and extras.', 'El presupuesto se actualiza al elegir servicios y extras.', 'De prijsindicatie wordt bijgewerkt wanneer u diensten en extra’s kiest.'])
 serviceTranslations.forEach(([english, spanish, dutch]) => { spanishText.set(english, spanish); dutchText.set(english, dutch) })
 
 const localizedText = { es: spanishText, nl: dutchText }

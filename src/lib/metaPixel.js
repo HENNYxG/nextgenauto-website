@@ -81,7 +81,7 @@ function installFacebookQueue() {
 
 function ensureMetaPixel(pathname = globalThis.location?.pathname || '') {
   const pixelId = configuredPixelId()
-  if (!pixelId || isAdminSurface(pathname) || !hasMarketingConsent()) return false
+  if (viteEnv.VITE_BOOKING_PREVIEW === 'true' || !pixelId || isAdminSurface(pathname) || !hasMarketingConsent()) return false
   const fbq = installFacebookQueue()
   if (!loaded) {
     const existingScript = document.querySelector?.(`script[src="${metaScriptUrl}"]`)
@@ -191,7 +191,7 @@ export function createMetaEventId(prefix = 'nga') {
 }
 
 export function getMetaTrackingSnapshot({ eventId = '' } = {}) {
-  if (!configuredPixelId() || isAdminSurface() || !hasMarketingConsent()) return null
+  if (viteEnv.VITE_BOOKING_PREVIEW === 'true' || !configuredPixelId() || isAdminSurface() || !hasMarketingConsent()) return null
   return compact({
     consent: true,
     eventId: cleanText(eventId, 120) || createMetaEventId('lead'),

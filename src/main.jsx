@@ -1,3 +1,4 @@
+import { bookingSteps, driverAgeValidationMessage } from './lib/bookingFlow.js'
 import { defaultServiceSettings, hotelServiceCharge, normalizeServiceSettings, validateServiceSettingsPatch } from './lib/servicePricing.js'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -515,13 +516,7 @@ const statusBadgeLabels = {
   ...statusLabels,
   pending: 'New',
 }
-const bookingStepLabels = {
-  1: 'Dates',
-  2: 'Pick a car',
-  3: 'Add-ons',
-  4: 'Customer details',
-  5: 'Trip details',
-}
+const bookingStepLabels = Object.fromEntries(bookingSteps.map((label, index) => [index + 1, label]))
 const rejectionCategories = ['Vehicle unavailable', 'Dates unavailable', 'Driver requirement', 'Duplicate request', 'Other']
 const rejectionTemplates = {
   English: {
@@ -2321,6 +2316,7 @@ function HomeSearch({ toast, featuredCount, onSearch }) {
   const [pickup, setPickup] = useState(defaultPickupDate())
   const [ret, setRet] = useState(defaultReturnDate(defaultPickupDate()))
   const [location, setLocation] = useState(pickupLocationOptions[0])
+  const [driverAge, setDriverAge] = useState('')
   const days = dayCount(pickup, ret)
   const lastMinutePickup = isShortLeadPickup(pickup) || isLastMinutePickup(pickup, '08:00', 16)
 
@@ -2329,7 +2325,9 @@ function HomeSearch({ toast, featuredCount, onSearch }) {
       toast('Select a return date at least 1 day after pickup.', 'error')
       return
     }
-    const nextQuery = `?pickup=${encodeURIComponent(pickup)}&return=${encodeURIComponent(ret)}&location=${encodeURIComponent(location)}`
+    const ageError = driverAgeValidationMessage(driverAge)
+    if (ageError) return toast(ageError, 'error')
+    const nextQuery = `?driverAge=${encodeURIComponent(driverAge)}&pickup=${encodeURIComponent(pickup)}&return=${encodeURIComponent(ret)}&location=${encodeURIComponent(location)}`
     trackEvent('booking_dates_selected', {
       pickup_date: pickup,
       return_date: ret,
@@ -2350,7 +2348,7 @@ function HomeSearch({ toast, featuredCount, onSearch }) {
 
   return (
     <div className="mt-10 rounded-3xl border border-border bg-card/95 p-6 shadow-2xl shadow-primary/10 backdrop-blur-xl lg:p-8">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Field label="Pick-up location" id="loc">
           <Select id="loc" icon={MapPin} value={location} onChange={(event) => setLocation(event.target.value)} className="h-12 w-full rounded-xl">
             {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', settings)}</option>)}
@@ -2365,6 +2363,9 @@ function HomeSearch({ toast, featuredCount, onSearch }) {
         </Field>
         <Field label="Return date" id="ret">
           <DateInput id="ret" value={ret} min={minimumReturnDate(pickup)} onChange={(event) => setRet(event.target.value)} className="h-12 rounded-xl" />
+        </Field>
+        <Field label="Driver age *" hint="Primary driver must be at least 21.">
+          <Input aria-label="Driver age" type="number" min="21" max="99" value={driverAge} onChange={(event) => setDriverAge(event.target.value)} className="h-12 rounded-xl" />
         </Field>
         <div className="flex items-end">
           <Button size="lg" className="h-12 w-full rounded-xl text-base font-semibold" onClick={searchCars}>
@@ -3093,7 +3094,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const addonPosition = (addon) => addon.id === 'additional-driver' ? 6 : isLuggageTransferAddon(addon) ? 5 : addonOrder[addon.id] ?? 4
   const bookingAddons = data.addons.filter((addon) => !isAfterHoursAddon(addon))
     .sort((a, b) => addonPosition(a) - addonPosition(b))
-  const initialStep = startAtCars ? 2 : 1
+  const initialStep = startAtCars && !driverAgeValidationMessage(params.get('driverAge')) ? 2 : 1
   const [step, setStep] = useState(initialStep)
   const [maxStepReached, setMaxStepReached] = useState(initialStep)
   const [pickup, setPickup] = useState(initialDates.pickup)
@@ -3111,7 +3112,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     noWhatsapp: false,
     phoneCountry: 'US',
     phone: '',
-    driverAge: '',
+    driverAge: params.get('driverAge') || '',
   })
   const [customerErrors, setCustomerErrors] = useState({})
   const [tripErrors, setTripErrors] = useState({})
@@ -3142,6 +3143,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   })
   const [submitting, setSubmitting] = useState(false)
   const [reviewOpen, setReviewOpen] = useState(false)
+  const [summaryOpen, setSummaryOpen] = useState(false)
   const [confirmingAnimation, setConfirmingAnimation] = useState(false)
   const [carSelectionPulse, setCarSelectionPulse] = useState('')
   const bookingShellRef = useRef(null)
@@ -3220,6 +3222,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     }))
   }, [])
 
+  useEffect(() => { setSummaryOpen(false) }, [step])
+
   useEffect(() => {
     trackEvent('booking_step_viewed', bookingAnalyticsParams({
       step_name: bookingStepLabels[step],
@@ -3258,8 +3262,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     trackEvent('booking_step_completed', bookingAnalyticsParams({
       step: completedStep,
       step_name: bookingStepLabels[completedStep],
-      next_step: Math.min(completedStep + 1, bookingStepLabels.length - 1),
-      next_step_name: bookingStepLabels[Math.min(completedStep + 1, bookingStepLabels.length - 1)],
+      next_step: Math.min(completedStep + 1, bookingSteps.length),
+      next_step_name: bookingStepLabels[Math.min(completedStep + 1, bookingSteps.length)],
       ...extra,
     }))
   }
@@ -3359,7 +3363,23 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     })
   }
 
+  function validateDriverAge() {
+    const message = driverAgeValidationMessage(customer.driverAge)
+    if (!message) return true
+    setCustomerErrors((current) => ({ ...current, driverAge: message }))
+    setStep(1)
+    data.toast(message, 'error')
+    return false
+  }
+
+  function continueFromTrip() {
+    if (!validateDriverAge() || !validateTripDetails()) return
+    trackStepCompleted(3)
+    goToStep(4)
+  }
+
   function continueFromDates() {
+    if (!validateDriverAge()) return
     if (!validateRentalDates(pickup, ret).valid) {
       trackEvent('booking_validation_failed', bookingAnalyticsParams({
         step: 1,
@@ -3377,8 +3397,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         : eligiblePickupTimeOptions(pickup, current.afterHoursPickup)[0]?.value || '',
       returnDate: ret,
       pickupLocation,
-      returnLocation: dropoffLocationOptions[0],
-      flightArrivalDate: pickup,
+      returnLocation: current.returnLocation || dropoffLocationOptions[0],
+      flightArrivalDate: current.flightArrivalDate || pickup,
     }))
     trackEvent('booking_dates_selected', {
       pickup_date: pickup,
@@ -3401,13 +3421,6 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     } else if (!validEmail(customer.email)) {
       errors.email = 'Enter a valid email address.'
     }
-    if (!customer.driverAge) {
-      errors.driverAge = 'Driver age is required.'
-    } else if (Number(customer.driverAge) < 21) {
-      errors.driverAge = 'Driver must be at least 21 years old.'
-    } else if (Number(customer.driverAge) > 99) {
-      errors.driverAge = 'Enter a valid driver age.'
-    }
     if (!customer.noWhatsapp) {
       if (!onlyDigits(customer.whatsappPhone)) {
         errors.whatsappPhone = 'WhatsApp phone is required.'
@@ -3425,8 +3438,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     setCustomerErrors(errors)
     if (Object.keys(errors).length > 0) {
       trackEvent('booking_validation_failed', bookingAnalyticsParams({
-        step: 4,
-        step_name: bookingStepLabels[4],
+        step: 5,
+        step_name: bookingStepLabels[5],
         reason: 'customer_details_invalid',
         field_count: Object.keys(errors).length,
         fields: Object.keys(errors).join(','),
@@ -3438,18 +3451,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   function continueFromCustomer() {
-    if (validateCustomerDetails()) {
-      trackStepCompleted(4, {
-        customer_has_whatsapp: !customer.noWhatsapp,
-      })
-      trackEvent('booking_trip_step_reached', {
-        vehicle_id: selectedCar?.id,
-        vehicle_name: selectedCar?.name,
-        value: grandTotal,
-        currency: 'USD',
-      })
-      goToStep(5)
-    }
+    reviewBooking()
   }
 
   function validateTripDetails() {
@@ -3481,12 +3483,13 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     setTripErrors(errors)
     if (Object.keys(errors).length > 0) {
       trackEvent('booking_validation_failed', bookingAnalyticsParams({
-        step: 5,
-        step_name: bookingStepLabels[5],
+        step: 3,
+        step_name: bookingStepLabels[3],
         reason: 'trip_details_invalid',
         field_count: Object.keys(errors).length,
         fields: Object.keys(errors).join(','),
       }))
+      setStep(3)
       data.toast('Please fix the highlighted fields.', 'error')
       return false
     }
@@ -3495,7 +3498,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
 
   function reviewBooking() {
     if (!selectedCar) return
-    if (!validateCustomerDetails() || !validateTripDetails()) return
+    if (!validateDriverAge() || !validateTripDetails() || !validateCustomerDetails()) return
     trackStepCompleted(5, {
       review_opened: true,
     })
@@ -3517,7 +3520,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
 
   async function confirmBooking() {
     if (!selectedCar) return
-    if (!validateCustomerDetails() || !validateTripDetails()) return
+    if (!validateDriverAge() || !validateTripDetails() || !validateCustomerDetails()) return
     trackEvent('booking_confirm_clicked', bookingAnalyticsParams({
       vehicle_id: selectedCar.id,
       vehicle_category: selectedCar.category,
@@ -3636,6 +3639,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   function continueFromCars() {
+    if (!selectedCar || !validateDriverAge()) return
+    trackEvent('booking_trip_step_reached', { vehicle_id: selectedCar.id, value: grandTotal, currency: 'USD' })
     trackStepCompleted(2, {
       vehicle_id: selectedCar?.id,
       vehicle_category: selectedCar?.category,
@@ -3645,7 +3650,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   function continueFromAddons() {
-    trackStepCompleted(3, {
+    trackStepCompleted(4, {
       selected_addons_count: selectedAddons.length,
     })
     trackEvent('booking_customer_step_reached', {
@@ -3654,22 +3659,24 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       value: grandTotal,
       currency: 'USD',
     })
-    goToStep(4)
+    goToStep(5)
   }
 
   const topNavigation = {
     1: { showBack: false, onNext: continueFromDates, nextDisabled: days < 1 },
     2: { onBack: () => setStep(1), onNext: continueFromCars, nextDisabled: !carId },
-    3: { onBack: () => setStep(2), onNext: continueFromAddons },
-    4: { onBack: () => setStep(3), onNext: continueFromCustomer },
-    5: { onBack: () => setStep(4), onNext: reviewBooking, nextLabel: submitting ? 'Confirming...' : 'Confirm booking', nextDisabled: submitting, icon: Check },
+    3: { onBack: () => setStep(2), onNext: continueFromTrip },
+    4: { onBack: () => setStep(3), onNext: continueFromAddons },
+    5: { onBack: () => setStep(4), onNext: reviewBooking, nextLabel: submitting ? 'Sending...' : 'Review request', nextDisabled: submitting, icon: Check },
   }[step]
 
   return (
-    <div ref={bookingShellRef} className={classNames('booking-flow mx-auto max-w-5xl px-4 sm:px-6 lg:px-8', embedded ? 'py-16' : 'py-12')}>
-      <StepIndicator step={step} maxStepReached={maxStepReached} onStepClick={setStep} />
+    <div ref={bookingShellRef} className={classNames('booking-flow mx-auto max-w-7xl px-4 sm:px-6 lg:px-8', selectedCar && step >= 2 && 'has-visible-estimate', embedded ? 'py-16' : 'py-12')}>
+      {import.meta.env.VITE_BOOKING_PREVIEW === 'true' && <div className="booking-preview-notice">Local test preview · Requests are saved locally and emails are not sent.</div>}
+      <StepIndicator step={step} maxStepReached={maxStepReached} onStepClick={(nextStep) => { if (nextStep === 1 || validateDriverAge()) setStep(nextStep) }} />
       <BookingNav {...topNavigation} top step={step} />
-      <div>
+      <div className={selectedCar && step >= 2 ? 'booking-estimate-layout' : undefined}>
+      <div className="booking-estimate-main">
       {step === 1 && (
         <>
           <section className="booking-date-card rounded-3xl border border-border bg-card p-8">
@@ -3677,7 +3684,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <p className="mt-1 text-sm text-muted-foreground">Tell us your dates so we can show you what's available.</p>
               <div className="booking-dates-grid mt-6">
               <Field label="Pick-up location" className="booking-location-field">
-                <Select icon={MapPin} value={pickupLocation} onChange={(event) => setPickupLocation(event.target.value)} className="h-11 w-full rounded-xl">
+                <Select icon={MapPin} value={pickupLocation} onChange={(event) => { setPickupLocation(event.target.value); setTrip((current) => ({ ...current, pickupLocation: event.target.value })) }} className="h-11 w-full rounded-xl">
                   {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', data.settings)}</option>)}
                 </Select>
               </Field>
@@ -3685,8 +3692,12 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                 const normalized = normalizeRentalDates({ pickup: event.target.value, ret })
                 setPickup(normalized.pickup)
                 setRet(normalized.ret)
+                setTrip((current) => ({ ...current, pickupDate: normalized.pickup, returnDate: normalized.ret, flightArrivalDate: current.flightArrivalDate === current.pickupDate ? normalized.pickup : current.flightArrivalDate }))
               }} className="h-11 rounded-xl" /></Field>
-              <Field label="Return date" className="booking-return-date-field"><DateInput value={ret} min={minimumReturnDate(pickup)} onChange={(event) => setRet(event.target.value)} className="h-11 rounded-xl" /></Field>
+              <Field label="Return date" className="booking-return-date-field"><DateInput value={ret} min={minimumReturnDate(pickup)} onChange={(event) => { setRet(event.target.value); setTrip((current) => ({ ...current, returnDate: event.target.value })) }} className="h-11 rounded-xl" /></Field>
+                <Field label="Driver age *" error={customerErrors.driverAge} hint="Primary driver must be at least 21.">
+                  <Input aria-label="Driver age" type="number" min="21" max="99" value={customer.driverAge} onChange={(event) => setCustomerField({ driverAge: event.target.value })} style={fieldErrorStyle(customerErrors.driverAge)} />
+                </Field>
             </div>
             {days === 2 && (
               <BookingMinimumNotice className="mt-5">
@@ -3738,7 +3749,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           <BookingNav onBack={() => setStep(1)} onNext={continueFromCars} nextDisabled={!carId} />
         </section>
       )}
-      {step === 3 && (
+      {step === 4 && (
         <section>
           <h2 className="text-2xl font-bold">Add-ons</h2>
           <p className="mt-1 text-sm text-muted-foreground">Optional extras for your reservation. <strong>Subject to availability</strong></p>
@@ -3820,12 +3831,12 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               )
             })}
           </div>
-          <BookingNav onBack={() => setStep(2)} onNext={continueFromAddons} />
+          <BookingNav onBack={() => setStep(3)} onNext={continueFromAddons} />
         </section>
       )}
-      {step === 4 && selectedCar && (
+      {step === 5 && selectedCar && (
         <section>
-          <div className="booking-checkout-grid grid gap-8 lg:grid-cols-3">
+          <div className="space-y-6">
           <div className="space-y-6">
             <div className="rounded-3xl border border-border bg-card p-8">
               <h2 className="text-2xl font-bold">Customer details</h2>
@@ -3845,9 +3856,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                 <Field label="Email *" error={customerErrors.email}>
                   <Input type="email" value={customer.email} onChange={(event) => setCustomerField({ email: event.target.value })} maxLength="255" style={fieldErrorStyle(customerErrors.email)} />
                 </Field>
-                <Field label="Driver age *" error={customerErrors.driverAge} hint="Primary driver must be at least 21.">
-                  <Input type="number" min="21" max="99" value={customer.driverAge} onChange={(event) => setCustomerField({ driverAge: event.target.value })} style={fieldErrorStyle(customerErrors.driverAge)} />
-                </Field>
+
                 <Field label="WhatsApp phone *" full error={customerErrors.whatsappPhone} hint={`${countryNameFor(whatsappCountry)} example: ${whatsappExample || `${whatsappDigits} digit number`}`}>
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <CountryCodePicker
@@ -3917,14 +3926,13 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               </Link>
             </div>
           </div>
-          <BookingSummary selectedCar={selectedCar} quote={quote} pickup={pickup} ret={ret} pickupLocation={pickupLocation} />
           </div>
-          <BookingNav onBack={() => setStep(3)} onNext={continueFromCustomer} />
+          <BookingNav onBack={() => setStep(4)} onNext={continueFromCustomer} nextLabel="Review request" />
         </section>
       )}
-      {step === 5 && selectedCar && (
+      {step === 3 && selectedCar && (
         <section>
-          <div className="booking-checkout-grid grid gap-8 lg:grid-cols-3">
+          <div className="space-y-6">
             <div className="space-y-6">
               <div className="rounded-3xl border border-border bg-card p-8">
                 <h2 className="text-2xl font-bold">Trip details</h2>
@@ -4075,12 +4083,35 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                 </p>
               </div>
             </div>
-            <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupLocation={trip.pickupLocation} showTaxes />
           </div>
-          <BookingNav onBack={() => setStep(4)} onNext={reviewBooking} nextLabel={submitting ? 'Confirming...' : 'Confirm booking'} nextDisabled={submitting} icon={Check} />
+          <BookingNav onBack={() => setStep(2)} onNext={continueFromTrip} />
         </section>
       )}
       </div>
+      {selectedCar && step >= 2 && (
+        <div className="booking-estimate-sidebar space-y-4">
+          <Field label="Payment method">
+            <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip((current) => ({ ...current, paymentMethod }))} />
+          </Field>
+          <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes />
+          <p className="mt-3 text-sm text-muted-foreground">Estimate updates as you choose trip services and extras.</p>
+        </div>
+      )}
+      </div>
+      {selectedCar && step >= 2 && (
+        <>
+          <div className="booking-mobile-pricebar">
+            <div><span>Estimated total</span> <span>({trip.paymentMethod})</span><strong>{formatCurrency(grandTotal)}</strong></div>
+            <Button variant="outline" onClick={() => setSummaryOpen(true)}>View breakdown</Button>
+          </div>
+          <Modal open={summaryOpen} onClose={() => setSummaryOpen(false)} title="Price breakdown">
+            <Field label="Payment method">
+              <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip((current) => ({ ...current, paymentMethod }))} />
+            </Field>
+            <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes />
+          </Modal>
+        </>
+      )}
       <Modal open={reviewOpen} onClose={() => setReviewOpen(false)} title="Review booking">
         <div className="booking-review-modal space-y-6">
           <div>
@@ -4118,7 +4149,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   )
 }
 
-function BookingSummary({ selectedCar, quote, pickup, ret, pickupLocation, showTaxes = false }) {
+function BookingSummary({ selectedCar, quote, pickup, ret, pickupLocation, returnLocation, showTaxes = true }) {
   const finalTotal = showTaxes ? quote.total : quote.subtotal
   return (
     <aside className="booking-summary-shell lg:sticky lg:top-24 lg:h-fit">
@@ -4134,7 +4165,8 @@ function BookingSummary({ selectedCar, quote, pickup, ret, pickupLocation, showT
         <dl className="booking-trip-list mt-4 text-sm">
           <SummaryRow k="Pickup" v={pickup} />
           <SummaryRow k="Return" v={ret} />
-          <SummaryRow k="Location" v={pickupLocation} />
+          <SummaryRow k="Pickup location" v={pickupLocation} />
+          {returnLocation && <SummaryRow k="Return location" v={returnLocation} />}
           <SummaryRow k="Duration" v={`${quote.actualRentalDays} days`} />
         </dl>
         <div className="booking-price-list mt-5 text-sm">
@@ -4157,8 +4189,8 @@ function BookingSummary({ selectedCar, quote, pickup, ret, pickupLocation, showT
 }
 
 function StepIndicator({ step, maxStepReached, onStepClick }) {
-  const labels = ['Dates', 'Pick a car', 'Add-ons', 'Customer details', 'Trip details']
-  const shortLabels = ['Dates', 'Car', 'Extras', 'Info', 'Trip']
+  const labels = bookingSteps
+  const shortLabels = ['Dates', 'Car', 'Trip', 'Extras', 'Info']
   return (
     <ol className="booking-stepper">
       {labels.map((label, index) => {

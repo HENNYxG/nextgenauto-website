@@ -5731,3 +5731,44 @@ button.admin-calendar-agenda-item:hover {
     animation: none;
   }
 }
+
+/* Booking estimate stays visible while the customer builds the request. */
+.booking-estimate-main { min-width: 0; }
+.booking-estimate-sidebar { display: none; }
+.booking-mobile-pricebar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 1rem calc(0.8rem + env(safe-area-inset-bottom));
+  border-top: 1px solid #e2e5e8;
+  background: #fff;
+  color: #111619;
+  box-shadow: 0 -6px 22px rgba(15, 23, 42, 0.07);
+}
+.booking-mobile-pricebar > div { min-width: 0; font-size: 0.75rem; }
+.booking-mobile-pricebar strong { display: block; font-size: 1.25rem; line-height: 1.4; }
+.booking-preview-notice {
+  margin-bottom: 1rem;
+  padding: 0.8rem 1rem;
+  border-radius: 0.9rem;
+  background: #fff8d8;
+  color: #5c4b00;
+  font-size: 0.85rem;
+}
+@media (max-width: 1023px) {
+  .booking-flow.has-visible-estimate { padding-bottom: 7rem; }
+  body:has(.booking-mobile-pricebar) .whatsapp-widget { bottom: 6.5rem; }
+}
+@media (min-width: 900px) {
+  .booking-flow .booking-dates-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .booking-estimate-layout { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; align-items: start; gap: 2rem; }
+  .booking-estimate-sidebar { display: block; position: sticky; top: 6rem; }
+  .booking-estimate-sidebar > .field { margin-bottom: 1rem; }
+  .booking-mobile-pricebar { display: none; }
+}

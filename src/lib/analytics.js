@@ -70,7 +70,7 @@ export function getAnalyticsConsentState() {
 }
 
 function canMeasure(pathname) {
-  return Boolean(measurementId) && !isAdminSurface(pathname)
+  return viteEnv.VITE_BOOKING_PREVIEW !== 'true' && Boolean(measurementId) && !isAdminSurface(pathname)
 }
 
 function cleanText(value, max = 120) {
