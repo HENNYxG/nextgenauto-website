@@ -1,3 +1,4 @@
+import { isAfterHoursAddon, resolveAfterHoursFee, validateAfterHoursFeePatch } from '../src/lib/addonPricing.js'
 import { cloneSiteData, defaultSiteData } from './siteDataDefaults.mjs'
 
 const siteDataKeys = ['cars', 'addons', 'blocks', 'settings', 'templates']
@@ -20,12 +21,7 @@ export function normalizeSiteData(input = {}) {
     }))
   }
   if (Array.isArray(input.addons)) {
-    data.addons = input.addons.map((addon) => (
-      addon?.id === 'after-hours'
-      && addon.description === 'Unlock pickup or return times outside the standard 8:00 AM to 6:00 PM window.'
-        ? { ...addon, description: 'Unlock pickup or return times outside the standard 8:00 AM to 5:00 PM window.' }
-        : addon
-    ))
+    data.addons = input.addons.filter((addon) => !isAfterHoursAddon(addon))
   }
   if (Array.isArray(input.blocks)) data.blocks = input.blocks
   if (input.settings && typeof input.settings === 'object') {
@@ -35,6 +31,7 @@ export function normalizeSiteData(input = {}) {
       ? Math.round(Math.max(0, minimumRentalCharge) * 100) / 100
       : defaultSiteData.settings.minimumRentalCharge
   }
+  data.settings.afterHoursFee = resolveAfterHoursFee(input.settings, input.addons)
   if (input.templates && typeof input.templates === 'object') {
     data.templates = {
       English: { ...data.templates.English, ...(input.templates.English || {}) },
@@ -67,7 +64,7 @@ export function createD1SiteDataStore(db) {
   return {
     async getAll() {
       const { results = [] } = await db.prepare('SELECT key, value FROM site_data').all()
-      const data = cloneSiteData(defaultSiteData)
+      const data = {}
       for (const row of results) {
         if (!siteDataKeys.includes(row.key)) continue
         try {
@@ -79,8 +76,9 @@ export function createD1SiteDataStore(db) {
       return normalizeSiteData(data)
     },
     async update(patch = {}) {
+      validateAfterHoursFeePatch(patch)
       const current = await this.getAll()
-      const next = normalizeSiteData({ ...current, ...patch })
+      const next = normalizeSiteData({ ...current, ...patch, settings: { ...current.settings, ...patch.settings } })
       const updatedAt = nowIso()
       const statements = siteDataKeys.map((key) => (
         db.prepare('INSERT INTO site_data (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')

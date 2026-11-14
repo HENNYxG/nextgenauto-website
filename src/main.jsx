@@ -15,7 +15,7 @@ import { isCarAvailable } from './lib/availability.js'
 import { getAdminBookingStatusPresentation } from './lib/adminBookingPresentation.js'
 import { defaultPickupDate, defaultReturnDate, earliestPickupDate, flightArrivalTimeOptions, hasMinimumPickupLeadTime, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates, pickupInstructionsSendAt } from './lib/bookingDates.js'
 import { afterHoursSelectionCount, calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
-import { AFTER_HOURS_ADDON_ID, addonPriceLabel, addonQuantity, addonShowsQuantity, buildAddonDetail, isAfterHoursAddon } from './lib/addonPricing.js'
+import { buildBookingAddonDetails, validateAfterHoursFeePatch, addonPriceLabel, addonQuantity, addonShowsQuantity, buildAddonDetail, isAfterHoursAddon } from './lib/addonPricing.js'
 import { applySeo, carIdFromRoute, carPath, getCarSeoContent, getFleetPageContent } from './seo.js'
 import {
   Armchair,
@@ -95,14 +95,6 @@ const companyAddress = 'Hooiberg 26C, Santa Cruz, Aruba'
 const companyPhone = '+297 561 4064'
 const reservationsEmail = 'reservations@carsnextgen.com'
 const companyHours = 'Mon–Sun · 7:00 AM – 9:00 PM · After hours pickup/drop-off available'
-const afterHoursAddon = {
-  id: AFTER_HOURS_ADDON_ID,
-  name: 'After Hours Pickup/Dropoff',
-  description: 'Unlock pickup or return times outside the standard 8:00 AM to 5:00 PM window.',
-  pricePerDay: 25,
-  icon: 'Clock',
-}
-
 const initialCars = [
   {
     id: 'c1',
@@ -203,7 +195,6 @@ const initialCars = [
 ]
 
 const initialAddons = [
-  afterHoursAddon,
   { id: 'child-seat', name: 'Child Seat', description: 'Forward-facing child seat for young passengers.', pricePerDay: 5, icon: 'Baby' },
   { id: 'additional-driver', name: 'Additional Driver', description: 'Add a second authorized driver at no charge.', pricePerDay: 0, icon: 'Users' },
   { id: 'beach-cooler', name: 'Beach Cooler', description: 'Insulated cooler for beach days.', pricePerDay: 5, icon: 'Snowflake' },
@@ -220,6 +211,7 @@ const initialSettings = {
   mapsUrl: googleMapsUrl,
   hours: companyHours,
   minimumRentalCharge: 185,
+  afterHoursFee: 25,
   chargeTaxForCashPayments: true,
   policies:
     "Minimum age: 21 years. Valid driver's license held for at least 2 years required. Credit card in driver's name for security deposit. Fuel policy: full-to-full. Free cancellation up to 48 hours before pickup. Late returns charged at hourly rate. Off-road driving is not permitted. All vehicles include Basic Third-Party Liability; optional coverage upgrades are available at pickup.",
@@ -3043,7 +3035,7 @@ function CarDetail({ id, data }) {
           <div className="mt-8">
             <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Available add-ons</h3>
             <ul className="mt-3 space-y-2">
-              {data.addons.map((addon) => (
+              {data.addons.filter((addon) => !isAfterHoursAddon(addon)).map((addon) => (
                 <li key={addon.id} className="flex items-center gap-2 text-sm">
                   <Check className="h-4 w-4 text-primary-foreground bg-primary rounded-full p-0.5" />
                   <span className="font-medium">{addon.name}</span>
@@ -3084,7 +3076,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const params = new URLSearchParams(location.search)
   const initialDates = normalizeRentalDates({ pickup: params.get('pickup'), ret: params.get('return') })
   const activeCars = useMemo(() => data.cars.filter((car) => car.status === 'active'), [data.cars])
-  const bookingAddons = [...data.addons].sort((a, b) => (a.id === afterHoursAddon.id ? -1 : b.id === afterHoursAddon.id ? 1 : 0))
+  const bookingAddons = data.addons.filter((addon) => !isAfterHoursAddon(addon))
   const initialStep = startAtCars ? 2 : 1
   const [step, setStep] = useState(initialStep)
   const [maxStepReached, setMaxStepReached] = useState(initialStep)
@@ -3139,11 +3131,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const noVehicleTrackedKeyRef = useRef('')
   const days = validateRentalDates(pickup, ret).rentalDays
   const selectedCar = activeCars.find((car) => car.id === carId)
-  const afterHoursQuantity = afterHoursSelectionCount(trip)
-  const selectedAddonQuoteDetails = useMemo(() => selectedAddons.map((id) => {
-    const addon = data.addons.find((item) => item.id === id)
-    return buildAddonDetail(addon, days, { quantity: addonQuantities[id], afterHoursQuantity })
-  }).filter(Boolean), [selectedAddons, data.addons, afterHoursQuantity, addonQuantities, days])
+  const selectedAddonQuoteDetails = useMemo(() => buildBookingAddonDetails({
+    addons: data.addons,
+    selectedAddonIds: selectedAddons,
+    addonQuantities,
+    trip: { afterHoursPickup: trip.afterHoursPickup, afterHoursDropoff: trip.afterHoursDropoff },
+    settings: data.settings,
+    days,
+  }), [selectedAddons, data.addons, trip.afterHoursPickup, trip.afterHoursDropoff, data.settings.afterHoursFee, addonQuantities, days])
   const quote = useMemo(() => calculateRentalQuote({
     car: selectedCar,
     pickupDate: trip.pickupDate || pickup,
@@ -3312,13 +3307,6 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       if (!checked) delete next[id]
       return next
     })
-    if (id === afterHoursAddon.id) {
-      setTrip((current) => ({
-        ...current,
-        afterHoursPickup: checked,
-        afterHoursDropoff: checked,
-      }))
-    }
   }
 
   function setAddonQuantity(id, quantity) {
@@ -3338,8 +3326,6 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
 
   function setAfterHoursChoice(kind, checked) {
     const flag = kind === 'pickup' ? 'afterHoursPickup' : 'afterHoursDropoff'
-    const nextPickup = kind === 'pickup' ? checked : trip.afterHoursPickup
-    const nextDropoff = kind === 'dropoff' ? checked : trip.afterHoursDropoff
 
     setTrip((current) => {
       const next = { ...current, [flag]: checked }
@@ -3350,16 +3336,6 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         }
       }
       return next
-    })
-    setAddonQuantities((items) => {
-      if (checked || nextPickup || nextDropoff) return items
-      const next = { ...items }
-      delete next[afterHoursAddon.id]
-      return next
-    })
-    setSelectedAddons((items) => {
-      const withoutAfterHours = items.filter((item) => item !== afterHoursAddon.id)
-      return nextPickup || nextDropoff ? [afterHoursAddon.id, ...withoutAfterHours] : withoutAfterHours
     })
   }
 
@@ -3549,7 +3525,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       returnTime: trip.returnTime,
       pickupLocation: trip.pickupLocation,
       returnLocation: trip.returnLocation,
-      addons: selectedAddons,
+      addons: addonDetails.map((addon) => addon.id),
       addonQuantities,
       afterHoursPickup: trip.afterHoursPickup,
       afterHoursDropoff: trip.afterHoursDropoff,
@@ -7296,7 +7272,7 @@ function AdminAddons({ data }) {
       />
       <div className="overflow-hidden rounded-3xl border border-border bg-card">
         <div className="admin-addons-mobile-list divide-y divide-border">
-          {data.addons.map((addon) => (
+          {data.addons.filter((addon) => !isAfterHoursAddon(addon)).map((addon) => (
             <div key={addon.id} className="admin-mobile-list-row">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -7323,7 +7299,7 @@ function AdminAddons({ data }) {
         <Table className="admin-addons-table">
           <thead className="bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground"><tr><th className="px-6 py-3 text-left">Name</th><th className="px-6 py-3 text-left">Description</th><th className="px-6 py-3 text-left">Price</th><th className="px-6 py-3" /></tr></thead>
           <tbody className="divide-y divide-border">
-            {data.addons.map((addon) => (
+            {data.addons.filter((addon) => !isAfterHoursAddon(addon)).map((addon) => (
               <tr key={addon.id}>
                 <td className="px-6 py-4 font-semibold">{addon.name}</td>
                 <td className="px-6 py-4 text-muted-foreground">{addon.description}</td>
@@ -7400,7 +7376,8 @@ function AdminSettings({ data }) {
   }, [data.templates, templatesDirty])
   async function save() {
     try {
-      await data.saveSiteData({ settings: { ...form, whatsapp: form.phone } })
+      validateAfterHoursFeePatch({ settings: form })
+      await data.saveSiteData({ settings: { ...form, afterHoursFee: Number(form.afterHoursFee), whatsapp: form.phone } })
       setSettingsDirty(false)
       data.confirmAction('Settings saved.')
     } catch (error) {
@@ -7459,6 +7436,16 @@ function AdminSettings({ data }) {
         <Field label="Address" full><Input value={form.address} onChange={(event) => updateForm({ ...form, address: event.target.value })} /></Field>
         <Field label="Google Maps listing" full><Input value={form.mapsUrl || ''} onChange={(event) => updateForm({ ...form, mapsUrl: event.target.value })} /></Field>
         <Field label="Hours" full><Input value={form.hours} onChange={(event) => updateForm({ ...form, hours: event.target.value })} /></Field>
+        <Field label="After-hours fee per pickup/return (USD)" full hint="Charged once for each checked after-hours pickup or return. One checked box adds this fee; both add it twice.">
+          <Input
+            aria-label="After-hours fee per pickup/return (USD)"
+            type="number"
+            min="0"
+            step="0.01"
+            value={form.afterHoursFee ?? 25}
+            onChange={(event) => updateForm({ ...form, afterHoursFee: event.target.value })}
+          />
+        </Field>
         <Field label="Minimum rental charge (USD)" full hint="If the vehicle rental is below this amount, the difference is added as a separate minimum-charge adjustment.">
           <Input
             type="number"

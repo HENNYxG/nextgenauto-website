@@ -106,13 +106,6 @@ export const defaultCars = [
 }))
 
 export const defaultAddons = [
-  {
-    id: 'after-hours',
-    name: 'After Hours Pickup/Dropoff',
-    description: 'Unlock pickup or return times outside the standard 8:00 AM to 5:00 PM window.',
-    pricePerDay: 25,
-    icon: 'Clock',
-  },
   { id: 'child-seat', name: 'Child Seat', description: 'Forward-facing child seat for young passengers.', pricePerDay: 5, icon: 'Baby' },
   { id: 'additional-driver', name: 'Additional Driver', description: 'Add a second authorized driver at no charge.', pricePerDay: 0, icon: 'Users' },
   { id: 'beach-cooler', name: 'Beach Cooler', description: 'Insulated cooler for beach days.', pricePerDay: 5, icon: 'Snowflake' },
@@ -129,6 +122,7 @@ export const defaultSettings = {
   mapsUrl: 'https://www.google.com/maps/place/Next+Gen+Car+Rental+Aruba/@12.5213419,-69.9998143,1155m/data=!3m2!1e3!4b1!4m6!3m5!1s0x8e85399119ca114f:0x7e62ccbf3ff011c2!8m2!3d12.5213419!4d-69.9998143!16s%2Fg%2F11xdl_h9nb?entry=tts',
   hours: 'Mon-Sun · 7:00 AM - 9:00 PM · After hours pickup/drop-off available',
   minimumRentalCharge: 185,
+  afterHoursFee: 25,
   chargeTaxForCashPayments: true,
   policies:
     "Minimum age: 21 years. Valid driver's license held for at least 2 years required. Credit card in driver's name for security deposit. Fuel policy: full-to-full. Free cancellation up to 48 hours before pickup. Late returns charged at hourly rate. Off-road driving is not permitted. All vehicles include Basic Third-Party Liability; optional coverage upgrades are available at pickup.",
