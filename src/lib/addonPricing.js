@@ -1,3 +1,5 @@
+import { afterHoursSelectionCount } from './rentalPricing.js'
+
 export const AFTER_HOURS_ADDON_ID = 'after-hours'
 
 export function isAfterHoursAddon(addon) {
@@ -53,4 +55,35 @@ export function buildAddonDetail(addon, days, { quantity: requestedQuantity, aft
     ...(billingType === 'one-time' ? { price } : { pricePerDay: price }),
     total: roundMoney(price * quantity * (daily ? days : 1)),
   }
+}
+
+// Read legacy catalog rates only while upgrading settings. New quotes use the
+// settings rate; the reserved ID survives solely as a stable snapshot line ID.
+export function resolveAfterHoursFee(settings = {}, addons = []) {
+  const valid = (value) => (typeof value === 'number' || typeof value === 'string')
+    && String(value).trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0
+  const legacyRate = addons.find(isAfterHoursAddon)?.pricePerDay
+  const value = valid(settings?.afterHoursFee) ? settings.afterHoursFee : valid(legacyRate) ? legacyRate : 25
+  return roundMoney(Number(value))
+}
+
+export function validateAfterHoursFeePatch(patch = {}) {
+  if (!Object.hasOwn(patch.settings || {}, 'afterHoursFee')) return
+  const value = patch.settings.afterHoursFee
+  if (!(typeof value === 'number' || typeof value === 'string')
+    || String(value).trim() === '' || !Number.isFinite(Number(value)) || Number(value) < 0) {
+    throw Object.assign(new Error('After-hours fee must be a non-negative amount in USD.'), { statusCode: 400 })
+  }
+}
+
+export function buildBookingAddonDetails({ addons = [], selectedAddonIds = [], addonQuantities = {}, trip = {}, settings = {}, days }) {
+  const details = [...new Set(selectedAddonIds)].filter((id) => id !== AFTER_HOURS_ADDON_ID).map((id) => (
+    buildAddonDetail(addons.find((addon) => addon.id === id), days, { quantity: addonQuantities[id] })
+  )).filter(Boolean)
+  const service = buildAddonDetail({
+    id: AFTER_HOURS_ADDON_ID,
+    name: 'After Hours Pickup/Dropoff',
+    pricePerDay: resolveAfterHoursFee(settings, addons),
+  }, days, { afterHoursQuantity: afterHoursSelectionCount(trip) })
+  return service ? [service, ...details] : details
 }

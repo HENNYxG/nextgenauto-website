@@ -6,7 +6,7 @@ import {
   renderPickupInstructionsEmail,
 } from './hostedEmailRenderers.mjs'
 import { hasMinimumPickupLeadTime, pickupInstructionsSendAt } from '../src/lib/bookingDates.js'
-import { AFTER_HOURS_ADDON_ID, buildAddonDetail } from '../src/lib/addonPricing.js'
+import { AFTER_HOURS_ADDON_ID, buildBookingAddonDetails } from '../src/lib/addonPricing.js'
 import { afterHoursSelectionCount, calculateRentalQuote, validateRentalDates } from '../src/lib/rentalPricing.js'
 
 const allowedStatuses = new Set(['pending', 'confirmed', 'active', 'completed', 'cancelled', 'rejected'])
@@ -158,13 +158,14 @@ export function createBookingService({ store, emailer, analytics, settings = {},
         ...(afterHoursQuantity > 0 ? [AFTER_HOURS_ADDON_ID] : []),
         ...submittedAddonIds.filter((addonId) => addonId !== AFTER_HOURS_ADDON_ID),
       ].filter((addonId, index, items) => items.indexOf(addonId) === index)
-      const addonDetails = authoritativeAddonIds.map((addonId) => {
-        const addon = siteData?.addons?.find((item) => item.id === addonId)
-        return buildAddonDetail(addon, dateValidation.rentalDays, {
-          quantity: input.addonQuantities?.[addonId],
-          afterHoursQuantity,
-        })
-      }).filter(Boolean)
+      const addonDetails = buildBookingAddonDetails({
+        addons: siteData?.addons,
+        selectedAddonIds: authoritativeAddonIds,
+        addonQuantities: input.addonQuantities,
+        trip: input,
+        settings: siteData?.settings,
+        days: dateValidation.rentalDays,
+      })
       const quote = calculateRentalQuote({
         car,
         pickupDate: input.pickupDate,

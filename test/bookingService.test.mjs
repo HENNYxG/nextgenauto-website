@@ -506,13 +506,12 @@ test('after-hours pickup and drop-off are charged once per selected service', as
     under25FeePerDay: 18,
     dynamicPricing: [],
   }
-  const afterHours = { id: 'after-hours', name: 'After Hours Pickup/Dropoff', pricePerDay: 25, billingType: 'daily', quantity: true }
 
   async function createAfterHoursCase(id, afterHoursPickup, afterHoursDropoff) {
     const service = createBookingService({
       store: memoryStore(),
       emailer: recordingEmailer([]),
-      getSiteData: async () => ({ cars: [car], addons: [afterHours] }),
+      getSiteData: async () => ({ cars: [car], addons: [], settings: { afterHoursFee: 25 } }),
       now: () => new Date('2026-07-03T12:00:00.000Z'),
     })
     return service.createBookingRequest({
@@ -2386,4 +2385,37 @@ test('admin booking API exposes schedule and cancel pickup email actions', async
     'pickup_instructions_cancel',
   ])
   assert.ok(calls.every((call) => call.options.credentials === 'include'))
+})
+
+test('after-hours setting requires admin authentication and survives D1 save/re-read', async () => {
+  const env = { DB: fakeD1(), ADMIN_EMAIL: 'office@carsnextgen.com', ADMIN_API_TOKEN: 'admin-token' }
+  const patch = (fee, authenticated = true) => worker.fetch(new Request('https://admin.carsnextgen.com/api/site-data', {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', ...(authenticated ? { authorization: 'Bearer admin-token' } : {}) },
+    body: JSON.stringify({ siteData: { settings: { afterHoursFee: fee } } }),
+  }), env)
+  assert.equal((await patch(32.5, false)).status, 401)
+  assert.equal((await patch(32.5)).status, 200)
+  const read = async () => (await (await worker.fetch(new Request('https://carsnextgen.com/api/site-data'), env)).json()).siteData
+  let saved = await read()
+  assert.equal(saved.settings.afterHoursFee, 32.5)
+  assert.equal(saved.addons.some((addon) => addon.id === 'after-hours'), false)
+  for (const value of [-1, '', 'bad', null]) assert.equal((await patch(value)).status, 400)
+  assert.equal((await read()).settings.afterHoursFee, 32.5)
+  assert.equal((await patch(0)).status, 200)
+  assert.equal((await read()).settings.afterHoursFee, 0)
+})
+
+test('saved booking after-hours snapshot is not repriced when fee changes', async () => {
+  const site = normalizeSiteData({ settings: { afterHoursFee: 32.5 }, addons: [] })
+  const service = createBookingService({ store: memoryStore(), emailer: recordingEmailer([]), getSiteData: async () => site, now: () => new Date('2026-07-03T12:00:00.000Z') })
+  const first = await service.createBookingRequest({ ...sampleBooking, id: 'old-rate', addons: [], afterHoursPickup: true, afterHoursDropoff: false })
+  assert.equal(first.addonTotalPrice, 32.5)
+  site.settings.afterHoursFee = 40
+  const second = await service.createBookingRequest({ ...sampleBooking, id: 'new-rate', addons: [], afterHoursPickup: true, afterHoursDropoff: true })
+  assert.equal(second.addonTotalPrice, 80)
+  const original = (await service.listBookings()).find((booking) => booking.id === first.id)
+  assert.equal(original.addonTotalPrice, 32.5)
+  assert.equal(original.addonDetails[0].pricePerDay, 32.5)
+  assert.match(renderBookingReceivedCustomerEmail(original).text, /1 × \$32.5/)
 })
