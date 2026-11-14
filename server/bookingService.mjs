@@ -1,4 +1,4 @@
-import { AIRPORT_SHUTTLE_PICKUP, airportFlightNumberError } from '../src/lib/airportFlight.js'
+import { AIRPORT_SHUTTLE_PICKUP, airportFlightErrors } from '../src/lib/airportFlight.js'
 import {
   renderBookingConfirmedEmail,
   renderBookingReceivedCustomerEmail,
@@ -146,7 +146,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     if (input.flightNotBooked !== undefined && typeof input.flightNotBooked !== 'boolean') {
       throw Object.assign(new Error('Flight not booked must be true or false.'), { statusCode: 400 })
     }
-    const flightError = airportFlightNumberError(input, now())
+    const flightError = Object.values(airportFlightErrors(input, now())).join(' ')
     if (flightError) throw Object.assign(new Error(flightError), { statusCode: 400 })
     const flightNotBooked = input.pickupLocation === AIRPORT_SHUTTLE_PICKUP && input.flightNotBooked === true
     emailer.assertReady?.()
@@ -238,6 +238,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
       ...authoritativePricing,
       flightNotBooked,
       flightNumber: flightNotBooked ? undefined : String(input.flightNumber || '').trim() || undefined,
+      airline: flightNotBooked ? undefined : String(input.airline || '').trim() || undefined,
       notes: String(input.notes || '').trim() || undefined,
       id,
       status: 'pending',

@@ -1,4 +1,4 @@
-import { AIRPORT_SHUTTLE_PICKUP, FLIGHT_NOT_BOOKED_LABEL, FLIGHT_FOLLOWUP_MESSAGE, requiresAirportFlightNumber, airportFlightNumberError } from './lib/airportFlight.js'
+import { AIRPORT_SHUTTLE_PICKUP, FLIGHT_NOT_BOOKED_LABEL, FLIGHT_FOLLOWUP_MESSAGE, requiresAirportFlightDetails, airportFlightErrors } from './lib/airportFlight.js'
 import { bookingSteps, driverAgeValidationMessage } from './lib/bookingFlow.js'
 import { defaultServiceSettings, hotelServiceCharge, normalizeServiceSettings, validateServiceSettingsPatch } from './lib/servicePricing.js'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -3185,7 +3185,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const selectionCars = activeCars.filter((car) => car.soldOut || isCarAvailable(car.id, pickup, ret, data.bookings, data.blocks))
   const needsFlightDetails = /airport|office walk-in|rental office/i.test(trip.pickupLocation)
   const airportPickup = trip.pickupLocation === AIRPORT_SHUTTLE_PICKUP
-  const flightNumberRequired = requiresAirportFlightNumber(trip)
+  const flightDetailsRequired = requiresAirportFlightDetails(trip)
   const needsPickupAccommodation = /hotel\/airbnb/i.test(trip.pickupLocation)
   const needsReturnAccommodation = /hotel\/airbnb/i.test(trip.returnLocation)
   const whatsappCountry = customer.whatsappCountry || 'US'
@@ -3459,9 +3459,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   function validateTripDetails() {
-    const errors = {}
-    const flightError = airportFlightNumberError(trip)
-    if (flightError) errors.flightNumber = flightError
+    const errors = airportFlightErrors(trip)
     if (!trip.pickupDate) errors.pickupDate = 'Pickup date is required.'
     if (!trip.pickupTime) errors.pickupTime = 'Pickup time is required.'
     if (trip.pickupDate && trip.pickupTime && !hasMinimumPickupLeadTime(trip.pickupDate, trip.pickupTime)) {
@@ -3571,7 +3569,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       flightArrivalTime: trip.flightArrivalTime || undefined,
       flightNumber: airportPickup && trip.flightNotBooked ? undefined : trip.flightNumber.trim() || undefined,
       flightNotBooked: airportPickup && trip.flightNotBooked,
-      airline: trip.airline || undefined,
+      airline: airportPickup && trip.flightNotBooked ? undefined : trip.airline.trim() || undefined,
       passengerCount: Number(trip.passengerCount),
       luggageCount: Number(trip.luggageCount),
       paymentMethod: trip.paymentMethod,
@@ -4050,13 +4048,15 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                           {flightTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                         </Select>
                       </Field>
-                      <Field label={flightNumberRequired ? 'Flight number *' : 'Flight number'} error={tripErrors.flightNumber} hint={flightNumberRequired ? 'Required for airport pickups less than 10 days away, unless your flight is not booked yet.' : undefined}>
-                        <Input aria-label={flightNumberRequired ? 'Flight number *' : 'Flight number'} value={trip.flightNumber} onChange={(event) => setTripField({ flightNumber: event.target.value.toUpperCase() })} required={flightNumberRequired} disabled={airportPickup && trip.flightNotBooked} aria-invalid={!!tripErrors.flightNumber} style={fieldErrorStyle(tripErrors.flightNumber)} maxLength="20" className="h-11 rounded-xl" />
+                      <Field label={flightDetailsRequired ? 'Flight number *' : 'Flight number'} error={tripErrors.flightNumber} hint={flightDetailsRequired ? 'Required for airport pickups less than 10 days away, unless your flight is not booked yet.' : undefined}>
+                        <Input aria-label={flightDetailsRequired ? 'Flight number *' : 'Flight number'} value={trip.flightNumber} onChange={(event) => setTripField({ flightNumber: event.target.value.toUpperCase() })} required={flightDetailsRequired} disabled={airportPickup && trip.flightNotBooked} aria-invalid={!!tripErrors.flightNumber} style={fieldErrorStyle(tripErrors.flightNumber)} maxLength="20" className="h-11 rounded-xl" />
                       </Field>
-                      <Field label="Airline"><Input value={trip.airline} onChange={(event) => setTrip({ ...trip, airline: event.target.value })} maxLength="80" className="h-11 rounded-xl" /></Field>
+                      <Field label={flightDetailsRequired ? 'Airline *' : 'Airline'} error={tripErrors.airline} hint={flightDetailsRequired ? 'Required for airport pickups less than 10 days away, unless your flight is not booked yet.' : undefined}>
+                        <Input aria-label={flightDetailsRequired ? 'Airline *' : 'Airline'} value={trip.airline} onChange={(event) => setTripField({ airline: event.target.value })} required={flightDetailsRequired} disabled={airportPickup && trip.flightNotBooked} aria-invalid={!!tripErrors.airline} style={fieldErrorStyle(tripErrors.airline)} maxLength="80" className="h-11 rounded-xl" />
+                      </Field>
                       {airportPickup && <div className="sm:col-span-2">
                         <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                          <input type="checkbox" checked={trip.flightNotBooked} onChange={(event) => setTripField({ flightNotBooked: event.target.checked }, ['flightNotBooked', 'flightNumber'])} className="h-4 w-4 accent-primary" />
+                          <input type="checkbox" checked={trip.flightNotBooked} onChange={(event) => setTripField({ flightNotBooked: event.target.checked }, ['flightNotBooked', 'flightNumber', 'airline'])} className="h-4 w-4 accent-primary" />
                           <span>I haven't booked my flight yet</span>
                         </label>
                         {trip.flightNotBooked && <p className="mt-3 text-sm leading-6 text-muted-foreground" role="status">{FLIGHT_FOLLOWUP_MESSAGE}</p>}

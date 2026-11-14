@@ -623,7 +623,7 @@ function translateSpanish(value) {
   const replacements = [
     ["Flight not booked — details pending", "Vuelo sin reservar — datos pendientes"],
     ["Flight details follow-up", "Envío de datos del vuelo"],
-    ["Please send us your flight number by WhatsApp or email once you have booked, so we can coordinate your airport pickup.", "Envíanos tu número de vuelo por WhatsApp o correo electrónico cuando hayas reservado para coordinar tu recogida en el aeropuerto."],
+    ["Please send us your airline and flight number by WhatsApp or email once you have booked, so we can coordinate your airport pickup.", "Envíanos la aerolínea y el número de vuelo por WhatsApp o correo electrónico cuando hayas reservado para coordinar tu recogida en el aeropuerto."],
     ["Included", "Incluido"],
     ["At pickup", "Al recoger"],
     ["At return", "Al devolver"],
@@ -689,7 +689,7 @@ function translateDutch(value) {
   const replacements = [
     ["Flight not booked — details pending", "Vlucht nog niet geboekt — gegevens volgen"],
     ["Flight details follow-up", "Vluchtgegevens doorgeven"],
-    ["Please send us your flight number by WhatsApp or email once you have booked, so we can coordinate your airport pickup.", "Stuur ons uw vluchtnummer via WhatsApp of e-mail zodra u geboekt heeft, zodat we uw ophaalservice op de luchthaven kunnen afstemmen."],
+    ["Please send us your airline and flight number by WhatsApp or email once you have booked, so we can coordinate your airport pickup.", "Stuur ons uw luchtvaartmaatschappij en vluchtnummer via WhatsApp of e-mail zodra u geboekt heeft, zodat we uw ophaalservice op de luchthaven kunnen afstemmen."],
     ["Included", "Inbegrepen"],
     ["At pickup", "Bij ophalen"],
     ["At return", "Bij inleveren"],
