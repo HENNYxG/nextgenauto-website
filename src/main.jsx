@@ -16,7 +16,7 @@ import { isCarAvailable } from './lib/availability.js'
 import { getAdminBookingStatusPresentation } from './lib/adminBookingPresentation.js'
 import { defaultPickupDate, defaultReturnDate, earliestPickupDate, flightArrivalTimeOptions, hasMinimumPickupLeadTime, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates, pickupInstructionsSendAt } from './lib/bookingDates.js'
 import { afterHoursSelectionCount, calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
-import { buildBookingAddonDetails, isLuggageTransferAddon, validateAfterHoursFeePatch, addonPriceLabel, addonQuantity, addonShowsQuantity, buildAddonDetail, isAfterHoursAddon } from './lib/addonPricing.js'
+import { buildBookingAddonDetails, buildLuggageTransferDetail, luggageTransferBothWaysPrice, isLuggageTransferAddon, validateLuggageTransferPatch, validateAfterHoursFeePatch, addonPriceLabel, addonQuantity, addonShowsQuantity, buildAddonDetail, isAfterHoursAddon } from './lib/addonPricing.js'
 import { applySeo, carIdFromRoute, carPath, getCarSeoContent, getFleetPageContent } from './seo.js'
 import {
   Armchair,
@@ -196,7 +196,7 @@ const initialCars = [
 ]
 
 const initialAddons = [
-  { id: 'luggage-transfer', serviceType: 'luggage-transfer', name: 'Luggage Transfer', description: 'For luggage that will not fit comfortably in your rental car. Select transfer at pickup, at return, or both.', pricePerDay: 20, billingType: 'per-service', quantity: false, icon: 'Package' },
+  { id: 'luggage-transfer', serviceType: 'luggage-transfer', roundTripEnabled: true, roundTripPrice: 35, name: 'Luggage Transfer', description: 'For luggage that will not fit comfortably in your rental car. Select transfer at pickup, at return, or both.', pricePerDay: 20, billingType: 'per-service', quantity: false, icon: 'Package' },
   { id: 'child-seat', name: 'Child Seat', description: 'Forward-facing child seat for young passengers.', pricePerDay: 5, icon: 'Baby' },
   { id: 'additional-driver', name: 'Additional Driver', description: 'Add a second authorized driver at no charge.', pricePerDay: 0, icon: 'Users' },
   { id: 'beach-cooler', name: 'Beach Cooler', description: 'Insulated cooler for beach days.', pricePerDay: 5, icon: 'Snowflake' },
@@ -3747,6 +3747,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               const checked = selectedAddons.includes(addon.id)
               const quantity = addonQuantity(addon, addonQuantities[addon.id])
               if (isLuggageTransferAddon(addon)) {
+                const luggageDetail = buildLuggageTransferDetail(addon, trip)
+                const bothWaysPrice = luggageTransferBothWaysPrice(addon)
+                const savings = Math.round((Number(addon.pricePerDay) * 2 - bothWaysPrice) * 100) / 100
                 return (
                   <div key={addon.id} className="rounded-2xl border-2 border-border bg-card p-5 sm:col-span-2">
                     <div className="flex items-center justify-between gap-3">
@@ -3754,6 +3757,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       <div className="text-sm font-semibold">{formatCurrency(addon.pricePerDay)} <span>each way</span></div>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">{addon.description}</p>
+                    {savings > 0 && <p className="mt-3 text-sm font-semibold"><span>Both ways</span>: {formatCurrency(bothWaysPrice)} · <span>Save</span> {formatCurrency(savings)}</p>}
                     <div className="mt-4 space-y-3">
                       {[['luggageTransferPickup', 'At pickup'], ['luggageTransferReturn', 'At return']].map(([flag, label]) => (
                         <label key={flag} className="flex cursor-pointer items-center justify-between gap-3 text-sm">
@@ -3765,7 +3769,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                         </label>
                       ))}
                     </div>
-                    {(trip.luggageTransferPickup || trip.luggageTransferReturn) && <p className="mt-4 border-t border-border pt-3 text-sm font-semibold"><span>Luggage transfer total</span>: {formatCurrency(Number(addon.pricePerDay) * (Number(trip.luggageTransferPickup) + Number(trip.luggageTransferReturn)))}</p>}
+                    {luggageDetail && <p className="mt-4 border-t border-border pt-3 text-sm font-semibold"><span>Luggage transfer total</span>: {formatCurrency(luggageDetail.total)}</p>}
                   </div>
                 )
               }
@@ -7295,11 +7299,14 @@ function AdminAddons({ data }) {
       name,
       description: form.description,
       pricePerDay: Number(form.pricePerDay),
-      ...(luggageTransfer ? { serviceType: 'luggage-transfer', billingType: 'per-service', quantity: false } : afterHours ? {} : { billingType: form.billingType, quantity: form.quantity }),
+      ...(luggageTransfer ? { serviceType: 'luggage-transfer', billingType: 'per-service', quantity: false, roundTripEnabled: form.roundTripEnabled !== false, roundTripPrice: form.roundTripPrice ?? 35 } : afterHours ? {} : { billingType: form.billingType, quantity: form.quantity }),
     }
     const nextAddons = editing
       ? data.addons.map((addon) => addon.id === editing.id ? { ...addon, ...fields } : addon)
       : [...data.addons, { ...fields, icon: 'Package', id: `a${Date.now()}` }]
+    if (luggageTransfer) {
+      try { validateLuggageTransferPatch({ addons: nextAddons }) } catch (error) { return data.toast(error.message, 'error') }
+    }
     setSaving(true)
     try {
       await data.saveSiteData({ addons: nextAddons })
@@ -7385,9 +7392,20 @@ function AdminAddons({ data }) {
                 />
               </div>
             )}
-            <Field label={priceLabel} hint={luggageTransfer ? 'Customers choose At pickup, At return, or both. Each selected direction is charged once.' : afterHours ? 'Automatically applied for each after-hours pickup or drop-off.' : undefined}>
+            <Field label={priceLabel} hint={luggageTransfer ? 'Charged for pickup or return alone. When both are selected, an enabled round-trip offer applies automatically.' : afterHours ? 'Automatically applied for each after-hours pickup or drop-off.' : undefined}>
               <Input type="number" required min="0" step="0.01" value={form.pricePerDay} onChange={(event) => setForm({ ...form, pricePerDay: event.target.value })} />
             </Field>
+            {luggageTransfer && (
+              <div className="space-y-3 rounded-2xl border border-border p-4">
+                <label className="admin-checkbox">
+                  <input type="checkbox" checked={form.roundTripEnabled !== false} onChange={(event) => setForm({ ...form, roundTripEnabled: event.target.checked })} />
+                  Offer a round-trip price
+                </label>
+                <Field label="Round-trip price: pickup + return (USD)" hint="Applied automatically when both directions are selected. Customers always pay the lower of this price and two one-way transfers. Turn the offer off to charge each direction separately; the saved price is retained.">
+                  <Input aria-label="Luggage round-trip price (USD)" type="number" required min="0" step="0.01" value={form.roundTripPrice ?? 35} onChange={(event) => setForm({ ...form, roundTripPrice: event.target.value })} />
+                </Field>
+              </div>
+            )}
             {!afterHours && !luggageTransfer && (
               <label className="admin-checkbox">
                 <input type="checkbox" checked={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.checked })} />

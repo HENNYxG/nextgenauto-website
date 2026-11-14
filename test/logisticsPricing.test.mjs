@@ -24,13 +24,13 @@ test('migrates the saved luggage item to $20 directional billing once, preservin
   assert.equal(normalizeSiteData(data).addons[0].pricePerDay, 32.5)
 })
 
-test('luggage flags independently charge 0/20/40 once per direction, ignoring quantities and rental length', () => {
+test('luggage flags independently charge 0/20/35 with a round-trip offer, ignoring quantities and rental length', () => {
   const addons = normalizeSiteData({ addons: [legacyLuggage] }).addons
   for (const pickup of [false, true]) for (const ret of [false, true]) for (const days of [1, 7]) {
     const details = buildBookingAddonDetails({ addons, selectedAddonIds: [legacyLuggage.id], addonQuantities: { [legacyLuggage.id]: 99 }, days, trip: { luggageTransferPickup: pickup, luggageTransferReturn: ret } })
     assert.equal(details.length, pickup || ret ? 1 : 0)
     if (details.length) {
-      assert.equal(details[0].total, (Number(pickup) + Number(ret)) * 20)
+      assert.equal(details[0].total, pickup && ret ? 35 : 20)
       assert.deepEqual(details[0].directions, { pickup, return: ret })
       assert.equal(details[0].label.includes('At pickup'), pickup)
       assert.equal(details[0].label.includes('At return'), ret)
@@ -38,7 +38,7 @@ test('luggage flags independently charge 0/20/40 once per direction, ignoring qu
   }
   assert.equal(buildBookingAddonDetails({ addons, days: 3, trip: { luggageTransferPickup: 'true' } }).length, 0)
   const details = buildBookingAddonDetails({ addons, days: 7, trip: { luggageTransferPickup: true, luggageTransferReturn: true, afterHoursPickup: true, afterHoursDropoff: true }, settings: { afterHoursFee: 25 } })
-  assert.equal(details.reduce((sum, line) => sum + line.total, 0), 90)
+  assert.equal(details.reduce((sum, line) => sum + line.total, 0), 85)
 })
 
 test('delivery and collection apply only to the two car services, independently of shuttles and included switches', () => {
@@ -65,10 +65,10 @@ test('service charges stack before tax and card fees without being absorbed into
   const addons = normalizeSiteData({ addons: [legacyLuggage] }).addons
   const addonDetails = buildBookingAddonDetails({ addons, days: 3, trip: { luggageTransferPickup: true, luggageTransferReturn: true, afterHoursPickup: true } })
   const quote = calculateRentalQuote({ ...quoteBase, pickupLocation: 'Hotel/Airbnb Drop Off', returnLocation: 'Hotel/Airbnb Pick-up', serviceSettings: { hotelDeliveryIncluded: false, hotelDeliveryFee: 30, hotelCollectionFee: 40 }, addonDetails, paymentMethod: 'Credit' })
-  assert.equal(quote.subtotal, 320)
-  assert.equal(quote.estimatedTax, 22.4)
-  assert.equal(quote.creditCardFee, 11.98)
-  assert.equal(quote.total, 354.38)
+  assert.equal(quote.subtotal, 315)
+  assert.equal(quote.estimatedTax, 22.05)
+  assert.equal(quote.creditCardFee, 11.8)
+  assert.equal(quote.total, 348.85)
 })
 
 test('directional summaries and included labels translate to Spanish and Dutch', () => {
@@ -106,5 +106,57 @@ test('settings and luggage rate survive fresh file reads, preserve prices throug
     await assert.rejects(store.update({ settings: { hotelCollectionIncluded: 'false' } }), /Invalid/)
     assert.equal((await store.getAll()).settings.hotelDeliveryFee, 35.5)
     assert.equal(normalizeServiceSettings({ hotelCollectionFee: 0 }).hotelCollectionFee, 0)
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
+
+test('round-trip rate is configurable, can be disabled, never surcharges, and preserves direction count', () => {
+  const data = normalizeSiteData({ addons: [legacyLuggage] })
+  const addon = data.addons[0]
+  for (const rate of [30, 35, 0, 50]) {
+    addon.roundTripPrice = rate
+    const details = buildBookingAddonDetails({ addons: [addon], days: 4, trip: { luggageTransferPickup: true, luggageTransferReturn: true } })
+    const expected = Math.min(rate, 40)
+    assert.equal(details[0].total, expected)
+    assert.equal(details[0].quantity, 2)
+    assert.deepEqual(details[0].directions, { pickup: true, return: true })
+    const quote = calculateRentalQuote({ ...quoteBase, addonDetails: details })
+    const line = quote.lineItems.find((item) => item.id === addon.id)
+    assert.equal(line.total, expected)
+    assert.equal(line.quantity * line.unitPrice, line.total)
+  }
+  addon.roundTripEnabled = false
+  addon.roundTripPrice = 30
+  assert.equal(buildBookingAddonDetails({ addons: [addon], trip: { luggageTransferPickup: true, luggageTransferReturn: true } })[0].total, 40)
+  addon.roundTripEnabled = true
+  assert.equal(buildBookingAddonDetails({ addons: [addon], trip: { luggageTransferPickup: true } })[0].total, 20)
+  assert.equal(buildBookingAddonDetails({ addons: [addon], trip: { luggageTransferReturn: true } })[0].total, 20)
+  assert.equal(buildBookingAddonDetails({ addons: [addon], trip: {} }).length, 0)
+  for (const locale of ['es', 'nl']) {
+    const label = 'Luggage transfer (At pickup + At return; round trip — $30)'
+    assert.notEqual(translateText(label, locale), label)
+  }
+})
+
+test('round-trip settings persist after save/reload, retain disabled rate, and reject invalid values', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'nextgen-round-trip-'))
+  const file = join(dir, 'site.json')
+  try {
+    const store = createFileSiteDataStore(file)
+    const data = normalizeSiteData({ addons: [legacyLuggage] })
+    data.addons[0].roundTripPrice = '30'
+    await store.update({ addons: data.addons })
+    let loaded = await createFileSiteDataStore(file).getAll()
+    assert.equal(loaded.addons[0].roundTripPrice, 30)
+    assert.equal(loaded.addons[0].pricePerDay, 20)
+    loaded.addons[0].roundTripEnabled = false
+    await store.update({ addons: loaded.addons })
+    loaded = await createFileSiteDataStore(file).getAll()
+    assert.equal(loaded.addons[0].roundTripEnabled, false)
+    assert.equal(loaded.addons[0].roundTripPrice, 30)
+    for (const bad of [-1, '', null, true, 'bad', Infinity]) {
+      await assert.rejects(store.update({ addons: [{ ...loaded.addons[0], roundTripPrice: bad }] }), /non-negative/)
+    }
+    await assert.rejects(store.update({ addons: [{ ...loaded.addons[0], roundTripEnabled: 'false' }] }), /on or off/)
+    assert.equal((await store.getAll()).addons[0].roundTripPrice, 30)
   } finally { await rm(dir, { recursive: true, force: true }) }
 })

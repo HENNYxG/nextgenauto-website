@@ -2438,10 +2438,10 @@ test('server prices directional luggage and hotel services from saved settings a
   })
   assert.equal(booking.hotelDeliveryFee, 35)
   assert.equal(booking.hotelPickupFee, 45)
-  assert.equal(booking.addonTotalPrice, 65)
+  assert.equal(booking.addonTotalPrice, 60)
   assert.equal(booking.addonDetails.find((a) => a.id === 'a1788481865272').quantity, 2)
   assert.equal(booking.addons.includes('a1788481865272'), true)
-  assert.match(renderBookingReceivedCustomerEmail(booking).text, /At pickup \+ At return; 2 × \$20/)
+  assert.match(renderBookingReceivedCustomerEmail(booking).text, /At pickup \+ At return; round trip — \$35/)
   const roundTrip = rowToBooking(bookingToRow(booking))
   assert.equal(roundTrip.luggageTransferPickup, true)
   assert.equal(roundTrip.luggageTransferReturn, true)
@@ -2449,7 +2449,7 @@ test('server prices directional luggage and hotel services from saved settings a
   for (const language of ['Spanish', 'Dutch']) {
     const text = renderBookingReceivedCustomerEmail({ ...booking, preferredLanguage: language }).text
     assert.doesNotMatch(text, /Hotel\/Airbnb car delivery|Luggage transfer/)
-    assert.match(text, /2 × \$20/)
+    assert.match(text, /\$35/)
   }
   site.settings.hotelDeliveryIncluded = true
   site.settings.hotelCollectionIncluded = true
@@ -2463,7 +2463,7 @@ test('server prices directional luggage and hotel services from saved settings a
   const original = (await service.listBookings()).find((b) => b.id === booking.id)
   assert.equal(original.hotelDeliveryFee, 35)
   assert.equal(original.hotelPickupFee, 45)
-  assert.equal(original.addonDetails.find((a) => a.id === 'a1788481865272').total, 40)
+  assert.equal(original.addonDetails.find((a) => a.id === 'a1788481865272').total, 35)
 })
 
 test('admin logistics settings and luggage price persist through D1; invalid and unauthenticated writes fail', async () => {
@@ -2485,4 +2485,46 @@ test('admin logistics settings and luggage price persist through D1; invalid and
   for (const value of [-1, '', null, 'bad', true]) assert.equal((await patch({ settings: { hotelCollectionFee: value } })).status, 400)
   assert.equal((await patch({ settings: { hotelDeliveryIncluded: 'true' } })).status, 400)
   assert.equal((await read()).settings.hotelCollectionFee, 42)
+})
+
+test('luggage round-trip changes affect new quotes while preserving older $40 and $35 booking snapshots', async () => {
+  const store = memoryStore()
+  const historical = { ...sampleBooking, id: 'historical-luggage-40', status: 'pending', luggageTransferPickup: true, luggageTransferReturn: true, addonDetails: [{ id: 'a1788481865272', name: 'Luggage Transfer', label: 'Luggage transfer (At pickup + At return; 2 × $20)', quantity: 2, pricePerDay: 20, total: 40 }], addonTotalPrice: 40, pricingLineItems: [{ id: 'a1788481865272', type: 'addon', label: 'Luggage transfer (At pickup + At return; 2 × $20)', quantity: 2, unitPrice: 20, total: 40 }] }
+  await store.create(historical)
+  const site = normalizeSiteData({ addons: [{ id: 'a1788481865272', name: 'Luggage Transfer', pricePerDay: 20 }] })
+  const service = createBookingService({ store, emailer: recordingEmailer([]), getSiteData: async () => site, now: () => new Date('2026-07-03T12:00:00Z') })
+  const first = await service.createBookingRequest({ ...sampleBooking, id: 'round-trip-35', addons: [], luggageTransferPickup: true, luggageTransferReturn: true })
+  assert.equal(first.addonTotalPrice, 35)
+  assert.equal(first.addonDetails[0].discount, 5)
+  assert.match(renderBookingReceivedCustomerEmail(first).text, /round trip — \$35/)
+  site.addons[0].roundTripPrice = 30
+  const second = await service.createBookingRequest({ ...sampleBooking, id: 'round-trip-30', addons: [], luggageTransferPickup: true, luggageTransferReturn: true })
+  assert.equal(second.addonTotalPrice, 30)
+  assert.equal(second.addonDetails[0].discount, 10)
+  const saved = await service.listBookings()
+  assert.equal(saved.find((b) => b.id === first.id).addonTotalPrice, 35)
+  const old = saved.find((b) => b.id === historical.id)
+  assert.equal(old.addonTotalPrice, 40)
+  assert.deepEqual(old.pricingLineItems, historical.pricingLineItems)
+  assert.deepEqual(old.addonDetails, historical.addonDetails)
+})
+
+test('round-trip rate and offer switch persist through authenticated D1 saves and reject invalid writes', async () => {
+  const env = { DB: fakeD1(), ADMIN_EMAIL: 'office@carsnextgen.com', ADMIN_API_TOKEN: 'admin-token' }
+  const patch = (addons, authenticated = true) => worker.fetch(new Request('https://admin.carsnextgen.com/api/site-data', {
+    method: 'PATCH', headers: { 'content-type': 'application/json', ...(authenticated ? { authorization: 'Bearer admin-token' } : {}) }, body: JSON.stringify({ siteData: { addons } }),
+  }), env)
+  const addon = { id: 'luggage-transfer', serviceType: 'luggage-transfer', name: 'Luggage Transfer', pricePerDay: 20, roundTripPrice: 30, roundTripEnabled: true }
+  assert.equal((await patch([addon], false)).status, 401)
+  assert.equal((await patch([addon])).status, 200)
+  const read = async () => (await (await worker.fetch(new Request('https://carsnextgen.com/api/site-data'), env)).json()).siteData.addons[0]
+  let saved = await read()
+  assert.equal(saved.roundTripPrice, 30)
+  assert.equal(saved.roundTripEnabled, true)
+  assert.equal((await patch([{ ...saved, roundTripEnabled: false }])).status, 200)
+  saved = await read()
+  assert.equal(saved.roundTripPrice, 30)
+  assert.equal(saved.roundTripEnabled, false)
+  for (const value of ['', -1, null, 'bad', true]) assert.equal((await patch([{ ...saved, roundTripPrice: value }])).status, 400)
+  assert.equal((await read()).roundTripPrice, 30)
 })

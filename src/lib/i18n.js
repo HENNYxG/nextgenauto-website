@@ -1187,6 +1187,7 @@ const serviceTranslations = [
   ]
 ]
 serviceTranslations.push(['For luggage that will not fit comfortably in your rental car. Select transfer at pickup, at return, or both.', 'Para el equipaje que no quepa cómodamente en el vehículo de alquiler. Selecciona el traslado al recoger, al devolver o en ambos trayectos.', 'Voor bagage die niet goed in uw huurauto past. Kies vervoer bij ophalen, bij inleveren of beide.'])
+serviceTranslations.push(['Both ways', 'Ambos trayectos', 'Heen en terug'], ['Save', 'Ahorra', 'Bespaar'], ['Round trip', 'Ida y vuelta', 'Heen en terug'])
 serviceTranslations.forEach(([english, spanish, dutch]) => { spanishText.set(english, spanish); dutchText.set(english, dutch) })
 
 const localizedText = { es: spanishText, nl: dutchText }
@@ -1242,6 +1243,8 @@ export function translateText(value, locale = 'en') {
   const core = text.trim()
   const hotelService = core.match(/^(Hotel\/Airbnb car (?:delivery|collection))( — Included)?$/)
   if (hotelService) return `${leading}${localizedText[locale].get(hotelService[1])}${hotelService[2] ? ` — ${localizedText[locale].get('Included')}` : ''}${trailing}`
+  const luggageRoundTrip = core.match(/^Luggage transfer \(At pickup \+ At return; round trip — \$(.+)\)$/)
+  if (luggageRoundTrip) return `${leading}${localizedText[locale].get('Luggage transfer')} (${localizedText[locale].get('At pickup')} + ${localizedText[locale].get('At return')}; ${localizedText[locale].get('Round trip')} — $${luggageRoundTrip[1]})${trailing}`
   const luggageService = core.match(/^Luggage transfer \((At pickup(?: \+ At return)?|At return); (\d+) × \$(.+)\)$/)
   if (luggageService) return `${leading}${localizedText[locale].get('Luggage transfer')} (${luggageService[1].split(' + ').map((leg) => localizedText[locale].get(leg)).join(' + ')}; ${luggageService[2]} × $${luggageService[3]})${trailing}`
   const perWay = core.match(/^(\$[\d.,]+) each way$/)
