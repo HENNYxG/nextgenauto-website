@@ -618,6 +618,12 @@ function textBlock({ title, intro, statusLines = [], booking, settings, finePrin
 
 function translateSpanish(value) {
   const replacements = [
+    ["Included", "Incluido"],
+    ["At pickup", "Al recoger"],
+    ["At return", "Al devolver"],
+    ["Luggage transfer", "Traslado de equipaje"],
+    ["Hotel/Airbnb car delivery", "Entrega del vehículo en hotel/Airbnb"],
+    ["Hotel/Airbnb car collection", "Recogida del vehículo en hotel/Airbnb"],
     ['Pickup Hotel/Airbnb address', 'Dirección de hotel/Airbnb de recogida'],
     ['Return Hotel/Airbnb address', 'Dirección de hotel/Airbnb de devolución'],
     ['Pickup Hotel/Airbnb name', 'Nombre de hotel/Airbnb de recogida'],
@@ -674,6 +680,12 @@ function translateSpanish(value) {
 
 function translateDutch(value) {
   const replacements = [
+    ["Included", "Inbegrepen"],
+    ["At pickup", "Bij ophalen"],
+    ["At return", "Bij inleveren"],
+    ["Luggage transfer", "Bagagevervoer"],
+    ["Hotel/Airbnb car delivery", "Auto bezorgen bij hotel/Airbnb"],
+    ["Hotel/Airbnb car collection", "Auto ophalen bij hotel/Airbnb"],
     ['Pickup Hotel/Airbnb address', 'Adres hotel/Airbnb voor ophalen'],
     ['Return Hotel/Airbnb address', 'Adres hotel/Airbnb voor inleveren'],
     ['Pickup Hotel/Airbnb name', 'Naam hotel/Airbnb voor ophalen'],

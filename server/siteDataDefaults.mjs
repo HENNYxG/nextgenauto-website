@@ -1,3 +1,5 @@
+import { defaultServiceSettings } from '../src/lib/servicePricing.js'
+
 export const defaultCars = [
   {
     id: 'c1',
@@ -106,6 +108,7 @@ export const defaultCars = [
 }))
 
 export const defaultAddons = [
+  { id: 'luggage-transfer', serviceType: 'luggage-transfer', name: 'Luggage Transfer', description: 'For luggage that will not fit comfortably in your rental car. Select transfer at pickup, at return, or both.', pricePerDay: 20, billingType: 'per-service', quantity: false, icon: 'Package' },
   { id: 'child-seat', name: 'Child Seat', description: 'Forward-facing child seat for young passengers.', pricePerDay: 5, icon: 'Baby' },
   { id: 'additional-driver', name: 'Additional Driver', description: 'Add a second authorized driver at no charge.', pricePerDay: 0, icon: 'Users' },
   { id: 'beach-cooler', name: 'Beach Cooler', description: 'Insulated cooler for beach days.', pricePerDay: 5, icon: 'Snowflake' },
@@ -114,6 +117,7 @@ export const defaultAddons = [
 ]
 
 export const defaultSettings = {
+  ...defaultServiceSettings,
   companyName: 'Next Gen Auto',
   email: 'office@carsnextgen.com',
   phone: '+297 561 4064',

@@ -2419,3 +2419,70 @@ test('saved booking after-hours snapshot is not repriced when fee changes', asyn
   assert.equal(original.addonDetails[0].pricePerDay, 32.5)
   assert.match(renderBookingReceivedCustomerEmail(original).text, /1 × \$32.5/)
 })
+
+test('server prices directional luggage and hotel services from saved settings and retains historical snapshots', async () => {
+  const site = normalizeSiteData({
+    cars: [{ id: 'c1', name: 'Compact', status: 'active', pricePerDay: 55 }],
+    addons: [{ id: 'a1788481865272', name: 'Luggage Transfer — $25 each way', pricePerDay: 25, quantity: true }],
+    settings: { hotelDeliveryFee: 35, hotelDeliveryIncluded: false, hotelCollectionFee: 45, hotelCollectionIncluded: false },
+  })
+  const service = createBookingService({ store: memoryStore(), emailer: recordingEmailer([]), getSiteData: async () => site, now: () => new Date('2026-07-03T12:00:00Z') })
+  await assert.rejects(service.createBookingRequest({ ...sampleBooking, addons: ['a1788481865272'], luggageTransferPickup: undefined, luggageTransferReturn: undefined }), /options have changed/)
+  await assert.rejects(service.createBookingRequest({ ...sampleBooking, luggageTransferPickup: 'true' }), /checkboxes/)
+  const booking = await service.createBookingRequest({
+    ...sampleBooking, id: 'directional-services', pickupLocation: 'Hotel/Airbnb Drop Off', returnLocation: 'Hotel/Airbnb Pick-up',
+    pickupAccommodationName: 'Test Hotel', pickupAccommodationAddress: 'Test Street',
+    luggageTransferPickup: true, luggageTransferReturn: true, afterHoursPickup: true, afterHoursDropoff: false,
+    addons: [], addonQuantities: { a1788481865272: 99 }, hotelDeliveryFee: 0, hotelPickupFee: 0,
+    serviceSettings: { hotelDeliveryIncluded: true }, addonDetails: [], totalPrice: 1,
+  })
+  assert.equal(booking.hotelDeliveryFee, 35)
+  assert.equal(booking.hotelPickupFee, 45)
+  assert.equal(booking.addonTotalPrice, 65)
+  assert.equal(booking.addonDetails.find((a) => a.id === 'a1788481865272').quantity, 2)
+  assert.equal(booking.addons.includes('a1788481865272'), true)
+  assert.match(renderBookingReceivedCustomerEmail(booking).text, /At pickup \+ At return; 2 × \$20/)
+  const roundTrip = rowToBooking(bookingToRow(booking))
+  assert.equal(roundTrip.luggageTransferPickup, true)
+  assert.equal(roundTrip.luggageTransferReturn, true)
+  assert.equal(roundTrip.hotelDeliveryFee, 35)
+  for (const language of ['Spanish', 'Dutch']) {
+    const text = renderBookingReceivedCustomerEmail({ ...booking, preferredLanguage: language }).text
+    assert.doesNotMatch(text, /Hotel\/Airbnb car delivery|Luggage transfer/)
+    assert.match(text, /2 × \$20/)
+  }
+  site.settings.hotelDeliveryIncluded = true
+  site.settings.hotelCollectionIncluded = true
+  site.addons[0].pricePerDay = 30
+  const changed = await service.createBookingRequest({
+    ...booking, id: 'included-services', luggageTransferReturn: false,
+  })
+  assert.equal(changed.hotelDeliveryFee, 0)
+  assert.equal(changed.hotelPickupFee, 0)
+  assert.equal(changed.addonTotalPrice, 55)
+  const original = (await service.listBookings()).find((b) => b.id === booking.id)
+  assert.equal(original.hotelDeliveryFee, 35)
+  assert.equal(original.hotelPickupFee, 45)
+  assert.equal(original.addonDetails.find((a) => a.id === 'a1788481865272').total, 40)
+})
+
+test('admin logistics settings and luggage price persist through D1; invalid and unauthenticated writes fail', async () => {
+  const env = { DB: fakeD1(), ADMIN_EMAIL: 'office@carsnextgen.com', ADMIN_API_TOKEN: 'admin-token' }
+  const patch = (siteData, authenticated = true) => worker.fetch(new Request('https://admin.carsnextgen.com/api/site-data', {
+    method: 'PATCH', headers: { 'content-type': 'application/json', ...(authenticated ? { authorization: 'Bearer admin-token' } : {}) }, body: JSON.stringify({ siteData }),
+  }), env)
+  const settings = { hotelDeliveryFee: 35.5, hotelDeliveryIncluded: false, hotelCollectionFee: 42, hotelCollectionIncluded: true }
+  assert.equal((await patch({ settings }, false)).status, 401)
+  assert.equal((await patch({ settings })).status, 200)
+  const read = async () => (await (await worker.fetch(new Request('https://carsnextgen.com/api/site-data'), env)).json()).siteData
+  let loaded = await read()
+  for (const [key, value] of Object.entries(settings)) assert.equal(loaded.settings[key], value)
+  assert.equal((await patch({ settings: { hotelDeliveryIncluded: true } })).status, 200)
+  assert.equal((await read()).settings.hotelDeliveryFee, 35.5)
+  loaded.addons.find((a) => a.serviceType === 'luggage-transfer').pricePerDay = 23
+  assert.equal((await patch({ addons: loaded.addons })).status, 200)
+  assert.equal((await read()).addons.find((a) => a.serviceType === 'luggage-transfer').pricePerDay, 23)
+  for (const value of [-1, '', null, 'bad', true]) assert.equal((await patch({ settings: { hotelCollectionFee: value } })).status, 400)
+  assert.equal((await patch({ settings: { hotelDeliveryIncluded: 'true' } })).status, 400)
+  assert.equal((await read()).settings.hotelCollectionFee, 42)
+})

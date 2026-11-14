@@ -1093,6 +1093,102 @@ const dutchAdditionalText = [
 ]
 dutchAdditionalText.forEach(([english, dutch]) => dutchText.set(english, dutch))
 
+
+const serviceTranslations = [
+  [
+    "Included",
+    "Incluido",
+    "Inbegrepen"
+  ],
+  [
+    "each way",
+    "por trayecto",
+    "per rit"
+  ],
+  [
+    "At pickup",
+    "Al recoger",
+    "Bij ophalen"
+  ],
+  [
+    "At return",
+    "Al devolver",
+    "Bij inleveren"
+  ],
+  [
+    "Luggage Transfer",
+    "Traslado de equipaje",
+    "Bagagevervoer"
+  ],
+  [
+    "Luggage transfer",
+    "Traslado de equipaje",
+    "Bagagevervoer"
+  ],
+  [
+    "Luggage transfer total",
+    "Total del traslado de equipaje",
+    "Totaal bagagevervoer"
+  ],
+  [
+    "Luggage transfer: At pickup",
+    "Traslado de equipaje: al recoger",
+    "Bagagevervoer: bij ophalen"
+  ],
+  [
+    "Luggage transfer: At return",
+    "Traslado de equipaje: al devolver",
+    "Bagagevervoer: bij inleveren"
+  ],
+  [
+    "Hotel/Airbnb car delivery",
+    "Entrega del vehículo en hotel/Airbnb",
+    "Auto bezorgen bij hotel/Airbnb"
+  ],
+  [
+    "Hotel/Airbnb car collection",
+    "Recogida del vehículo en hotel/Airbnb",
+    "Auto ophalen bij hotel/Airbnb"
+  ],
+  [
+    "For luggage that will not fit comfortably in your rental car.",
+    "Para el equipaje que no quepa cómodamente en el vehículo de alquiler.",
+    "Voor bagage die niet goed in uw huurauto past."
+  ],
+  [
+    "Pickup options across the island.",
+    "Opciones de recogida por toda la isla.",
+    "Ophaalmogelijkheden op het hele eiland."
+  ],
+  [
+    "Choose airport shuttle, hotel/Airbnb delivery, or office pickup. Any service fees are shown when booking.",
+    "Elige traslado desde el aeropuerto, entrega en hotel/Airbnb o recogida en oficina. Los cargos se muestran al reservar.",
+    "Kies de luchthavenshuttle, bezorging bij hotel/Airbnb of ophalen op kantoor. Servicekosten worden bij het boeken getoond."
+  ],
+  [
+    "Airport shuttle",
+    "Traslado desde el aeropuerto",
+    "Luchthavenshuttle"
+  ],
+  [
+    "Pick your car and your pickup option — airport, hotel, Airbnb, or our office. Service fees are shown when booking.",
+    "Elige tu vehículo y la opción de recogida: aeropuerto, hotel, Airbnb u oficina. Los cargos se muestran al reservar.",
+    "Kies uw auto en ophaaloptie: luchthaven, hotel, Airbnb of ons kantoor. Servicekosten worden bij het boeken getoond."
+  ],
+  [
+    "Reserve in under two minutes. Clear service pricing and a local team a message away.",
+    "Reserva en menos de dos minutos. Precios de servicios claros y un equipo local a un mensaje de distancia.",
+    "Boek binnen twee minuten. Duidelijke serviceprijzen en een lokaal team dat u eenvoudig kunt bereiken."
+  ],
+  [
+    "If your luggage does not fit in the rental car, select luggage transfer at pickup, at return, or both. Each direction is charged separately, with the current price shown when booking.",
+    "Si tu equipaje no cabe en el vehículo, selecciona traslado de equipaje al recoger, al devolver o en ambos trayectos. Cada trayecto se cobra por separado y el precio actual se muestra al reservar.",
+    "Past uw bagage niet in de huurauto? Kies dan bagagevervoer bij ophalen, bij inleveren of beide. Elke rit wordt apart berekend; de actuele prijs staat bij de boeking."
+  ]
+]
+serviceTranslations.push(['For luggage that will not fit comfortably in your rental car. Select transfer at pickup, at return, or both.', 'Para el equipaje que no quepa cómodamente en el vehículo de alquiler. Selecciona el traslado al recoger, al devolver o en ambos trayectos.', 'Voor bagage die niet goed in uw huurauto past. Kies vervoer bij ophalen, bij inleveren of beide.'])
+serviceTranslations.forEach(([english, spanish, dutch]) => { spanishText.set(english, spanish); dutchText.set(english, dutch) })
+
 const localizedText = { es: spanishText, nl: dutchText }
 const localizedPatterns = { es: spanishPatterns, nl: dutchPatterns }
 
@@ -1144,6 +1240,12 @@ export function translateText(value, locale = 'en') {
   const leading = text.match(/^\s*/)?.[0] || ''
   const trailing = text.match(/\s*$/)?.[0] || ''
   const core = text.trim()
+  const hotelService = core.match(/^(Hotel\/Airbnb car (?:delivery|collection))( — Included)?$/)
+  if (hotelService) return `${leading}${localizedText[locale].get(hotelService[1])}${hotelService[2] ? ` — ${localizedText[locale].get('Included')}` : ''}${trailing}`
+  const luggageService = core.match(/^Luggage transfer \((At pickup(?: \+ At return)?|At return); (\d+) × \$(.+)\)$/)
+  if (luggageService) return `${leading}${localizedText[locale].get('Luggage transfer')} (${luggageService[1].split(' + ').map((leg) => localizedText[locale].get(leg)).join(' + ')}; ${luggageService[2]} × $${luggageService[3]})${trailing}`
+  const perWay = core.match(/^(\$[\d.,]+) each way$/)
+  if (perWay) return `${leading}${perWay[1]} ${localizedText[locale].get('each way')}${trailing}`
   const direct = localizedText[locale].get(core)
   if (direct) return `${leading}${direct}${trailing}`
   for (const [pattern, replacement] of localizedPatterns[locale]) {

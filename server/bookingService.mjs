@@ -6,7 +6,7 @@ import {
   renderPickupInstructionsEmail,
 } from './hostedEmailRenderers.mjs'
 import { hasMinimumPickupLeadTime, pickupInstructionsSendAt } from '../src/lib/bookingDates.js'
-import { AFTER_HOURS_ADDON_ID, buildBookingAddonDetails } from '../src/lib/addonPricing.js'
+import { AFTER_HOURS_ADDON_ID, buildBookingAddonDetails, isLuggageTransferAddon } from '../src/lib/addonPricing.js'
 import { afterHoursSelectionCount, calculateRentalQuote, validateRentalDates } from '../src/lib/rentalPricing.js'
 
 const allowedStatuses = new Set(['pending', 'confirmed', 'active', 'completed', 'cancelled', 'rejected'])
@@ -158,6 +158,18 @@ export function createBookingService({ store, emailer, analytics, settings = {},
         ...(afterHoursQuantity > 0 ? [AFTER_HOURS_ADDON_ID] : []),
         ...submittedAddonIds.filter((addonId) => addonId !== AFTER_HOURS_ADDON_ID),
       ].filter((addonId, index, items) => items.indexOf(addonId) === index)
+      for (const field of ['luggageTransferPickup', 'luggageTransferReturn']) {
+        if (input[field] !== undefined && typeof input[field] !== 'boolean') {
+          throw Object.assign(new Error('Choose luggage transfer at pickup or return using the checkboxes.'), { statusCode: 400 })
+        }
+      }
+      if (authoritativeAddonIds.some((id) => isLuggageTransferAddon(siteData?.addons?.find((addon) => addon.id === id)))
+        && (typeof input.luggageTransferPickup !== 'boolean' || typeof input.luggageTransferReturn !== 'boolean')) {
+        throw Object.assign(new Error('Luggage transfer options have changed. Please refresh and select At pickup, At return, or both.'), { statusCode: 409 })
+      }
+      if ((input.luggageTransferPickup === true || input.luggageTransferReturn === true) && !siteData?.addons?.some(isLuggageTransferAddon)) {
+        throw Object.assign(new Error('Luggage transfer is unavailable. Please refresh your booking.'), { statusCode: 400 })
+      }
       const addonDetails = buildBookingAddonDetails({
         addons: siteData?.addons,
         selectedAddonIds: authoritativeAddonIds,
@@ -173,6 +185,8 @@ export function createBookingService({ store, emailer, analytics, settings = {},
         returnDate: input.returnDate,
         returnTime: input.returnTime,
         returnLocation: input.returnLocation,
+        pickupLocation: input.pickupLocation,
+        serviceSettings: siteData?.settings,
         driverAge: input.driverAge,
         paymentMethod: input.paymentMethod,
         addonDetails,
@@ -196,9 +210,12 @@ export function createBookingService({ store, emailer, analytics, settings = {},
         hourlyTotal: quote.hourlyTotal,
         hourlyDailyMaximumApplied: quote.hourlyDailyMaximumApplied,
         hotelPickupFee: quote.hotelPickupFee,
+        hotelDeliveryFee: quote.hotelDeliveryFee,
+        luggageTransferPickup: input.luggageTransferPickup === true,
+        luggageTransferReturn: input.luggageTransferReturn === true,
         under25FeePerDay: quote.under25FeePerDay,
         under25FeeTotal: quote.under25FeeTotal,
-        addons: authoritativeAddonIds,
+        addons: [...new Set([...authoritativeAddonIds.filter((id) => !isLuggageTransferAddon(siteData?.addons?.find((addon) => addon.id === id))), ...addonDetails.map((addon) => addon.id)])],
         addonQuantities: Object.fromEntries(addonDetails.map((addon) => [addon.id, addon.quantity])),
         addonDetails,
         addonTotalPrice: quote.addonTotal,
