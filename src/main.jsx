@@ -1,3 +1,4 @@
+import { defaultServiceSettings, hotelServiceCharge, normalizeServiceSettings, validateServiceSettingsPatch } from './lib/servicePricing.js'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, scheduleBookingPickupInstructions, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
@@ -15,7 +16,7 @@ import { isCarAvailable } from './lib/availability.js'
 import { getAdminBookingStatusPresentation } from './lib/adminBookingPresentation.js'
 import { defaultPickupDate, defaultReturnDate, earliestPickupDate, flightArrivalTimeOptions, hasMinimumPickupLeadTime, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates, pickupInstructionsSendAt } from './lib/bookingDates.js'
 import { afterHoursSelectionCount, calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
-import { buildBookingAddonDetails, validateAfterHoursFeePatch, addonPriceLabel, addonQuantity, addonShowsQuantity, buildAddonDetail, isAfterHoursAddon } from './lib/addonPricing.js'
+import { buildBookingAddonDetails, isLuggageTransferAddon, validateAfterHoursFeePatch, addonPriceLabel, addonQuantity, addonShowsQuantity, buildAddonDetail, isAfterHoursAddon } from './lib/addonPricing.js'
 import { applySeo, carIdFromRoute, carPath, getCarSeoContent, getFleetPageContent } from './seo.js'
 import {
   Armchair,
@@ -195,6 +196,7 @@ const initialCars = [
 ]
 
 const initialAddons = [
+  { id: 'luggage-transfer', serviceType: 'luggage-transfer', name: 'Luggage Transfer', description: 'For luggage that will not fit comfortably in your rental car. Select transfer at pickup, at return, or both.', pricePerDay: 20, billingType: 'per-service', quantity: false, icon: 'Package' },
   { id: 'child-seat', name: 'Child Seat', description: 'Forward-facing child seat for young passengers.', pricePerDay: 5, icon: 'Baby' },
   { id: 'additional-driver', name: 'Additional Driver', description: 'Add a second authorized driver at no charge.', pricePerDay: 0, icon: 'Users' },
   { id: 'beach-cooler', name: 'Beach Cooler', description: 'Insulated cooler for beach days.', pricePerDay: 5, icon: 'Snowflake' },
@@ -203,6 +205,7 @@ const initialAddons = [
 ]
 
 const initialSettings = {
+  ...defaultServiceSettings,
   companyName: 'Next Gen Auto',
   email: companyEmail,
   phone: companyPhone,
@@ -571,6 +574,15 @@ const dropoffLocationOptions = [
   'Office → Hotel/Airbnb Shuttle',
   'Hotel/Airbnb Pick-up',
 ]
+function pricedLocationLabel(value, leg, settings) {
+  const isDelivery = leg === 'pickup' && value === 'Hotel/Airbnb Drop Off'
+  const isCollection = leg === 'return' && value === 'Hotel/Airbnb Pick-up'
+  if (!isDelivery && !isCollection) return value
+  const locale = localeFromPath(window.location.pathname)
+  const fee = hotelServiceCharge(value, leg, settings)
+  return `${translateText(isDelivery ? 'Hotel/Airbnb car delivery' : 'Hotel/Airbnb car collection', locale)} — ${fee === 0 ? translateText('Included', locale) : formatCurrency(fee)}`
+}
+
 const countryNameFormatter = new Intl.DisplayNames(['en'], { type: 'region' })
 const priorityCountries = ['AW', 'US', 'CA', 'NL', 'CO', 'VE', 'GB']
 const countryCallingOptions = getCountries()
@@ -2305,6 +2317,7 @@ function Home({ data }) {
 // Keep date/location edits local so each keystroke or selection does not
 // reconcile the fleet, reviews, and animated content below the search form.
 function HomeSearch({ toast, featuredCount, onSearch }) {
+  const settings = React.useContext(SiteSettingsContext)
   const [pickup, setPickup] = useState(defaultPickupDate())
   const [ret, setRet] = useState(defaultReturnDate(defaultPickupDate()))
   const [location, setLocation] = useState(pickupLocationOptions[0])
@@ -2340,7 +2353,7 @@ function HomeSearch({ toast, featuredCount, onSearch }) {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Pick-up location" id="loc">
           <Select id="loc" icon={MapPin} value={location} onChange={(event) => setLocation(event.target.value)} className="h-12 w-full rounded-xl">
-            {pickupLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+            {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', settings)}</option>)}
           </Select>
         </Field>
         <Field label="Pick-up date" id="pickup">
@@ -2573,12 +2586,12 @@ function RenterValueSection() {
         <div className="renter-value-body">
           <div className="renter-pickup-banner">
             <div>
-              <h3>Free pickup, anywhere on the island.</h3>
-              <p>Airport shuttle, hotel, Airbnb, or our office. Included every time.</p>
+              <h3>Pickup options across the island.</h3>
+              <p>Choose airport shuttle, hotel/Airbnb delivery, or office pickup. Any service fees are shown when booking.</p>
             </div>
             <div className="pickup-free-badge pickup-free-badge-dark">
-              <div className="text-xs font-bold uppercase tracking-wider">Pickup</div>
-              <div className="text-2xl font-bold">FREE</div>
+              <div className="text-xs font-bold uppercase tracking-wider">Airport shuttle</div>
+              <div className="text-2xl font-bold">Included</div>
             </div>
           </div>
           <div className="renter-value-layout">
@@ -3103,6 +3116,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     pickupDate: initialDates.pickup,
     pickupTime: '08:00',
     afterHoursPickup: false,
+    luggageTransferPickup: false,
+    luggageTransferReturn: false,
     returnDate: initialDates.ret,
     returnTime: '08:00',
     afterHoursDropoff: false,
@@ -3135,10 +3150,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     addons: data.addons,
     selectedAddonIds: selectedAddons,
     addonQuantities,
-    trip: { afterHoursPickup: trip.afterHoursPickup, afterHoursDropoff: trip.afterHoursDropoff },
+    trip,
     settings: data.settings,
     days,
-  }), [selectedAddons, data.addons, trip.afterHoursPickup, trip.afterHoursDropoff, data.settings.afterHoursFee, addonQuantities, days])
+  }), [selectedAddons, data.addons, trip.afterHoursPickup, trip.afterHoursDropoff, trip.luggageTransferPickup, trip.luggageTransferReturn, data.settings.afterHoursFee, addonQuantities, days])
   const quote = useMemo(() => calculateRentalQuote({
     car: selectedCar,
     pickupDate: trip.pickupDate || pickup,
@@ -3146,13 +3161,15 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     returnDate: trip.returnDate || ret,
     returnTime: trip.returnTime,
     returnLocation: trip.returnLocation,
+    pickupLocation: trip.pickupLocation,
+    serviceSettings: data.settings,
     driverAge: customer.driverAge,
     paymentMethod: trip.paymentMethod,
     addonDetails: selectedAddonQuoteDetails,
     chargeTaxForCashPayments: data.settings.chargeTaxForCashPayments !== false,
     minimumRentalCharge: data.settings.minimumRentalCharge ?? 185,
   }), [selectedCar, trip.pickupDate, pickup, trip.pickupTime, trip.returnDate, ret,
-    trip.returnTime, trip.returnLocation, customer.driverAge, trip.paymentMethod,
+    trip.returnTime, trip.returnLocation, trip.pickupLocation, data.settings.hotelDeliveryFee, data.settings.hotelDeliveryIncluded, data.settings.hotelCollectionFee, data.settings.hotelCollectionIncluded, customer.driverAge, trip.paymentMethod,
     selectedAddonQuoteDetails, data.settings.chargeTaxForCashPayments, data.settings.minimumRentalCharge])
   const total = selectedCar ? quote.subtotal : 0
   const tax = selectedCar ? quote.estimatedTax : 0
@@ -3527,6 +3544,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       returnLocation: trip.returnLocation,
       addons: addonDetails.map((addon) => addon.id),
       addonQuantities,
+      luggageTransferPickup: trip.luggageTransferPickup,
+      luggageTransferReturn: trip.luggageTransferReturn,
       afterHoursPickup: trip.afterHoursPickup,
       afterHoursDropoff: trip.afterHoursDropoff,
       customerName: `${customer.firstName} ${customer.lastName}`,
@@ -3563,6 +3582,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       hourlyTotal: quote.hourlyTotal,
       hourlyDailyMaximumApplied: quote.hourlyDailyMaximumApplied,
       hotelPickupFee: quote.hotelPickupFee,
+      hotelDeliveryFee: quote.hotelDeliveryFee,
       under25FeePerDay: quote.under25FeePerDay,
       under25FeeTotal: quote.under25FeeTotal,
       addonTotalPrice,
@@ -3655,7 +3675,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               <div className="booking-dates-grid mt-6">
               <Field label="Pick-up location" className="booking-location-field">
                 <Select icon={MapPin} value={pickupLocation} onChange={(event) => setPickupLocation(event.target.value)} className="h-11 w-full rounded-xl">
-                  {pickupLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+                  {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', data.settings)}</option>)}
                 </Select>
               </Field>
               <Field label="Pick-up date" className="booking-pickup-date-field"><DateInput value={pickup} min={earliestPickupDate()} onChange={(event) => {
@@ -3723,6 +3743,29 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             {bookingAddons.map((addon) => {
               const checked = selectedAddons.includes(addon.id)
               const quantity = addonQuantity(addon, addonQuantities[addon.id])
+              if (isLuggageTransferAddon(addon)) {
+                return (
+                  <div key={addon.id} className="rounded-2xl border-2 border-border bg-card p-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="font-semibold">{addon.name}</div>
+                      <div className="text-sm font-semibold">{formatCurrency(addon.pricePerDay)} <span>each way</span></div>
+                    </div>
+                    <p className="mt-1 text-sm text-muted-foreground">{addon.description}</p>
+                    <div className="mt-4 space-y-3">
+                      {[['luggageTransferPickup', 'At pickup'], ['luggageTransferReturn', 'At return']].map(([flag, label]) => (
+                        <label key={flag} className="flex cursor-pointer items-center justify-between gap-3 text-sm">
+                          <span className="flex items-center gap-2">
+                            <input type="checkbox" aria-label={`Luggage transfer: ${label}`} checked={trip[flag]} onChange={(event) => setTrip((current) => ({ ...current, [flag]: event.target.checked }))} className="h-4 w-4 accent-primary" />
+                            <span>{label}</span>
+                          </span>
+                          <span>{formatCurrency(addon.pricePerDay)}</span>
+                        </label>
+                      ))}
+                    </div>
+                    {(trip.luggageTransferPickup || trip.luggageTransferReturn) && <p className="mt-4 border-t border-border pt-3 text-sm font-semibold"><span>Luggage transfer total</span>: {formatCurrency(Number(addon.pricePerDay) * (Number(trip.luggageTransferPickup) + Number(trip.luggageTransferReturn)))}</p>}
+                  </div>
+                )
+              }
               return (
                 <label key={addon.id} className={classNames('flex cursor-pointer items-start gap-3 rounded-2xl border-2 bg-card p-5 transition-all', checked ? 'border-primary ring-2 ring-primary/30' : 'border-border')}>
                   <input type="checkbox" checked={checked} onChange={(event) => setAddonChecked(addon.id, event.target.checked)} className="mt-1 h-4 w-4 accent-primary" />
@@ -3930,12 +3973,12 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   </div>
                   <Field label="Pickup location *" error={tripErrors.pickupLocation} className="booking-trip-location-field">
                     <Select icon={MapPin} aria-invalid={!!tripErrors.pickupLocation} style={fieldErrorStyle(tripErrors.pickupLocation)} value={trip.pickupLocation} onChange={(event) => { setTripField({ pickupLocation: event.target.value }); setPickupLocation(event.target.value) }} className="h-11 w-full rounded-xl">
-                      {pickupLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+                      {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', data.settings)}</option>)}
                     </Select>
                   </Field>
                   <Field label="Return location *" error={tripErrors.returnLocation} className="booking-trip-location-field">
                     <Select icon={MapPin} aria-invalid={!!tripErrors.returnLocation} style={fieldErrorStyle(tripErrors.returnLocation)} value={trip.returnLocation} onChange={(event) => setTripField({ returnLocation: event.target.value })} className="h-11 w-full rounded-xl">
-                      {dropoffLocationOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+                      {dropoffLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'return', data.settings)}</option>)}
                     </Select>
                   </Field>
                   {needsPickupAccommodation && (
@@ -4424,7 +4467,7 @@ function ArubaMap() {
 
 const aboutRentalSteps = [
   { title: 'Message us', desc: 'Tell us your dates and where you are staying — WhatsApp or the booking form, whichever is easier.' },
-  { title: 'We confirm and come to you', desc: 'Pick your car and a free pickup spot — airport, hotel, or Airbnb. We handle the rest.' },
+  { title: 'We confirm and come to you', desc: 'Pick your car and your pickup option — airport, hotel, Airbnb, or our office. Service fees are shown when booking.' },
   { title: 'Drive the island', desc: 'Keys in hand, unlimited mileage, and 24h roadside help a message away.' },
 ]
 
@@ -4614,7 +4657,7 @@ function AboutClosingCta({ whatsappHref }) {
       <div className="about-cta-glow" aria-hidden="true" />
       <div className="about-cta-copy">
         <h2 className="about-cta-title">Ready to explore Aruba?</h2>
-        <p className="about-cta-lede">Reserve in under two minutes. Free pickup, no hidden fees, and a local team a message away.</p>
+        <p className="about-cta-lede">Reserve in under two minutes. Clear service pricing and a local team a message away.</p>
         <div className="about-cta-row">
           <Link to="/booking" className="about-btn about-btn-primary">
             Book your car
@@ -4939,7 +4982,7 @@ function FaqPage() {
                 <div className="luggage-service-icon"><Package className="h-6 w-6" /></div>
                 <div>
                   <h3 className="text-lg font-bold">Luggage delivery service</h3>
-                  <p className="mt-2 text-sm leading-6">If your luggage does not fit in the rental car, we can transport your bags between the airport and your accommodation for just US $20.</p>
+                  <p className="mt-2 text-sm leading-6">If your luggage does not fit in the rental car, select luggage transfer at pickup, at return, or both. Each direction is charged separately, with the current price shown when booking.</p>
                 </div>
               </aside>
             </div>
@@ -7222,8 +7265,9 @@ function AdminAddons({ data }) {
   const [form, setForm] = useState(blank)
   const [saving, setSaving] = useState(false)
   const afterHours = editing && isAfterHoursAddon(editing)
+  const luggageTransfer = editing && isLuggageTransferAddon(editing)
   const oneTime = form.billingType === 'one-time'
-  const priceLabel = afterHours
+  const priceLabel = luggageTransfer ? 'Price per luggage transfer (each way, USD)' : afterHours
     ? 'Price per pickup or drop-off (USD)'
     : oneTime ? 'One-time price (USD)' : 'Price per day (USD)'
 
@@ -7243,11 +7287,12 @@ function AdminAddons({ data }) {
     if (saving) return
     const name = form.name.trim()
     if (!name) return data.toast('Name required.', 'error')
+    if (luggageTransfer && (String(form.pricePerDay).trim() === '' || !Number.isFinite(Number(form.pricePerDay)) || Number(form.pricePerDay) < 0)) return data.toast('Enter a non-negative luggage transfer price.', 'error')
     const fields = {
       name,
       description: form.description,
       pricePerDay: Number(form.pricePerDay),
-      ...(afterHours ? {} : { billingType: form.billingType, quantity: form.quantity }),
+      ...(luggageTransfer ? { serviceType: 'luggage-transfer', billingType: 'per-service', quantity: false } : afterHours ? {} : { billingType: form.billingType, quantity: form.quantity }),
     }
     const nextAddons = editing
       ? data.addons.map((addon) => addon.id === editing.id ? { ...addon, ...fields } : addon)
@@ -7326,7 +7371,7 @@ function AdminAddons({ data }) {
           <fieldset className="space-y-3" disabled={saving}>
             <Field label="Name"><Input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
             <Field label="Description"><Textarea rows="2" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
-            {!afterHours && (
+            {!afterHours && !luggageTransfer && (
               <div className="space-y-2">
                 <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Billing</div>
                 <PillChoice
@@ -7337,10 +7382,10 @@ function AdminAddons({ data }) {
                 />
               </div>
             )}
-            <Field label={priceLabel} hint={afterHours ? 'Automatically applied for each after-hours pickup or drop-off.' : undefined}>
+            <Field label={priceLabel} hint={luggageTransfer ? 'Customers choose At pickup, At return, or both. Each selected direction is charged once.' : afterHours ? 'Automatically applied for each after-hours pickup or drop-off.' : undefined}>
               <Input type="number" required min="0" step="0.01" value={form.pricePerDay} onChange={(event) => setForm({ ...form, pricePerDay: event.target.value })} />
             </Field>
-            {!afterHours && (
+            {!afterHours && !luggageTransfer && (
               <label className="admin-checkbox">
                 <input type="checkbox" checked={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.checked })} />
                 Show quantity picker
@@ -7376,8 +7421,9 @@ function AdminSettings({ data }) {
   }, [data.templates, templatesDirty])
   async function save() {
     try {
+      validateServiceSettingsPatch({ settings: form })
       validateAfterHoursFeePatch({ settings: form })
-      await data.saveSiteData({ settings: { ...form, afterHoursFee: Number(form.afterHoursFee), whatsapp: form.phone } })
+      await data.saveSiteData({ settings: { ...form, ...normalizeServiceSettings(form), afterHoursFee: Number(form.afterHoursFee), whatsapp: form.phone } })
       setSettingsDirty(false)
       data.confirmAction('Settings saved.')
     } catch (error) {
@@ -7446,6 +7492,29 @@ function AdminSettings({ data }) {
             onChange={(event) => updateForm({ ...form, afterHoursFee: event.target.value })}
           />
         </Field>
+        <div className="sm:col-span-2 space-y-4 border-t border-border pt-5">
+          <h2 className="text-lg font-semibold">Delivery &amp; collection</h2>
+          <p className="text-sm text-muted-foreground">Hotel/Airbnb car delivery and collection are separate from passenger shuttles, luggage transfer, and after-hours service.</p>
+          {[['hotelDelivery', 'hotel delivery', 'Car delivery to hotel/Airbnb', true], ['hotelCollection', 'hotel collection', 'Car collection from hotel/Airbnb', false]].map(([key, service, title, includedDefault]) => (
+            <div key={key} className="space-y-3 rounded-2xl border border-border p-4">
+              <h3 className="font-semibold">{title}</h3>
+              <div className="admin-settings-toggle">
+                <div className="min-w-0">
+                  <Label htmlFor={`${key}-included`}>Include {service} at no extra charge</Label>
+                  <p className="mt-1 text-sm text-muted-foreground">When on, customers pay no fee for this service. When off, your configured price applies. The saved price is retained.</p>
+                </div>
+                <label className="admin-settings-switch" htmlFor={`${key}-included`}>
+                  <input id={`${key}-included`} type="checkbox" role="switch" checked={form[`${key}Included`] ?? includedDefault} onChange={(event) => updateForm({ ...form, [`${key}Included`]: event.target.checked })} />
+                  <span className="admin-settings-switch-track" aria-hidden="true"><span /></span>
+                  <span className="admin-settings-switch-state">{(form[`${key}Included`] ?? includedDefault) ? 'On' : 'Off'}</span>
+                </label>
+              </div>
+              <Field label="Price per service (USD)" hint="Applied once per rental when this service is selected and is not included.">
+                <Input aria-label={`${title} price (USD)`} type="number" min="0" step="0.01" value={form[`${key}Fee`] ?? 15} onChange={(event) => updateForm({ ...form, [`${key}Fee`]: event.target.value })} />
+              </Field>
+            </div>
+          ))}
+        </div>
         <Field label="Minimum rental charge (USD)" full hint="If the vehicle rental is below this amount, the difference is added as a separate minimum-charge adjustment.">
           <Input
             type="number"

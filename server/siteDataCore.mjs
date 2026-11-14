@@ -1,4 +1,5 @@
-import { isAfterHoursAddon, resolveAfterHoursFee, validateAfterHoursFeePatch } from '../src/lib/addonPricing.js'
+import { normalizeServiceSettings, validateServiceSettingsPatch } from '../src/lib/servicePricing.js'
+import { isAfterHoursAddon, normalizeLuggageTransferAddon, resolveAfterHoursFee, validateAfterHoursFeePatch, validateLuggageTransferPatch } from '../src/lib/addonPricing.js'
 import { cloneSiteData, defaultSiteData } from './siteDataDefaults.mjs'
 
 const siteDataKeys = ['cars', 'addons', 'blocks', 'settings', 'templates']
@@ -21,7 +22,7 @@ export function normalizeSiteData(input = {}) {
     }))
   }
   if (Array.isArray(input.addons)) {
-    data.addons = input.addons.filter((addon) => !isAfterHoursAddon(addon))
+    data.addons = input.addons.filter((addon) => !isAfterHoursAddon(addon)).map(normalizeLuggageTransferAddon)
   }
   if (Array.isArray(input.blocks)) data.blocks = input.blocks
   if (input.settings && typeof input.settings === 'object') {
@@ -31,6 +32,7 @@ export function normalizeSiteData(input = {}) {
       ? Math.round(Math.max(0, minimumRentalCharge) * 100) / 100
       : defaultSiteData.settings.minimumRentalCharge
   }
+  Object.assign(data.settings, normalizeServiceSettings(input.settings || {}))
   data.settings.afterHoursFee = resolveAfterHoursFee(input.settings, input.addons)
   if (input.templates && typeof input.templates === 'object') {
     data.templates = {
@@ -76,6 +78,8 @@ export function createD1SiteDataStore(db) {
       return normalizeSiteData(data)
     },
     async update(patch = {}) {
+      validateLuggageTransferPatch(patch)
+      validateServiceSettingsPatch(patch)
       validateAfterHoursFeePatch(patch)
       const current = await this.getAll()
       const next = normalizeSiteData({ ...current, ...patch, settings: { ...current.settings, ...patch.settings } })

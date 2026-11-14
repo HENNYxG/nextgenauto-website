@@ -1,3 +1,5 @@
+import { hotelServiceCharge } from './servicePricing.js'
+
 const DAY_MS = 24 * 60 * 60 * 1000
 export const CREDIT_CARD_FEE_RATE = 0.035
 
@@ -84,6 +86,8 @@ export function calculateRentalQuote({
   returnDate,
   returnTime = pickupTime,
   returnLocation = '',
+  pickupLocation = '',
+  serviceSettings = {},
   driverAge,
   paymentMethod = 'Cash',
   addonDetails = [],
@@ -121,7 +125,8 @@ export function calculateRentalQuote({
     ? money(under25FeePerDay * actualRentalDays)
     : 0
 
-  const hotelPickupFee = /hotel\/airbnb pick-?up/i.test(String(returnLocation || '')) ? 15 : 0
+  const hotelDeliveryFee = hotelServiceCharge(pickupLocation, 'pickup', serviceSettings)
+  const hotelPickupFee = hotelServiceCharge(returnLocation, 'return', serviceSettings)
   const normalizedAddons = (Array.isArray(addonDetails) ? addonDetails : [])
     .map((addon) => ({ ...addon, total: money(addon?.total) }))
     .filter((addon) => addon.total >= 0)
@@ -165,8 +170,11 @@ export function calculateRentalQuote({
       total: hourlyTotal,
     })
   }
-  if (hotelPickupFee > 0) {
-    lineItems.push({ type: 'hotel_pickup', label: 'Hotel/AirBnb Pick Up', quantity: 1, unitPrice: 15, total: hotelPickupFee })
+  if (pickupLocation === 'Hotel/Airbnb Drop Off') {
+    lineItems.push({ type: 'hotel_delivery', label: `Hotel/Airbnb car delivery${hotelDeliveryFee === 0 ? ' — Included' : ''}`, quantity: 1, unitPrice: hotelDeliveryFee, total: hotelDeliveryFee })
+  }
+  if (/^hotel\/airbnb pick[- ]?up$/i.test(String(returnLocation || ''))) {
+    lineItems.push({ type: 'hotel_pickup', label: `Hotel/Airbnb car collection${hotelPickupFee === 0 ? ' — Included' : ''}`, quantity: 1, unitPrice: hotelPickupFee, total: hotelPickupFee })
   }
   if (under25FeeTotal > 0) {
     lineItems.push({
@@ -186,7 +194,7 @@ export function calculateRentalQuote({
     id: addon.id,
   })))
 
-  const subtotal = money(vehicleRentalTotal + hourlyTotal + hotelPickupFee + under25FeeTotal + addonTotal)
+  const subtotal = money(vehicleRentalTotal + hourlyTotal + hotelDeliveryFee + hotelPickupFee + under25FeeTotal + addonTotal)
   const normalizedPaymentMethod = String(paymentMethod || '').toLowerCase()
   const taxApplies = normalizedPaymentMethod !== 'cash' || chargeTaxForCashPayments !== false
   const estimatedTax = taxApplies ? money(subtotal * taxRate) : 0
@@ -222,6 +230,7 @@ export function calculateRentalQuote({
     hourlyTotal,
     hourlyDailyMaximumApplied,
     hotelPickupFee,
+    hotelDeliveryFee,
     under25FeePerDay,
     under25FeeTotal,
     addonTotal,
