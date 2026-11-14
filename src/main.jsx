@@ -3993,7 +3993,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                           onChange={(event) => setAfterHoursChoice('pickup', event.target.checked)}
                           className="h-4 w-4 accent-primary"
                         />
-                        After Hours Pick Up
+                        <span><span>Select for pickup outside 8 AM–5 PM</span> <span className="whitespace-nowrap">(+{formatCurrency(data.settings.afterHoursFee ?? 25)})</span></span>
                       </label>
                     </div>
                   </Field>
@@ -4010,7 +4010,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                           onChange={(event) => setAfterHoursChoice('dropoff', event.target.checked)}
                           className="h-4 w-4 accent-primary"
                         />
-                        After Hours Drop Off
+                        <span><span>Select for return outside 8 AM–5 PM</span> <span className="whitespace-nowrap">(+{formatCurrency(data.settings.afterHoursFee ?? 25)})</span></span>
                       </label>
                     </div>
                   </Field>
