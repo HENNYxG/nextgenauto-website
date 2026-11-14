@@ -21,7 +21,39 @@ export function normalizeLuggageTransferAddon(addon) {
     serviceType: 'luggage-transfer',
     billingType: 'per-service',
     quantity: false,
+    roundTripEnabled: addon.roundTripEnabled !== false,
+    roundTripPrice: (typeof addon.roundTripPrice === 'number' || typeof addon.roundTripPrice === 'string') && Number.isFinite(Number(addon.roundTripPrice)) && addon.roundTripPrice !== null && String(addon.roundTripPrice ?? '').trim() !== '' && Number(addon.roundTripPrice) >= 0 ? roundMoney(Number(addon.roundTripPrice)) : 35,
     ...(migrating ? { name: 'Luggage Transfer', description: 'For luggage that will not fit comfortably in your rental car. Select transfer at pickup, at return, or both.', pricePerDay: 20 } : { pricePerDay: roundMoney(Number(addon.pricePerDay) || 0) }),
+  }
+}
+
+export function luggageTransferBothWaysPrice(addon) {
+  const regular = roundMoney(unitPrice(addon) * 2)
+  if (addon.roundTripEnabled === false) return regular
+  const value = addon.roundTripPrice
+  const configured = (typeof value === 'number' || typeof value === 'string') && String(value).trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0 ? roundMoney(Number(value)) : 35
+  // A round-trip offer can never cost more than two individual transfers.
+  return Math.min(regular, configured)
+}
+
+export function buildLuggageTransferDetail(addon, trip = {}) {
+  if (!addon) return null
+  const directions = [trip.luggageTransferPickup === true && 'At pickup', trip.luggageTransferReturn === true && 'At return'].filter(Boolean)
+  if (!directions.length) return null
+  const price = unitPrice(addon)
+  const regularTotal = roundMoney(price * directions.length)
+  const total = directions.length === 2 ? luggageTransferBothWaysPrice(addon) : regularTotal
+  const roundTrip = total < regularTotal
+  return {
+    id: addon.id,
+    name: addon.name,
+    label: roundTrip ? `Luggage transfer (At pickup + At return; round trip — $${total})` : `Luggage transfer (${directions.join(' + ')}; ${directions.length} × $${price})`,
+    quantity: directions.length,
+    billingType: roundTrip ? 'round-trip' : 'per-service',
+    pricePerDay: price,
+    total,
+    ...(roundTrip ? { roundTripPrice: total, discount: roundMoney(regularTotal - total) } : {}),
+    directions: { pickup: trip.luggageTransferPickup === true, return: trip.luggageTransferReturn === true },
   }
 }
 
@@ -101,11 +133,8 @@ export function buildBookingAddonDetails({ addons = [], selectedAddonIds = [], a
     buildAddonDetail(addons.find((addon) => addon.id === id), days, { quantity: addonQuantities[id] })
   )).filter(Boolean)
   const luggage = addons.find(isLuggageTransferAddon)
-  const directions = [trip.luggageTransferPickup === true && 'At pickup', trip.luggageTransferReturn === true && 'At return'].filter(Boolean)
-  if (luggage && directions.length) {
-    const price = unitPrice(luggage)
-    details.push({ id: luggage.id, name: luggage.name, label: `Luggage transfer (${directions.join(' + ')}; ${directions.length} × $${price})`, quantity: directions.length, billingType: 'per-service', pricePerDay: price, total: roundMoney(price * directions.length), directions: { pickup: trip.luggageTransferPickup === true, return: trip.luggageTransferReturn === true } })
-  }
+  const luggageDetail = buildLuggageTransferDetail(luggage, trip)
+  if (luggageDetail) details.push(luggageDetail)
   const service = buildAddonDetail({
     id: AFTER_HOURS_ADDON_ID,
     name: 'After Hours Pickup/Dropoff',
@@ -117,9 +146,15 @@ export function buildBookingAddonDetails({ addons = [], selectedAddonIds = [], a
 export function validateLuggageTransferPatch(patch = {}) {
   for (const addon of Array.isArray(patch.addons) ? patch.addons : []) {
     if (!isLuggageTransferAddon(addon)) continue
-    const value = addon.pricePerDay
-    if (!(typeof value === 'number' || typeof value === 'string') || String(value).trim() === '' || !Number.isFinite(Number(value)) || Number(value) < 0) {
-      throw Object.assign(new Error('Luggage transfer price must be a non-negative amount in USD.'), { statusCode: 400 })
+    for (const key of ['pricePerDay', 'roundTripPrice']) {
+      if (key === 'roundTripPrice' && !Object.hasOwn(addon, key)) continue
+      const value = addon[key]
+      if (!(typeof value === 'number' || typeof value === 'string') || String(value).trim() === '' || !Number.isFinite(Number(value)) || Number(value) < 0) {
+        throw Object.assign(new Error('Luggage transfer prices must be non-negative amounts in USD.'), { statusCode: 400 })
+      }
+    }
+    if (Object.hasOwn(addon, 'roundTripEnabled') && typeof addon.roundTripEnabled !== 'boolean') {
+      throw Object.assign(new Error('Luggage round-trip offer must be on or off.'), { statusCode: 400 })
     }
   }
 }

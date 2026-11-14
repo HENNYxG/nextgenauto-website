@@ -188,8 +188,8 @@ export function calculateRentalQuote({
   lineItems.push(...normalizedAddons.map((addon) => ({
     type: 'addon',
     label: addon.label || addon.name || 'Add-on',
-    quantity: Math.max(1, Number(addon.quantity) || 1),
-    unitPrice: Number(addon.pricePerDay ?? addon.price ?? 0) || 0,
+    quantity: addon.billingType === 'round-trip' ? 1 : Math.max(1, Number(addon.quantity) || 1),
+    unitPrice: addon.billingType === 'round-trip' ? addon.total : Number(addon.pricePerDay ?? addon.price ?? 0) || 0,
     total: addon.total,
     id: addon.id,
   })))
