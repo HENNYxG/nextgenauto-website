@@ -2528,3 +2528,33 @@ test('round-trip rate and offer switch persist through authenticated D1 saves an
   for (const value of ['', -1, null, 'bad', true]) assert.equal((await patch([{ ...saved, roundTripPrice: value }])).status, 400)
   assert.equal((await read()).roundTripPrice, 30)
 })
+
+
+test('pickup contact requires authentication and persists independently of office contact through D1 updates', async () => {
+  const env = { DB: fakeD1(), ADMIN_EMAIL: 'office@carsnextgen.com', ADMIN_API_TOKEN: 'admin-token' }
+  const patch = (settings, authenticated = true) => worker.fetch(new Request('https://admin.carsnextgen.com/api/site-data', {
+    method: 'PATCH', headers: { 'content-type': 'application/json', ...(authenticated ? { authorization: 'Bearer admin-token' } : {}) },
+    body: JSON.stringify({ siteData: { settings } }),
+  }), env)
+  const read = async () => (await (await worker.fetch(new Request('https://carsnextgen.com/api/site-data'), env)).json()).siteData
+  const office = '+1 202 555 0101'
+  const pickup = '+1 202 555 0102'
+  assert.equal((await patch({ pickupPhone: pickup }, false)).status, 401)
+  assert.equal((await patch({ phone: office, whatsapp: office, pickupPhone: pickup, afterHoursFee: 32.5 })).status, 200)
+  let saved = await read()
+  assert.equal(saved.settings.pickupPhone, pickup)
+  assert.equal(saved.settings.phone, office)
+  assert.equal(saved.settings.whatsapp, office)
+  assert.equal((await patch({ pickupPhone: '+1 202 555 0103' })).status, 200)
+  saved = await read()
+  assert.equal(saved.settings.phone, office)
+  assert.equal(saved.settings.whatsapp, office)
+  assert.equal(saved.settings.pickupPhone, '+1 202 555 0103')
+  assert.equal((await patch({ phone: '+1 202 555 0104', whatsapp: '+1 202 555 0104' })).status, 200)
+  const after = await read()
+  assert.equal(after.settings.pickupPhone, saved.settings.pickupPhone)
+  assert.equal(after.settings.afterHoursFee, 32.5)
+  assert.deepEqual(after.cars, saved.cars)
+  assert.deepEqual(after.addons, saved.addons)
+  assert.deepEqual(after.blocks, saved.blocks)
+})

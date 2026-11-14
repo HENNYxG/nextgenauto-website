@@ -27,6 +27,9 @@ export function normalizeSiteData(input = {}) {
   if (Array.isArray(input.blocks)) data.blocks = input.blocks
   if (input.settings && typeof input.settings === 'object') {
     data.settings = { ...data.settings, ...input.settings }
+    // Keep the existing pickup number when upgrading settings saved before
+    // pickup and reservations had separate contact fields.
+    data.settings.pickupPhone = String(input.settings.pickupPhone || '').trim() || String(data.settings.phone).trim()
     const minimumRentalCharge = Number(data.settings.minimumRentalCharge)
     data.settings.minimumRentalCharge = Number.isFinite(minimumRentalCharge)
       ? Math.round(Math.max(0, minimumRentalCharge) * 100) / 100

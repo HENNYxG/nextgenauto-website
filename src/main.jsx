@@ -212,6 +212,7 @@ const initialSettings = {
   email: companyEmail,
   phone: companyPhone,
   whatsapp: companyPhone,
+  pickupPhone: companyPhone,
   address: companyAddress,
   mapsUrl: googleMapsUrl,
   hours: companyHours,
@@ -4950,7 +4951,10 @@ function ContactPage({ data }) {
 }
 
 function FaqPage() {
-  const { phone, whatsappHref } = useSiteContact()
+  const settings = React.useContext(SiteSettingsContext)
+  const { whatsappHref } = useSiteContact()
+  const phone = String(settings.pickupPhone || settings.phone || companyPhone).trim()
+  const pickupWhatsappHref = `https://wa.me/${phone.replace(/\D/g, '')}`
   const locale = localeFromPath(window.location.pathname)
   const pickupContactText = locale === 'es'
     ? `Al salir del aeropuerto, llámanos o escríbenos por WhatsApp al ${phone}.`
@@ -5004,7 +5008,7 @@ function FaqPage() {
               <ol className="pickup-steps">
                 <li>
                   <span>1</span>
-                  <p><a href={whatsappHref} target="_blank" rel="noreferrer" onClick={() => trackContactIntent('whatsapp', 'faq_pickup_instructions')}>{pickupContactText}</a></p>
+                  <p><a href={pickupWhatsappHref} target="_blank" rel="noreferrer" onClick={() => trackContactIntent('whatsapp', 'faq_pickup_instructions')}>{pickupContactText}</a></p>
                 </li>
                 <li>
                   <span>2</span>
@@ -7552,7 +7556,8 @@ function AdminSettings({ data }) {
       <div className="admin-form-card grid gap-4 rounded-3xl border border-border bg-card p-8 sm:grid-cols-2">
         <Field label="Company name"><Input value={form.companyName} onChange={(event) => updateForm({ ...form, companyName: event.target.value })} /></Field>
         <Field label="Email"><Input type="email" value={form.email} onChange={(event) => updateForm({ ...form, email: event.target.value })} /></Field>
-        <Field label="Site phone / WhatsApp" hint="This number is shown across the public site and used by every WhatsApp and phone link."><Input value={form.phone} onChange={(event) => updateForm({ ...form, phone: event.target.value })} /></Field>
+        <Field label="Office / reservations phone / WhatsApp" hint="Used for Contact Us and Message us for instant booking."><Input type="tel" value={form.phone} onChange={(event) => updateForm({ ...form, phone: event.target.value })} /></Field>
+        <Field label="Pickup contact phone / WhatsApp" hint="Used only in the airport pickup instructions under FAQs. Include the country code."><Input type="tel" value={form.pickupPhone ?? ''} onChange={(event) => updateForm({ ...form, pickupPhone: event.target.value })} /></Field>
         <Field label="Address" full><Input value={form.address} onChange={(event) => updateForm({ ...form, address: event.target.value })} /></Field>
         <Field label="Google Maps listing" full><Input value={form.mapsUrl || ''} onChange={(event) => updateForm({ ...form, mapsUrl: event.target.value })} /></Field>
         <Field label="Hours" full><Input value={form.hours} onChange={(event) => updateForm({ ...form, hours: event.target.value })} /></Field>
