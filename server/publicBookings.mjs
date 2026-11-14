@@ -2,6 +2,12 @@ import { isDeletedBooking } from '../src/lib/bookingDeletion.js'
 
 const availabilityBlockingStatuses = new Set(['pending', 'confirmed', 'active'])
 
+export function toCustomerBooking(booking) {
+  if (!booking?.referral) return booking
+  const { partnerName, code, discountAmount } = booking.referral
+  return { ...booking, referral: { partnerName, code, discountAmount } }
+}
+
 export function isAvailabilityBlockingBooking(booking) {
   return !isDeletedBooking(booking) && availabilityBlockingStatuses.has(booking?.status)
 }

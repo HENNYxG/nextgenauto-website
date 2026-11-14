@@ -1195,6 +1195,25 @@ serviceTranslations.push(
   ['Airline *', 'Aerolínea *', 'Luchtvaartmaatschappij *'],
   ["Enter your airline or select I haven't booked my flight yet.", 'Introduce tu aerolínea o selecciona Todavía no he reservado mi vuelo.', 'Vul uw luchtvaartmaatschappij in of kies Ik heb mijn vlucht nog niet geboekt.'],
 )
+serviceTranslations.push(
+  ["Have a promo or referral code?", "¿Tienes un código promocional o de referido?", "Heeft u een kortings- of verwijzingscode?"],
+  ["Promo / referral code", "Código promocional / de referido", "Kortings- / verwijzingscode"],
+  ["Apply code", "Aplicar código", "Code toepassen"],
+  ["Applying…", "Aplicando…", "Toepassen…"],
+  ["Remove code", "Quitar código", "Code verwijderen"],
+  ["Referral recorded.", "Referencia registrada.", "Verwijzing geregistreerd."],
+  ["Vehicle rental savings:", "Ahorro en el alquiler del vehículo:", "Besparing op de autohuur:"],
+  ["Referral discount", "Descuento por código", "Korting via code"],
+  ["Your vehicle rental is at the minimum charge; no discount applies.", "Tu alquiler ya tiene el importe mínimo; no se aplica descuento.", "Uw autohuur heeft het minimumbedrag; er geldt geen korting."],
+  ["No customer discount applies to these pickup dates. Your referral is still recorded.", "No se aplica descuento para estas fechas de recogida. Tu referencia sigue registrada.", "Voor deze ophaaldatums geldt geen korting. Uw verwijzing blijft geregistreerd."],
+  ["This code tracks your referral without a customer discount.", "Este código registra tu referencia sin descuento al cliente.", "Deze code registreert uw verwijzing zonder klantkorting."],
+  ["Discount limited to preserve the minimum vehicle charge.", "El descuento se limita para respetar el importe mínimo del vehículo.", "De korting is beperkt om de minimale huurprijs te behouden."],
+  ["Enter a promo or referral code.", "Introduce un código promocional o de referido.", "Vul een kortings- of verwijzingscode in."],
+  ["This promo or referral code is invalid or no longer active.", "Este código promocional o de referido no es válido o ya no está activo.", "Deze kortings- of verwijzingscode is ongeldig of niet meer actief."],
+  ["Apply or remove your promo or referral code before continuing.", "Aplica o quita tu código antes de continuar.", "Pas uw code toe of verwijder deze voordat u verdergaat."],
+  ["The discount has changed. Please apply your code again and review the updated total.", "El descuento ha cambiado. Vuelve a aplicar el código y revisa el total actualizado.", "De korting is gewijzigd. Pas uw code opnieuw toe en controleer het bijgewerkte totaal."],
+  ["Unable to apply code. Please try again.", "No se pudo aplicar el código. Inténtalo de nuevo.", "De code kon niet worden toegepast. Probeer het opnieuw."]
+)
 serviceTranslations.forEach(([english, spanish, dutch]) => { spanishText.set(english, spanish); dutchText.set(english, dutch) })
 
 const localizedText = { es: spanishText, nl: dutchText }
@@ -1248,6 +1267,8 @@ export function translateText(value, locale = 'en') {
   const leading = text.match(/^\s*/)?.[0] || ''
   const trailing = text.match(/\s*$/)?.[0] || ''
   const core = text.trim()
+  const referralLine = core.match(/^Referral discount \((.+)\)$/)
+  if (referralLine) return `${leading}${localizedText[locale].get('Referral discount')} (${referralLine[1]})${trailing}`
   const hotelService = core.match(/^(Hotel\/Airbnb car (?:delivery|collection))( — Included)?$/)
   if (hotelService) return `${leading}${localizedText[locale].get(hotelService[1])}${hotelService[2] ? ` — ${localizedText[locale].get('Included')}` : ''}${trailing}`
   const luggageRoundTrip = core.match(/^Luggage transfer \(At pickup \+ At return; round trip — \$(.+)\)$/)

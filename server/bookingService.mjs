@@ -1,3 +1,4 @@
+import { normalizeReferralCode, publicReferral, resolveReferralPartner, createReferralSnapshot } from '../src/lib/referrals.js'
 import { isDeletedBooking } from '../src/lib/bookingDeletion.js'
 import { AIRPORT_SHUTTLE_PICKUP, airportFlightErrors } from '../src/lib/airportFlight.js'
 import {
@@ -44,6 +45,7 @@ function arubaToday(date) {
 // point and silently fall through to updateBookingStatus in the other.
 export function applyBookingPatch(bookingService, id, payload = {}) {
   switch (payload?.action) {
+    case 'referral_payout': return bookingService.updateReferralPayout(id, payload)
     case 'restore': return bookingService.restoreBooking(id, payload)
     case 'internal_note': return bookingService.updateBookingInternalNote(id, payload)
     case 'booking_details': return bookingService.updateBookingDetails(id, payload)
@@ -155,9 +157,14 @@ export function createBookingService({ store, emailer, analytics, settings = {},
 
     const id = normalizeId(input.id) || uuid().replaceAll('-', '').slice(0, 12)
     const createdAt = input.createdAt || now().toISOString()
+    if (input.referralCode !== undefined && typeof input.referralCode !== 'string') throw Object.assign(new Error('Enter a valid promo or referral code.'), { statusCode: 400 })
+    const referralCode = normalizeReferralCode(input.referralCode)
+    if (referralCode && !getSiteData) throw Object.assign(new Error('Referral validation is unavailable. Please try again.'), { statusCode: 503 })
+    let referralPartner = null
     let authoritativePricing = {}
     if (getSiteData) {
       const siteData = await getSiteData()
+      if (referralCode) referralPartner = resolveReferralPartner(siteData.partners, referralCode)
       const car = siteData?.cars?.find((item) => item.id === input.carId)
       if (!car || car.status !== 'active') throw Object.assign(new Error('Selected vehicle is not available.'), { statusCode: 400 })
       if (car.soldOut) throw Object.assign(new Error('Selected vehicle is sold out. Please contact us to reserve.'), { statusCode: 409 })
@@ -189,6 +196,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
       })
       const quote = calculateRentalQuote({
         car,
+        referral: referralPartner ? publicReferral(referralPartner) : null,
         pickupDate: input.pickupDate,
         pickupTime: input.pickupTime,
         returnDate: input.returnDate,
@@ -202,6 +210,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
         chargeTaxForCashPayments: siteData?.settings?.chargeTaxForCashPayments !== false,
         minimumRentalCharge: siteData?.settings?.minimumRentalCharge ?? 185,
       })
+      if (referralCode && input.quotedVehicleDiscount !== undefined && (!Number.isFinite(Number(input.quotedVehicleDiscount)) || Math.abs(Number(input.quotedVehicleDiscount) - quote.vehicleDiscount) > 0.001)) throw Object.assign(new Error('The discount has changed. Please apply your code again and review the updated total.'), { statusCode: 409 })
       authoritativePricing = {
         vehiclePricePerDay: Number(car.pricePerDay),
         days: quote.actualRentalDays,
@@ -212,6 +221,9 @@ export function createBookingService({ store, emailer, analytics, settings = {},
         minimumChargeApplied: quote.minimumChargeApplied,
         dailyRates: quote.dailyRates,
         carTotal: quote.vehicleRentalTotal,
+        vehicleRentalAfterDiscount: quote.vehicleRentalAfterDiscount,
+        vehicleDiscount: quote.vehicleDiscount,
+        referral: createReferralSnapshot(referralPartner, quote, now().toISOString()),
         hourlyRate: quote.hourlyRate,
         gracePeriodHours: quote.gracePeriodHours,
         freeGraceHours: quote.freeGraceHours,
@@ -238,6 +250,8 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     const booking = {
       ...input,
       ...authoritativePricing,
+      referralCode: referralCode || undefined,
+      referral: authoritativePricing.referral || null,
       deletedAt: null,
       deletedBy: null,
       flightNotBooked,
@@ -254,7 +268,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
         metaLeadEventId: metaTracking.eventId,
       } : {}),
       events: [
-        ...(Array.isArray(input.events) ? input.events : []),
+        ...(Array.isArray(input.events) ? input.events : []).filter((event) => !String(event?.type || '').startsWith('referral_commission_')),
         { type: 'request_received', at: createdAt },
       ],
     }
@@ -661,6 +675,23 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     })
   }
 
+  async function updateReferralPayout(id, payload = {}) {
+    const current = await store.get(id)
+    if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    if (isDeletedBooking(current) || current.status !== 'completed' || !current.referral?.partnerId) throw Object.assign(new Error('Commission can only be approved for a completed, non-deleted referral booking.'), { statusCode: 409 })
+    const next = payload.payoutStatus
+    if (!['unapproved', 'approved', 'paid'].includes(next)) throw Object.assign(new Error('Invalid commission payout status.'), { statusCode: 400 })
+    const previous = current.referral.payoutStatus || 'unapproved'
+    if (next === previous) return current
+    if (previous === 'paid' || (next === 'paid' && previous !== 'approved')) throw Object.assign(new Error('Approve the commission before marking it paid. Paid commissions cannot be changed here.'), { statusCode: 409 })
+    const at = now().toISOString(), actor = payload.actor || 'admin'
+    const referral = { ...current.referral, payoutStatus: next }
+    if (next === 'approved') Object.assign(referral, { approvedAt: at, approvedBy: actor })
+    if (next === 'unapproved') Object.assign(referral, { approvedAt: null, approvedBy: null })
+    if (next === 'paid') Object.assign(referral, { paidAt: at, paidBy: actor })
+    return store.update(id, { referral, updatedAt: at, events: [...(Array.isArray(current.events) ? current.events : []), { type: `referral_commission_${next}`, at, by: actor, amount: referral.commissionAmount }] })
+  }
+
   async function restoreBooking(id, payload = {}) {
     const current = await store.get(id)
     if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
@@ -674,5 +705,5 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     })
   }
 
-  return { createBookingRequest, listBookings, updateBookingStatus, updateBookingInternalNote, updateBookingDetails, updateBookingRcState, schedulePickupInstructions, cancelPickupInstructions, processPickupInstructionsQueue, deleteBooking, restoreBooking }
+  return { createBookingRequest, listBookings, updateBookingStatus, updateBookingInternalNote, updateBookingDetails, updateBookingRcState, schedulePickupInstructions, cancelPickupInstructions, processPickupInstructionsQueue, deleteBooking, restoreBooking, updateReferralPayout }
 }

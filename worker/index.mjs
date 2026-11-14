@@ -1,3 +1,4 @@
+import { publicReferral, resolveReferralPartner } from '../src/lib/referrals.js'
 import { applyBookingPatch, createBookingService } from '../server/bookingService.mjs'
 import { createD1BookingStore } from '../server/d1BookingStore.mjs'
 import { createEmailer, createSettingsFromEnv } from '../server/emailer.mjs'
@@ -13,7 +14,7 @@ import {
   refreshAdminSession,
   requireAdminSession,
 } from '../server/adminAuth.mjs'
-import { toAvailabilityBookings } from '../server/publicBookings.mjs'
+import { toAvailabilityBookings, toCustomerBooking } from '../server/publicBookings.mjs'
 import { fetchAdminMessagesFromN8n } from '../server/messagesService.mjs'
 import { submitContactMessage } from '../server/contactService.mjs'
 
@@ -196,6 +197,13 @@ async function handleApi(request, env) {
       }
     }
 
+    if (url.pathname === '/api/referrals/validate') {
+      if (request.method !== 'POST') return json(request, env, { error: 'Method not allowed.' }, 405)
+      const payload = await readJson(request)
+      const data = await siteDataStore(env).getAll()
+      return json(request, env, { referral: publicReferral(resolveReferralPartner(data.partners, payload?.code)) })
+    }
+
     if (url.pathname === '/api/bookings') {
       if (request.method === 'GET') {
         const bookings = await service(env).listBookings()
@@ -211,7 +219,7 @@ async function handleApi(request, env) {
             clientUserAgent: request.headers.get('User-Agent') || '',
           }
         }
-        return json(request, env, { booking: await service(env).createBookingRequest(payload) }, 201)
+        return json(request, env, { booking: toCustomerBooking(await service(env).createBookingRequest(payload)) }, 201)
       }
     }
 
@@ -219,8 +227,9 @@ async function handleApi(request, env) {
       const id = decodeURIComponent(bookingMatch[1])
       if (request.method === 'PATCH') {
         requireAdminHost()
-        await requireAdminSession(request, env, authStore)
+        const session = await requireAdminSession(request, env, authStore)
         const payload = await readJson(request)
+        if (payload.action === 'referral_payout') payload.actor = session.email
         const booking = await applyBookingPatch(service(env), id, payload)
         return json(request, env, { booking })
       }

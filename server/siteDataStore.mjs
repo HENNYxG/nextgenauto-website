@@ -1,3 +1,4 @@
+import { validatePartnersPatch } from '../src/lib/referrals.js'
 import { validateServiceSettingsPatch } from '../src/lib/servicePricing.js'
 import { validateAfterHoursFeePatch, validateLuggageTransferPatch } from '../src/lib/addonPricing.js'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -30,6 +31,7 @@ export function createFileSiteDataStore(filePath = process.env.SITE_DATA_STORAGE
       return readAll()
     },
     async update(patch = {}) {
+      validatePartnersPatch(patch)
       validateLuggageTransferPatch(patch)
       validateServiceSettingsPatch(patch)
       validateAfterHoursFeePatch(patch)

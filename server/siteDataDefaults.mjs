@@ -161,6 +161,7 @@ export const defaultSiteData = {
   cars: defaultCars,
   addons: defaultAddons,
   blocks: [],
+  partners: [],
   settings: defaultSettings,
   templates: defaultRejectionTemplates,
 }

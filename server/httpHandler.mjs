@@ -1,3 +1,4 @@
+import { publicReferral, resolveReferralPartner } from '../src/lib/referrals.js'
 import { applyBookingPatch, createBookingService } from './bookingService.mjs'
 import { createEmailer, createSettingsFromEnv } from './emailer.mjs'
 import { createBookingStore } from './storage.mjs'
@@ -13,7 +14,7 @@ import {
   refreshAdminSession,
   requireAdminSession,
 } from './adminAuth.mjs'
-import { toAvailabilityBookings } from './publicBookings.mjs'
+import { toAvailabilityBookings, toCustomerBooking } from './publicBookings.mjs'
 import { submitContactMessage } from './contactService.mjs'
 import { createServerAnalytics } from './analytics.mjs'
 
@@ -184,6 +185,16 @@ export async function handleSiteData(req, res) {
   }
 }
 
+export async function handleReferralValidation(req, res) {
+  res.setHeader('Cache-Control', 'no-store')
+  try {
+    if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); sendJson(res, 405, { error: 'Method not allowed.' }); return }
+    const body = await readJson(req)
+    const data = await siteDataStore().getAll()
+    sendJson(res, 200, { referral: publicReferral(resolveReferralPartner(data.partners, body?.code)) })
+  } catch (error) { handleError(res, error) }
+}
+
 export async function handleBookingsCollection(req, res) {
   try {
     if (req.method === 'GET') {
@@ -202,7 +213,7 @@ export async function handleBookingsCollection(req, res) {
         }
       }
       const booking = await service().createBookingRequest(payload)
-      sendJson(res, 201, { booking })
+      sendJson(res, 201, { booking: toCustomerBooking(booking) })
       return
     }
     res.setHeader('Allow', 'GET, POST')
@@ -215,8 +226,9 @@ export async function handleBookingsCollection(req, res) {
 export async function handleBookingItem(req, res, id) {
   try {
     if (req.method === 'PATCH') {
-      await requireAdminSession(toAuthRequest(req), process.env, adminAuthStore())
+      const session = await requireAdminSession(toAuthRequest(req), process.env, adminAuthStore())
       const payload = await readJson(req)
+      if (payload.action === 'referral_payout') payload.actor = session.email
       const booking = await applyBookingPatch(service(), id, payload)
       sendJson(res, 200, { booking })
       return

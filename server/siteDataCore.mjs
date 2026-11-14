@@ -1,8 +1,9 @@
+import { normalizePartners, validatePartnersPatch } from '../src/lib/referrals.js'
 import { normalizeServiceSettings, validateServiceSettingsPatch } from '../src/lib/servicePricing.js'
 import { isAfterHoursAddon, normalizeLuggageTransferAddon, resolveAfterHoursFee, validateAfterHoursFeePatch, validateLuggageTransferPatch } from '../src/lib/addonPricing.js'
 import { cloneSiteData, defaultSiteData } from './siteDataDefaults.mjs'
 
-const siteDataKeys = ['cars', 'addons', 'blocks', 'settings', 'templates']
+const siteDataKeys = ['cars', 'addons', 'blocks', 'settings', 'templates', 'partners']
 
 export function nowIso() {
   return new Date().toISOString()
@@ -25,6 +26,7 @@ export function normalizeSiteData(input = {}) {
     data.addons = input.addons.filter((addon) => !isAfterHoursAddon(addon)).map(normalizeLuggageTransferAddon)
   }
   if (Array.isArray(input.blocks)) data.blocks = input.blocks
+  data.partners = normalizePartners(input.partners)
   if (input.settings && typeof input.settings === 'object') {
     data.settings = { ...data.settings, ...input.settings }
     // Keep the existing pickup number when upgrading settings saved before
@@ -81,6 +83,7 @@ export function createD1SiteDataStore(db) {
       return normalizeSiteData(data)
     },
     async update(patch = {}) {
+      validatePartnersPatch(patch)
       validateLuggageTransferPatch(patch)
       validateServiceSettingsPatch(patch)
       validateAfterHoursFeePatch(patch)

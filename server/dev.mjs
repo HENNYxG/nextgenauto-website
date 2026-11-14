@@ -1,7 +1,7 @@
 import http from 'node:http'
 import react from '@vitejs/plugin-react'
 import { createServer as createViteServer } from 'vite'
-import { handleAdminLogin, handleAdminLogout, handleAdminMessages, handleAdminPassword, handleAdminSession, handleBookingItem, handleBookingsCollection, handleContact, handleSiteData } from './httpHandler.mjs'
+import { handleAdminLogin, handleAdminLogout, handleAdminMessages, handleAdminPassword, handleAdminSession, handleBookingItem, handleBookingsCollection, handleContact, handleSiteData, handleReferralValidation } from './httpHandler.mjs'
 
 const port = Number(process.env.PORT || 5173)
 const host = process.env.HOST || '127.0.0.1'
@@ -16,6 +16,10 @@ const vite = await createViteServer({
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || `${host}:${port}`}`)
+  if (url.pathname === '/api/referrals/validate') {
+    await handleReferralValidation(req, res)
+    return
+  }
   if (url.pathname === '/api/bookings') {
     await handleBookingsCollection(req, res)
     return

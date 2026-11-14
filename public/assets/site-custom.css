@@ -1513,6 +1513,48 @@
   color: #4b5563;
 }
 
+.referral-report-table {
+  min-width: 1000px;
+  border-collapse: collapse;
+}
+
+.referral-report-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.admin-referrals-page [role="alert"] {
+  color: #b91c1c;
+}
+
+.referral-report-table th {
+  white-space: nowrap;
+}
+
+.referral-report-table td {
+  vertical-align: top;
+}
+
+.referral-partner-modal {
+  max-width: 768px;
+}
+
+.referral-report-filters > * {
+  min-width: 0;
+}
+
+@media (min-width: 1280px) {
+  .referral-report-filters {
+    grid-template-columns: 1fr 1.5fr 1.2fr 1fr 1fr;
+  }
+}
+
+@media (min-width: 640px) {
+  .referral-blackout-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+}
+
 .admin-icon-button {
   border-radius: 0.75rem;
 }

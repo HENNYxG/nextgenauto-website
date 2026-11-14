@@ -177,3 +177,18 @@ export async function fetchAdminMessages() {
   const body = await parseResponse(response)
   return body.messages || { upcoming: [], sent: [] }
 }
+
+
+export async function validateReferralCode(code) {
+  const response = await fetch('/api/referrals/validate', {
+    method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }),
+  })
+  return (await parseResponse(response)).referral
+}
+
+export async function updateReferralPayout(id, payoutStatus) {
+  const response = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
+    method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'referral_payout', payoutStatus }),
+  })
+  return (await parseResponse(response)).booking
+}

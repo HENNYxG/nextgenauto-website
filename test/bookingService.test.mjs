@@ -2649,3 +2649,55 @@ test('admin DELETE and restore require authentication, persist in D1, and exclud
   assert.equal(restored.status, 'confirmed')
   assert.equal(restored.internalNote, 'Private note')
 })
+
+
+test('partner settings require admin access, survive D1 updates, and public code validation hides commission rates', async () => {
+  const env = { DB: fakeD1(), ADMIN_EMAIL: 'office@carsnextgen.com', ADMIN_API_TOKEN: 'admin-token' }
+  const partner = { id: 'top-tier', name: 'Top Tier', code: 'TOPTIER', enabled: true, discountEnabled: true, discountType: 'percent', discountValue: 10, commissionPercent: 10 }
+  const patch = (siteData, authenticated = true) => worker.fetch(new Request('https://admin.carsnextgen.com/api/site-data', { method: 'PATCH', headers: { 'content-type': 'application/json', ...(authenticated ? { authorization: 'Bearer admin-token' } : {}) }, body: JSON.stringify({ siteData }) }), env)
+  assert.equal((await patch({ partners: [partner] }, false)).status, 401)
+  assert.equal((await patch({ partners: [partner] })).status, 200)
+  const read = async (admin) => (await (await worker.fetch(new Request(`https://${admin ? 'admin.' : ''}carsnextgen.com/api/site-data`, { headers: admin ? { authorization: 'Bearer admin-token' } : {} }), env)).json()).siteData
+  assert.equal((await read(true)).partners[0].commissionPercent, 10)
+  assert.equal((await read(false)).partners, undefined)
+  assert.equal((await patch({ partners: [partner, { ...partner, id: 'duplicate' }] })).status, 400)
+  assert.equal((await patch({ settings: { afterHoursFee: 32.5 } })).status, 200)
+  assert.equal((await read(true)).partners[0].code, 'TOPTIER')
+  const validate = async (code) => worker.fetch(new Request('https://carsnextgen.com/api/referrals/validate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) }), env)
+  const response = await validate(' topTier ')
+  assert.equal(response.status, 200)
+  const body = await response.json()
+  assert.equal(body.referral.discountValue, 10)
+  assert.equal(body.referral.commissionPercent, undefined)
+  assert.equal((await validate('BAD')).status, 400)
+  assert.equal((await validate('')).status, 400)
+  assert.equal((await worker.fetch(new Request('https://carsnextgen.com/api/referrals/validate'), env)).status, 405)
+})
+
+test('public booking API saves authoritative referral commission privately and authenticates payout updates', async () => {
+  const bookingDb = fakeBookingD1(), siteDb = fakeD1()
+  const env = { DB: { prepare(sql) { return /site_data|admin_auth/.test(sql) ? siteDb.prepare(sql) : bookingDb.prepare(sql) }, async batch(statements) { return Promise.all(statements.map(statement => statement.run())) } }, ADMIN_EMAIL: 'office@carsnextgen.com', ADMIN_API_TOKEN: 'admin-token', RESEND_DRY_RUN: 'true' }
+  const partner = { id: 'top-tier', name: 'Top Tier', code: 'TOPTIER', enabled: true, discountEnabled: true, discountType: 'percent', discountValue: 10, commissionPercent: 10 }
+  const setup = await worker.fetch(new Request('https://admin.carsnextgen.com/api/site-data', { method: 'PATCH', headers: { authorization: 'Bearer admin-token', 'content-type': 'application/json' }, body: JSON.stringify({ siteData: { partners: [partner], cars: [{ id: 'c1', name: 'Compact', pricePerDay: 100, status: 'active' }] } }) }), env)
+  assert.equal(setup.status, 200)
+  const create = await worker.fetch(new Request('https://carsnextgen.com/api/bookings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...sampleBooking, id: 'referral-api', pickupDate: '2099-01-01', returnDate: '2099-01-06', referralCode: 'TOPTIER', referral: { payoutStatus: 'paid', commissionPercent: 99 }, events: [{ type: 'referral_commission_paid' }] }) }), env)
+  const customer = await create.json()
+  assert.equal(create.status, 201, customer.error)
+  assert.equal(customer.booking.referral.commissionPercent, undefined)
+  assert.equal(customer.booking.referral.commissionAmount, undefined)
+  assert.equal(customer.booking.referral.discountAmount, 50)
+  const store = createD1BookingStore(env.DB)
+  const stored = await store.get('referral-api')
+  assert.equal(stored.referral.commissionAmount, 45)
+  assert.equal(stored.referral.payoutStatus, 'unapproved')
+  assert.equal(stored.events.some(event => event.type === 'referral_commission_paid'), false)
+  await store.update(stored.id, { status: 'completed' })
+  const payout = (payoutStatus, authenticated = true) => worker.fetch(new Request('https://admin.carsnextgen.com/api/bookings/referral-api', { method: 'PATCH', headers: { 'content-type': 'application/json', ...(authenticated ? { authorization: 'Bearer admin-token' } : {}) }, body: JSON.stringify({ action: 'referral_payout', payoutStatus, actor: 'forged@example.com', commissionAmount: 1 }) }), env)
+  assert.equal((await payout('approved', false)).status, 401)
+  assert.equal((await payout('paid')).status, 409)
+  assert.equal((await payout('approved')).status, 200)
+  assert.equal((await store.get(stored.id)).referral.approvedBy, env.ADMIN_EMAIL)
+  assert.equal((await payout('paid')).status, 200)
+  assert.equal((await store.get(stored.id)).referral.commissionAmount, 45)
+  assert.equal((await payout('unapproved')).status, 409)
+})

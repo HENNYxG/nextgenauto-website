@@ -1,10 +1,12 @@
+import AdminReferrals from './AdminReferrals.jsx'
+import { normalizeReferralCode } from './lib/referrals.js'
 import { isDeletedBooking, partitionBookings } from './lib/bookingDeletion.js'
 import { AIRPORT_SHUTTLE_PICKUP, FLIGHT_NOT_BOOKED_LABEL, FLIGHT_FOLLOWUP_MESSAGE, requiresAirportFlightDetails, airportFlightErrors } from './lib/airportFlight.js'
 import { bookingSteps, driverAgeValidationMessage } from './lib/bookingFlow.js'
 import { defaultServiceSettings, hotelServiceCharge, normalizeServiceSettings, validateServiceSettingsPatch } from './lib/servicePricing.js'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, restoreBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, scheduleBookingPickupInstructions, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
+import { adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, restoreBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, validateReferralCode, updateReferralPayout, scheduleBookingPickupInstructions, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import {
   consentChoiceFromPreferences,
@@ -720,7 +722,7 @@ function totalWithTax(subtotal) {
 
 function formatCurrency(value) {
   const amount = Number(value || 0)
-  return `$${amount.toLocaleString('en-US', {
+  return `${amount < 0 ? '-' : ''}$${Math.abs(amount).toLocaleString('en-US', {
     minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
     maximumFractionDigits: 2,
   })}`
@@ -955,6 +957,9 @@ function lifecycleLabel(type) {
     internal_note_updated: 'Internal note updated',
     booking_deleted: 'Moved to Deleted',
     booking_restored: 'Booking restored',
+    referral_commission_approved: 'Referral commission approved',
+    referral_commission_unapproved: 'Referral commission approval removed',
+    referral_commission_paid: 'Referral commission marked paid',
     added_to_rc: 'Added to RC',
     removed_from_rc: 'Removed from RC',
     confirmation_email_sent: 'Confirmation email sent',
@@ -1430,6 +1435,7 @@ function App() {
   const [bookings, setBookings] = useStoredState('nga.bookings', [])
   const bookingViews = useMemo(() => partitionBookings(bookings), [bookings])
   const [blocks, setBlocks] = useState([])
+  const [partners, setPartners] = useState([])
   const [settings, setSettings] = useState(initialSettings)
   const [templates, setTemplates] = useState(rejectionTemplates)
   const [session, setSession] = useStoredState('nga.session', null)
@@ -1454,6 +1460,7 @@ function App() {
     if (Array.isArray(siteData.cars)) replaceIfChanged(setCars, siteData.cars)
     if (Array.isArray(siteData.addons)) replaceIfChanged(setAddons, siteData.addons)
     if (Array.isArray(siteData.blocks)) replaceIfChanged(setBlocks, siteData.blocks)
+    if (Array.isArray(siteData.partners)) replaceIfChanged(setPartners, siteData.partners)
     if (siteData.settings) replaceIfChanged(setSettings, { ...initialSettings, ...siteData.settings })
     if (siteData.templates) replaceIfChanged(setTemplates, {
       English: { ...rejectionTemplates.English, ...(siteData.templates.English || {}) },
@@ -1627,6 +1634,12 @@ function App() {
     return restored
   }
 
+  async function saveReferralPayout(id, payoutStatus) {
+    const saved = await updateReferralPayout(id, payoutStatus)
+    setBookings((items) => items.map((item) => item.id === id ? saved : item))
+    return saved
+  }
+
   async function saveSiteData(patch) {
     const saved = await updateSiteData(patch)
     applyRemoteSiteData(saved)
@@ -1660,7 +1673,7 @@ function App() {
     }
   }, [isAdmin, session, location.pathname])
 
-  const data = { cars, setCars, addons, setAddons, bookings: bookingViews.bookings, deletedBookings: bookingViews.deletedBookings, setBookings, blocks, setBlocks, settings, setSettings, templates, setTemplates, session, setSession: setAdminSession, signOutAdmin, toast, confirmAction, saveBookingRequest, updateBookingStatus, saveBookingNote, saveBookingDetails, saveBookingRcState, schedulePickupInstructions, cancelPickupInstructions, deleteBooking, restoreBooking, saveSiteData, refreshAdminData, siteDataLoaded, bookingsLoaded }
+  const data = { partners, saveReferralPayout, cars, setCars, addons, setAddons, bookings: bookingViews.bookings, deletedBookings: bookingViews.deletedBookings, setBookings, blocks, setBlocks, settings, setSettings, templates, setTemplates, session, setSession: setAdminSession, signOutAdmin, toast, confirmAction, saveBookingRequest, updateBookingStatus, saveBookingNote, saveBookingDetails, saveBookingRcState, schedulePickupInstructions, cancelPickupInstructions, deleteBooking, restoreBooking, saveSiteData, refreshAdminData, siteDataLoaded, bookingsLoaded }
 
   return (
     <>
@@ -3157,6 +3170,11 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     returnAccommodationAddress: '',
     notes: '',
   })
+  const [referralDraft, setReferralDraft] = useState('')
+  const [referralPolicy, setReferralPolicy] = useState(null)
+  const [referralOpen, setReferralOpen] = useState(false)
+  const [referralError, setReferralError] = useState('')
+  const [referralValidating, setReferralValidating] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [reviewOpen, setReviewOpen] = useState(false)
   const [summaryOpen, setSummaryOpen] = useState(false)
@@ -3177,6 +3195,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }), [selectedAddons, data.addons, trip.afterHoursPickup, trip.afterHoursDropoff, trip.luggageTransferPickup, trip.luggageTransferReturn, data.settings.afterHoursFee, addonQuantities, days])
   const quote = useMemo(() => calculateRentalQuote({
     car: selectedCar,
+    referral: referralPolicy,
     pickupDate: trip.pickupDate || pickup,
     pickupTime: trip.pickupTime,
     returnDate: trip.returnDate || ret,
@@ -3189,7 +3208,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     addonDetails: selectedAddonQuoteDetails,
     chargeTaxForCashPayments: data.settings.chargeTaxForCashPayments !== false,
     minimumRentalCharge: data.settings.minimumRentalCharge ?? 185,
-  }), [selectedCar, trip.pickupDate, pickup, trip.pickupTime, trip.returnDate, ret,
+  }), [referralPolicy, selectedCar, trip.pickupDate, pickup, trip.pickupTime, trip.returnDate, ret,
     trip.returnTime, trip.returnLocation, trip.pickupLocation, data.settings.hotelDeliveryFee, data.settings.hotelDeliveryIncluded, data.settings.hotelCollectionFee, data.settings.hotelCollectionIncluded, customer.driverAge, trip.paymentMethod,
     selectedAddonQuoteDetails, data.settings.chargeTaxForCashPayments, data.settings.minimumRentalCharge])
   const total = selectedCar ? quote.subtotal : 0
@@ -3514,9 +3533,27 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     return true
   }
 
+  async function applyReferralCode() {
+    setReferralValidating(true); setReferralError('')
+    try {
+      const policy = await validateReferralCode(referralDraft)
+      setReferralDraft(policy.code); setReferralPolicy(policy); setReferralOpen(true)
+    } catch (error) {
+      setReferralPolicy(null); setReferralError(error.message || 'Unable to apply code. Please try again.')
+    } finally { setReferralValidating(false) }
+  }
+
+  function validateAppliedReferral() {
+    if (referralValidating || (referralDraft.trim() && normalizeReferralCode(referralDraft) !== referralPolicy?.code)) {
+      const message = 'Apply or remove your promo or referral code before continuing.'
+      setReferralError(message); setReferralOpen(true); data.toast(message, 'error'); return false
+    }
+    return true
+  }
+
   function reviewBooking() {
     if (!selectedCar) return
-    if (!validateDriverAge() || !validateTripDetails() || !validateCustomerDetails()) return
+    if (!validateAppliedReferral() || !validateDriverAge() || !validateTripDetails() || !validateCustomerDetails()) return
     trackStepCompleted(5, {
       review_opened: true,
     })
@@ -3538,7 +3575,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
 
   async function confirmBooking() {
     if (!selectedCar) return
-    if (!validateDriverAge() || !validateTripDetails() || !validateCustomerDetails()) return
+    if (!validateAppliedReferral() || !validateDriverAge() || !validateTripDetails() || !validateCustomerDetails()) return
     trackEvent('booking_confirm_clicked', bookingAnalyticsParams({
       vehicle_id: selectedCar.id,
       vehicle_category: selectedCar.category,
@@ -3613,6 +3650,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       addonTotalPrice,
       addonDetails,
       creditCardFee: quote.creditCardFee,
+      referralCode: referralPolicy?.code || undefined,
+      quotedVehicleDiscount: referralPolicy ? quote.vehicleDiscount : undefined,
       pricingLineItems: quote.lineItems,
       subtotalPrice: total,
       estimatedTax: tax,
@@ -3696,6 +3735,25 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       <BookingNav {...topNavigation} top step={step} />
       <div className={selectedCar && step >= 2 ? 'booking-estimate-layout' : undefined}>
       <div className="booking-estimate-main">
+      {selectedCar && step >= 2 && <section className="booking-referral-panel mb-6 rounded-2xl border border-border bg-card p-5">
+        <button type="button" className="flex w-full items-center justify-between gap-3 text-left font-semibold" aria-expanded={referralOpen} onClick={() => setReferralOpen((current) => !current)}>
+          <span>Have a promo or referral code?</span><span className="text-sm text-muted-foreground">{referralPolicy?.code || 'Optional'}</span>
+        </button>
+        {referralOpen && <div className="mt-4 space-y-3">
+          <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-end">
+            <div className="min-w-0 flex-1"><Field label="Promo / referral code" error={referralError}><Input aria-label="Promo / referral code" value={referralDraft} disabled={referralValidating} maxLength="32" autoCapitalize="characters" onChange={(event) => { setReferralDraft(event.target.value.toUpperCase()); setReferralError('') }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); applyReferralCode() } }} /></Field></div>
+            <Button type="button" disabled={referralValidating || !referralDraft.trim()} className="rounded-full" onClick={applyReferralCode}>{referralValidating ? 'Applying…' : 'Apply code'}</Button>
+            {(referralPolicy || referralDraft) && <Button type="button" variant="outline" disabled={referralValidating} className="rounded-full" onClick={() => { setReferralPolicy(null); setReferralDraft(''); setReferralError('') }}>Remove code</Button>}
+          </div>
+          {referralPolicy && <div className="rounded-xl bg-secondary/60 p-3 text-sm leading-6" role="status">
+            <p className="font-semibold">{referralPolicy.name} · {referralPolicy.code}</p>
+            <p>Referral recorded.</p>
+            {quote.vehicleDiscount > 0 ? <p><span>Vehicle rental savings:</span> <strong>{formatCurrency(quote.vehicleDiscount)}</strong></p> : <p>{referralPolicy.discountEnabled ? quote.referralDiscountEligible ? 'Your vehicle rental is at the minimum charge; no discount applies.' : 'No customer discount applies to these pickup dates. Your referral is still recorded.' : 'This code tracks your referral without a customer discount.'}</p>}
+            {quote.vehicleDiscount > 0 && quote.referralDiscountLimitedByMinimum && <p>Discount limited to preserve the minimum vehicle charge.</p>}
+          </div>}
+        </div>}
+      </section>}
+
       {step === 1 && (
         <>
           <section className="booking-date-card rounded-3xl border border-border bg-card p-8">
@@ -4153,6 +4211,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           </div>
           <div className="booking-review-card rounded-2xl bg-secondary/50 p-4 text-sm">
             <SummaryRow k="Vehicle" v={selectedCar?.name || '-'} />
+            {referralPolicy && <SummaryRow k="Promo / referral code" v={`${referralPolicy.name} · ${referralPolicy.code}`} />}
             <SummaryRow k="Pickup" v={`${formatDate(trip.pickupDate)} · ${formatTime(trip.pickupTime)}`} />
             <SummaryRow k="Return" v={`${formatDate(trip.returnDate)} · ${formatTime(trip.returnTime)}`} />
             {trip.notes.trim() && <SummaryRow k="Additional information" v={trip.notes.trim()} />}
@@ -4377,6 +4436,7 @@ function BookingConfirmed({ location, data }) {
                   <Detail label="Pickup date" value={formatDate(booking.pickupDate)} />
                   <Detail label="Pickup time" value={formatTime(booking.pickupTime)} />
                   <Detail label="Return date" value={formatDate(booking.returnDate)} />
+                  {booking.referral?.code && <Detail label="Promo / referral code" value={`${booking.referral.partnerName} · ${booking.referral.code}`} />}
                   <Detail label="Return time" value={formatTime(booking.returnTime)} />
                   <Detail label="Pickup location" value={booking.pickupLocation} />
                   <Detail label="Return location" value={booking.returnLocation || booking.pickupLocation} />
@@ -5315,6 +5375,7 @@ function AdminApp({ location, data }) {
     { to: '/admin/messages', label: 'Messages', icon: MessageCircle },
     { to: '/admin/cars', label: 'Cars', icon: Car },
     { to: '/admin/addons', label: 'Add-ons', icon: Package },
+    { to: '/admin/referrals', label: 'Partners & referrals', icon: Users },
     { to: '/admin/policies', label: 'Policies', icon: FileText },
     { to: '/admin/settings', label: 'Settings', icon: Settings },
   ]
@@ -5508,6 +5569,7 @@ function AdminRoutes({ location, data }) {
   if (location.pathname === '/admin/cars') return <AdminCars data={data} />
   if (location.pathname === '/admin/addons') return <AdminAddons data={data} />
   if (location.pathname === '/admin/policies') return <AdminPolicies data={data} />
+  if (location.pathname === '/admin/referrals') return <AdminReferrals data={data} components={{ Button, Input, Field, Select, Modal }} />
   if (location.pathname === '/admin/settings') return <AdminSettings data={data} />
   return <AdminDashboard data={data} />
 }
@@ -6630,6 +6692,12 @@ function AdminBookingActionModal({ selected, data, onClose }) {
           )}
           <div className="admin-booking-detail-grid grid gap-5">
             <div className="space-y-4">
+              {selected.referral?.partnerId && <AdminDetailSection title="Partner referral" columns="one">
+                <Info label="Partner / code" value={`${selected.referral.partnerName} · ${selected.referral.code}`} />
+                <Info label="Customer discount" value={formatCurrency(selected.referral.discountAmount)} />
+                <Info label="Commission" value={`${formatCurrency(selected.referral.commissionAmount)} (${selected.referral.commissionPercent}% × ${formatCurrency(selected.referral.commissionBase)} net vehicle rental)`} />
+                <Info label="Commission payout" value={selected.referral.payoutStatus || 'unapproved'} />
+              </AdminDetailSection>}
               <AdminDetailSection title="Customer details">
                 <Info label="Customer" value={selected.customerName} />
                 <Info label="Email" value={<a className="admin-contact-link" href={`mailto:${selected.customerEmail}`}>{selected.customerEmail}</a>} />

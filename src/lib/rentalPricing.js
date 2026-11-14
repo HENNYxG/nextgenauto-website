@@ -1,3 +1,4 @@
+import { referralDiscount } from './referrals.js'
 import { hotelServiceCharge } from './servicePricing.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -94,6 +95,7 @@ export function calculateRentalQuote({
   taxRate = 0.07,
   chargeTaxForCashPayments = true,
   minimumRentalCharge = 185,
+  referral = null,
 } = {}) {
   const dateValidation = validateRentalDates(pickupDate, returnDate)
   const actualRentalDays = dateValidation.rentalDays
@@ -107,6 +109,10 @@ export function calculateRentalQuote({
   const minimumChargeAdjustment = money(Math.max(0, normalizedMinimumRentalCharge - vehicleDaysTotal))
   const minimumChargeApplied = minimumChargeAdjustment > 0
   const vehicleRentalTotal = money(vehicleDaysTotal + minimumChargeAdjustment)
+
+  const discount = referralDiscount({ referral, pickupDate, vehicleRentalTotal, minimumRentalCharge: normalizedMinimumRentalCharge })
+  const vehicleDiscount = discount.amount
+  const vehicleRentalAfterDiscount = discount.vehicleRentalNet
 
   const laterMinutes = Math.max(0, timeMinutes(returnTime) - timeMinutes(pickupTime))
   const extraHours = laterMinutes > 0 ? Math.ceil(laterMinutes / 60) : 0
@@ -152,6 +158,7 @@ export function calculateRentalQuote({
       total: minimumChargeAdjustment,
     })
   }
+  if (vehicleDiscount > 0) lineItems.push({ type: 'referral_discount', label: `Referral discount (${referral.code})`, quantity: 1, unitPrice: -vehicleDiscount, total: -vehicleDiscount })
   if (freeGraceHours > 0) {
     lineItems.push({
       type: 'free_hours',
@@ -194,7 +201,7 @@ export function calculateRentalQuote({
     id: addon.id,
   })))
 
-  const subtotal = money(vehicleRentalTotal + hourlyTotal + hotelDeliveryFee + hotelPickupFee + under25FeeTotal + addonTotal)
+  const subtotal = money(vehicleRentalAfterDiscount + hourlyTotal + hotelDeliveryFee + hotelPickupFee + under25FeeTotal + addonTotal)
   const normalizedPaymentMethod = String(paymentMethod || '').toLowerCase()
   const taxApplies = normalizedPaymentMethod !== 'cash' || chargeTaxForCashPayments !== false
   const estimatedTax = taxApplies ? money(subtotal * taxRate) : 0
@@ -222,6 +229,10 @@ export function calculateRentalQuote({
     dailyRates,
     vehicleDaysTotal,
     vehicleRentalTotal,
+    vehicleRentalAfterDiscount,
+    vehicleDiscount,
+    referralDiscountEligible: discount.eligible,
+    referralDiscountLimitedByMinimum: discount.limitedByMinimum,
     extraHours,
     gracePeriodHours,
     freeGraceHours,
