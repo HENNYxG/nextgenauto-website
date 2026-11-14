@@ -952,6 +952,9 @@ function lifecycleLabel(type) {
     status_confirmed: 'Accepted',
     status_rejected: 'Rejected',
     status_cancelled: 'Cancelled',
+    cancellation_email_sent: 'Cancellation email sent',
+    cancellation_email_failed: 'Cancellation email failed',
+    cancellation_email_preview: 'Cancellation email preview only',
     status_active: 'Marked picked up',
     status_completed: 'Rental completed',
     internal_note_updated: 'Internal note updated',
@@ -6419,6 +6422,9 @@ function AdminBookingActionModal({ selected, data, onClose }) {
   const [savingRc, setSavingRc] = useState(false)
   const [savingPickupEmail, setSavingPickupEmail] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false)
+  const [cancellationReason, setCancellationReason] = useState('')
+  const [sendCancellationEmail, setSendCancellationEmail] = useState(true)
   const [deletingBooking, setDeletingBooking] = useState(false)
   const [restoringBooking, setRestoringBooking] = useState(false)
   const selectedDeleted = isDeletedBooking(selected)
@@ -6446,6 +6452,9 @@ function AdminBookingActionModal({ selected, data, onClose }) {
     setDecisionMode(null)
     setRejectionCategory(rejectionCategories[0])
     setDeleteConfirmOpen(false)
+    setCancelConfirmOpen(false)
+    setCancellationReason('')
+    setSendCancellationEmail(true)
   }, [selected?.id, selected?.internalNote, selected?.acceptanceNote])
 
   function closeModal() {
@@ -6477,7 +6486,14 @@ function AdminBookingActionModal({ selected, data, onClose }) {
   async function updateStatus(id, status, payload = {}) {
     setSavingStatus(true)
     try {
-      await data.updateBookingStatus(id, { status, actor: data.session?.email, ...payload })
+      const updated = await data.updateBookingStatus(id, { status, actor: data.session?.email, ...payload })
+      if (status === 'cancelled') {
+        setCancelConfirmOpen(false)
+        const state = updated.emailState?.cancellation?.status
+        if (state === 'failed') { data.toast('Booking cancelled, but the cancellation email failed. Retry it from the booking details.', 'error'); return }
+        data.confirmAction(state === 'sent' ? 'Booking cancelled and cancellation email sent.' : state === 'preview' ? 'Booking cancelled locally. Email preview only; no email sent.' : 'Booking cancelled without a customer email.')
+        closeModal(); return
+      }
       data.confirmAction(status === 'confirmed' ? 'Booking accepted and confirmation email sent.' : `Booking ${status}.`)
       closeModal()
     } catch (error) {
@@ -6512,7 +6528,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
 
   function cancelBooking() {
     if (!selected) return
-    updateStatus(selected.id, 'cancelled', { cancelledReason: reason.trim() })
+    updateStatus(selected.id, 'cancelled', { cancelledReason: cancellationReason.trim(), sendCancellationEmail })
   }
 
   // RC is the external fleet management system. This only records whether the
@@ -6756,6 +6772,10 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                   <PriceLine label="Estimated total" value={formatCurrency(selected.totalPrice)} strong />
                 </div>
               </AdminDetailSection>
+              {selected.status === 'cancelled' && <AdminDetailSection title="Cancellation email" columns="one">
+                <Info label="Status" value={({ sent: 'Sent to customer', preview: 'Local preview only — no email sent', not_requested: 'Not requested', failed: 'Failed — email not confirmed sent', pending: 'Pending — not yet confirmed sent' })[selected.emailState?.cancellation?.status] || 'No cancellation email recorded'} />
+                {['failed', 'pending'].includes(selected.emailState?.cancellation?.status) && !selectedDeleted && <Button type="button" variant="outline" disabled={savingStatus} onClick={() => updateStatus(selected.id, 'cancelled', { action: 'cancellation_email_retry' })}>Retry cancellation email</Button>}
+              </AdminDetailSection>}
               {(selected.cancelledReason || selected.rejectionReason) && (
                 <AdminDetailSection title="Customer-facing decision" columns="one">
                   {selected.cancelledReason && <Info label="Cancel reason" value={selected.cancelledReason} full />}
@@ -6787,12 +6807,6 @@ function AdminBookingActionModal({ selected, data, onClose }) {
               </ol>
             </AdminDetailSection>
           </div>
-          {!selectedDeleted && ['confirmed', 'active'].includes(selected.status) && (
-            <div className="border-t border-border pt-4">
-              <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Cancel reason</Label>
-              <Textarea rows="2" value={reason} onChange={(event) => setReason(event.target.value)} className="mt-2" placeholder="Optional reason..." />
-            </div>
-          )}
           {(pickupEmailEligible || pickupEmailState) && (
             <section className="admin-pickup-email-status rounded-2xl border border-border bg-secondary/35 p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -6838,12 +6852,24 @@ function AdminBookingActionModal({ selected, data, onClose }) {
               )}
             </div>
             <div className="admin-modal-actions-destructive">
-              {['confirmed', 'active'].includes(selected.status) && <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={cancelBooking}>Cancel booking</Button>}
+              {['confirmed', 'active'].includes(selected.status) && <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={() => { setCancellationReason(''); setSendCancellationEmail(true); setCancelConfirmOpen(true) }}>Cancel booking</Button>}
               <Button className="rounded-full" disabled={savingStatus || deletingBooking} variant="destructive" onClick={() => setDeleteConfirmOpen(true)}><Trash2 className="h-4 w-4" /> Delete reservation</Button>
             </div>
           </div>}
           </div>
         )}
+      </Modal>
+      <Modal open={cancelConfirmOpen && !!selected && !selectedDeleted} onClose={() => !savingStatus && setCancelConfirmOpen(false)} title="Cancel reservation?">
+        {selected && <div className="space-y-5">
+          <p>Cancel reservation <strong>{bookingRef(selected)}</strong> for <strong>{selected.customerName}</strong>?</p>
+          <p className="text-sm font-semibold">{selectedVehicle?.name} · {formatDate(selected.pickupDate)} → {formatDate(selected.returnDate)}</p>
+          <p className="text-sm text-muted-foreground">This releases the vehicle for these dates and stops any unsent pickup instructions. Refunds and changes in RC must be handled separately.</p>
+          <Field label="Reason for cancellation (optional)" hint="Visible to the customer and sent as written if you send the email."><Textarea rows="3" maxLength="2000" value={cancellationReason} onChange={(event) => setCancellationReason(event.target.value)} /></Field>
+          <label className="flex items-center gap-3 font-semibold"><input type="checkbox" className="h-4 w-4 accent-primary" checked={sendCancellationEmail} onChange={(event) => setSendCancellationEmail(event.target.checked)} />Send cancellation email to customer</label>
+          <p className="text-sm text-muted-foreground">{sendCancellationEmail ? `To: ${selected.customerEmail} · Language: ${selected.preferredLanguage || 'English'}` : 'No cancellation email will be sent. Please notify the customer separately.'}</p>
+          {import.meta.env.VITE_BOOKING_PREVIEW === 'true' && <p className="booking-preview-notice">Local test only · No real emails will be sent.</p>}
+          <div className="flex flex-wrap justify-end gap-3"><Button type="button" variant="outline" disabled={savingStatus} onClick={() => setCancelConfirmOpen(false)}>Keep reservation</Button><Button type="button" variant="destructive" disabled={savingStatus} onClick={cancelBooking}>{savingStatus ? 'Cancelling…' : sendCancellationEmail ? 'Cancel booking & send email' : 'Cancel booking without email'}</Button></div>
+        </div>}
       </Modal>
       <Modal open={deleteConfirmOpen && !!selected && !selectedDeleted} onClose={() => setDeleteConfirmOpen(false)} title="Delete reservation?" className="max-w-md">
         {selected && (

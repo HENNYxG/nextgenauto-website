@@ -217,6 +217,14 @@ export function createEmailer(env = process.env) {
         idempotencyKey: `booking-confirmed/${booking.id}`,
       })
     },
+    async sendBookingCancelled({ booking, cancellationEmail }) {
+      return sendEmail({
+        to: booking.customerEmail, subject: cancellationEmail.subject,
+        html: cancellationEmail.html, text: cancellationEmail.text, contentMode: 'inline',
+        tags: [{ name: 'category', value: 'booking_cancelled' }],
+        idempotencyKey: `booking-cancelled/${booking.id}/${booking.cancellationRevision || 1}`,
+      })
+    },
     async sendBookingRejected({ booking, rejectionEmail }) {
       return sendEmail({
         to: booking.customerEmail,

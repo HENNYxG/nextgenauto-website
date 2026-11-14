@@ -1,3 +1,4 @@
+import { renderBookingCancelledEmail } from './cancellationEmail.mjs'
 import { normalizeReferralCode, publicReferral, resolveReferralPartner, createReferralSnapshot } from '../src/lib/referrals.js'
 import { isDeletedBooking } from '../src/lib/bookingDeletion.js'
 import { AIRPORT_SHUTTLE_PICKUP, airportFlightErrors } from '../src/lib/airportFlight.js'
@@ -45,6 +46,7 @@ function arubaToday(date) {
 // point and silently fall through to updateBookingStatus in the other.
 export function applyBookingPatch(bookingService, id, payload = {}) {
   switch (payload?.action) {
+    case 'cancellation_email_retry': return bookingService.retryCancellationEmail(id)
     case 'referral_payout': return bookingService.updateReferralPayout(id, payload)
     case 'restore': return bookingService.restoreBooking(id, payload)
     case 'internal_note': return bookingService.updateBookingInternalNote(id, payload)
@@ -356,6 +358,11 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     const current = await store.get(id)
     if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
     if (isDeletedBooking(current)) throw Object.assign(new Error('Restore this deleted booking before making changes.'), { statusCode: 409 })
+    if (nextStatus === 'cancelled') {
+      if (payload.sendCancellationEmail !== undefined && typeof payload.sendCancellationEmail !== 'boolean') throw Object.assign(new Error('Choose whether to send a cancellation email.'), { statusCode: 400 })
+      if (String(payload.cancelledReason || '').length > 2000) throw Object.assign(new Error('Cancellation reason must be 2000 characters or fewer.'), { statusCode: 400 })
+      if (current.status === 'cancelled') return current
+    }
     if (nextStatus === 'rejected' && !required(payload.rejectionReason)) {
       throw Object.assign(new Error('A rejection reason is required.'), { statusCode: 400 })
     }
@@ -383,7 +390,10 @@ export function createBookingService({ store, emailer, analytics, settings = {},
       if (payload.internalNote) patch.internalNote = payload.internalNote
     }
     if (nextStatus === 'cancelled') {
-      patch.cancelledReason = payload.cancelledReason || payload.rejectionReason || ''
+      patch.cancelledReason = String(payload.cancelledReason || '').trim()
+      patch.cancelledAt = at
+      patch.cancelledBy = payload.actor || 'admin'
+      patch.cancellationRevision = Number(current.cancellationRevision || 0) + 1
     }
     if (nextStatus === 'completed') {
       patch.completedAt = at
@@ -433,11 +443,34 @@ export function createBookingService({ store, emailer, analytics, settings = {},
       await trackLifecycle(analytics, 'trackBookingRequestRejected', updated)
       return updated
     }
-    const updated = await store.update(id, patch)
+    if (nextStatus === 'cancelled') patch.emailState = { ...(patch.emailState || current.emailState || {}), cancellation: { status: payload.sendCancellationEmail === true ? 'pending' : 'not_requested', requestedAt: at } }
+    let updated = await store.update(id, patch)
     if (nextStatus === 'active') await trackLifecycle(analytics, 'trackBookingPickedUp', updated)
     if (nextStatus === 'completed') await trackLifecycle(analytics, 'trackBookingCompleted', updated)
     if (nextStatus === 'cancelled') await trackLifecycle(analytics, 'trackBookingCancelled', updated)
+    if (nextStatus === 'cancelled' && payload.sendCancellationEmail === true) updated = await sendCancellationNotice(updated)
     return updated
+  }
+
+  async function sendCancellationNotice(booking) {
+    const at = now().toISOString()
+    let state
+    try {
+      const contactSettings = await currentContactSettings()
+      const result = await emailer.sendBookingCancelled({ booking, cancellationEmail: renderBookingCancelledEmail(booking, contactSettings) })
+      if (!result?.skipped && !result?.id) throw new Error('Email provider did not confirm acceptance.')
+      state = { ...booking.emailState.cancellation, status: result?.skipped ? 'preview' : 'sent', attemptedAt: at, ...(result?.id ? { resendEmailId: result.id } : {}), ...(result?.skipped ? { previewReason: result.reason } : { sentAt: at }) }
+    } catch (error) {
+      state = { ...booking.emailState.cancellation, status: 'failed', attemptedAt: at, error: 'Email could not be sent. Check email configuration or retry.' }
+    }
+    return store.update(booking.id, { emailState: { ...booking.emailState, cancellation: state }, events: [...(booking.events || []), { type: `cancellation_email_${state.status}`, at }] })
+  }
+
+  async function retryCancellationEmail(id) {
+    const booking = await store.get(id)
+    if (!booking) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    if (isDeletedBooking(booking) || booking.status !== 'cancelled' || !['failed', 'pending'].includes(booking.emailState?.cancellation?.status)) throw Object.assign(new Error('Only an unsent cancellation email can be retried.'), { statusCode: 409 })
+    return sendCancellationNotice(booking)
   }
 
   async function updateBookingInternalNote(id, payload = {}) {
@@ -705,5 +738,5 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     })
   }
 
-  return { createBookingRequest, listBookings, updateBookingStatus, updateBookingInternalNote, updateBookingDetails, updateBookingRcState, schedulePickupInstructions, cancelPickupInstructions, processPickupInstructionsQueue, deleteBooking, restoreBooking, updateReferralPayout }
+  return { createBookingRequest, listBookings, updateBookingStatus, updateBookingInternalNote, updateBookingDetails, updateBookingRcState, schedulePickupInstructions, cancelPickupInstructions, processPickupInstructionsQueue, deleteBooking, restoreBooking, updateReferralPayout, retryCancellationEmail }
 }
