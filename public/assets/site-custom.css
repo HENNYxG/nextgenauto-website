@@ -5763,9 +5763,6 @@ button.admin-calendar-agenda-item:hover {
   .booking-flow.has-visible-estimate { padding-bottom: 7rem; }
   body:has(.booking-mobile-pricebar) .whatsapp-widget { bottom: 6.5rem; }
 }
-@media (min-width: 900px) {
-  .booking-flow .booking-dates-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (min-width: 1024px) {
   .booking-estimate-layout { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; align-items: start; gap: 2rem; }
   .booking-estimate-sidebar { display: block; position: sticky; top: 6rem; }
