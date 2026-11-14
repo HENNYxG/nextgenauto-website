@@ -3089,7 +3089,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const params = new URLSearchParams(location.search)
   const initialDates = normalizeRentalDates({ pickup: params.get('pickup'), ret: params.get('return') })
   const activeCars = useMemo(() => data.cars.filter((car) => car.status === 'active'), [data.cars])
+  const addonOrder = { 'child-seat': 0, 'beach-package': 1, 'beach-cooler': 2, 'beach-chairs': 3 }
+  const addonPosition = (addon) => addon.id === 'additional-driver' ? 6 : isLuggageTransferAddon(addon) ? 5 : addonOrder[addon.id] ?? 4
   const bookingAddons = data.addons.filter((addon) => !isAfterHoursAddon(addon))
+    .sort((a, b) => addonPosition(a) - addonPosition(b))
   const initialStep = startAtCars ? 2 : 1
   const [step, setStep] = useState(initialStep)
   const [maxStepReached, setMaxStepReached] = useState(initialStep)
@@ -3739,13 +3742,13 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         <section>
           <h2 className="text-2xl font-bold">Add-ons</h2>
           <p className="mt-1 text-sm text-muted-foreground">Optional extras for your reservation. <strong>Subject to availability</strong></p>
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          <div className="mt-6 grid items-start gap-3 sm:grid-cols-2">
             {bookingAddons.map((addon) => {
               const checked = selectedAddons.includes(addon.id)
               const quantity = addonQuantity(addon, addonQuantities[addon.id])
               if (isLuggageTransferAddon(addon)) {
                 return (
-                  <div key={addon.id} className="rounded-2xl border-2 border-border bg-card p-5">
+                  <div key={addon.id} className="rounded-2xl border-2 border-border bg-card p-5 sm:col-span-2">
                     <div className="flex items-center justify-between gap-3">
                       <div className="font-semibold">{addon.name}</div>
                       <div className="text-sm font-semibold">{formatCurrency(addon.pricePerDay)} <span>each way</span></div>
@@ -3767,7 +3770,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                 )
               }
               return (
-                <label key={addon.id} className={classNames('flex cursor-pointer items-start gap-3 rounded-2xl border-2 bg-card p-5 transition-all', checked ? 'border-primary ring-2 ring-primary/30' : 'border-border')}>
+                <label key={addon.id} className={classNames('flex cursor-pointer items-start gap-3 rounded-2xl border-2 bg-card p-5 transition-all', addon.id === 'additional-driver' && 'sm:col-span-2', checked ? 'border-primary ring-2 ring-primary/30' : 'border-border')}>
                   <input type="checkbox" checked={checked} onChange={(event) => setAddonChecked(addon.id, event.target.checked)} className="mt-1 h-4 w-4 accent-primary" />
                   <div className="flex-1">
                     <div className="flex items-center justify-between">
