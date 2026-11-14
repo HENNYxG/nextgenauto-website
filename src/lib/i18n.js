@@ -1187,6 +1187,7 @@ const serviceTranslations = [
   ]
 ]
 serviceTranslations.push(['For luggage that will not fit comfortably in your rental car. Select transfer at pickup, at return, or both.', 'Para el equipaje que no quepa cómodamente en el vehículo de alquiler. Selecciona el traslado al recoger, al devolver o en ambos trayectos.', 'Voor bagage die niet goed in uw huurauto past. Kies vervoer bij ophalen, bij inleveren of beide.'])
+serviceTranslations.push(['Select for pickup outside 8 AM–5 PM', 'Selecciona para recoger fuera del horario de 8:00 a 17:00', 'Selecteer voor ophalen buiten 08.00–17.00 uur'], ['Select for return outside 8 AM–5 PM', 'Selecciona para devolver fuera del horario de 8:00 a 17:00', 'Selecteer voor inleveren buiten 08.00–17.00 uur'])
 serviceTranslations.forEach(([english, spanish, dutch]) => { spanishText.set(english, spanish); dutchText.set(english, dutch) })
 
 const localizedText = { es: spanishText, nl: dutchText }
