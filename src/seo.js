@@ -795,11 +795,11 @@ function staticRouteContent(basePath, meta, locale) {
       <p>USD $${car.price}/${byLocale(locale, { en: 'day', es: 'día', nl: 'dag' })}</p>
     </article>`).join('')
     return `<section>
-      <p>${escapeHtml(content.introLead)} <strong>${escapeHtml(content.longTerm)}</strong> (<a href="https://wa.me/2975614064">${escapeHtml(content.longTermContact)}</a>). ${escapeHtml(content.introEnd)}</p>
+      <p>${escapeHtml(content.introLead)} <strong>${escapeHtml(content.longTerm)}</strong> (<a href="https://wa.me/2977428545">${escapeHtml(content.longTermContact)}</a>). ${escapeHtml(content.introEnd)}</p>
       <nav aria-label="${byLocale(locale, { en: 'Aruba car rental actions', es: 'Acciones para alquilar un auto en Aruba', nl: 'Acties voor een huurauto op Aruba' })}">
         <a href="${pathFor('/booking')}">${escapeHtml(content.bookingLabel)}</a>
         <a href="${pathFor('/rental-terms')}">${escapeHtml(content.termsLabel)}</a>
-        <a href="https://wa.me/2975614064">${escapeHtml(content.whatsappLabel)}</a>
+        <a href="https://wa.me/2977428545">${escapeHtml(content.whatsappLabel)}</a>
       </nav>
       <h2>${byLocale(locale, { en: 'Our Aruba car rentals', es: 'Nuestros autos de alquiler en Aruba', nl: 'Onze huurauto’s op Aruba' })}</h2>
       ${cars}
@@ -836,7 +836,7 @@ function staticRouteContent(basePath, meta, locale) {
         paragraphs: [
           `Rentals are offered by ${legalBusinessName}. The primary driver must be at least 21, hold a valid driver’s license, and present matching identification at pickup. Additional drivers must be named on the signed rental agreement.`,
           'Vehicles may be used only on public, paved roads in Aruba. The fuel policy is full-to-full, smoking is not permitted, and the renter remains responsible for tickets, missing items, unusual cleaning, and damage that is not covered by the selected protection.',
-          'Basic Third-Party Liability is included. Optional coverage may be available at pickup. Free cancellation is available up to 48 hours before pickup, subject to the complete signed agreement that controls each rental.',
+          'Basic Third-Party Liability is included. Optional coverage may be available at pickup. Cancellation deadlines depend on when the booking was made. See the cancellation policy for the applicable deadline and one-day vehicle charge plus tax.',
         ],
       },
       es: {
@@ -975,7 +975,7 @@ function staticRouteContent(basePath, meta, locale) {
       en: {
         heading: 'Contact Next Gen Auto in Aruba',
         paragraphs: [
-          'For the fastest booking and arrival help, message Next Gen Auto on WhatsApp at +297 561 4064. You can also call that number or email office@carsnextgen.com with questions about dates, vehicle categories, airport pickup, hotel delivery, or an existing request.',
+          'For booking questions, contact us on WhatsApp at +297 7428545 or email office@carsnextgen.com. For airport arrival and pickup coordination, contact our driver on WhatsApp at +297 5614064.',
           'The rental office is at Hooiberg 26C, Santa Cruz, Aruba. Standard support hours are Monday through Sunday from 7:00 AM to 9:00 PM, with after-hours pickup or return available when arranged in advance.',
           'Include your travel dates, passenger and luggage totals, pickup location, and flight or accommodation details when possible. That information helps the local team check availability and give a useful answer without unnecessary back-and-forth.',
         ],
@@ -983,7 +983,7 @@ function staticRouteContent(basePath, meta, locale) {
       es: {
         heading: 'Contacta a Next Gen Auto en Aruba',
         paragraphs: [
-          'Para obtener ayuda rápida con reservas y llegadas, escribe por WhatsApp al +297 561 4064. También puedes llamar al mismo número o enviar un correo a office@carsnextgen.com con preguntas sobre fechas, vehículos, recogida en el aeropuerto, entrega en hotel o una solicitud existente.',
+          'Para consultas sobre reservas, contáctenos por WhatsApp al +297 7428545 o por correo a office@carsnextgen.com. Para coordinar la llegada y recogida en el aeropuerto, contacte al conductor por WhatsApp al +297 5614064.',
           'La oficina está en Hooiberg 26C, Santa Cruz, Aruba. El horario habitual de atención es de lunes a domingo, de 7:00 a. m. a 9:00 p. m. La recogida o devolución fuera de horario puede organizarse con anticipación.',
           'Si es posible, incluye fechas, número de pasajeros y maletas, lugar de recogida y datos del vuelo o alojamiento. Así el equipo local puede revisar disponibilidad y responder de forma útil y rápida.',
         ],
@@ -991,7 +991,7 @@ function staticRouteContent(basePath, meta, locale) {
       nl: {
         heading: 'Neem contact op met Next Gen Auto op Aruba',
         paragraphs: [
-          'Stuur voor snelle hulp bij boekingen en aankomst een WhatsApp-bericht naar +297 561 4064. U kunt hetzelfde nummer bellen of mailen naar office@carsnextgen.com met vragen over datums, voertuigcategorieën, luchthavenshuttle, hotelbezorging of een bestaande aanvraag.',
+          'Neem voor vragen over boekingen contact met ons op via WhatsApp op +297 7428545 of per e-mail via office@carsnextgen.com. Neem voor aankomst en ophalen op de luchthaven contact op met onze chauffeur via WhatsApp op +297 5614064.',
           'Het verhuurkantoor is gevestigd aan Hooiberg 26C, Santa Cruz, Aruba. De normale ondersteuningstijden zijn dagelijks van 07.00 tot 21.00 uur. Ophalen of inleveren buiten deze tijden is mogelijk wanneer dit vooraf is afgesproken.',
           'Vermeld waar mogelijk uw reisdatums, aantallen passagiers en bagage, ophaallocatie en vlucht- of verblijfsgegevens. Zo kan het lokale team de beschikbaarheid controleren en snel een bruikbaar antwoord geven.',
         ],
@@ -1003,7 +1003,7 @@ function staticRouteContent(basePath, meta, locale) {
 
 function buildJsonLd(meta, canonicalUrl, settings = {}) {
   const locale = meta.locale || 'en'
-  const phone = String(settings.phone || '+297 561 4064').trim()
+  const phone = String(settings.phone || '+297 7428545').trim()
   const language = localeInfo[locale].htmlLanguage
   const description = localeInfo[locale].siteDescription
   const basePath = normalizePath(stripLocalePath(meta.canonicalPath))

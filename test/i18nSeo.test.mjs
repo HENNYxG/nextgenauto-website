@@ -196,8 +196,8 @@ test('fleet action cards remain crawlable and localized in every language', () =
     const html = renderStaticSeoBody(path)
     assert.match(html, new RegExp(`href="${booking}"`))
     assert.match(html, new RegExp(`href="${terms}"`))
-    assert.match(html, /href="https:\/\/wa\.me\/2975614064"/)
-    assert.doesNotMatch(html, /2977428545/)
+    assert.match(html, /href="https:\/\/wa\.me\/2977428545"/)
+    assert.doesNotMatch(html, /2975614064/)
     for (const label of labels) assert.match(html, new RegExp(label))
   }
 })

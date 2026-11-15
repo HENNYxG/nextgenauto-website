@@ -43,8 +43,18 @@ export function validateRentalDates(pickupDate, returnDate) {
   }
 }
 
-export function afterHoursSelectionCount({ afterHoursPickup, afterHoursDropoff } = {}) {
-  return Number(afterHoursPickup === true) + Number(afterHoursDropoff === true)
+export function isAfterHoursTime(value) {
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(value || ''))) return false
+  const minutes = timeMinutes(value)
+  return minutes < 8 * 60 || minutes > 17 * 60
+}
+
+export function afterHoursSelectionCount(trip = {}) {
+  // Clock times are authoritative for new quotes; retain compatibility for old
+  // callers without clock times. Saved pricing snapshots are never recalculated.
+  const pickup = trip.pickupTime ? isAfterHoursTime(trip.pickupTime) : trip.afterHoursPickup === true
+  const ret = trip.returnTime ? isAfterHoursTime(trip.returnTime) : trip.afterHoursDropoff === true
+  return Number(pickup) + Number(ret)
 }
 
 export function dailyRateForDate(car = {}, date) {
@@ -227,6 +237,7 @@ export function calculateRentalQuote({
     minimumChargeAdjustment,
     minimumChargeApplied,
     dailyRates,
+    cancellationCharge: { vehicleRate: dailyRates[0]?.rate ?? 0, tax: taxApplies ? money((dailyRates[0]?.rate ?? 0) * taxRate) : 0, total: money((dailyRates[0]?.rate ?? 0) * (taxApplies ? 1 + taxRate : 1)) },
     vehicleDaysTotal,
     vehicleRentalTotal,
     vehicleRentalAfterDiscount,

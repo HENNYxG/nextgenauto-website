@@ -68,7 +68,7 @@ test('airport pickup instructions email maps reservation details and safe contac
   assert.match(email.html, /Aruba Airport \(AUA\) \(Shuttle\)/)
   assert.match(email.html, /https:\/\/carsnextgen\.com\/faqs#pickup-instructions/)
   assert.match(email.html, /https:\/\/wa\.me\/2975614064/)
-  assert.match(email.html, /\+297 561 4064/)
+  assert.match(email.html, /\+297 561 ?4064/)
   assert.doesNotMatch(email.html, /742 8545|2977428545|Unsubscribe/i)
   assert.match(email.text, /Aug 10, 2026 at 8:00 AM/)
   assert.match(email.text, /Detailed instructions: https:\/\/carsnextgen\.com\/faqs#pickup-instructions/)
@@ -413,6 +413,8 @@ test('server rejects short rentals and sold-out cars, then replaces browser tota
   const saved = await makeService().createBookingRequest({
     ...sampleBooking,
     id: 'server-quote',
+    returnAccommodationName: 'Return hotel',
+    returnAccommodationAddress: 'Return address',
     carId: 'c2',
     pickupDate: '2026-08-10',
     pickupTime: '08:00',
@@ -519,9 +521,9 @@ test('after-hours pickup and drop-off are charged once per selected service', as
       id,
       carId: car.id,
       pickupDate: '2026-08-10',
-      pickupTime: '08:00',
+      pickupTime: afterHoursPickup ? '07:00' : '08:00',
       returnDate: '2026-08-14',
-      returnTime: '08:00',
+      returnTime: afterHoursDropoff ? '18:00' : '08:00',
       paymentMethod: 'Cash',
       addons: ['after-hours'],
       addonQuantities: { 'after-hours': 99 },
@@ -1845,11 +1847,11 @@ test('worker injects the saved site phone into crawlable HTML and schema', async
     ASSETS: {
       async fetch(request) {
         if (new URL(request.url).pathname === '/llms.txt') {
-          return new Response('Phone and WhatsApp: +297 561 4064', {
+          return new Response('Phone and WhatsApp: +297 7428545; Airport pickup: +297 5614064', {
             headers: { 'Content-Type': 'text/plain; charset=utf-8' },
           })
         }
-        return new Response('<!doctype html><html><head><script type="application/ld+json">{"telephone":"+297 561 4064"}</script></head><body><a href="https://wa.me/2975614064">+297 561 4064</a></body></html>', {
+        return new Response('<!doctype html><html><head><script type="application/ld+json">{"telephone":"+297 7428545"}</script></head><body><a href="https://wa.me/2977428545">+297 7428545</a><a href="https://wa.me/2975614064">Airport pickup +297 5614064</a></body></html>', {
           headers: { 'Content-Type': 'text/html; charset=utf-8' },
         })
       },
@@ -1861,7 +1863,7 @@ test('worker injects the saved site phone into crawlable HTML and schema', async
       authorization: 'Bearer admin-token',
       'content-type': 'application/json',
     },
-    body: JSON.stringify({ siteData: { settings: { phone: '+297 7428545' } } }),
+    body: JSON.stringify({ siteData: { settings: { phone: '+297 7001234' } } }),
   }), env)
 
   const response = await worker.fetch(new Request('https://carsnextgen.com/contact', {
@@ -1869,14 +1871,15 @@ test('worker injects the saved site phone into crawlable HTML and schema', async
   }), env)
   const html = await response.text()
 
-  assert.match(html, /href="https:\/\/wa\.me\/2977428545"/)
-  assert.match(html, /"telephone":"\+297 7428545"/)
-  assert.doesNotMatch(html, /2975614064/)
+  assert.match(html, /href="https:\/\/wa\.me\/2977001234"/)
+  assert.match(html, /"telephone":"\+297 7001234"/)
+  assert.match(html, /href="https:\/\/wa\.me\/2975614064"/)
+  assert.match(html, /Airport pickup \+297 5614064/)
 
   const llms = await worker.fetch(new Request('https://carsnextgen.com/llms.txt', {
     headers: { accept: 'text/plain' },
   }), env)
-  assert.match(await llms.text(), /Phone and WhatsApp: \+297 7428545/)
+  assert.match(await llms.text(), /Phone and WhatsApp: \+297 7001234/)
 })
 
 test('worker stores authenticated car image uploads in R2 and serves them publicly', async () => {
@@ -2415,10 +2418,10 @@ test('after-hours setting requires admin authentication and survives D1 save/re-
 test('saved booking after-hours snapshot is not repriced when fee changes', async () => {
   const site = normalizeSiteData({ settings: { afterHoursFee: 32.5 }, addons: [] })
   const service = createBookingService({ store: memoryStore(), emailer: recordingEmailer([]), getSiteData: async () => site, now: () => new Date('2026-07-03T12:00:00.000Z') })
-  const first = await service.createBookingRequest({ ...sampleBooking, id: 'old-rate', addons: [], afterHoursPickup: true, afterHoursDropoff: false })
+  const first = await service.createBookingRequest({ ...sampleBooking, id: 'old-rate', pickupTime: '07:00', returnTime: '08:00', addons: [], afterHoursPickup: true, afterHoursDropoff: false })
   assert.equal(first.addonTotalPrice, 32.5)
   site.settings.afterHoursFee = 40
-  const second = await service.createBookingRequest({ ...sampleBooking, id: 'new-rate', addons: [], afterHoursPickup: true, afterHoursDropoff: true })
+  const second = await service.createBookingRequest({ ...sampleBooking, id: 'new-rate', pickupTime: '07:00', returnTime: '18:00', addons: [], afterHoursPickup: true, afterHoursDropoff: true })
   assert.equal(second.addonTotalPrice, 80)
   const original = (await service.listBookings()).find((booking) => booking.id === first.id)
   assert.equal(original.addonTotalPrice, 32.5)
@@ -2437,7 +2440,7 @@ test('server prices directional luggage and hotel services from saved settings a
   await assert.rejects(service.createBookingRequest({ ...sampleBooking, luggageTransferPickup: 'true' }), /checkboxes/)
   const booking = await service.createBookingRequest({
     ...sampleBooking, id: 'directional-services', pickupLocation: 'Hotel/Airbnb Drop Off', returnLocation: 'Hotel/Airbnb Pick-up',
-    pickupAccommodationName: 'Test Hotel', pickupAccommodationAddress: 'Test Street',
+    pickupAccommodationName: 'Test Hotel', pickupAccommodationAddress: 'Test Street', returnAccommodationSameAsPickup: true,
     luggageTransferPickup: true, luggageTransferReturn: true, afterHoursPickup: true, afterHoursDropoff: false,
     addons: [], addonQuantities: { a1788481865272: 99 }, hotelDeliveryFee: 0, hotelPickupFee: 0,
     serviceSettings: { hotelDeliveryIncluded: true }, addonDetails: [], totalPrice: 1,
@@ -2499,12 +2502,12 @@ test('luggage round-trip changes affect new quotes while preserving older $40 an
   await store.create(historical)
   const site = normalizeSiteData({ addons: [{ id: 'a1788481865272', name: 'Luggage Transfer', pricePerDay: 20 }] })
   const service = createBookingService({ store, emailer: recordingEmailer([]), getSiteData: async () => site, now: () => new Date('2026-07-03T12:00:00Z') })
-  const first = await service.createBookingRequest({ ...sampleBooking, id: 'round-trip-35', addons: [], luggageTransferPickup: true, luggageTransferReturn: true })
+  const first = await service.createBookingRequest({ ...sampleBooking, id: 'round-trip-35', returnTime: '08:00', addons: [], luggageTransferPickup: true, luggageTransferReturn: true })
   assert.equal(first.addonTotalPrice, 35)
   assert.equal(first.addonDetails[0].discount, 5)
   assert.match(renderBookingReceivedCustomerEmail(first).text, /round trip — \$35/)
   site.addons[0].roundTripPrice = 30
-  const second = await service.createBookingRequest({ ...sampleBooking, id: 'round-trip-30', addons: [], luggageTransferPickup: true, luggageTransferReturn: true })
+  const second = await service.createBookingRequest({ ...sampleBooking, id: 'round-trip-30', returnTime: '08:00', addons: [], luggageTransferPickup: true, luggageTransferReturn: true })
   assert.equal(second.addonTotalPrice, 30)
   assert.equal(second.addonDetails[0].discount, 10)
   const saved = await service.listBookings()

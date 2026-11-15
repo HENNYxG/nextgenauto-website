@@ -49,8 +49,9 @@ function envSettings(env = process.env) {
   return {
     companyName: env.COMPANY_NAME || 'Next Gen Car Rental Aruba',
     email: env.COMPANY_EMAIL || 'office@carsnextgen.com',
-    phone: env.COMPANY_PHONE || '+297 561 4064',
-    whatsapp: env.COMPANY_WHATSAPP || env.COMPANY_PHONE || '+297 561 4064',
+    phone: env.COMPANY_PHONE || '+297 7428545',
+    whatsapp: env.COMPANY_WHATSAPP || env.COMPANY_PHONE || '+297 7428545',
+    pickupPhone: env.PICKUP_PHONE || '+297 5614064',
     address: env.COMPANY_ADDRESS || 'Hooiberg 26C, Santa Cruz, Aruba',
   }
 }

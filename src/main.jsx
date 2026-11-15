@@ -1,4 +1,7 @@
-import { CRUISE_TERMINAL, pickupLocationOptions, dropoffLocationOptions, hasCruiseTerminal } from './lib/bookingLocations.js'
+import BookingInformation, { CancellationPolicyDetails } from './BookingInformation.jsx'
+import { accommodationDetails, returnAccommodationErrors } from './lib/accommodationDetails.js'
+import { cancellationPolicySummary } from './lib/cancellationPolicy.js'
+import { OFFICE_RETURN, CRUISE_TERMINAL, pickupLocationOptions, dropoffLocationOptions, hasCruiseTerminal } from './lib/bookingLocations.js'
 import { hasLuggageCount, luggageCountRequired, luggageCountError } from './lib/luggageRequirements.js'
 import { cancellationCategories, cancellationTemplateKey, cancellationMessage, defaultCancellationTemplates } from './lib/cancellationTemplates.js'
 import { renderBookingCancelledEmail } from './lib/cancellationEmail.js'
@@ -10,6 +13,7 @@ import { bookingSteps, driverAgeValidationMessage } from './lib/bookingFlow.js'
 import { defaultServiceSettings, hotelServiceCharge, normalizeServiceSettings, validateServiceSettingsPatch } from './lib/servicePricing.js'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import Modal from './Modal.jsx'
 import { adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, restoreBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, validateReferralCode, updateReferralPayout, scheduleBookingPickupInstructions, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import {
@@ -24,7 +28,7 @@ import { getLocaleSuggestion, localeFromPath, localizedPath, shouldShowLocaleSug
 import { isCarAvailable } from './lib/availability.js'
 import { getAdminBookingStatusPresentation } from './lib/adminBookingPresentation.js'
 import { defaultPickupDate, defaultReturnDate, earliestPickupDate, flightArrivalTimeOptions, hasMinimumPickupLeadTime, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates, pickupInstructionsSendAt } from './lib/bookingDates.js'
-import { afterHoursSelectionCount, calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
+import { afterHoursSelectionCount, isAfterHoursTime, calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
 import { buildBookingAddonDetails, buildLuggageTransferDetail, luggageTransferBothWaysPrice, isLuggageTransferAddon, validateLuggageTransferPatch, validateAfterHoursFeePatch, addonPriceLabel, addonQuantity, addonShowsQuantity, buildAddonDetail, isAfterHoursAddon } from './lib/addonPricing.js'
 import { applySeo, carIdFromRoute, carPath, getCarSeoContent, getFleetPageContent } from './seo.js'
 import {
@@ -102,7 +106,8 @@ const googleMapsUrl = 'https://www.google.com/maps/place/Next+Gen+Car+Rental+Aru
 const googleMapsEmbedUrl = 'https://www.google.com/maps?q=Next%20Gen%20Car%20Rental%20Aruba%2C%20Hooiberg%2026C%2C%20Santa%20Cruz%2C%20Aruba&output=embed'
 const companyEmail = 'office@carsnextgen.com'
 const companyAddress = 'Hooiberg 26C, Santa Cruz, Aruba'
-const companyPhone = '+297 561 4064'
+const companyPhone = '+297 7428545'
+const pickupPhone = '+297 5614064'
 const reservationsEmail = 'reservations@carsnextgen.com'
 const companyHours = 'Mon–Sun · 7:00 AM – 9:00 PM · After hours pickup/drop-off available'
 const initialCars = [
@@ -219,7 +224,7 @@ const initialSettings = {
   email: companyEmail,
   phone: companyPhone,
   whatsapp: companyPhone,
-  pickupPhone: companyPhone,
+  pickupPhone,
   address: companyAddress,
   mapsUrl: googleMapsUrl,
   hours: companyHours,
@@ -227,7 +232,7 @@ const initialSettings = {
   afterHoursFee: 25,
   chargeTaxForCashPayments: true,
   policies:
-    "Minimum age: 21 years. Valid driver's license held for at least 2 years required. Credit card in driver's name for security deposit. Fuel policy: full-to-full. Free cancellation up to 48 hours before pickup. Late returns charged at hourly rate. Off-road driving is not permitted. All vehicles include Basic Third-Party Liability; optional coverage upgrades are available at pickup.",
+    `Minimum age: 21 years. Valid driver's license held for at least 2 years required. Credit card in driver's name for security deposit. Fuel policy: full-to-full. ${cancellationPolicySummary} Late returns charged at hourly rate. Off-road driving is not permitted. All vehicles include Basic Third-Party Liability; optional coverage upgrades are available at pickup.`,
 }
 
 const SiteSettingsContext = React.createContext(initialSettings)
@@ -285,7 +290,7 @@ const faqItems = [
   },
   {
     question: 'What are the standard pickup and return hours?',
-    answer: 'Standard pickup and return times are available from 8:00 AM to 5:00 PM. Select the After Hours Pickup/Dropoff add-on if your trip needs a time outside that window.',
+    answer: 'Standard pickup and return times are available from 8:00 AM to 5:00 PM. Choose your pickup and return times directly; the configured after-hours fee is automatically included for each time outside that window.',
   },
   {
     question: 'Do I need WhatsApp to book?',
@@ -305,7 +310,7 @@ const faqItems = [
   },
   {
     question: 'Can I change or cancel my reservation?',
-    answer: 'Contact us as soon as possible by email or WhatsApp. Free cancellation is available up to 48 hours before pickup; changes are subject to vehicle availability.',
+    answer: cancellationPolicySummary + ' To cancel or change a reservation, contact us on WhatsApp with your reservation number.',
   },
 ]
 
@@ -333,7 +338,7 @@ const rentalTerms = [
   {
     icon: Sparkles,
     title: 'Fuel, cleaning, and smoking',
-    body: 'Return the vehicle with the same fuel level received. Excessive sand, stains, smoke odor, or unusual cleaning needs may be charged after return. Smoking is not permitted inside the vehicle.',
+    body: 'Fuel policy: full-to-full. We provide the vehicle with a full tank; return it with a full tank. Excessive sand, stains, smoke odor, or unusual cleaning needs may be charged after return. Smoking is not permitted inside the vehicle.',
   },
   {
     icon: DollarSign,
@@ -366,7 +371,7 @@ const insuranceTerms = [
   {
     icon: X,
     title: 'CDW exclusions',
-    body: 'Extra insurance or CDW does not cover one-way accidents, driving under the influence of alcohol or drugs, speeding, hitting rocks or stones, parking-lot damage, off-road driving, beach or sand damage, or third-party damage above policy limits. If extra insurance is not accepted, the renter is responsible for the total amount of loss.',
+    body: 'Extra insurance or CDW does not cover single-vehicle accidents, driving under the influence of alcohol or drugs, speeding, hitting rocks or stones, parking-lot damage, off-road driving, beach or sand damage, or third-party damage above policy limits. If extra insurance is not accepted, the renter is responsible for the total amount of loss.',
   },
   {
     icon: DollarSign,
@@ -571,6 +576,10 @@ const rejectionCategoryLabels = {
   },
 }
 function pricedLocationLabel(value, leg, settings) {
+  if (value === OFFICE_RETURN) {
+    const locale = localeFromPath(window.location.pathname)
+    return `${translateText(value, locale)} — ${translateText('Included', locale)}`
+  }
   if (value === CRUISE_TERMINAL) {
     const locale = localeFromPath(window.location.pathname)
     return `${translateText(leg === 'pickup' ? 'Cruise terminal car delivery' : 'Cruise terminal car collection', locale)} — ${translateText('Included', locale)}`
@@ -653,7 +662,7 @@ function buildTimeOptions(startHour, endHour, minutesStep, includeFullEndHour = 
 }
 
 function eligiblePickupTimeOptions(pickupDate, afterHoursPickup, now = new Date()) {
-  const options = afterHoursPickup ? allDayTimeOptions : rentalTimeOptions
+  const options = allDayTimeOptions
   return options.filter((option) => hasMinimumPickupLeadTime(pickupDate, option.value, now))
 }
 
@@ -1389,44 +1398,6 @@ function CountryCodePicker({ value, onChange, disabled, error, label = 'Country 
   )
 }
 
-function Modal({ open, onClose, title, children, className = '' }) {
-  const titleId = React.useId()
-  const panelRef = useRef(null)
-  const onCloseRef = useRef(onClose)
-  useLayoutEffect(() => {
-    onCloseRef.current = onClose
-  }, [onClose])
-  useEffect(() => {
-    if (!open) return undefined
-    requestAnimationFrame(() => {
-      if (panelRef.current) panelRef.current.scrollTop = 0
-    })
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') onCloseRef.current()
-    }
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.body.style.overflow = previousOverflow
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
-  if (!open) return null
-  return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby={titleId} onMouseDown={onClose}>
-      <div ref={panelRef} className={classNames('modal-panel max-h-[90vh] w-full max-w-lg overflow-auto rounded-3xl border border-border bg-card p-6 shadow-xl', className)} onMouseDown={(event) => event.stopPropagation()}>
-        <div className="modal-header mb-6 flex items-start justify-between gap-4">
-          <div id={titleId} className="text-lg font-semibold leading-none">{title}</div>
-          <button type="button" aria-label="Close" className="-mr-1 -mt-1 rounded-full p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground" onClick={onClose}>
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
-  )
-}
 
 function App() {
   const location = useLocation()
@@ -2288,7 +2259,7 @@ function Home({ data }) {
             { icon: ShieldCheck, title: 'Insurance included', desc: 'Basic Third-Party Liability on every booking' },
             { icon: DollarSign, title: 'Competitive rates', desc: 'Some of the best prices on the island, with no hidden fees' },
             { icon: PlaneTakeoff, title: 'Aruba-Wide Delivery', desc: 'Easy airport, hotel, Airbnb, and office pickup options' },
-            { icon: BadgeCheck, title: 'Free cancellation', desc: 'Up to 48h before pickup' },
+            { icon: BadgeCheck, title: 'Cancellation policy', desc: 'See cancellation deadlines' },
           ].map((item) => (
             <FeatureStripItem key={item.title} {...item} />
           ))}
@@ -3193,7 +3164,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     trip,
     settings: data.settings,
     days,
-  }), [selectedAddons, data.addons, trip.afterHoursPickup, trip.afterHoursDropoff, trip.luggageTransferPickup, trip.luggageTransferReturn, data.settings.afterHoursFee, addonQuantities, days])
+  }), [selectedAddons, data.addons, trip.pickupTime, trip.returnTime, trip.afterHoursPickup, trip.afterHoursDropoff, trip.luggageTransferPickup, trip.luggageTransferReturn, data.settings.afterHoursFee, addonQuantities, days])
   const quote = useMemo(() => calculateRentalQuote({
     car: selectedCar,
     referral: referralPolicy,
@@ -3229,7 +3200,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const whatsappExample = phoneExampleFor(whatsappCountry)
   const phoneExample = phoneExampleFor(phoneCountry)
   const pickupTimeOptions = eligiblePickupTimeOptions(trip.pickupDate, trip.afterHoursPickup)
-  const returnTimeOptions = trip.afterHoursDropoff ? allDayTimeOptions : rentalTimeOptions
+  const returnTimeOptions = allDayTimeOptions
   const lastMinutePickupDate = step === 1 ? pickup : trip.pickupDate
   const lastMinutePickup = isShortLeadPickup(lastMinutePickupDate) || isLastMinutePickup(lastMinutePickupDate, trip.pickupTime, 16)
 
@@ -3388,21 +3359,6 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     setAddonQuantities((items) => ({ ...items, [id]: nextQuantity }))
   }
 
-  function setAfterHoursChoice(kind, checked) {
-    const flag = kind === 'pickup' ? 'afterHoursPickup' : 'afterHoursDropoff'
-
-    setTrip((current) => {
-      const next = { ...current, [flag]: checked }
-      if (kind === 'pickup') {
-        const nextOptions = eligiblePickupTimeOptions(next.pickupDate, next.afterHoursPickup)
-        if (!nextOptions.some((option) => option.value === next.pickupTime)) {
-          next.pickupTime = nextOptions[0]?.value || ''
-        }
-      }
-      return next
-    })
-  }
-
   function validateDriverAge() {
     const message = driverAgeValidationMessage(customer.driverAge)
     if (!message) return true
@@ -3495,7 +3451,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   function validateTripDetails() {
-    const errors = airportFlightErrors(trip)
+    const errors = { ...airportFlightErrors(trip), ...returnAccommodationErrors(trip) }
     if (!trip.pickupDate) errors.pickupDate = 'Pickup date is required.'
     if (!trip.pickupTime) errors.pickupTime = 'Pickup time is required.'
     if (trip.pickupDate && trip.pickupTime && !hasMinimumPickupLeadTime(trip.pickupDate, trip.pickupTime)) {
@@ -3609,8 +3565,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       addonQuantities,
       luggageTransferPickup: trip.luggageTransferPickup,
       luggageTransferReturn: trip.luggageTransferReturn,
-      afterHoursPickup: trip.afterHoursPickup,
-      afterHoursDropoff: trip.afterHoursDropoff,
+      afterHoursPickup: isAfterHoursTime(trip.pickupTime),
+      afterHoursDropoff: isAfterHoursTime(trip.returnTime),
       customerName: `${customer.firstName} ${customer.lastName}`,
       customerFirstName: customer.firstName,
       customerLastName: customer.lastName,
@@ -3631,8 +3587,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       notes: trip.notes.trim() || undefined,
       pickupAccommodationName: needsPickupAccommodation ? trip.pickupAccommodationName || undefined : undefined,
       pickupAccommodationAddress: needsPickupAccommodation ? trip.pickupAccommodationAddress || undefined : undefined,
-      returnAccommodationName: needsReturnAccommodation ? trip.returnAccommodationName || undefined : undefined,
-      returnAccommodationAddress: needsReturnAccommodation ? trip.returnAccommodationAddress || undefined : undefined,
+      ...accommodationDetails(trip),
       days: quote.actualRentalDays,
       actualRentalDays: quote.actualRentalDays,
       vehicleDaysTotal: quote.vehicleDaysTotal,
@@ -4001,13 +3956,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                 </Field>
               </div>
             </div>
-            <div className="rounded-3xl border border-border bg-card p-8">
-              <h3 className="text-lg font-bold">Reservation policies</h3>
-              <p className="mt-3 whitespace-pre-line text-sm text-muted-foreground">{data.settings.policies}</p>
-              <Link to="/rental-terms" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold hover:text-foreground">
-                View full rental terms <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
+            <BookingInformation trip={trip} settings={data.settings} quote={quote} />
           </div>
           </div>
           <BookingNav onBack={() => setStep(4)} onNext={continueFromCustomer} nextLabel="Review request" />
@@ -4037,15 +3986,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                         {pickupTimeOptions.length === 0 && <option value="">No pickup times remaining for this date</option>}
                         {pickupTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </Select>
-                      <label className="mt-3 flex items-center gap-2 text-sm font-medium text-foreground">
-                        <input
-                          type="checkbox"
-                          checked={trip.afterHoursPickup}
-                          onChange={(event) => setAfterHoursChoice('pickup', event.target.checked)}
-                          className="h-4 w-4 accent-primary"
-                        />
-                        <span><span>Select for pickup outside 8 AM–5 PM</span> <span className="whitespace-nowrap">(+{formatCurrency(data.settings.afterHoursFee ?? 25)})</span></span>
-                      </label>
+                      <div className="mt-3 text-sm" role="status">
+                        {isAfterHoursTime(trip.pickupTime) ? <p className="font-semibold"><span>After-hours pickup fee automatically included:</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}</p> : <p className="text-muted-foreground">No after-hours fee during 8 AM–5 PM.</p>}
+                        <p className="mt-1 text-xs text-muted-foreground"><span>Before 8 AM or after 5 PM:</span> {formatCurrency(data.settings.afterHoursFee ?? 25)} <span>per service. Determined by your selected time.</span></p>
+                      </div>
                     </div>
                   </Field>
                   <Field label="Return date *" error={tripErrors.returnDate}><DateInput value={trip.returnDate} min={minimumReturnDate(trip.pickupDate)} aria-invalid={!!tripErrors.returnDate} style={fieldErrorStyle(tripErrors.returnDate)} onChange={(event) => { setTripField({ returnDate: event.target.value }); setRet(event.target.value) }} className="h-11 rounded-xl" /></Field>
@@ -4054,15 +3998,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       <Select icon={Clock} aria-label="Return time *" aria-invalid={!!tripErrors.returnTime} style={fieldErrorStyle(tripErrors.returnTime)} value={trip.returnTime} onChange={(event) => setTripField({ returnTime: event.target.value })} className="h-11 w-full rounded-xl">
                         {returnTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </Select>
-                      <label className="mt-3 flex items-center gap-2 text-sm font-medium text-foreground">
-                        <input
-                          type="checkbox"
-                          checked={trip.afterHoursDropoff}
-                          onChange={(event) => setAfterHoursChoice('dropoff', event.target.checked)}
-                          className="h-4 w-4 accent-primary"
-                        />
-                        <span><span>Select for return outside 8 AM–5 PM</span> <span className="whitespace-nowrap">(+{formatCurrency(data.settings.afterHoursFee ?? 25)})</span></span>
-                      </label>
+                      <div className="mt-3 text-sm" role="status">
+                        {isAfterHoursTime(trip.returnTime) ? <p className="font-semibold"><span>After-hours return fee automatically included:</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}</p> : <p className="text-muted-foreground">No after-hours fee during 8 AM–5 PM.</p>}
+                        <p className="mt-1 text-xs text-muted-foreground"><span>Before 8 AM or after 5 PM:</span> {formatCurrency(data.settings.afterHoursFee ?? 25)} <span>per service. Determined by your selected time.</span></p>
+                      </div>
                     </div>
                   </Field>
                   <div className="booking-return-time-notice sm:col-span-2" role="note">
@@ -4113,8 +4052,17 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   )}
                   {needsReturnAccommodation && (
                     <>
-                      <Field label="Return Hotel/Airbnb name"><Input value={trip.returnAccommodationName} onChange={(event) => setTrip({ ...trip, returnAccommodationName: event.target.value })} maxLength="180" className="h-11 rounded-xl" /></Field>
-                      <Field label="Return Hotel/Airbnb address"><Input value={trip.returnAccommodationAddress} onChange={(event) => setTrip({ ...trip, returnAccommodationAddress: event.target.value })} maxLength="240" className="h-11 rounded-xl" /></Field>
+                      <div className="sm:col-span-2 space-y-3 rounded-2xl border border-border p-4">
+                        <p className="font-semibold">Your return accommodation</p>
+                        {needsPickupAccommodation && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-primary" checked={trip.returnAccommodationSameAsPickup === true} onChange={event => setTripField({ returnAccommodationSameAsPickup: event.target.checked, returnAccommodationNotKnown: false }, ['returnAccommodationName', 'returnAccommodationAddress'])} /><span>Same hotel/Airbnb as pickup</span></label>}
+                        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-primary" checked={trip.returnAccommodationNotKnown === true} onChange={event => setTripField({ returnAccommodationNotKnown: event.target.checked, returnAccommodationSameAsPickup: false }, ['returnAccommodationName', 'returnAccommodationAddress'])} /><span>I have not decided my return accommodation yet</span></label>
+                        {accommodationDetails(trip).returnAccommodationSameAsPickup && <p className="text-sm text-muted-foreground" role="status">{trip.pickupAccommodationName} · {trip.pickupAccommodationAddress}</p>}
+                        {trip.returnAccommodationNotKnown && <p className="text-sm leading-6 text-muted-foreground" role="status"><span>Once you know, send your return hotel/Airbnb name and address on WhatsApp at</span> <a className="font-semibold underline" href={whatsappHrefFor(data.settings)} target="_blank" rel="noreferrer">{data.settings.phone}</a>.</p>}
+                      </div>
+                      {!accommodationDetails(trip).returnAccommodationSameAsPickup && !trip.returnAccommodationNotKnown && <>
+                        <Field label="Return Hotel/Airbnb name *" error={tripErrors.returnAccommodationName}><Input required value={trip.returnAccommodationName} onChange={event => setTripField({ returnAccommodationName: event.target.value })} maxLength="180" aria-invalid={!!tripErrors.returnAccommodationName} className="h-11 rounded-xl" /></Field>
+                        <Field label="Return Hotel/Airbnb address *" error={tripErrors.returnAccommodationAddress}><Input required value={trip.returnAccommodationAddress} onChange={event => setTripField({ returnAccommodationAddress: event.target.value })} maxLength="240" aria-invalid={!!tripErrors.returnAccommodationAddress} className="h-11 rounded-xl" /></Field>
+                      </>}
                     </>
                   )}
                   {needsFlightDetails && (
@@ -4137,7 +4085,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                           <input type="checkbox" checked={trip.flightNotBooked} onChange={(event) => setTripField({ flightNotBooked: event.target.checked }, ['flightNotBooked', 'flightNumber', 'airline'])} className="h-4 w-4 accent-primary" />
                           <span>I haven't booked my flight yet</span>
                         </label>
-                        {trip.flightNotBooked && <p className="mt-3 text-sm leading-6 text-muted-foreground" role="status">{FLIGHT_FOLLOWUP_MESSAGE}</p>}
+                        {trip.flightNotBooked && <p className="mt-3 text-sm leading-6 text-muted-foreground" role="status">{FLIGHT_FOLLOWUP_MESSAGE} <span>Airport pickup WhatsApp:</span> <a className="font-semibold underline" href={`https://wa.me/${String(data.settings.pickupPhone || data.settings.phone).replace(/\D/g, '')}`} target="_blank" rel="noreferrer">{data.settings.pickupPhone || data.settings.phone}</a></p>}
                       </div>}
 
                     </>
@@ -4175,7 +4123,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                 )}
                 {lastMinutePickup && <LastMinutePickupNotice className="mt-4" placement="booking_trip_last_minute" />}
                 <p className="mt-4 text-sm text-muted-foreground">
-                  {trip.afterHoursPickup || trip.afterHoursDropoff ? 'After Hours Pickup/Dropoff is selected, so the checked time windows can use any available time.' : 'Standard pickup and return times are available from 8:00 AM to 5:00 PM.'}
+                  Standard pickup and return times are available from 8:00 AM to 5:00 PM. After-hours fees are calculated automatically from your selected times.
                 </p>
               </div>
             </div>
@@ -4190,14 +4138,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip((current) => ({ ...current, paymentMethod }))} />
           </Field>
           <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes />
-          <p className="mt-3 text-sm text-muted-foreground">Estimate updates as you choose trip services and extras.</p>
+          <p className="mt-3 text-sm text-muted-foreground">Your total updates when you change your trip services or extras.</p>
         </div>
       )}
       </div>
       {selectedCar && step >= 2 && (
         <>
           <div className="booking-mobile-pricebar">
-            <div><span>Estimated total</span> <span>({trip.paymentMethod})</span><strong>{formatCurrency(grandTotal)}</strong></div>
+            <div><span>Your total</span> <span>({trip.paymentMethod})</span><strong>{formatCurrency(grandTotal)}</strong></div>
             <Button variant="outline" onClick={() => setSummaryOpen(true)}>View breakdown</Button>
           </div>
           <Modal open={summaryOpen} onClose={() => setSummaryOpen(false)} title="Price breakdown">
@@ -4224,10 +4172,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             {trip.notes.trim() && <SummaryRow k="Additional information" v={trip.notes.trim()} />}
             {withoutCreditCardFee(quote.lineItems).map((item, index) => <SummaryRow key={`${item.type}-${index}`} k={item.label} v={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} />)}
             <SummaryRow k="Subtotal" v={formatCurrency(total)} />
-            {tax > 0 && <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(tax)} />}
+            {tax > 0 && <SummaryRow k="Taxes (7%)" v={formatCurrency(tax)} />}
             {quote.creditCardFee > 0 && <SummaryRow k="Credit card processing fee (3.5%)" v={formatCurrency(quote.creditCardFee)} />}
             <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
-              <span className="font-semibold">Estimated total</span>
+              <span className="font-semibold">Your total</span>
               <span className="text-xl font-bold">{formatCurrency(grandTotal)}</span>
             </div>
           </div>
@@ -4271,13 +4219,13 @@ function BookingSummary({ selectedCar, quote, pickup, ret, pickupLocation, retur
           {showTaxes && (
             <>
               <SummaryRow k="Subtotal" v={formatCurrency(quote.subtotal)} />
-              {quote.estimatedTax > 0 && <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(quote.estimatedTax)} />}
+              {quote.estimatedTax > 0 && <SummaryRow k="Taxes (7%)" v={formatCurrency(quote.estimatedTax)} />}
               {quote.creditCardFee > 0 && <SummaryRow k="Credit card processing fee (3.5%)" v={formatCurrency(quote.creditCardFee)} />}
             </>
           )}
         </div>
         <div className="booking-summary-total mt-5 flex items-center justify-between gap-4 border-t border-border pt-5">
-          <span className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{showTaxes ? 'Estimated total' : 'Total'}</span>
+          <span className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{showTaxes ? 'Your total' : 'Total'}</span>
           <span className="text-3xl font-bold">{formatCurrency(finalTotal)}</span>
         </div>
       </div>
@@ -4462,14 +4410,15 @@ function BookingConfirmed({ location, data }) {
                 {booking.flightNumber && <Detail label="Flight number" value={booking.flightNumber} />}
                 {booking.airline && <Detail label="Airline" value={booking.airline} />}
               </dl>
-              {booking.flightNotBooked && <p className="mt-3 text-sm leading-6">{FLIGHT_FOLLOWUP_MESSAGE}</p>}
+              {booking.flightNotBooked && <p className="mt-3 text-sm leading-6">{FLIGHT_FOLLOWUP_MESSAGE} <span>Airport pickup WhatsApp:</span> <a className="font-semibold underline" href={`https://wa.me/${String(data.settings.pickupPhone || data.settings.phone).replace(/\D/g, '')}`} target="_blank" rel="noreferrer">{data.settings.pickupPhone || data.settings.phone}</a></p>}
             </div>}
-            {(booking.pickupAccommodationName || booking.pickupAccommodationAddress || booking.returnAccommodationName || booking.returnAccommodationAddress) && (
+            {(booking.pickupAccommodationName || booking.pickupAccommodationAddress || booking.returnAccommodationName || booking.returnAccommodationAddress || booking.returnAccommodationNotKnown) && (
               <div className="mt-9 border-t border-border pt-8">
                 <h3 className="text-lg font-bold">Hotel/Airbnb details</h3>
                 <dl className="mt-5 grid gap-x-6 gap-y-5 text-sm sm:grid-cols-2">
                   {booking.pickupAccommodationName && <Detail label="Pickup name" value={booking.pickupAccommodationName} />}
                   {booking.pickupAccommodationAddress && <Detail label="Pickup address" value={booking.pickupAccommodationAddress} />}
+                  {booking.returnAccommodationNotKnown && <Detail label="Return Hotel/Airbnb" value="Not decided yet" />}
                   {booking.returnAccommodationName && <Detail label="Return name" value={booking.returnAccommodationName} />}
                   {booking.returnAccommodationAddress && <Detail label="Return address" value={booking.returnAccommodationAddress} />}
                 </dl>
@@ -4501,7 +4450,7 @@ function BookingConfirmed({ location, data }) {
         <aside className="booking-confirmed-price-card rounded-3xl border border-border bg-card p-6 lg:sticky lg:top-24 lg:h-fit">
           <div>
             <div className="booking-confirmed-price-heading">
-              <span>Estimate</span>
+              <span>Your total</span>
               <h2 className="text-xl font-bold">Price breakdown</h2>
             </div>
             <dl className="booking-confirmed-price-list mt-4 text-sm">
@@ -4510,13 +4459,13 @@ function BookingConfirmed({ location, data }) {
                 : [{ type: 'vehicle_days', label: `Car rental (${days} day${days === 1 ? '' : 's'})`, total: carTotal }]
               ).map((item, index) => <SummaryRow key={`${item.type}-${item.id || index}`} k={item.label} v={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} />)}
               <SummaryRow k="Subtotal" v={formatCurrency(subtotal)} />
-              {tax > 0 && <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(tax)} />}
+              {tax > 0 && <SummaryRow k="Taxes (7%)" v={formatCurrency(tax)} />}
               {creditCardFee > 0 && <SummaryRow k="Credit card processing fee (3.5%)" v={formatCurrency(creditCardFee)} />}
             </dl>
           </div>
           <div className="booking-confirmed-total mt-4">
             <div className="flex items-start justify-between gap-4">
-              <span className="text-sm font-semibold uppercase tracking-wider">Estimated total</span>
+              <span className="text-sm font-semibold uppercase tracking-wider">Your total</span>
               <span className="text-2xl font-bold">{formatCurrency(grandTotal)}</span>
             </div>
           </div>
@@ -5033,8 +4982,8 @@ function ContactPage({ data }) {
 
 function FaqPage() {
   const settings = React.useContext(SiteSettingsContext)
-  const { whatsappHref } = useSiteContact()
-  const phone = String(settings.pickupPhone || settings.phone || companyPhone).trim()
+  const { phone: reservationsPhone, whatsappHref } = useSiteContact()
+  const phone = String(settings.pickupPhone || pickupPhone).trim()
   const pickupWhatsappHref = `https://wa.me/${phone.replace(/\D/g, '')}`
   const locale = localeFromPath(window.location.pathname)
   const pickupContactText = locale === 'es'
@@ -5107,7 +5056,7 @@ function FaqPage() {
                   <p>Our shuttle will meet you there and bring you to our office, about two minutes away, to finalize the paperwork.</p>
                 </li>
               </ol>
-              <p className="pickup-whatsapp-note" role="note" aria-label="Pickup instructions delivery timing">You will receive these pickup instructions via WhatsApp two days before your pickup.</p>
+              <p className="pickup-whatsapp-note" role="note" aria-label="Pickup instructions delivery timing">You will receive these pickup instructions via WhatsApp and email two days before your pickup.</p>
               <section className="pickup-video-card" aria-labelledby="pickup-walkthrough-title">
                 <h3 id="pickup-walkthrough-title">Watch the pickup walkthrough</h3>
                 <div className="pickup-video-frame">
@@ -5143,7 +5092,7 @@ function FaqPage() {
               {faqItems.map((item) => (
                 <article key={item.question} className="rounded-3xl border border-border bg-card p-6">
                   <h3 className="text-lg font-bold">{item.question}</h3>
-                  <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.answer}</p>
+                  {item.question === 'Can I change or cancel my reservation?' ? <div className="mt-3 text-sm leading-6 text-muted-foreground"><CancellationPolicyDetails /><p className="mt-3"><span>To cancel or change your request, contact us on WhatsApp at</span> <a className="font-semibold underline" href={whatsappHref} target="_blank" rel="noreferrer">{reservationsPhone}</a> <span>with your reservation number.</span></p></div> : <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.answer}</p>}
                 </article>
               ))}
             </div>
@@ -5193,7 +5142,7 @@ function useActivePageSection(...sectionIds) {
 }
 
 function RentalTermsPage() {
-  const { whatsappHref } = useSiteContact()
+  const { phone, whatsappHref } = useSiteContact()
   const activeSection = useActivePageSection('terms-conditions', 'insurance')
 
   return (
@@ -5216,6 +5165,7 @@ function RentalTermsPage() {
                 <FileText className="h-5 w-5" />
                 <span>Terms & Conditions</span>
               </a>
+              <a href="#cancellation" onClick={(event) => smoothScrollToPageSection(event, 'cancellation')}>Cancellation policy</a>
               <a href="#insurance" className={classNames(activeSection === 'insurance' && 'is-active')} aria-current={activeSection === 'insurance' ? 'location' : undefined} onClick={(event) => smoothScrollToPageSection(event, 'insurance')}>
                 <ShieldCheck className="h-5 w-5" />
                 <span>Insurance</span>
@@ -5244,6 +5194,11 @@ function RentalTermsPage() {
                 </article>
               ))}
             </div>
+          </section>
+
+          <section id="cancellation" className="rental-terms-section">
+            <h2 className="text-3xl font-bold tracking-tight">Cancellation policy</h2>
+            <div className="mt-5 rounded-2xl border border-border bg-card p-6"><CancellationPolicyDetails /><p className="mt-4 text-sm"><span>To cancel or change your request, contact us on WhatsApp at</span> <a className="font-semibold underline" href={whatsappHref} target="_blank" rel="noreferrer">{phone}</a> <span>with your reservation number.</span></p></div>
           </section>
 
           <section id="insurance" className="rental-terms-section">
@@ -6559,6 +6514,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
     try {
       const saved = await data.schedulePickupInstructions(selected.id)
       const state = saved.emailState?.pickupInstructions
+      if (state?.lastError) { data.toast('Pickup email could not be scheduled. It is queued for retry; you can also choose Retry pickup email.', 'error'); return }
       data.confirmAction(state?.status === 'sent'
         ? 'Pickup instructions email sent.'
         : state?.status === 'queued'
@@ -6743,6 +6699,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                 {selected.cruiseShipName && <Info label="Cruise ship" value={selected.cruiseShipName} />}
                 {selected.pickupAccommodationName && <Info label="Pickup Hotel/Airbnb" value={selected.pickupAccommodationName} />}
                 {selected.pickupAccommodationAddress && <Info label="Pickup address" value={selected.pickupAccommodationAddress} full />}
+                {selected.returnAccommodationNotKnown && <Info label="Return Hotel/Airbnb" value="Not decided yet — customer will send details" full />}
                 {selected.returnAccommodationName && <Info label="Return Hotel/Airbnb" value={selected.returnAccommodationName} />}
                 {selected.returnAccommodationAddress && <Info label="Return address" value={selected.returnAccommodationAddress} full />}
                 {selected.notes && <Info label="Additional information" value={selected.notes} full />}
@@ -6828,9 +6785,9 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {pickupEmailEligible && !pickupEmailPending && pickupEmailState?.status !== 'sent' && (
+                  {pickupEmailEligible && (!pickupEmailPending || (pickupEmailState?.status === 'queued' && pickupEmailState.lastError)) && pickupEmailState?.status !== 'sent' && (
                     <Button className="rounded-full" disabled={savingPickupEmail} onClick={schedulePickupEmail}>
-                      <Mail className="h-4 w-4" /> {savingPickupEmail ? 'Working...' : pickupEmailSendsImmediately ? 'Send pickup email now' : 'Schedule pickup email'}
+                      <Mail className="h-4 w-4" /> {savingPickupEmail ? 'Working...' : pickupEmailState?.lastError ? 'Retry pickup email' : pickupEmailSendsImmediately ? 'Send pickup email now' : 'Schedule pickup email'}
                     </Button>
                   )}
                   {pickupEmailPending && (
@@ -7704,11 +7661,11 @@ function AdminSettings({ data }) {
         <Field label="Company name"><Input value={form.companyName} onChange={(event) => updateForm({ ...form, companyName: event.target.value })} /></Field>
         <Field label="Email"><Input type="email" value={form.email} onChange={(event) => updateForm({ ...form, email: event.target.value })} /></Field>
         <Field label="Office / reservations phone / WhatsApp" hint="Used for Contact Us and Message us for instant booking."><Input type="tel" value={form.phone} onChange={(event) => updateForm({ ...form, phone: event.target.value })} /></Field>
-        <Field label="Pickup contact phone / WhatsApp" hint="Used only in the airport pickup instructions under FAQs. Include the country code."><Input type="tel" value={form.pickupPhone ?? ''} onChange={(event) => updateForm({ ...form, pickupPhone: event.target.value })} /></Field>
+        <Field label="Pickup contact phone / WhatsApp" hint="Used for airport pickup instructions and airport coordination emails. Include the country code."><Input type="tel" value={form.pickupPhone ?? ''} onChange={(event) => updateForm({ ...form, pickupPhone: event.target.value })} /></Field>
         <Field label="Address" full><Input value={form.address} onChange={(event) => updateForm({ ...form, address: event.target.value })} /></Field>
         <Field label="Google Maps listing" full><Input value={form.mapsUrl || ''} onChange={(event) => updateForm({ ...form, mapsUrl: event.target.value })} /></Field>
         <Field label="Hours" full><Input value={form.hours} onChange={(event) => updateForm({ ...form, hours: event.target.value })} /></Field>
-        <Field label="After-hours fee per pickup/return (USD)" full hint="Charged once for each checked after-hours pickup or return. One checked box adds this fee; both add it twice.">
+        <Field label="After-hours fee per pickup/return (USD)" full hint="Automatically charged for each pickup or return before 8 AM or after 5 PM. Standard-hour times have no after-hours fee.">
           <Input
             aria-label="After-hours fee per pickup/return (USD)"
             type="number"

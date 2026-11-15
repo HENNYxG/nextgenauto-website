@@ -1,3 +1,4 @@
+export const OFFICE_RETURN = 'Return at our office'
 export const CRUISE_TERMINAL = 'Cruise ship terminal'
 export const pickupLocationOptions = [
   'Aruba Airport (AUA) (Shuttle)',
@@ -8,6 +9,7 @@ export const pickupLocationOptions = [
 ]
 export const dropoffLocationOptions = [
   'Office → Airport Shuttle',
+  OFFICE_RETURN,
   CRUISE_TERMINAL,
   'Office → Hotel/Airbnb Shuttle',
   'Hotel/Airbnb Pick-up',

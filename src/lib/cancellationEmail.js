@@ -8,7 +8,7 @@ export function renderBookingCancelledEmail(booking, settings = {}) {
   const c = copy[booking.preferredLanguage] || copy.English
   const company = settings.companyName || 'Next Gen Car Rental Aruba'
   const email = settings.email || 'office@carsnextgen.com'
-  const phone = settings.whatsapp || settings.phone || '+297 561 4064'
+  const phone = settings.whatsapp || settings.phone || '+297 7428545'
   const help = c.help.replaceAll('{whatsapp}', phone)
   const ref = String(booking.id).toUpperCase()
   const dateTime = (date, time) => {
