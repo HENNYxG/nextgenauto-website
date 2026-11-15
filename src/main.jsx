@@ -576,7 +576,7 @@ const rejectionCategoryLabels = {
   },
 }
 function pricedLocationLabel(value, leg, settings) {
-  if (value === OFFICE_RETURN) {
+  if (value === OFFICE_RETURN || value === 'Hotel/Airbnb (Pick-Up → Office)' || value === 'Office → Hotel/Airbnb Shuttle') {
     const locale = localeFromPath(window.location.pathname)
     return `${translateText(value, locale)} — ${translateText('Included', locale)}`
   }
