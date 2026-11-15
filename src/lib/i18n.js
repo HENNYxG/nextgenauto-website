@@ -1,4 +1,5 @@
 const spanishText = new Map([
+  ['Return at our office', 'Devolución en nuestra oficina'],
   ['Home', 'Inicio'],
   ['Fleet', 'Flota'],
   ['Our Fleet', 'Nuestra flota'],
@@ -548,6 +549,7 @@ const spanishPatterns = [
 ]
 
 const dutchText = new Map([
+  ['Return at our office', 'Inleveren bij ons kantoor'],
   ['Home', 'Home'],
   ['Fleet', 'Wagenpark'],
   ['Our Fleet', 'Ons wagenpark'],

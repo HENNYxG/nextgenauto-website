@@ -662,6 +662,7 @@ function translateSpanish(value) {
     ['Vehicle type', 'Tipo de vehículo'],
     ['Request date', 'Fecha de solicitud'],
     ['Pickup location', 'Lugar de recogida'],
+    ['Return at our office', 'Devolución en nuestra oficina'],
     ['Return location', 'Lugar de devolución'],
     ['Flight number', 'Número de vuelo'],
     ['Arrival date', 'Fecha de llegada'],
@@ -734,6 +735,7 @@ function translateDutch(value) {
     ['Vehicle type', 'Voertuigtype'],
     ['Request date', 'Aanvraagdatum'],
     ['Pickup location', 'Ophaallocatie'],
+    ['Return at our office', 'Inleveren bij ons kantoor'],
     ['Return location', 'Inleverlocatie'],
     ['Flight number', 'Vluchtnummer'],
     ['Arrival date', 'Aankomstdatum'],
@@ -890,7 +892,7 @@ function translatePickupInstructions(value, language) {
   return translations.reduce((translated, [english, localized]) => translated.replaceAll(english, localized), value)
 }
 
-export function renderPickupInstructionsEmail(booking, settings) {
+function renderPickupInstructionsEmailContent(booking, settings) {
   const site = bookingSettings(settings)
   if (!booking[definitionMode]) {
     site.phone = site.pickupPhone || defaultSettings.pickupPhone
@@ -993,7 +995,7 @@ ${contactEmail}`
   }
 }
 
-export function renderBookingReceivedCustomerEmail(booking, settings) {
+function renderBookingReceivedCustomerEmailContent(booking, settings) {
   const site = bookingSettings(settings)
   const name = firstName(booking)
   if (isSpanish(booking)) {
@@ -1040,7 +1042,7 @@ export function renderBookingReceivedCustomerEmail(booking, settings) {
   })
 }
 
-export function renderBookingReceivedTeamEmail(booking, settings) {
+function renderBookingReceivedTeamEmailContent(booking, settings) {
   const site = bookingSettings(settings)
   const customer = cleanText(booking.customerName || 'Customer', { max: 120 })
   const intro = 'A customer submitted a booking request. Review the reservation details before confirming.'
@@ -1065,7 +1067,7 @@ export function renderBookingReceivedTeamEmail(booking, settings) {
   })
 }
 
-export function renderBookingConfirmedEmail(booking, settings) {
+function renderBookingConfirmedEmailContent(booking, settings) {
   const site = bookingSettings(settings)
   const name = firstName(booking)
   if (isSpanish(booking)) {
@@ -1122,7 +1124,7 @@ export function renderBookingConfirmedEmail(booking, settings) {
   })
 }
 
-export function renderBookingRejectedEmail(booking, settings) {
+function renderBookingRejectedEmailContent(booking, settings) {
   const site = bookingSettings(settings)
   const name = firstName(booking)
   const reason = booking.rejectionReason || 'We were unable to accept this request for the selected vehicle, dates, or booking details.'
@@ -1178,6 +1180,63 @@ export function renderBookingRejectedEmail(booking, settings) {
     finePrint: 'This update only applies to the request listed above. Contact us if you would like help choosing another option.',
     footerNote: 'Please contact us if you would like help choosing another vehicle or date.',
   })
+}
+
+// Tokenize only free-form data BEFORE rendering/translation. Restore it after
+// localization, escaping separately for HTML. Equal label/value strings remain
+// distinct, so an airline called "Airline" cannot prevent its label translating.
+function preserveEmailData(booking, settings, render) {
+  if (booking[definitionMode] || (!isSpanish(booking) && !isDutch(booking))) return render(booking, settings)
+  const values = []
+  let prefix = 'ZXQDATA'
+  const source = JSON.stringify([booking, settings])
+  while (source.includes(prefix)) prefix += 'Q'
+  const protect = (value, max = 1000) => {
+    if (!value) return value
+    const token = `${prefix}${values.length}QXZ`
+    values.push([token, cleanText(value, { max })])
+    return token
+  }
+  const safe = { ...booking, customerFirstName: firstName(booking), customerLastName: lastName(booking) }
+  const limits = {
+    customerFirstName: 120, customerLastName: 120, customerName: 120,
+    customerEmail: 254, customerPhone: 80, customerWhatsapp: 80,
+    airline: 80, flightNumber: 40, cruiseShipName: 120,
+    pickupAccommodationName: 180, returnAccommodationName: 180,
+    pickupAccommodationAddress: 240, returnAccommodationAddress: 240,
+    notes: 1000, rejectionReason: 1000, vehicleName: 120, carName: 120,
+    vehicleCategory: 120, referralCode: 120,
+  }
+  for (const [key, max] of Object.entries(limits)) safe[key] = protect(safe[key], max)
+  if (safe.id) safe.id = protect(String(safe.id).toUpperCase(), 0)
+  const site = bookingSettings(settings)
+  site.companyName = protect(site.companyName, 180)
+  site.address = protect(site.address, 240)
+  const result = render(safe, site)
+  const restore = (value, html) => values.reduce((output, [token, raw]) => output.replaceAll(token, html ? escapeHtml(raw) : raw), String(value))
+  return Object.fromEntries(Object.entries(result).map(([key, value]) => [key,
+    key === 'subject' ? normalizeSubject(restore(value, false)) : restore(value, key === 'html'),
+  ]))
+}
+
+export function renderPickupInstructionsEmail(booking, settings) {
+  return preserveEmailData(booking, settings, renderPickupInstructionsEmailContent)
+}
+
+export function renderBookingReceivedCustomerEmail(booking, settings) {
+  return preserveEmailData(booking, settings, renderBookingReceivedCustomerEmailContent)
+}
+
+export function renderBookingReceivedTeamEmail(booking, settings) {
+  return preserveEmailData(booking, settings, renderBookingReceivedTeamEmailContent)
+}
+
+export function renderBookingConfirmedEmail(booking, settings) {
+  return preserveEmailData(booking, settings, renderBookingConfirmedEmailContent)
+}
+
+export function renderBookingRejectedEmail(booking, settings) {
+  return preserveEmailData(booking, settings, renderBookingRejectedEmailContent)
 }
 
 // The published template owns prose/layout; the application owns validated data,
@@ -1271,11 +1330,14 @@ export function prepareHostedEmail(kind, booking, settings) {
   const definition = createHostedTemplateDefinition(kind, languageCode(booking))
   const variables = {}
   for (const [key, value] of Object.entries(values)) {
-    variables[key] = localizeTemplateValue(escapeHtml(value), booking, pickup)
-    variables[`SUBJECT_${key}`] = normalizeSubject(localizeTemplateValue(String(value), booking, pickup))
+    // Names, references, addresses and custom messages are data, not prose.
+    const localized = ['PICKUP_DATE_TIME', 'PICKUP_LOCATION'].includes(key)
+      ? localizeTemplateValue(String(value), booking, pickup) : String(value)
+    variables[key] = escapeHtml(localized)
+    variables[`SUBJECT_${key}`] = normalizeSubject(localized)
   }
   if (!pickup) {
-    const details = localizeTemplateValue(detailsSections(booking), booking)
+    const details = preserveEmailData(booking, settings, safe => ({ html: localizeTemplateValue(detailsSections(safe), safe) })).html
     splitHostedHtml(details).forEach((chunk, i) => { variables[`BOOKING_DETAILS_${i + 1}`] = chunk })
   }
   return {

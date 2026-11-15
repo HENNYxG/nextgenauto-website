@@ -1,7 +1,7 @@
 import BookingInformation, { CancellationPolicyDetails } from './BookingInformation.jsx'
 import { accommodationDetails, returnAccommodationErrors } from './lib/accommodationDetails.js'
 import { cancellationPolicySummary } from './lib/cancellationPolicy.js'
-import { CRUISE_TERMINAL, pickupLocationOptions, dropoffLocationOptions, hasCruiseTerminal } from './lib/bookingLocations.js'
+import { OFFICE_RETURN, CRUISE_TERMINAL, pickupLocationOptions, dropoffLocationOptions, hasCruiseTerminal } from './lib/bookingLocations.js'
 import { hasLuggageCount, luggageCountRequired, luggageCountError } from './lib/luggageRequirements.js'
 import { cancellationCategories, cancellationTemplateKey, cancellationMessage, defaultCancellationTemplates } from './lib/cancellationTemplates.js'
 import { renderBookingCancelledEmail } from './lib/cancellationEmail.js'
@@ -13,6 +13,7 @@ import { bookingSteps, driverAgeValidationMessage } from './lib/bookingFlow.js'
 import { defaultServiceSettings, hotelServiceCharge, normalizeServiceSettings, validateServiceSettingsPatch } from './lib/servicePricing.js'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import Modal from './Modal.jsx'
 import { adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, restoreBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, validateReferralCode, updateReferralPayout, scheduleBookingPickupInstructions, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import {
@@ -575,6 +576,10 @@ const rejectionCategoryLabels = {
   },
 }
 function pricedLocationLabel(value, leg, settings) {
+  if (value === OFFICE_RETURN) {
+    const locale = localeFromPath(window.location.pathname)
+    return `${translateText(value, locale)} — ${translateText('Included', locale)}`
+  }
   if (value === CRUISE_TERMINAL) {
     const locale = localeFromPath(window.location.pathname)
     return `${translateText(leg === 'pickup' ? 'Cruise terminal car delivery' : 'Cruise terminal car collection', locale)} — ${translateText('Included', locale)}`
@@ -1393,44 +1398,6 @@ function CountryCodePicker({ value, onChange, disabled, error, label = 'Country 
   )
 }
 
-function Modal({ open, onClose, title, children, className = '' }) {
-  const titleId = React.useId()
-  const panelRef = useRef(null)
-  const onCloseRef = useRef(onClose)
-  useLayoutEffect(() => {
-    onCloseRef.current = onClose
-  }, [onClose])
-  useEffect(() => {
-    if (!open) return undefined
-    requestAnimationFrame(() => {
-      if (panelRef.current) panelRef.current.scrollTop = 0
-    })
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') onCloseRef.current()
-    }
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.body.style.overflow = previousOverflow
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
-  if (!open) return null
-  return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby={titleId} onMouseDown={onClose}>
-      <div ref={panelRef} className={classNames('modal-panel max-h-[90vh] w-full max-w-lg overflow-auto rounded-3xl border border-border bg-card p-6 shadow-xl', className)} onMouseDown={(event) => event.stopPropagation()}>
-        <div className="modal-header mb-6 flex items-start justify-between gap-4">
-          <div id={titleId} className="text-lg font-semibold leading-none">{title}</div>
-          <button type="button" aria-label="Close" className="-mr-1 -mt-1 rounded-full p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground" onClick={onClose}>
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
-  )
-}
 
 function App() {
   const location = useLocation()
@@ -6561,6 +6528,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
     try {
       const saved = await data.schedulePickupInstructions(selected.id)
       const state = saved.emailState?.pickupInstructions
+      if (state?.lastError) { data.toast('Pickup email could not be scheduled. It is queued for retry; you can also choose Retry pickup email.', 'error'); return }
       data.confirmAction(state?.status === 'sent'
         ? 'Pickup instructions email sent.'
         : state?.status === 'queued'
@@ -6831,9 +6799,9 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {pickupEmailEligible && !pickupEmailPending && pickupEmailState?.status !== 'sent' && (
+                  {pickupEmailEligible && (!pickupEmailPending || (pickupEmailState?.status === 'queued' && pickupEmailState.lastError)) && pickupEmailState?.status !== 'sent' && (
                     <Button className="rounded-full" disabled={savingPickupEmail} onClick={schedulePickupEmail}>
-                      <Mail className="h-4 w-4" /> {savingPickupEmail ? 'Working...' : pickupEmailSendsImmediately ? 'Send pickup email now' : 'Schedule pickup email'}
+                      <Mail className="h-4 w-4" /> {savingPickupEmail ? 'Working...' : pickupEmailState?.lastError ? 'Retry pickup email' : pickupEmailSendsImmediately ? 'Send pickup email now' : 'Schedule pickup email'}
                     </Button>
                   )}
                   {pickupEmailPending && (

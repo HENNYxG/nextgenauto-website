@@ -526,89 +526,78 @@ export function createBookingService({ store, emailer, analytics, settings = {},
         { type: 'booking_details_updated', at, by: payload.actor || 'admin' },
       ],
     }
-    const pickupInstructionsState = current.emailState?.pickupInstructions
-    if (pickupInstructionsState?.status === 'scheduled' && pickupInstructionsState.resendEmailId) {
+    const state = current.emailState?.pickupInstructions
+    if (preferredLanguage !== current.preferredLanguage && state?.status === 'scheduled' && state.resendEmailId) {
       emailer.assertReady?.()
-      await emailer.cancelScheduledEmail(pickupInstructionsState.resendEmailId)
-      const revision = Number(pickupInstructionsState.revision || 0) + 1
-      const updatedBooking = { ...current, preferredLanguage }
-      const scheduledAt = new Date(pickupInstructionsState.scheduledFor).getTime() > now().getTime()
-        ? pickupInstructionsState.scheduledFor
-        : undefined
-      const contactSettings = await currentContactSettings()
-      const result = await emailer.schedulePickupInstructions({
-        booking: updatedBooking,
-        pickupEmail: renderPickupInstructionsEmail(updatedBooking, contactSettings),
-        scheduledAt,
-        revision,
-        contentMode: pickupInstructionsState.contentMode || 'inline',
-      })
-      patch.emailState = {
-        ...(current.emailState || {}),
-        pickupInstructions: {
-          ...pickupInstructionsState,
-          status: scheduledAt ? 'scheduled' : 'sent',
-          revision,
-          ...(result?.id ? { resendEmailId: result.id } : {}),
-          ...(!scheduledAt ? { sentAt: at } : {}),
-        },
-      }
-      patch.events.push({ type: `pickup_instructions_${scheduledAt ? 'scheduled' : 'sent'}`, at, by: payload.actor || 'admin' })
+      await emailer.cancelScheduledEmail(state.resendEmailId)
+      return queueAndSchedulePickup(current, {
+        status: 'queued', scheduledFor: state.scheduledFor,
+        requestedAt: at, requestedBy: payload.actor || 'admin',
+        revision: Number(state.revision || 0) + 1,
+        contentMode: state.contentMode || 'inline',
+        cancelledResendEmailId: state.resendEmailId,
+      }, patch)
     }
     return store.update(id, patch)
+  }
+
+  // Persist the replacement before contacting the provider. A failed send is a
+  // real queued job, never a stale reference to the cancelled provider email.
+  async function queueAndSchedulePickup(current, state, patch = {}) {
+    const at = now().toISOString()
+    const queued = await store.update(current.id, {
+      ...patch,
+      emailState: { ...(current.emailState || {}), pickupInstructions: state },
+      updatedAt: at,
+      events: [...(patch.events || current.events || []), { type: 'pickup_instructions_queued', at, by: state.requestedBy || 'admin' }],
+    })
+    const millisecondsUntilSend = new Date(state.scheduledFor).getTime() - now().getTime()
+    if (millisecondsUntilSend > resendScheduleWindowMs) return queued
+    try {
+      const scheduledAt = millisecondsUntilSend > 0 ? state.scheduledFor : undefined
+      const result = await emailer.schedulePickupInstructions({
+        booking: queued,
+        pickupEmail: renderPickupInstructionsEmail(queued, await currentContactSettings()),
+        scheduledAt, revision: state.revision, contentMode: state.contentMode || 'inline',
+      })
+      const status = scheduledAt ? 'scheduled' : 'sent'
+      return store.update(current.id, {
+        emailState: { ...(queued.emailState || {}), pickupInstructions: {
+          ...state, status,
+          ...(result?.id ? { resendEmailId: result.id } : {}),
+          ...(status === 'sent' ? { sentAt: at } : {}),
+        } },
+        events: [...(queued.events || []), { type: `pickup_instructions_${status}`, at, by: state.requestedBy || 'admin' }],
+      })
+    } catch (error) {
+      return store.update(current.id, {
+        emailState: { ...(queued.emailState || {}), pickupInstructions: {
+          ...state, lastAttemptAt: at,
+          lastError: String(error?.message || 'Unable to schedule pickup instructions email.').slice(0, 240),
+        } },
+        events: [...(queued.events || []), { type: 'pickup_instructions_retry_failed', at, by: state.requestedBy || 'admin' }],
+      })
+    }
   }
 
   async function schedulePickupInstructions(id, payload = {}) {
     const current = await store.get(id)
     if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
     if (isDeletedBooking(current)) throw Object.assign(new Error('Restore this deleted booking before making changes.'), { statusCode: 409 })
-    if (current.status !== 'confirmed') {
-      throw Object.assign(new Error('Pickup instructions can only be scheduled for a confirmed reservation.'), { statusCode: 400 })
-    }
-    if (current.pickupLocation !== airportPickupLocation) {
-      throw Object.assign(new Error('Pickup instructions can only be scheduled for an Aruba Airport pickup.'), { statusCode: 400 })
-    }
-    emailer.assertReady?.()
-    const previousPickupInstructions = current.emailState?.pickupInstructions
-    if (previousPickupInstructions?.status === 'scheduled' && previousPickupInstructions.resendEmailId) {
-      await emailer.cancelScheduledEmail(previousPickupInstructions.resendEmailId)
-    }
+    if (current.status !== 'confirmed') throw Object.assign(new Error('Pickup instructions can only be scheduled for a confirmed reservation.'), { statusCode: 400 })
+    if (current.pickupLocation !== airportPickupLocation) throw Object.assign(new Error('Pickup instructions can only be scheduled for an Aruba Airport pickup.'), { statusCode: 400 })
     const scheduledFor = pickupInstructionsSendAt(current.pickupDate)
     if (!scheduledFor) throw Object.assign(new Error('A valid pickup date is required.'), { statusCode: 400 })
-    const requestedAt = now().toISOString()
-    const revision = Number(previousPickupInstructions?.revision || 0) + 1
-    const millisecondsUntilSend = new Date(scheduledFor).getTime() - now().getTime()
-    let result = null
-    let status = 'queued'
-    if (millisecondsUntilSend <= resendScheduleWindowMs) {
-      const pickupEmail = renderPickupInstructionsEmail(current, await currentContactSettings())
-      const scheduledAt = millisecondsUntilSend > 0 ? scheduledFor : undefined
-      result = await emailer.schedulePickupInstructions({
-        booking: current,
-        pickupEmail,
-        scheduledAt,
-        revision,
-        contentMode: emailer.templateMode || 'inline',
-      })
-      status = scheduledAt ? 'scheduled' : 'sent'
-    }
-    const pickupInstructions = {
-      status,
-      scheduledFor,
-      requestedAt,
-      requestedBy: payload.actor || 'admin',
-      revision,
-      ...(emailer.templateMode === 'hosted' ? { contentMode: 'hosted' } : {}),
-      ...(result?.id ? { resendEmailId: result.id } : {}),
-      ...(status === 'sent' ? { sentAt: requestedAt } : {}),
-    }
-    return store.update(id, {
-      emailState: { ...(current.emailState || {}), pickupInstructions },
-      updatedAt: requestedAt,
-      events: [
-        ...(Array.isArray(current.events) ? current.events : []),
-        { type: `pickup_instructions_${status}`, at: requestedAt, by: payload.actor || 'admin' },
-      ],
+    emailer.assertReady?.()
+    const previous = current.emailState?.pickupInstructions
+    if (previous?.status === 'scheduled' && previous.resendEmailId) await emailer.cancelScheduledEmail(previous.resendEmailId)
+    const retry = previous?.status === 'queued' && previous.lastError
+    return queueAndSchedulePickup(current, {
+      status: 'queued', scheduledFor,
+      requestedAt: now().toISOString(), requestedBy: payload.actor || 'admin',
+      revision: retry ? previous.revision : Number(previous?.revision || 0) + 1,
+      ...(retry ? { contentMode: previous.contentMode || 'inline' } : emailer.templateMode === 'hosted' ? { contentMode: 'hosted' } : {}),
+      ...(previous?.resendEmailId ? { cancelledResendEmailId: previous.resendEmailId } : {}),
     })
   }
 
@@ -642,6 +631,8 @@ export function createBookingService({ store, emailer, analytics, settings = {},
         const status = scheduledAt ? 'scheduled' : 'sent'
         const pickupInstructions = {
           ...state,
+          lastError: undefined,
+          lastAttemptAt: at,
           status,
           scheduledFor,
           ...(result?.id ? { resendEmailId: result.id } : {}),
