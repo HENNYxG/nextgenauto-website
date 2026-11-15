@@ -1,3 +1,4 @@
+import { defaultCancellationTemplates } from '../src/lib/cancellationTemplates.js'
 import { defaultServiceSettings } from '../src/lib/servicePricing.js'
 
 export const defaultCars = [
@@ -163,7 +164,7 @@ export const defaultSiteData = {
   blocks: [],
   partners: [],
   settings: defaultSettings,
-  templates: defaultRejectionTemplates,
+  templates: Object.fromEntries(['English', 'Spanish', 'Dutch'].map(language => [language, { ...defaultRejectionTemplates[language], ...defaultCancellationTemplates[language] }])),
 }
 
 export function cloneSiteData(value = defaultSiteData) {

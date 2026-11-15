@@ -1,3 +1,5 @@
+import { cancellationCategories, cancellationTemplateKey, cancellationMessage, defaultCancellationTemplates } from './lib/cancellationTemplates.js'
+import { renderBookingCancelledEmail } from './lib/cancellationEmail.js'
 import AdminReferrals from './AdminReferrals.jsx'
 import { normalizeReferralCode } from './lib/referrals.js'
 import { isDeletedBooking, partitionBookings } from './lib/bookingDeletion.js'
@@ -1440,7 +1442,7 @@ function App() {
   const [blocks, setBlocks] = useState([])
   const [partners, setPartners] = useState([])
   const [settings, setSettings] = useState(initialSettings)
-  const [templates, setTemplates] = useState(rejectionTemplates)
+  const [templates, setTemplates] = useState(Object.fromEntries(['English', 'Spanish', 'Dutch'].map(language => [language, { ...rejectionTemplates[language], ...defaultCancellationTemplates[language] }])))
   const [session, setSession] = useStoredState('nga.session', null)
   const sessionCheck = useRef(null)
   const signingOut = useRef(false)
@@ -1466,9 +1468,9 @@ function App() {
     if (Array.isArray(siteData.partners)) replaceIfChanged(setPartners, siteData.partners)
     if (siteData.settings) replaceIfChanged(setSettings, { ...initialSettings, ...siteData.settings })
     if (siteData.templates) replaceIfChanged(setTemplates, {
-      English: { ...rejectionTemplates.English, ...(siteData.templates.English || {}) },
-      Spanish: { ...rejectionTemplates.Spanish, ...(siteData.templates.Spanish || {}) },
-      Dutch: { ...rejectionTemplates.Dutch, ...(siteData.templates.Dutch || {}) },
+      English: { ...rejectionTemplates.English, ...defaultCancellationTemplates.English, ...(siteData.templates.English || {}) },
+      Spanish: { ...rejectionTemplates.Spanish, ...defaultCancellationTemplates.Spanish, ...(siteData.templates.Spanish || {}) },
+      Dutch: { ...rejectionTemplates.Dutch, ...defaultCancellationTemplates.Dutch, ...(siteData.templates.Dutch || {}) },
     })
   }
 
@@ -6424,6 +6426,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false)
   const [cancellationReason, setCancellationReason] = useState('')
+  const [cancellationCategory, setCancellationCategory] = useState('')
   const [sendCancellationEmail, setSendCancellationEmail] = useState(true)
   const [deletingBooking, setDeletingBooking] = useState(false)
   const [restoringBooking, setRestoringBooking] = useState(false)
@@ -6852,7 +6855,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
               )}
             </div>
             <div className="admin-modal-actions-destructive">
-              {['confirmed', 'active'].includes(selected.status) && <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={() => { setCancellationReason(''); setSendCancellationEmail(true); setCancelConfirmOpen(true) }}>Cancel booking</Button>}
+              {['confirmed', 'active'].includes(selected.status) && <Button className="rounded-full" disabled={savingStatus} variant="destructive" onClick={() => { setCancellationReason(''); setCancellationCategory(''); setSendCancellationEmail(true); setCancelConfirmOpen(true) }}>Cancel booking</Button>}
               <Button className="rounded-full" disabled={savingStatus || deletingBooking} variant="destructive" onClick={() => setDeleteConfirmOpen(true)}><Trash2 className="h-4 w-4" /> Delete reservation</Button>
             </div>
           </div>}
@@ -6864,9 +6867,11 @@ function AdminBookingActionModal({ selected, data, onClose }) {
           <p>Cancel reservation <strong>{bookingRef(selected)}</strong> for <strong>{selected.customerName}</strong>?</p>
           <p className="text-sm font-semibold">{selectedVehicle?.name} · {formatDate(selected.pickupDate)} → {formatDate(selected.returnDate)}</p>
           <p className="text-sm text-muted-foreground">This releases the vehicle for these dates and stops any unsent pickup instructions. Refunds and changes in RC must be handled separately.</p>
+          <Field label="Cancellation message template"><Select value={cancellationCategory} onChange={(event) => { const category = event.target.value; setCancellationCategory(category); setCancellationReason(category ? cancellationMessage(data.templates, selected.preferredLanguage, category, data.settings) : '') }}><option value="">Write your own message</option>{cancellationCategories.map(category => <option key={category} value={category}>{category}</option>)}</Select></Field>
           <Field label="Reason for cancellation (optional)" hint="Visible to the customer and sent as written if you send the email."><Textarea rows="3" maxLength="2000" value={cancellationReason} onChange={(event) => setCancellationReason(event.target.value)} /></Field>
           <label className="flex items-center gap-3 font-semibold"><input type="checkbox" className="h-4 w-4 accent-primary" checked={sendCancellationEmail} onChange={(event) => setSendCancellationEmail(event.target.checked)} />Send cancellation email to customer</label>
           <p className="text-sm text-muted-foreground">{sendCancellationEmail ? `To: ${selected.customerEmail} · Language: ${selected.preferredLanguage || 'English'}` : 'No cancellation email will be sent. Please notify the customer separately.'}</p>
+          {sendCancellationEmail && <details className="rounded-2xl border border-border p-4"><summary className="cursor-pointer font-semibold">Preview full cancellation email</summary><p className="mt-3 text-sm">Subject: {renderBookingCancelledEmail({ ...selected, cancelledReason: cancellationReason }, data.settings).subject}</p><iframe title="Cancellation email preview" sandbox="" srcDoc={renderBookingCancelledEmail({ ...selected, cancelledReason: cancellationReason }, data.settings).html} style={{ width: '100%', height: 620, border: 0, marginTop: 12 }} /></details>}
           {import.meta.env.VITE_BOOKING_PREVIEW === 'true' && <p className="booking-preview-notice">Local test only · No real emails will be sent.</p>}
           <div className="flex flex-wrap justify-end gap-3"><Button type="button" variant="outline" disabled={savingStatus} onClick={() => setCancelConfirmOpen(false)}>Keep reservation</Button><Button type="button" variant="destructive" disabled={savingStatus} onClick={cancelBooking}>{savingStatus ? 'Cancelling…' : sendCancellationEmail ? 'Cancel booking & send email' : 'Cancel booking without email'}</Button></div>
         </div>}
@@ -7620,6 +7625,8 @@ function AdminSettings({ data }) {
   const [form, setForm] = useState(data.settings)
   const [templateForm, setTemplateForm] = useState(data.templates || rejectionTemplates)
   const [selectedTemplate, setSelectedTemplate] = useState(rejectionCategories[0])
+  const [templateType, setTemplateType] = useState('rejection')
+  const templateCategories = templateType === 'cancellation' ? cancellationCategories.map(cancellationTemplateKey) : rejectionCategories
   const [templatesSaving, setTemplatesSaving] = useState(false)
   // Once either form has unsaved edits it stops accepting values from the poll,
   // so a colleague saving elsewhere cannot delete what is being typed here.
@@ -7761,11 +7768,12 @@ function AdminSettings({ data }) {
       <section className="admin-form-card rounded-3xl border border-border bg-card p-5 sm:p-8">
         <div>
           <h2 className="text-lg font-semibold">Edit templates</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Customize the customer-facing rejection message in English, Spanish, and Dutch. The selected language is inserted automatically when rejecting a booking.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Customize rejection and cancellation messages in English, Spanish, and Dutch. Templates fill in the message box and can be edited before sending. Use {'{whatsapp}'} in cancellation messages to insert your dashboard WhatsApp number.</p>
         </div>
+        <div className="mt-4"><Field label="Template type"><Select value={templateType} onChange={event => { setTemplateType(event.target.value); setSelectedTemplate(event.target.value === 'cancellation' ? cancellationTemplateKey(cancellationCategories[0]) : rejectionCategories[0]) }}><option value="rejection">Rejection messages</option><option value="cancellation">Cancellation messages</option></Select></Field></div>
         <div className="admin-template-editor mt-6">
-          <div className="admin-template-list" role="tablist" aria-label="Rejection templates">
-            {rejectionCategories.map((category) => (
+          <div className="admin-template-list" role="tablist" aria-label={templateType === 'cancellation' ? 'Cancellation templates' : 'Rejection templates'}>
+            {templateCategories.map((category) => (
               <button
                 key={category}
                 type="button"
@@ -7774,8 +7782,8 @@ function AdminSettings({ data }) {
                 className={classNames('admin-template-list-button', selectedTemplate === category && 'is-active')}
                 onClick={() => setSelectedTemplate(category)}
               >
-                <span>{category}</span>
-                <small>{rejectionCategoryLabels.Spanish[category]} · {rejectionCategoryLabels.Dutch[category]}</small>
+                <span>{category.replace('Cancellation: ', '')}</span>
+                {templateType === 'rejection' && <small>{rejectionCategoryLabels.Spanish[category]} · {rejectionCategoryLabels.Dutch[category]}</small>}
               </button>
             ))}
           </div>

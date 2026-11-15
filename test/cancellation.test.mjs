@@ -54,3 +54,27 @@ test('sender uses stable cancellation idempotency and inline content even with h
     const body = JSON.parse(requests[0].body); assert.equal(body.template, undefined); assert.ok(body.html); assert.ok(body.text)
   } finally { globalThis.fetch = original }
 })
+
+test('cancellation templates persist alongside rejection messages and resolve WhatsApp per language', async () => {
+  const { cancellationCategories, cancellationTemplateKey, cancellationMessage } = await import('../src/lib/cancellationTemplates.js')
+  const { createFileSiteDataStore } = await import('../server/siteDataStore.mjs')
+  const { mkdtemp, rm } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const dir = await mkdtemp(join(tmpdir(), 'cancel-templates-'))
+  try {
+    const path = join(dir, 'site.json'), store = createFileSiteDataStore(path)
+    let data = await store.getAll()
+    const key = cancellationTemplateKey('General cancellation')
+    for (const language of ['English', 'Spanish', 'Dutch']) for (const category of cancellationCategories) assert.ok(cancellationMessage(data.templates, language, category))
+    const original = data.templates.English['Vehicle unavailable']
+    data.templates.Spanish[key] = 'Personalizado WhatsApp {whatsapp}'
+    await store.update({ templates: data.templates })
+    data = await createFileSiteDataStore(path).getAll()
+    assert.equal(data.templates.English['Vehicle unavailable'], original)
+    assert.equal(cancellationMessage(data.templates, 'Spanish', 'General cancellation', { whatsapp: '+297 742 8545' }), 'Personalizado WhatsApp +297 742 8545')
+    let perBooking = cancellationMessage(data.templates, 'Spanish', 'General cancellation', { whatsapp: '+297 742 8545' })
+    perBooking += ' Custom note'
+    assert.equal(data.templates.Spanish[key], 'Personalizado WhatsApp {whatsapp}')
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
