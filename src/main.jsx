@@ -1,4 +1,4 @@
-import BookingInformation, { CancellationPolicyDetails } from './BookingInformation.jsx'
+import BookingInformation, { AirportMeetingButton, CancellationPolicyDetails } from './BookingInformation.jsx'
 import { accommodationDetails, returnAccommodationErrors } from './lib/accommodationDetails.js'
 import { cancellationPolicySummary } from './lib/cancellationPolicy.js'
 import { OFFICE_RETURN, CRUISE_TERMINAL, pickupLocationOptions, dropoffLocationOptions, hasCruiseTerminal } from './lib/bookingLocations.js'
@@ -4008,11 +4008,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     <CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>{trip.returnLocation === CRUISE_TERMINAL ? 'Please give the time you will return the car, NOT your ship departure time.' : 'Please give the time you will return the car, NOT your flight departure time.'}</span>
                   </div>
-                  <Field label="Pickup location *" error={tripErrors.pickupLocation} className="booking-trip-location-field">
+                  <div className="booking-trip-location-field">
+                  <Field label="Pickup location *" error={tripErrors.pickupLocation}>
                     <Select icon={MapPin} aria-invalid={!!tripErrors.pickupLocation} style={fieldErrorStyle(tripErrors.pickupLocation)} value={trip.pickupLocation} onChange={(event) => { setTripField({ pickupLocation: event.target.value }); setPickupLocation(event.target.value) }} className="h-11 w-full rounded-xl">
                       {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', data.settings)}</option>)}
                     </Select>
                   </Field>
+                  {airportPickup && <div className="mt-3 text-sm"><AirportMeetingButton /></div>}
+                  </div>
                   <Field label="Return location *" error={tripErrors.returnLocation} className="booking-trip-location-field">
                     <Select icon={MapPin} aria-invalid={!!tripErrors.returnLocation} style={fieldErrorStyle(tripErrors.returnLocation)} value={trip.returnLocation} onChange={(event) => setTripField({ returnLocation: event.target.value })} className="h-11 w-full rounded-xl">
                       {dropoffLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'return', data.settings)}</option>)}
