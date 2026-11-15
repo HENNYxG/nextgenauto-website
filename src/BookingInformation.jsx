@@ -4,6 +4,11 @@ import { cancellationPolicySummary, cancellationTerms } from './lib/cancellation
 import { localeFromPath, localizedPath, translateText } from './lib/i18n.js'
 import { AIRPORT_SHUTTLE_PICKUP } from './lib/airportFlight.js'
 
+export function AirportMeetingButton() {
+  const locale = localeFromPath(window.location.pathname)
+  return <a className="airport-meeting-button" target="_blank" rel="noreferrer" href={`${localizedPath('/faqs', locale)}#pickup-instructions`}><MapPin aria-hidden="true" /><span>Where to meet for airport pickup</span><ArrowUpRight aria-hidden="true" /></a>
+}
+
 export function CancellationPolicyDetails() {
   return <div className="space-y-4 text-sm leading-6">
     <p><strong>Booked more than 7 days before pickup:</strong> free cancellation at least <strong>72 hours</strong> before pickup.</p>
@@ -35,7 +40,7 @@ export default function BookingInformation({ trip, settings, quote }) {
       <p className="mt-3 text-sm"><span>To cancel or change your request, contact us on WhatsApp at</span> <a className="font-semibold underline underline-offset-4" href={whatsapp} target="_blank" rel="noreferrer">{phone}</a> <span>with your reservation number.</span></p>
     </div>
     {trip.pickupLocation === AIRPORT_SHUTTLE_PICKUP && <div className="mt-5 text-sm font-semibold">
-      <a className="airport-meeting-button" target="_blank" rel="noreferrer" href={`${localizedPath('/faqs', locale)}#pickup-instructions`}><MapPin aria-hidden="true" /><span>Where to meet for airport pickup</span><ArrowUpRight aria-hidden="true" /></a>
+      <AirportMeetingButton />
     </div>}
     <details className="mt-5 border-t border-border pt-4 text-sm"><summary className="cursor-pointer font-semibold">More rental information</summary><p className="mt-3 whitespace-pre-line leading-6 text-muted-foreground">{String(settings.policies || '').replace(/Free cancellation up to 48 hours before pickup\./g, cancellationPolicySummary).replace(cancellationPolicySummary, t(cancellationPolicySummary))}</p></details>
   </section>
