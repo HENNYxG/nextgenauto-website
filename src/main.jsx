@@ -4179,14 +4179,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip((current) => ({ ...current, paymentMethod }))} />
           </Field>
           <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes />
-          <p className="mt-3 text-sm text-muted-foreground">Estimate updates as you choose trip services and extras.</p>
+          <p className="mt-3 text-sm text-muted-foreground">Your total updates when you change your trip services or extras.</p>
         </div>
       )}
       </div>
       {selectedCar && step >= 2 && (
         <>
           <div className="booking-mobile-pricebar">
-            <div><span>Estimated total</span> <span>({trip.paymentMethod})</span><strong>{formatCurrency(grandTotal)}</strong></div>
+            <div><span>Your total</span> <span>({trip.paymentMethod})</span><strong>{formatCurrency(grandTotal)}</strong></div>
             <Button variant="outline" onClick={() => setSummaryOpen(true)}>View breakdown</Button>
           </div>
           <Modal open={summaryOpen} onClose={() => setSummaryOpen(false)} title="Price breakdown">
@@ -4213,10 +4213,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             {trip.notes.trim() && <SummaryRow k="Additional information" v={trip.notes.trim()} />}
             {withoutCreditCardFee(quote.lineItems).map((item, index) => <SummaryRow key={`${item.type}-${index}`} k={item.label} v={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} />)}
             <SummaryRow k="Subtotal" v={formatCurrency(total)} />
-            {tax > 0 && <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(tax)} />}
+            {tax > 0 && <SummaryRow k="Taxes (7%)" v={formatCurrency(tax)} />}
             {quote.creditCardFee > 0 && <SummaryRow k="Credit card processing fee (3.5%)" v={formatCurrency(quote.creditCardFee)} />}
             <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
-              <span className="font-semibold">Estimated total</span>
+              <span className="font-semibold">Your total</span>
               <span className="text-xl font-bold">{formatCurrency(grandTotal)}</span>
             </div>
           </div>
@@ -4260,13 +4260,13 @@ function BookingSummary({ selectedCar, quote, pickup, ret, pickupLocation, retur
           {showTaxes && (
             <>
               <SummaryRow k="Subtotal" v={formatCurrency(quote.subtotal)} />
-              {quote.estimatedTax > 0 && <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(quote.estimatedTax)} />}
+              {quote.estimatedTax > 0 && <SummaryRow k="Taxes (7%)" v={formatCurrency(quote.estimatedTax)} />}
               {quote.creditCardFee > 0 && <SummaryRow k="Credit card processing fee (3.5%)" v={formatCurrency(quote.creditCardFee)} />}
             </>
           )}
         </div>
         <div className="booking-summary-total mt-5 flex items-center justify-between gap-4 border-t border-border pt-5">
-          <span className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{showTaxes ? 'Estimated total' : 'Total'}</span>
+          <span className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{showTaxes ? 'Your total' : 'Total'}</span>
           <span className="text-3xl font-bold">{formatCurrency(finalTotal)}</span>
         </div>
       </div>
@@ -4497,7 +4497,7 @@ function BookingConfirmed({ location, data }) {
         <aside className="booking-confirmed-price-card rounded-3xl border border-border bg-card p-6 lg:sticky lg:top-24 lg:h-fit">
           <div>
             <div className="booking-confirmed-price-heading">
-              <span>Estimate</span>
+              <span>Your total</span>
               <h2 className="text-xl font-bold">Price breakdown</h2>
             </div>
             <dl className="booking-confirmed-price-list mt-4 text-sm">
@@ -4506,13 +4506,13 @@ function BookingConfirmed({ location, data }) {
                 : [{ type: 'vehicle_days', label: `Car rental (${days} day${days === 1 ? '' : 's'})`, total: carTotal }]
               ).map((item, index) => <SummaryRow key={`${item.type}-${item.id || index}`} k={item.label} v={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} />)}
               <SummaryRow k="Subtotal" v={formatCurrency(subtotal)} />
-              {tax > 0 && <SummaryRow k="Estimated taxes (7%)" v={formatCurrency(tax)} />}
+              {tax > 0 && <SummaryRow k="Taxes (7%)" v={formatCurrency(tax)} />}
               {creditCardFee > 0 && <SummaryRow k="Credit card processing fee (3.5%)" v={formatCurrency(creditCardFee)} />}
             </dl>
           </div>
           <div className="booking-confirmed-total mt-4">
             <div className="flex items-start justify-between gap-4">
-              <span className="text-sm font-semibold uppercase tracking-wider">Estimated total</span>
+              <span className="text-sm font-semibold uppercase tracking-wider">Your total</span>
               <span className="text-2xl font-bold">{formatCurrency(grandTotal)}</span>
             </div>
           </div>

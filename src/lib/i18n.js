@@ -1251,14 +1251,14 @@ serviceTranslations.push(...[
     "We mailen u binnen 24 uur nadat we de beschikbaarheid en uw reisgegevens hebben gecontroleerd."
   ],
   [
-    "Your estimate",
-    "Su presupuesto",
-    "Uw prijsindicatie"
+    "Your total",
+    "Su total",
+    "Uw totaal"
   ],
   [
-    "Your estimate includes the services and extras selected above.",
-    "Su presupuesto incluye los servicios y extras seleccionados arriba.",
-    "Uw prijsindicatie omvat de hierboven gekozen diensten en extra’s."
+    "Your total includes the services and extras selected above.",
+    "Su total incluye los servicios y extras seleccionados arriba.",
+    "Uw totaal omvat de hierboven gekozen diensten en extra’s."
   ],
   [
     "minimum vehicle rental before tax.",
@@ -1311,14 +1311,14 @@ serviceTranslations.push(...[
     "uur vóór het ophalen."
   ],
   [
-    "After this deadline, the cancellation charge is one pickup-day vehicle rate before referral discounts plus applicable tax.",
-    "Después de este plazo, el cargo de cancelación es la tarifa del vehículo del día de recogida antes de descuentos por referido, más los impuestos aplicables.",
-    "Na deze deadline bedragen de annuleringskosten het voertuigtarief voor de ophaaldag vóór verwijzingskorting, plus toepasselijke belasting."
+    "After this deadline, the cancellation charge is one day’s rental plus tax.",
+    "Después de este plazo, el cargo de cancelación es un día de alquiler más impuestos.",
+    "Na deze deadline bedragen de annuleringskosten één dag huur plus belasting."
   ],
   [
-    "Requests made within 72 hours of pickup have a cancellation charge of one pickup-day vehicle rate before referral discounts plus applicable tax.",
-    "Las solicitudes realizadas dentro de las 72 horas previas a la recogida tienen un cargo de cancelación equivalente a la tarifa del vehículo del día de recogida antes de descuentos por referido, más impuestos.",
-    "Voor aanvragen binnen 72 uur vóór het ophalen gelden annuleringskosten van het voertuigtarief voor de ophaaldag vóór verwijzingskorting, plus belasting."
+    "Requests made within 72 hours of pickup have a cancellation charge of one day’s rental plus tax.",
+    "Las solicitudes realizadas dentro de las 72 horas previas a la recogida tienen un cargo de cancelación equivalente a un día de alquiler más impuestos.",
+    "Voor aanvragen binnen 72 uur vóór het ophalen gelden annuleringskosten van één dag huur plus belasting."
   ],
   [
     "If already paid, the remaining amount is refunded.",
@@ -1391,9 +1391,9 @@ serviceTranslations.push(...[
     "de kosten bedragen"
   ],
   [
-    "one pickup-day vehicle rate before referral discounts plus applicable tax",
-    "la tarifa del vehículo del día de recogida antes de descuentos por referido, más los impuestos aplicables",
-    "het voertuigtarief voor de ophaaldag vóór verwijzingskorting, plus toepasselijke belasting"
+    "one day’s rental plus tax",
+    "un día de alquiler más impuestos",
+    "één dag huur plus belasting"
   ],
   [
     "All cancellation deadlines use Aruba time.",
@@ -1506,7 +1506,8 @@ serviceTranslations.push(...[
     "Aanvullende verzekering of CDW dekt geen eenzijdige ongevallen, rijden onder invloed, te hard rijden, botsingen met stenen, parkeerschade, offroad rijden, strand- of zandschade of schade aan derden boven polislimieten. Zonder aanvullende dekking is de huurder verantwoordelijk voor het volledige verlies."
   ]
 ])
-serviceTranslations.push(["Bookings made more than 7 days before pickup: free cancellation at least 72 hours before pickup. Bookings made more than 72 hours and up to 7 days before pickup: free cancellation at least 48 hours before pickup. Bookings made within 72 hours of pickup, and cancellations after the applicable deadline: one pickup-day vehicle rate before referral discounts plus applicable tax. If already paid, the remaining amount is refunded.", "Reservas realizadas más de 7 días antes de la recogida: cancelación gratuita con al menos 72 horas de antelación. Reservas realizadas más de 72 horas y hasta 7 días antes de la recogida: cancelación gratuita con al menos 48 horas de antelación. Reservas realizadas dentro de las 72 horas anteriores a la recogida y cancelaciones después del plazo correspondiente: se cobra la tarifa del vehículo del día de recogida antes de descuentos por referido, más los impuestos aplicables. Si ya pagó, se reembolsa el importe restante.", "Boekingen meer dan 7 dagen vóór ophalen: gratis annuleren tot uiterlijk 72 uur vóór ophalen. Boekingen meer dan 72 uur en tot 7 dagen vóór ophalen: gratis annuleren tot uiterlijk 48 uur vóór ophalen. Boekingen binnen 72 uur vóór ophalen en annuleringen na de toepasselijke deadline: één voertuigdagtarief van de ophaaldag vóór verwijzingskorting, plus toepasselijke belasting. Als u al betaald heeft, wordt het resterende bedrag terugbetaald."])
+serviceTranslations.push(["Bookings made more than 7 days before pickup: free cancellation at least 72 hours before pickup. Bookings made more than 72 hours and up to 7 days before pickup: free cancellation at least 48 hours before pickup. Bookings made within 72 hours of pickup, and cancellations after the applicable deadline: one day’s rental plus tax. If already paid, the remaining amount is refunded.", "Reservas realizadas más de 7 días antes de la recogida: cancelación gratuita con al menos 72 horas de antelación. Reservas realizadas más de 72 horas y hasta 7 días antes de la recogida: cancelación gratuita con al menos 48 horas de antelación. Reservas realizadas dentro de las 72 horas anteriores a la recogida y cancelaciones después del plazo correspondiente: se cobra un día de alquiler más impuestos. Si ya pagó, se reembolsa el importe restante.", "Boekingen meer dan 7 dagen vóór ophalen: gratis annuleren tot uiterlijk 72 uur vóór ophalen. Boekingen meer dan 72 uur en tot 7 dagen vóór ophalen: gratis annuleren tot uiterlijk 48 uur vóór ophalen. Boekingen binnen 72 uur vóór ophalen en annuleringen na de toepasselijke deadline: één dag huur plus belasting. Als u al betaald heeft, wordt het resterende bedrag terugbetaald."])
+serviceTranslations.push(...[["Taxes (7%)", "Impuestos (7%)", "Belastingen (7%)"], ["Your total updates when you change your trip services or extras.", "Su total se actualiza cuando cambia los servicios o extras de su viaje.", "Uw totaal wordt bijgewerkt wanneer u uw reisdiensten of extra’s wijzigt."]])
 serviceTranslations.forEach(([english, spanish, dutch]) => { spanishText.set(english, spanish); dutchText.set(english, dutch) })
 
 const localizedText = { es: spanishText, nl: dutchText }
