@@ -1,3 +1,4 @@
+import { hasLuggageCount, luggageCountRequired, luggageCountError } from './lib/luggageRequirements.js'
 import { cancellationCategories, cancellationTemplateKey, cancellationMessage, defaultCancellationTemplates } from './lib/cancellationTemplates.js'
 import { renderBookingCancelledEmail } from './lib/cancellationEmail.js'
 import AdminReferrals from './AdminReferrals.jsx'
@@ -3338,6 +3339,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     setCustomerErrors((current) => {
       const next = { ...current }
       clearKeys.forEach((key) => delete next[key])
+      if (['pickupLocation', 'returnLocation', 'luggageTransferPickup', 'luggageTransferReturn'].some(key => Object.hasOwn(patch, key))) delete next.luggageCount
       return next
     })
   }
@@ -3347,6 +3349,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     setTripErrors((current) => {
       const next = { ...current }
       clearKeys.forEach((key) => delete next[key])
+      if (['pickupLocation', 'returnLocation', 'luggageTransferPickup', 'luggageTransferReturn'].some(key => Object.hasOwn(patch, key))) delete next.luggageCount
       return next
     })
   }
@@ -3519,9 +3522,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     if (!Number.isInteger(Number(trip.passengerCount)) || Number(trip.passengerCount) < 1) {
       errors.passengerCount = 'Number of passengers is required.'
     }
-    if (trip.luggageCount === '' || trip.luggageCount === null || trip.luggageCount === undefined || !Number.isInteger(Number(trip.luggageCount)) || Number(trip.luggageCount) < 0) {
-      errors.luggageCount = 'Number of luggage items is required.'
-    }
+    const luggageError = luggageCountError(trip)
+    if (luggageError) errors.luggageCount = luggageError
     setTripErrors(errors)
     if (Object.keys(errors).length > 0) {
       trackEvent('booking_validation_failed', bookingAnalyticsParams({
@@ -3627,7 +3629,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       flightNotBooked: airportPickup && trip.flightNotBooked,
       airline: airportPickup && trip.flightNotBooked ? undefined : trip.airline.trim() || undefined,
       passengerCount: Number(trip.passengerCount),
-      luggageCount: Number(trip.luggageCount),
+      luggageCount: hasLuggageCount(trip.luggageCount) ? Number(trip.luggageCount) : undefined,
       paymentMethod: trip.paymentMethod,
       preferredLanguage: trip.preferredLanguage,
       notes: trip.notes.trim() || undefined,
@@ -3713,6 +3715,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   function continueFromAddons() {
+    const luggageError = luggageCountError(trip)
+    if (luggageError) { setTripErrors(current => ({ ...current, luggageCount: luggageError })); data.toast(luggageError, 'error'); return }
     trackStepCompleted(4, {
       selected_addons_count: selectedAddons.length,
     })
@@ -3855,13 +3859,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       {[['luggageTransferPickup', 'At pickup'], ['luggageTransferReturn', 'At return']].map(([flag, label]) => (
                         <label key={flag} className="flex cursor-pointer items-center justify-between gap-3 text-sm">
                           <span className="flex items-center gap-2">
-                            <input type="checkbox" aria-label={`Luggage transfer: ${label}`} checked={trip[flag]} onChange={(event) => setTrip((current) => ({ ...current, [flag]: event.target.checked }))} className="h-4 w-4 accent-primary" />
+                            <input type="checkbox" aria-label={`Luggage transfer: ${label}`} checked={trip[flag]} onChange={(event) => setTripField({ [flag]: event.target.checked })} className="h-4 w-4 accent-primary" />
                             <span>{label}</span>
                           </span>
                           <span>{formatCurrency(addon.pricePerDay)}</span>
                         </label>
                       ))}
                     </div>
+                    {(trip.luggageTransferPickup || trip.luggageTransferReturn) && <div className="mt-4"><Field label="Number of luggage items *" error={tripErrors.luggageCount}><Input type="number" min="0" max="30" value={trip.luggageCount} onChange={(event) => setTripField({ luggageCount: event.target.value })} aria-invalid={!!tripErrors.luggageCount} /></Field></div>}
                     {luggageDetail && <p className="mt-4 border-t border-border pt-3 text-sm font-semibold"><span>Luggage transfer total</span>: {formatCurrency(luggageDetail.total)}</p>}
                   </div>
                 )
@@ -4142,7 +4147,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     </>
                   )}
                   <Field label="Number of passengers *" error={tripErrors.passengerCount}><Input type="number" min="1" max={selectedCar.seats || 20} value={trip.passengerCount} onChange={(event) => setTripField({ passengerCount: event.target.value })} aria-invalid={!!tripErrors.passengerCount} style={fieldErrorStyle(tripErrors.passengerCount)} className="h-11 rounded-xl" /></Field>
-                  <Field label="Number of luggage items *" error={tripErrors.luggageCount}><Input type="number" min="0" max="30" value={trip.luggageCount} onChange={(event) => setTripField({ luggageCount: event.target.value })} aria-invalid={!!tripErrors.luggageCount} style={fieldErrorStyle(tripErrors.luggageCount)} className="h-11 rounded-xl" /></Field>
+                  <Field label={luggageCountRequired(trip) ? "Number of luggage items *" : "Number of luggage items (optional)"} error={tripErrors.luggageCount}><Input type="number" min="0" max="30" value={trip.luggageCount} onChange={(event) => setTripField({ luggageCount: event.target.value })} aria-invalid={!!tripErrors.luggageCount} style={fieldErrorStyle(tripErrors.luggageCount)} className="h-11 rounded-xl" /></Field>
                   <Field label="Payment method">
                     <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip({ ...trip, paymentMethod })} />
                   </Field>

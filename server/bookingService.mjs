@@ -1,3 +1,4 @@
+import { hasLuggageCount, luggageCountError } from '../src/lib/luggageRequirements.js'
 import { renderBookingCancelledEmail } from './cancellationEmail.mjs'
 import { normalizeReferralCode, publicReferral, resolveReferralPartner, createReferralSnapshot } from '../src/lib/referrals.js'
 import { isDeletedBooking } from '../src/lib/bookingDeletion.js'
@@ -118,7 +119,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     const input = payload?.booking || payload
     const metaTracking = normalizeMetaTracking(payload?.tracking)
     if (!input || typeof input !== 'object') throw Object.assign(new Error('Booking payload is required.'), { statusCode: 400 })
-    const missing = ['carId', 'pickupDate', 'pickupTime', 'returnDate', 'customerName', 'customerEmail', 'passengerCount', 'luggageCount', 'paymentMethod', 'preferredLanguage'].filter((key) => !required(input[key]))
+    const missing = ['carId', 'pickupDate', 'pickupTime', 'returnDate', 'customerName', 'customerEmail', 'passengerCount', 'paymentMethod', 'preferredLanguage'].filter((key) => !required(input[key]))
     if (missing.length > 0) throw Object.assign(new Error(`Missing required booking fields: ${missing.join(', ')}`), { statusCode: 400 })
     const dateValidation = validateRentalDates(input.pickupDate, input.returnDate)
     if (!dateValidation.valid) throw Object.assign(new Error('Rental duration must be at least 1 day.'), { statusCode: 400 })
@@ -128,9 +129,8 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     if (!Number.isInteger(Number(input.passengerCount)) || Number(input.passengerCount) < 1) {
       throw Object.assign(new Error('Passenger count must be at least 1.'), { statusCode: 400 })
     }
-    if (!Number.isInteger(Number(input.luggageCount)) || Number(input.luggageCount) < 0) {
-      throw Object.assign(new Error('Luggage count must be 0 or more.'), { statusCode: 400 })
-    }
+    const luggageError = luggageCountError(input)
+    if (luggageError) throw Object.assign(new Error(luggageError), { statusCode: 400 })
     if (!['Cash', 'Credit'].includes(input.paymentMethod)) {
       throw Object.assign(new Error('Payment method must be Cash or Credit.'), { statusCode: 400 })
     }
@@ -252,6 +252,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     const booking = {
       ...input,
       ...authoritativePricing,
+      luggageCount: hasLuggageCount(input.luggageCount) ? Number(input.luggageCount) : undefined,
       referralCode: referralCode || undefined,
       referral: authoritativePricing.referral || null,
       deletedAt: null,
