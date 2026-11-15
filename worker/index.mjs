@@ -516,8 +516,8 @@ async function withRuntimeMeta(response, request, env, headers = {}) {
   const runtimePhone = await runtimePublicPhone(env)
   const runtimePhoneDigits = runtimePhone.replace(/\D/g, '')
   const runtimeHtml = html
-    .replaceAll('+297 561 4064', runtimePhone)
-    .replaceAll('2975614064', runtimePhoneDigits)
+    .replaceAll('+297 7428545', runtimePhone)
+    .replaceAll('2977428545', runtimePhoneDigits)
   let body = /<meta\s+name=["']nga-country["'][^>]*>/i.test(html)
     ? runtimeHtml.replace(/<meta\s+name=["']nga-country["'][^>]*>/i, countryMeta)
     : runtimeHtml.replace(/<head([^>]*)>/i, `<head$1>\n    ${countryMeta}`)
@@ -542,7 +542,7 @@ function validPublicPhone(value) {
 }
 
 async function runtimePublicPhone(env) {
-  const fallback = '+297 561 4064'
+  const fallback = validPublicPhone(env.COMPANY_PHONE) || '+297 7428545'
   if (!env.DB) return fallback
   try {
     const siteData = await siteDataStore(env).getAll()
@@ -559,8 +559,8 @@ async function withRuntimePhoneText(response, env, headers = {}) {
   nextHeaders.delete('content-length')
   const runtimePhone = await runtimePublicPhone(env)
   const body = (await response.text())
-    .replaceAll('+297 561 4064', runtimePhone)
-    .replaceAll('2975614064', runtimePhone.replace(/\D/g, ''))
+    .replaceAll('+297 7428545', runtimePhone)
+    .replaceAll('2977428545', runtimePhone.replace(/\D/g, ''))
   return new Response(body, {
     status: response.status,
     statusText: response.statusText,

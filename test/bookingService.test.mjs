@@ -1847,11 +1847,11 @@ test('worker injects the saved site phone into crawlable HTML and schema', async
     ASSETS: {
       async fetch(request) {
         if (new URL(request.url).pathname === '/llms.txt') {
-          return new Response('Phone and WhatsApp: +297 561 4064', {
+          return new Response('Phone and WhatsApp: +297 7428545; Airport pickup: +297 5614064', {
             headers: { 'Content-Type': 'text/plain; charset=utf-8' },
           })
         }
-        return new Response('<!doctype html><html><head><script type="application/ld+json">{"telephone":"+297 561 4064"}</script></head><body><a href="https://wa.me/2975614064">+297 561 4064</a></body></html>', {
+        return new Response('<!doctype html><html><head><script type="application/ld+json">{"telephone":"+297 7428545"}</script></head><body><a href="https://wa.me/2977428545">+297 7428545</a><a href="https://wa.me/2975614064">Airport pickup +297 5614064</a></body></html>', {
           headers: { 'Content-Type': 'text/html; charset=utf-8' },
         })
       },
@@ -1863,7 +1863,7 @@ test('worker injects the saved site phone into crawlable HTML and schema', async
       authorization: 'Bearer admin-token',
       'content-type': 'application/json',
     },
-    body: JSON.stringify({ siteData: { settings: { phone: '+297 7428545' } } }),
+    body: JSON.stringify({ siteData: { settings: { phone: '+297 7001234' } } }),
   }), env)
 
   const response = await worker.fetch(new Request('https://carsnextgen.com/contact', {
@@ -1871,14 +1871,15 @@ test('worker injects the saved site phone into crawlable HTML and schema', async
   }), env)
   const html = await response.text()
 
-  assert.match(html, /href="https:\/\/wa\.me\/2977428545"/)
-  assert.match(html, /"telephone":"\+297 7428545"/)
-  assert.doesNotMatch(html, /2975614064/)
+  assert.match(html, /href="https:\/\/wa\.me\/2977001234"/)
+  assert.match(html, /"telephone":"\+297 7001234"/)
+  assert.match(html, /href="https:\/\/wa\.me\/2975614064"/)
+  assert.match(html, /Airport pickup \+297 5614064/)
 
   const llms = await worker.fetch(new Request('https://carsnextgen.com/llms.txt', {
     headers: { accept: 'text/plain' },
   }), env)
-  assert.match(await llms.text(), /Phone and WhatsApp: \+297 7428545/)
+  assert.match(await llms.text(), /Phone and WhatsApp: \+297 7001234/)
 })
 
 test('worker stores authenticated car image uploads in R2 and serves them publicly', async () => {

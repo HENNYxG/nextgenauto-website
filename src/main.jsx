@@ -2177,7 +2177,6 @@ function GoogleGlyph({ className = '' }) {
   )
 }
 
-// Temporary local comparison, available only in the development preview.
 function WhatsAppWidget() {
   const { phone, whatsappHref } = useSiteContact()
   return (
