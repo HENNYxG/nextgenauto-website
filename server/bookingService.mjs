@@ -1,3 +1,4 @@
+import { CRUISE_TERMINAL, hasCruiseTerminal } from '../src/lib/bookingLocations.js'
 import { hasLuggageCount, luggageCountError } from '../src/lib/luggageRequirements.js'
 import { renderBookingCancelledEmail } from './cancellationEmail.mjs'
 import { normalizeReferralCode, publicReferral, resolveReferralPartner, createReferralSnapshot } from '../src/lib/referrals.js'
@@ -137,6 +138,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     if (!['English', 'Spanish', 'Dutch'].includes(input.preferredLanguage)) {
       throw Object.assign(new Error('Preferred language must be English, Spanish, or Dutch.'), { statusCode: 400 })
     }
+    if (input.cruiseShipName !== undefined && (typeof input.cruiseShipName !== 'string' || input.cruiseShipName.length > 120)) throw Object.assign(new Error('Cruise ship name must be 120 characters or fewer.'), { statusCode: 400 })
     if (String(input.notes || '').length > 1000) {
       throw Object.assign(new Error('Additional information must be 1000 characters or fewer.'), { statusCode: 400 })
     }
@@ -252,14 +254,17 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     const booking = {
       ...input,
       ...authoritativePricing,
+      cruiseShipName: hasCruiseTerminal(input) ? String(input.cruiseShipName || '').trim() || undefined : undefined,
       luggageCount: hasLuggageCount(input.luggageCount) ? Number(input.luggageCount) : undefined,
       referralCode: referralCode || undefined,
       referral: authoritativePricing.referral || null,
       deletedAt: null,
       deletedBy: null,
       flightNotBooked,
-      flightNumber: flightNotBooked ? undefined : String(input.flightNumber || '').trim() || undefined,
-      airline: flightNotBooked ? undefined : String(input.airline || '').trim() || undefined,
+      flightArrivalDate: input.pickupLocation === CRUISE_TERMINAL ? undefined : input.flightArrivalDate,
+      flightArrivalTime: input.pickupLocation === CRUISE_TERMINAL ? undefined : input.flightArrivalTime,
+      flightNumber: flightNotBooked || input.pickupLocation === CRUISE_TERMINAL ? undefined : String(input.flightNumber || '').trim() || undefined,
+      airline: flightNotBooked || input.pickupLocation === CRUISE_TERMINAL ? undefined : String(input.airline || '').trim() || undefined,
       notes: String(input.notes || '').trim() || undefined,
       id,
       status: 'pending',

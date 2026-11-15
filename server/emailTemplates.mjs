@@ -1,3 +1,4 @@
+import { CRUISE_TERMINAL } from '../src/lib/bookingLocations.js'
 import { FLIGHT_NOT_BOOKED_LABEL, FLIGHT_FOLLOWUP_MESSAGE } from '../src/lib/airportFlight.js'
 const defaultSettings = {
   companyName: 'Next Gen Car Rental Aruba',
@@ -186,12 +187,15 @@ function customerInfoRows(booking) {
     ['Email', cleanText(booking.customerEmail, { max: 254 }) || 'Not provided'],
     ['Phone', cleanText(booking.customerPhone || booking.customerWhatsapp, { max: 80 }) || 'Not provided'],
     ['Driver age', cleanText(booking.driverAge, { max: 20 }) || 'Not provided'],
+    ...(booking.pickupLocation === CRUISE_TERMINAL ? [] : [
     ['Flight number', flightNumberValue(booking)],
     ['Airline', airlineValue(booking)],
     ['Arrival date', flightArrivalDateValue(booking)],
     ['Arrival time', flightArrivalTimeValue(booking)],
+    ]),
   ]
   if (booking.flightNotBooked) rows.push(['Flight details follow-up', FLIGHT_FOLLOWUP_MESSAGE])
+  if (booking.cruiseShipName) rows.push(['Cruise ship', cleanText(booking.cruiseShipName, { max: 120 })])
   if (booking.passengerCount !== undefined) rows.push(['Passengers', cleanText(booking.passengerCount, { max: 20 })])
   if (booking.luggageCount !== undefined) rows.push(['Luggage', cleanText(booking.luggageCount, { max: 20 })])
   if (booking.paymentMethod) rows.push(['Payment method', cleanText(booking.paymentMethod, { max: 30 })])
@@ -621,6 +625,8 @@ function textBlock({ title, intro, statusLines = [], booking, settings, finePrin
 
 function translateSpanish(value) {
   const replacements = [
+    ['Cruise ship terminal', 'Terminal de cruceros'],
+    ['Cruise ship', 'Crucero'],
     ['Referral discount', 'Descuento por código'],
     ["Flight not booked — details pending", "Vuelo sin reservar — datos pendientes"],
     ["Flight details follow-up", "Envío de datos del vuelo"],
@@ -688,6 +694,8 @@ function translateSpanish(value) {
 
 function translateDutch(value) {
   const replacements = [
+    ['Cruise ship terminal', 'Cruiseterminal'],
+    ['Cruise ship', 'Cruiseschip'],
     ['Referral discount', 'Korting via code'],
     ["Flight not booked — details pending", "Vlucht nog niet geboekt — gegevens volgen"],
     ["Flight details follow-up", "Vluchtgegevens doorgeven"],

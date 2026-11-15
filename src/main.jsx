@@ -1,3 +1,4 @@
+import { CRUISE_TERMINAL, pickupLocationOptions, dropoffLocationOptions, hasCruiseTerminal } from './lib/bookingLocations.js'
 import { hasLuggageCount, luggageCountRequired, luggageCountError } from './lib/luggageRequirements.js'
 import { cancellationCategories, cancellationTemplateKey, cancellationMessage, defaultCancellationTemplates } from './lib/cancellationTemplates.js'
 import { renderBookingCancelledEmail } from './lib/cancellationEmail.js'
@@ -569,18 +570,12 @@ const rejectionCategoryLabels = {
     Other: 'Overig',
   },
 }
-const pickupLocationOptions = [
-  'Aruba Airport (AUA) (Shuttle)',
-  'Hotel/Airbnb Drop Off',
-  'Hotel/Airbnb (Pick-Up → Office)',
-  'NextGen Rental Office Walk-In',
-]
-const dropoffLocationOptions = [
-  'Office → Airport Shuttle',
-  'Office → Hotel/Airbnb Shuttle',
-  'Hotel/Airbnb Pick-up',
-]
 function pricedLocationLabel(value, leg, settings) {
+  if (value === CRUISE_TERMINAL && leg === 'pickup') {
+    const locale = localeFromPath(window.location.pathname)
+    return `${translateText('Cruise terminal car delivery', locale)} — ${translateText('Included', locale)}`
+  }
+  if (value === CRUISE_TERMINAL && leg === 'return') return translateText('Cruise terminal car collection', localeFromPath(window.location.pathname))
   const isDelivery = leg === 'pickup' && value === 'Hotel/Airbnb Drop Off'
   const isCollection = leg === 'return' && value === 'Hotel/Airbnb Pick-up'
   if (!isDelivery && !isCollection) return value
@@ -3166,6 +3161,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     flightNumber: '',
     flightNotBooked: false,
     airline: '',
+    cruiseShipName: '',
     passengerCount: '',
     luggageCount: '',
     paymentMethod: 'Cash',
@@ -3628,6 +3624,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       flightNumber: airportPickup && trip.flightNotBooked ? undefined : trip.flightNumber.trim() || undefined,
       flightNotBooked: airportPickup && trip.flightNotBooked,
       airline: airportPickup && trip.flightNotBooked ? undefined : trip.airline.trim() || undefined,
+      cruiseShipName: hasCruiseTerminal(trip) ? trip.cruiseShipName.trim() || undefined : undefined,
       passengerCount: Number(trip.passengerCount),
       luggageCount: hasLuggageCount(trip.luggageCount) ? Number(trip.luggageCount) : undefined,
       paymentMethod: trip.paymentMethod,
@@ -4071,7 +4068,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   </Field>
                   <div className="booking-return-time-notice sm:col-span-2" role="note">
                     <CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Please give the time you will return the car, NOT your flight departure time.</span>
+                    <span>{trip.returnLocation === CRUISE_TERMINAL ? 'Please give the time you will return the car, NOT your ship departure time.' : 'Please give the time you will return the car, NOT your flight departure time.'}</span>
                   </div>
                   <Field label="Pickup location *" error={tripErrors.pickupLocation} className="booking-trip-location-field">
                     <Select icon={MapPin} aria-invalid={!!tripErrors.pickupLocation} style={fieldErrorStyle(tripErrors.pickupLocation)} value={trip.pickupLocation} onChange={(event) => { setTripField({ pickupLocation: event.target.value }); setPickupLocation(event.target.value) }} className="h-11 w-full rounded-xl">
@@ -4146,6 +4143,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
 
                     </>
                   )}
+                  {hasCruiseTerminal(trip) && <Field label="Cruise ship name (optional)"><Input value={trip.cruiseShipName} maxLength="120" onChange={event => setTripField({ cruiseShipName: event.target.value })} className="h-11 rounded-xl" /></Field>}
                   <Field label="Number of passengers *" error={tripErrors.passengerCount}><Input type="number" min="1" max={selectedCar.seats || 20} value={trip.passengerCount} onChange={(event) => setTripField({ passengerCount: event.target.value })} aria-invalid={!!tripErrors.passengerCount} style={fieldErrorStyle(tripErrors.passengerCount)} className="h-11 rounded-xl" /></Field>
                   <Field label={luggageCountRequired(trip) ? "Number of luggage items *" : "Number of luggage items (optional)"} error={tripErrors.luggageCount}><Input type="number" min="0" max="30" value={trip.luggageCount} onChange={(event) => setTripField({ luggageCount: event.target.value })} aria-invalid={!!tripErrors.luggageCount} style={fieldErrorStyle(tripErrors.luggageCount)} className="h-11 rounded-xl" /></Field>
                   <Field label="Payment method">
@@ -4450,6 +4448,7 @@ function BookingConfirmed({ location, data }) {
                   <Detail label="Return time" value={formatTime(booking.returnTime)} />
                   <Detail label="Pickup location" value={booking.pickupLocation} />
                   <Detail label="Return location" value={booking.returnLocation || booking.pickupLocation} />
+                  {booking.cruiseShipName && <Detail label="Cruise ship" value={booking.cruiseShipName} />}
                   <Detail label="Duration" value={`${days} day${days === 1 ? '' : 's'}`} />
                   <Detail label="Status" value="Pending confirmation" strong />
                 </dl>
@@ -6742,6 +6741,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                 {selected.flightNotBooked && <Info label="Flight status" value={FLIGHT_NOT_BOOKED_LABEL} />}
                 {selected.flightNumber && <Info label="Flight number" value={selected.flightNumber} />}
                 {selected.airline && <Info label="Airline" value={selected.airline} />}
+                {selected.cruiseShipName && <Info label="Cruise ship" value={selected.cruiseShipName} />}
                 {selected.pickupAccommodationName && <Info label="Pickup Hotel/Airbnb" value={selected.pickupAccommodationName} />}
                 {selected.pickupAccommodationAddress && <Info label="Pickup address" value={selected.pickupAccommodationAddress} full />}
                 {selected.returnAccommodationName && <Info label="Return Hotel/Airbnb" value={selected.returnAccommodationName} />}
