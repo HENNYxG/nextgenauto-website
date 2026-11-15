@@ -22,12 +22,12 @@ test('terminal booking saves ship details, omits stale ship data for other locat
   await assert.rejects(service.createBookingRequest({ ...input, cruiseShipName: 'x'.repeat(121) }), /120 characters/)
 })
 
-test('terminal car delivery has no hotel surcharge and retains the existing minimum vehicle charge', async () => {
+test('terminal car delivery and collection are included and retain the existing minimum vehicle charge', async () => {
   const { calculateRentalQuote } = await import('../src/lib/rentalPricing.js')
   const { luggageCountRequired } = await import('../src/lib/luggageRequirements.js')
   const trip = { pickupLocation: CRUISE_TERMINAL, returnLocation: CRUISE_TERMINAL }
   const quote = calculateRentalQuote({ ...trip, car: { pricePerDay: 65 }, pickupDate: '2026-12-01', returnDate: '2026-12-02', minimumRentalCharge: 185, serviceSettings: { hotelDeliveryFee: 99, hotelDeliveryIncluded: false, hotelCollectionFee: 99, hotelCollectionIncluded: false } })
-  assert.equal(quote.vehicleRentalTotal, 185); assert.equal(quote.hotelDeliveryFee, 0)
+  assert.equal(quote.vehicleRentalTotal, 185); assert.equal(quote.hotelDeliveryFee, 0); assert.equal(quote.hotelPickupFee, 0); assert.equal(quote.subtotal, 185)
   assert.equal(luggageCountRequired(trip), false)
   assert.equal(luggageCountRequired({ ...trip, returnLocation: 'Office → Airport Shuttle' }), true)
   assert.equal(luggageCountRequired({ ...trip, luggageTransferPickup: true }), true)

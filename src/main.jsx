@@ -571,11 +571,10 @@ const rejectionCategoryLabels = {
   },
 }
 function pricedLocationLabel(value, leg, settings) {
-  if (value === CRUISE_TERMINAL && leg === 'pickup') {
+  if (value === CRUISE_TERMINAL) {
     const locale = localeFromPath(window.location.pathname)
-    return `${translateText('Cruise terminal car delivery', locale)} — ${translateText('Included', locale)}`
+    return `${translateText(leg === 'pickup' ? 'Cruise terminal car delivery' : 'Cruise terminal car collection', locale)} — ${translateText('Included', locale)}`
   }
-  if (value === CRUISE_TERMINAL && leg === 'return') return translateText('Cruise terminal car collection', localeFromPath(window.location.pathname))
   const isDelivery = leg === 'pickup' && value === 'Hotel/Airbnb Drop Off'
   const isCollection = leg === 'return' && value === 'Hotel/Airbnb Pick-up'
   if (!isDelivery && !isCollection) return value
