@@ -5029,7 +5029,7 @@ function ContactPage({ data }) {
 
 function FaqPage() {
   const settings = React.useContext(SiteSettingsContext)
-  const { whatsappHref } = useSiteContact()
+  const { phone: reservationsPhone, whatsappHref } = useSiteContact()
   const phone = String(settings.pickupPhone || pickupPhone).trim()
   const pickupWhatsappHref = `https://wa.me/${phone.replace(/\D/g, '')}`
   const locale = localeFromPath(window.location.pathname)
@@ -5139,7 +5139,7 @@ function FaqPage() {
               {faqItems.map((item) => (
                 <article key={item.question} className="rounded-3xl border border-border bg-card p-6">
                   <h3 className="text-lg font-bold">{item.question}</h3>
-                  {item.question === 'Can I change or cancel my reservation?' ? <div className="mt-3 text-sm leading-6 text-muted-foreground"><CancellationPolicyDetails /><p className="mt-3"><span>To cancel or change your request, contact us on WhatsApp at</span> <a className="font-semibold underline" href={whatsappHref} target="_blank" rel="noreferrer">{phone}</a> <span>with your reservation number.</span></p></div> : <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.answer}</p>}
+                  {item.question === 'Can I change or cancel my reservation?' ? <div className="mt-3 text-sm leading-6 text-muted-foreground"><CancellationPolicyDetails /><p className="mt-3"><span>To cancel or change your request, contact us on WhatsApp at</span> <a className="font-semibold underline" href={whatsappHref} target="_blank" rel="noreferrer">{reservationsPhone}</a> <span>with your reservation number.</span></p></div> : <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.answer}</p>}
                 </article>
               ))}
             </div>

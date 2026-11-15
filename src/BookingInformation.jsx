@@ -33,11 +33,9 @@ export default function BookingInformation({ trip, settings, quote }) {
       {quote?.cancellationCharge && <p className="mt-3 text-sm"><strong>Cancellation charge if applicable:</strong> <strong>{`US$${quote.cancellationCharge.total.toFixed(2)}`}</strong> <span>including applicable tax.</span></p>}
       <p className="mt-3 text-sm"><span>To cancel or change your request, contact us on WhatsApp at</span> <a className="font-semibold underline underline-offset-4" href={whatsapp} target="_blank" rel="noreferrer">{phone}</a> <span>with your reservation number.</span></p>
     </div>
-    <div className="mt-5 flex flex-wrap gap-x-5 gap-y-3 text-sm font-semibold">
-      <a className="underline underline-offset-4" target="_blank" rel="noreferrer" href={`${localizedPath('/rental-terms', locale)}#cancellation`}>View cancellation details</a>
-      {trip.pickupLocation === AIRPORT_SHUTTLE_PICKUP && <a className="underline underline-offset-4" target="_blank" rel="noreferrer" href={`${localizedPath('/faqs', locale)}#pickup-instructions`}>Where to meet for airport pickup</a>}
-      <a className="underline underline-offset-4" target="_blank" rel="noreferrer" href={localizedPath('/rental-terms', locale)}>Rental information</a>
-    </div>
+    {trip.pickupLocation === AIRPORT_SHUTTLE_PICKUP && <div className="mt-5 text-sm font-semibold">
+      <a className="underline underline-offset-4" target="_blank" rel="noreferrer" href={`${localizedPath('/faqs', locale)}#pickup-instructions`}>Where to meet for airport pickup</a>
+    </div>}
     <details className="mt-5 border-t border-border pt-4 text-sm"><summary className="cursor-pointer font-semibold">More rental information</summary><p className="mt-3 whitespace-pre-line leading-6 text-muted-foreground">{String(settings.policies || '').replace(/Free cancellation up to 48 hours before pickup\./g, cancellationPolicySummary).replace(cancellationPolicySummary, t(cancellationPolicySummary))}</p></details>
   </section>
 }
