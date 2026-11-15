@@ -3,8 +3,9 @@ import { FLIGHT_NOT_BOOKED_LABEL, FLIGHT_FOLLOWUP_MESSAGE } from '../src/lib/air
 const defaultSettings = {
   companyName: 'Next Gen Car Rental Aruba',
   email: 'office@carsnextgen.com',
-  phone: '+297 561 4064',
-  whatsapp: '+297 561 4064',
+  phone: '+297 7428545',
+  whatsapp: '+297 7428545',
+  pickupPhone: '+297 5614064',
   address: 'Hooiberg 26C, Santa Cruz, Aruba',
 }
 
@@ -202,6 +203,7 @@ function customerInfoRows(booking) {
   if (booking.preferredLanguage) rows.push(['Preferred language', cleanText(booking.preferredLanguage, { max: 30 })])
   if (booking.pickupAccommodationName) rows.push(['Pickup Hotel/Airbnb name', cleanText(booking.pickupAccommodationName, { max: 180 })])
   if (booking.pickupAccommodationAddress) rows.push(['Pickup Hotel/Airbnb address', cleanText(booking.pickupAccommodationAddress, { max: 240 })])
+  if (booking.returnAccommodationNotKnown) rows.push(['Return Hotel/Airbnb', 'Not decided yet — please send us your return accommodation details once known.'])
   if (booking.returnAccommodationName) rows.push(['Return Hotel/Airbnb name', cleanText(booking.returnAccommodationName, { max: 180 })])
   if (booking.returnAccommodationAddress) rows.push(['Return Hotel/Airbnb address', cleanText(booking.returnAccommodationAddress, { max: 240 })])
   if (booking.notes) rows.push(['Additional information', cleanText(booking.notes, { max: 1000 })])
@@ -642,6 +644,8 @@ function translateSpanish(value) {
     ['Return Hotel/Airbnb address', 'Dirección de hotel/Airbnb de devolución'],
     ['Pickup Hotel/Airbnb name', 'Nombre de hotel/Airbnb de recogida'],
     ['Return Hotel/Airbnb name', 'Nombre de hotel/Airbnb de devolución'],
+    ['Return Hotel/Airbnb', 'Hotel/Airbnb de devolución'],
+    ['Not decided yet — please send us your return accommodation details once known.', 'Aún sin decidir — envíenos los datos de su alojamiento de devolución cuando los conozca.'],
     ['You are receiving this email because a booking request was submitted with this address.', 'Recibe este correo porque se envió una solicitud de reserva con esta dirección.'],
     ['Submitting a request does not guarantee vehicle availability.', 'Enviar una solicitud no garantiza la disponibilidad del vehículo.'],
     ['Your reservation is final only after you receive a booking confirmation email.', 'Su reserva será definitiva únicamente después de completar los próximos pasos y recibir la confirmación final.'],
@@ -711,6 +715,8 @@ function translateDutch(value) {
     ['Return Hotel/Airbnb address', 'Adres hotel/Airbnb voor inleveren'],
     ['Pickup Hotel/Airbnb name', 'Naam hotel/Airbnb voor ophalen'],
     ['Return Hotel/Airbnb name', 'Naam hotel/Airbnb voor inleveren'],
+    ['Return Hotel/Airbnb', 'Hotel/Airbnb bij inleveren'],
+    ['Not decided yet — please send us your return accommodation details once known.', 'Nog niet besloten — stuur ons de gegevens van uw accommodatie bij het inleveren zodra u deze weet.'],
     ['You are receiving this email because a booking request was submitted with this address.', 'U ontvangt deze e-mail omdat met dit adres een boekingsaanvraag is ingediend.'],
     ['Submitting a request does not guarantee vehicle availability.', 'Het indienen van een aanvraag garandeert niet dat het voertuig beschikbaar is.'],
     ['Your reservation is final only after you receive a booking confirmation email.', 'Uw reservering is pas definitief nadat u een boekingsbevestiging per e-mail heeft ontvangen.'],
@@ -886,6 +892,10 @@ function translatePickupInstructions(value, language) {
 
 export function renderPickupInstructionsEmail(booking, settings) {
   const site = bookingSettings(settings)
+  if (!booking[definitionMode]) {
+    site.phone = site.pickupPhone || defaultSettings.pickupPhone
+    site.whatsapp = site.phone
+  }
   const name = firstName(booking) || 'Guest'
   const reservation = reservationNumber(booking)
   const pickupDateTime = booking[definitionMode] ? '{{{PICKUP_DATE_TIME}}}' : `${formatDate(booking.pickupDate)} at ${formatTime(booking.pickupTime)}`
@@ -1244,6 +1254,7 @@ export function prepareHostedEmail(kind, booking, settings) {
   }
   const site = bookingSettings(settings)
   const pickup = kind === 'airport-pickup'
+  if (pickup) { site.phone = site.pickupPhone || defaultSettings.pickupPhone; site.whatsapp = site.phone }
   const values = {
     RESERVATION_NUMBER: reservationNumber(booking),
     CUSTOMER_NAME: firstName(booking) || (pickup ? 'Guest' : ''),

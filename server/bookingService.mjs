@@ -1,3 +1,5 @@
+import { accommodationDetails, returnAccommodationErrors } from '../src/lib/accommodationDetails.js'
+import { cancellationTerms } from '../src/lib/cancellationPolicy.js'
 import { CRUISE_TERMINAL, hasCruiseTerminal } from '../src/lib/bookingLocations.js'
 import { hasLuggageCount, luggageCountError } from '../src/lib/luggageRequirements.js'
 import { renderBookingCancelledEmail } from './cancellationEmail.mjs'
@@ -13,7 +15,7 @@ import {
 } from './hostedEmailRenderers.mjs'
 import { hasMinimumPickupLeadTime, pickupInstructionsSendAt } from '../src/lib/bookingDates.js'
 import { AFTER_HOURS_ADDON_ID, buildBookingAddonDetails, isLuggageTransferAddon } from '../src/lib/addonPricing.js'
-import { afterHoursSelectionCount, calculateRentalQuote, validateRentalDates } from '../src/lib/rentalPricing.js'
+import { afterHoursSelectionCount, isAfterHoursTime, calculateRentalQuote, validateRentalDates } from '../src/lib/rentalPricing.js'
 
 const allowedStatuses = new Set(['pending', 'confirmed', 'active', 'completed', 'cancelled', 'rejected'])
 
@@ -117,7 +119,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
   }
 
   async function createBookingRequest(payload) {
-    const input = payload?.booking || payload
+    let input = payload?.booking || payload
     const metaTracking = normalizeMetaTracking(payload?.tracking)
     if (!input || typeof input !== 'object') throw Object.assign(new Error('Booking payload is required.'), { statusCode: 400 })
     const missing = ['carId', 'pickupDate', 'pickupTime', 'returnDate', 'customerName', 'customerEmail', 'passengerCount', 'paymentMethod', 'preferredLanguage'].filter((key) => !required(input[key]))
@@ -151,6 +153,13 @@ export function createBookingService({ store, emailer, analytics, settings = {},
         throw Object.assign(new Error(`Missing required booking fields: ${missingAccommodationFields.join(', ')}`), { statusCode: 400 })
       }
     }
+    for (const key of ['returnAccommodationSameAsPickup', 'returnAccommodationNotKnown']) {
+      if (input[key] !== undefined && typeof input[key] !== 'boolean') throw Object.assign(new Error('Choose a valid return accommodation option.'), { statusCode: 400 })
+    }
+    if (input.returnAccommodationSameAsPickup === true && input.returnAccommodationNotKnown === true) throw Object.assign(new Error('Choose only one return accommodation option.'), { statusCode: 400 })
+    input = { ...input, ...accommodationDetails(input) }
+    const returnErrors = Object.values(returnAccommodationErrors(input))
+    if (returnErrors.length) throw Object.assign(new Error(returnErrors.join(' ')), { statusCode: 400 })
     if (input.flightNotBooked !== undefined && typeof input.flightNotBooked !== 'boolean') {
       throw Object.assign(new Error('Flight not booked must be true or false.'), { statusCode: 400 })
     }
@@ -224,6 +233,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
         minimumChargeAdjustment: quote.minimumChargeAdjustment,
         minimumChargeApplied: quote.minimumChargeApplied,
         dailyRates: quote.dailyRates,
+        cancellationCharge: quote.cancellationCharge,
         carTotal: quote.vehicleRentalTotal,
         vehicleRentalAfterDiscount: quote.vehicleRentalAfterDiscount,
         vehicleDiscount: quote.vehicleDiscount,
@@ -254,6 +264,9 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     const booking = {
       ...input,
       ...authoritativePricing,
+      afterHoursPickup: input.pickupTime ? isAfterHoursTime(input.pickupTime) : input.afterHoursPickup === true,
+      afterHoursDropoff: input.returnTime ? isAfterHoursTime(input.returnTime) : input.afterHoursDropoff === true,
+      cancellationPolicy: cancellationTerms({ pickupDate: input.pickupDate, pickupTime: input.pickupTime, bookedAt: now() }),
       cruiseShipName: hasCruiseTerminal(input) ? String(input.cruiseShipName || '').trim() || undefined : undefined,
       luggageCount: hasLuggageCount(input.luggageCount) ? Number(input.luggageCount) : undefined,
       referralCode: referralCode || undefined,

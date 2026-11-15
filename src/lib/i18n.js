@@ -1230,6 +1230,283 @@ serviceTranslations.push(
   ["The discount has changed. Please apply your code again and review the updated total.", "El descuento ha cambiado. Vuelve a aplicar el código y revisa el total actualizado.", "De korting is gewijzigd. Pas uw code opnieuw toe en controleer het bijgewerkte totaal."],
   ["Unable to apply code. Please try again.", "No se pudo aplicar el código. Inténtalo de nuevo.", "De code kon niet worden toegepast. Probeer het opnieuw."]
 )
+serviceTranslations.push(...[
+  ['Cancellation charge if applicable:', 'Cargo de cancelación, si corresponde:', 'Annuleringskosten indien van toepassing:'],
+  ['including applicable tax.', 'con los impuestos aplicables incluidos.', 'inclusief toepasselijke belasting.'],
+  ['Not decided yet', 'Aún sin decidir', 'Nog niet besloten'],
+  ['Not decided yet — customer will send details', 'Aún sin decidir — el cliente enviará los datos', 'Nog niet besloten — klant stuurt de gegevens'],
+  [
+    "Before you send your request",
+    "Antes de enviar su solicitud",
+    "Voordat u uw aanvraag verstuurt"
+  ],
+  [
+    "Your reservation is pending review.",
+    "Su reserva está pendiente de revisión.",
+    "Uw reservering wacht op beoordeling."
+  ],
+  [
+    "We’ll email you within 24 hours after checking availability and your trip details.",
+    "Le enviaremos un correo en un plazo de 24 horas tras revisar la disponibilidad y los detalles de su viaje.",
+    "We mailen u binnen 24 uur nadat we de beschikbaarheid en uw reisgegevens hebben gecontroleerd."
+  ],
+  [
+    "Your estimate",
+    "Su presupuesto",
+    "Uw prijsindicatie"
+  ],
+  [
+    "Your estimate includes the services and extras selected above.",
+    "Su presupuesto incluye los servicios y extras seleccionados arriba.",
+    "Uw prijsindicatie omvat de hierboven gekozen diensten en extra’s."
+  ],
+  [
+    "minimum vehicle rental before tax.",
+    "importe mínimo del alquiler del vehículo antes de impuestos.",
+    "minimum voor de autohuur vóór belasting."
+  ],
+  [
+    "Security deposit",
+    "Depósito de garantía",
+    "Borg"
+  ],
+  [
+    "security deposit, always on a",
+    "de depósito de garantía, siempre con",
+    "borg, altijd op een"
+  ],
+  [
+    "credit card",
+    "tarjeta de crédito",
+    "creditcard"
+  ],
+  [
+    "The card must match the name on the reservation.",
+    "La tarjeta debe estar a nombre de la persona de la reserva.",
+    "De kaart moet op dezelfde naam staan als de reservering."
+  ],
+  [
+    "Cancellation for this request",
+    "Cancelación de esta solicitud",
+    "Annulering van deze aanvraag"
+  ],
+  [
+    "Free cancellation until",
+    "Cancelación gratuita hasta",
+    "Gratis annuleren tot"
+  ],
+  [
+    "(Aruba time)",
+    "(hora de Aruba)",
+    "(Arubaanse tijd)"
+  ],
+  [
+    "At least",
+    "Al menos",
+    "Ten minste"
+  ],
+  [
+    "hours before pickup.",
+    "horas antes de la recogida.",
+    "uur vóór het ophalen."
+  ],
+  [
+    "After this deadline, the cancellation charge is one pickup-day vehicle rate before referral discounts plus applicable tax.",
+    "Después de este plazo, el cargo de cancelación es la tarifa del vehículo del día de recogida antes de descuentos por referido, más los impuestos aplicables.",
+    "Na deze deadline bedragen de annuleringskosten het voertuigtarief voor de ophaaldag vóór verwijzingskorting, plus toepasselijke belasting."
+  ],
+  [
+    "Requests made within 72 hours of pickup have a cancellation charge of one pickup-day vehicle rate before referral discounts plus applicable tax.",
+    "Las solicitudes realizadas dentro de las 72 horas previas a la recogida tienen un cargo de cancelación equivalente a la tarifa del vehículo del día de recogida antes de descuentos por referido, más impuestos.",
+    "Voor aanvragen binnen 72 uur vóór het ophalen gelden annuleringskosten van het voertuigtarief voor de ophaaldag vóór verwijzingskorting, plus belasting."
+  ],
+  [
+    "If already paid, the remaining amount is refunded.",
+    "Si ya ha pagado, se reembolsa el importe restante.",
+    "Als u al betaald heeft, wordt het resterende bedrag terugbetaald."
+  ],
+  [
+    "To cancel or change your request, contact us on WhatsApp at",
+    "Para cancelar o cambiar su solicitud, contáctenos por WhatsApp al",
+    "Neem voor annulering of wijziging via WhatsApp contact op met"
+  ],
+  [
+    "with your reservation number.",
+    "con su número de reserva.",
+    "en vermeld uw reserveringsnummer."
+  ],
+  [
+    "View cancellation details",
+    "Ver detalles de cancelación",
+    "Annuleringsvoorwaarden bekijken"
+  ],
+  [
+    "Where to meet for airport pickup",
+    "Punto de encuentro para la recogida en el aeropuerto",
+    "Ontmoetingspunt voor ophalen op de luchthaven"
+  ],
+  [
+    "Rental information",
+    "Información del alquiler",
+    "Huurinformatie"
+  ],
+  [
+    "More rental information",
+    "Más información del alquiler",
+    "Meer huurinformatie"
+  ],
+  [
+    "Booked more than 7 days before pickup:",
+    "Reserva realizada con más de 7 días de antelación:",
+    "Meer dan 7 dagen vóór het ophalen geboekt:"
+  ],
+  [
+    "Booked more than 72 hours and up to 7 days before pickup:",
+    "Reserva realizada con más de 72 horas y hasta 7 días de antelación:",
+    "Meer dan 72 uur en maximaal 7 dagen vóór het ophalen geboekt:"
+  ],
+  [
+    "free cancellation at least",
+    "cancelación gratuita al menos",
+    "gratis annuleren ten minste"
+  ],
+  [
+    "hours",
+    "horas",
+    "uur"
+  ],
+  [
+    "before pickup.",
+    "antes de la recogida.",
+    "vóór het ophalen."
+  ],
+  [
+    "Booked within 72 hours of pickup, or canceling after your deadline:",
+    "Reserva realizada dentro de las 72 horas previas a la recogida, o cancelación fuera de plazo:",
+    "Binnen 72 uur vóór het ophalen geboekt, of na uw deadline geannuleerd:"
+  ],
+  [
+    "the charge is",
+    "el cargo es",
+    "de kosten bedragen"
+  ],
+  [
+    "one pickup-day vehicle rate before referral discounts plus applicable tax",
+    "la tarifa del vehículo del día de recogida antes de descuentos por referido, más los impuestos aplicables",
+    "het voertuigtarief voor de ophaaldag vóór verwijzingskorting, plus toepasselijke belasting"
+  ],
+  [
+    "All cancellation deadlines use Aruba time.",
+    "Todos los plazos de cancelación se expresan en la hora de Aruba.",
+    "Alle annuleringsdeadlines volgen de tijd op Aruba."
+  ],
+  [
+    "Cancellation policy",
+    "Política de cancelación",
+    "Annuleringsvoorwaarden"
+  ],
+  [
+    "See cancellation deadlines",
+    "Consulte los plazos de cancelación",
+    "Bekijk de annuleringsdeadlines"
+  ],
+  [
+    "After-hours pickup fee automatically included:",
+    "Cargo de recogida fuera de horario incluido automáticamente:",
+    "Toeslag voor ophalen buiten openingstijden automatisch inbegrepen:"
+  ],
+  [
+    "After-hours return fee automatically included:",
+    "Cargo de devolución fuera de horario incluido automáticamente:",
+    "Toeslag voor inleveren buiten openingstijden automatisch inbegrepen:"
+  ],
+  [
+    "No after-hours fee during 8 AM–5 PM.",
+    "Sin cargo fuera de horario entre las 8:00 y las 17:00.",
+    "Geen toeslag voor tijden van 08.00 tot 17.00 uur."
+  ],
+  [
+    "Before 8 AM or after 5 PM:",
+    "Antes de las 8:00 o después de las 17:00:",
+    "Vóór 08.00 of na 17.00 uur:"
+  ],
+  [
+    "per service. Determined by your selected time.",
+    "por servicio, según la hora seleccionada.",
+    "per dienst, op basis van uw gekozen tijd."
+  ],
+  [
+    "Your return accommodation",
+    "Su alojamiento para la devolución",
+    "Uw accommodatie bij het inleveren"
+  ],
+  [
+    "Same hotel/Airbnb as pickup",
+    "El mismo hotel/Airbnb que para la recogida",
+    "Hetzelfde hotel/Airbnb als bij het ophalen"
+  ],
+  [
+    "I have not decided my return accommodation yet",
+    "Todavía no he decidido mi alojamiento para la devolución",
+    "Ik weet nog niet waar ik verblijf bij het inleveren"
+  ],
+  [
+    "Once you know, send your return hotel/Airbnb name and address on WhatsApp at",
+    "Cuando lo sepa, envíe el nombre y la dirección del hotel/Airbnb para la devolución por WhatsApp al",
+    "Stuur zodra u het weet de naam en het adres van uw hotel/Airbnb bij het inleveren via WhatsApp naar"
+  ],
+  [
+    "Return Hotel/Airbnb name *",
+    "Nombre del hotel/Airbnb de devolución *",
+    "Naam hotel/Airbnb bij inleveren *"
+  ],
+  [
+    "Return Hotel/Airbnb address *",
+    "Dirección del hotel/Airbnb de devolución *",
+    "Adres hotel/Airbnb bij inleveren *"
+  ],
+  [
+    "Return Hotel/Airbnb name is required, or select that it is not decided yet.",
+    "Introduzca el nombre del hotel/Airbnb de devolución o indique que aún no lo ha decidido.",
+    "Vul de naam van uw hotel/Airbnb bij inleveren in of geef aan dat u het nog niet weet."
+  ],
+  [
+    "Return Hotel/Airbnb address is required, or select that it is not decided yet.",
+    "Introduzca la dirección del hotel/Airbnb de devolución o indique que aún no lo ha decidido.",
+    "Vul het adres van uw hotel/Airbnb bij inleveren in of geef aan dat u het nog niet weet."
+  ],
+  [
+    "Airport pickup WhatsApp:",
+    "WhatsApp de recogida en el aeropuerto:",
+    "WhatsApp voor ophalen op de luchthaven:"
+  ],
+  [
+    "You will receive these pickup instructions via WhatsApp and email two days before your pickup.",
+    "Recibirá estas instrucciones de recogida por WhatsApp y correo electrónico dos días antes de su recogida.",
+    "U ontvangt deze ophaalinstructies twee dagen vóór het ophalen via WhatsApp en e-mail."
+  ],
+  [
+    "Standard pickup and return times are available from 8:00 AM to 5:00 PM. After-hours fees are calculated automatically from your selected times.",
+    "El horario habitual de recogida y devolución es de 8:00 a 17:00. Los cargos fuera de horario se calculan automáticamente según las horas seleccionadas.",
+    "Standaard ophalen en inleveren is mogelijk van 08.00 tot 17.00 uur. Toeslagen buiten openingstijden worden automatisch berekend op basis van uw gekozen tijden."
+  ],
+  [
+    "Standard pickup and return times are available from 8:00 AM to 5:00 PM. Choose your pickup and return times directly; the configured after-hours fee is automatically included for each time outside that window.",
+    "El horario habitual es de 8:00 a 17:00. Elija sus horas de recogida y devolución; el cargo fuera de horario se incluye automáticamente para cada servicio fuera de ese horario.",
+    "De standaardtijden zijn van 08.00 tot 17.00 uur. Kies direct uw ophaal- en inlevertijden; de ingestelde toeslag wordt automatisch toegevoegd voor elke dienst buiten deze tijden."
+  ],
+  [
+    "Fuel policy: full-to-full. We provide the vehicle with a full tank; return it with a full tank. Excessive sand, stains, smoke odor, or unusual cleaning needs may be charged after return. Smoking is not permitted inside the vehicle.",
+    "Política de combustible: lleno a lleno. Entregamos el vehículo con el depósito lleno; devuélvalo lleno. El exceso de arena, manchas, olor a humo o limpieza extraordinaria puede cobrarse después de la devolución. No se permite fumar dentro del vehículo.",
+    "Brandstofbeleid: vol-vol. U ontvangt het voertuig met een volle tank; lever het met een volle tank in. Overmatig zand, vlekken, rooklucht of bijzondere schoonmaak kan na inlevering worden berekend. Roken in het voertuig is verboden."
+  ],
+  [
+    "Extra insurance or CDW does not cover single-vehicle accidents, driving under the influence of alcohol or drugs, speeding, hitting rocks or stones, parking-lot damage, off-road driving, beach or sand damage, or third-party damage above policy limits. If extra insurance is not accepted, the renter is responsible for the total amount of loss.",
+    "El seguro adicional o la CDW no cubre accidentes de un solo vehículo, conducción bajo alcohol o drogas, exceso de velocidad, impactos con rocas, daños en estacionamientos, conducción fuera de carretera, daños por playa o arena ni daños a terceros por encima de los límites. Si no se acepta el seguro adicional, el arrendatario responde por la pérdida total.",
+    "Aanvullende verzekering of CDW dekt geen eenzijdige ongevallen, rijden onder invloed, te hard rijden, botsingen met stenen, parkeerschade, offroad rijden, strand- of zandschade of schade aan derden boven polislimieten. Zonder aanvullende dekking is de huurder verantwoordelijk voor het volledige verlies."
+  ]
+])
+serviceTranslations.push(["Bookings made more than 7 days before pickup: free cancellation at least 72 hours before pickup. Bookings made more than 72 hours and up to 7 days before pickup: free cancellation at least 48 hours before pickup. Bookings made within 72 hours of pickup, and cancellations after the applicable deadline: one pickup-day vehicle rate before referral discounts plus applicable tax. If already paid, the remaining amount is refunded.", "Reservas realizadas más de 7 días antes de la recogida: cancelación gratuita con al menos 72 horas de antelación. Reservas realizadas más de 72 horas y hasta 7 días antes de la recogida: cancelación gratuita con al menos 48 horas de antelación. Reservas realizadas dentro de las 72 horas anteriores a la recogida y cancelaciones después del plazo correspondiente: se cobra la tarifa del vehículo del día de recogida antes de descuentos por referido, más los impuestos aplicables. Si ya pagó, se reembolsa el importe restante.", "Boekingen meer dan 7 dagen vóór ophalen: gratis annuleren tot uiterlijk 72 uur vóór ophalen. Boekingen meer dan 72 uur en tot 7 dagen vóór ophalen: gratis annuleren tot uiterlijk 48 uur vóór ophalen. Boekingen binnen 72 uur vóór ophalen en annuleringen na de toepasselijke deadline: één voertuigdagtarief van de ophaaldag vóór verwijzingskorting, plus toepasselijke belasting. Als u al betaald heeft, wordt het resterende bedrag terugbetaald."])
 serviceTranslations.forEach(([english, spanish, dutch]) => { spanishText.set(english, spanish); dutchText.set(english, dutch) })
 
 const localizedText = { es: spanishText, nl: dutchText }
