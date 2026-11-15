@@ -2178,15 +2178,8 @@ function GoogleGlyph({ className = '' }) {
 }
 
 // Temporary local comparison, available only in the development preview.
-function inlineBookingHelpPreview() {
-  return import.meta.env.DEV && import.meta.env.VITE_BOOKING_PREVIEW === 'true'
-    && stripLocalePath(window.location.pathname) === '/booking'
-    && new URLSearchParams(window.location.search).get('helpPreview') === 'inline'
-}
-
 function WhatsAppWidget() {
   const { phone, whatsappHref } = useSiteContact()
-  if (inlineBookingHelpPreview()) return null
   return (
     <a
       className="whatsapp-widget"
@@ -4287,15 +4280,9 @@ function StepIndicator({ step, maxStepReached, onStepClick }) {
 }
 
 function BookingNav({ onBack, onNext, nextDisabled, nextLabel = 'Continue', icon: Icon = ArrowRight, showBack = true, top = false, step }) {
-  const { phone, whatsappHref } = useSiteContact()
-  const inlineHelp = !top && inlineBookingHelpPreview()
   return (
-    <div className={classNames('booking-nav flex items-center justify-between', top ? 'booking-nav-top' : 'mt-8', inlineHelp && 'booking-nav-inline-help')} aria-label={top ? `Step ${step} navigation` : undefined}>
+    <div className={classNames('booking-nav flex items-center justify-between', top ? 'booking-nav-top' : 'mt-8')} aria-label={top ? `Step ${step} navigation` : undefined}>
       {top && <span className="booking-nav-step-label">Step {step} of 5</span>}
-      {inlineHelp && <div className="booking-inline-help">
-        <div><strong>Have a question before continuing?</strong><span>We’re happy to help with your booking.</span></div>
-        <a href={whatsappHref} target="_blank" rel="noreferrer" aria-label={`Chat on WhatsApp at ${phone}`} onClick={() => trackContactIntent('whatsapp', 'booking_inline_help')}><WhatsAppIcon className="h-5 w-5" /><span>Chat on WhatsApp<small>{phone}</small></span></a>
-      </div>}
       <div className={classNames('booking-nav-actions flex items-center gap-3', !top && 'w-full justify-between', !showBack && 'justify-end')}>
         {showBack && <Button variant="outline" className="rounded-full" onClick={onBack}><ArrowLeft className="mr-1 h-4 w-4" /> Back</Button>}
         <Button size={top ? 'default' : 'lg'} className="rounded-full" disabled={nextDisabled} onClick={onNext}>{nextLabel} <Icon className="ml-1 h-4 w-4" /></Button>
