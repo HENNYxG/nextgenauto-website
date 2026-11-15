@@ -5858,3 +5858,10 @@ button.admin-calendar-agenda-item:hover {
   .booking-estimate-sidebar > .field { margin-bottom: 1rem; }
   .booking-mobile-pricebar { display: none; }
 }
+
+.airport-meeting-button { display: inline-flex; align-items: center; gap: 12px; max-width: 100%; padding: 16px 20px; border-radius: 14px; background: #ffdb3d; color: #101418; font-weight: 700; line-height: 1.4; text-decoration: none; min-height: 48px; box-sizing: border-box; }
+.airport-meeting-button:hover { background: #f5ce24; }
+.airport-meeting-button:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+.airport-meeting-button svg { width: 18px; height: 18px; flex-shrink: 0; }
+.airport-meeting-button span { min-width: 0; }
+@media (max-width: 480px) { .airport-meeting-button { gap: 10px; padding: 14px 16px; } }
