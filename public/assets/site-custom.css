@@ -5866,43 +5866,19 @@ button.admin-calendar-agenda-item:hover {
 .airport-meeting-button span { min-width: 0; }
 @media (max-width: 480px) { .airport-meeting-button { gap: 10px; padding: 14px 16px; } }
 
-/* Keep booking prices visible while retaining the floating contact shortcut. */
+/* Keep booking prices visible and the contact action understandable. */
 body:has(.booking-flow) .whatsapp-widget {
-  gap: 0;
-  padding: 0.65rem;
-  transition: gap 160ms ease, padding 160ms ease, transform 160ms ease, background-color 160ms ease;
+  gap: 0.5rem;
+  padding: 0.65rem 0.9rem 0.65rem 0.65rem;
 }
 body:has(.booking-flow) .whatsapp-widget-copy {
   display: grid;
-  max-width: 0;
-  overflow: hidden;
-  opacity: 0;
-  white-space: nowrap;
-  transition: max-width 160ms ease, opacity 160ms ease;
 }
-body:has(.booking-flow) .whatsapp-widget:focus-visible {
-  gap: 0.7rem;
-  padding-right: 0.9rem;
+body:has(.booking-flow) .whatsapp-widget-copy strong {
+  font-size: 0.875rem;
 }
-body:has(.booking-flow) .whatsapp-widget:focus-visible .whatsapp-widget-copy {
-  max-width: 16rem;
-  opacity: 1;
-}
-@media (hover: hover) and (pointer: fine) {
-  body:has(.booking-flow) .whatsapp-widget:hover {
-    gap: 0.7rem;
-    padding-right: 0.9rem;
-  }
-  body:has(.booking-flow) .whatsapp-widget:hover .whatsapp-widget-copy {
-    max-width: 16rem;
-    opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  body:has(.booking-flow) .whatsapp-widget,
-  body:has(.booking-flow) .whatsapp-widget-copy {
-    transition: none;
-  }
+body:has(.booking-flow) .whatsapp-widget-copy small {
+  display: none;
 }
 @media (min-width: 1024px) {
   body:has(.booking-flow) .whatsapp-widget {
