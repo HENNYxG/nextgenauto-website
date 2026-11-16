@@ -575,7 +575,7 @@ const rejectionCategoryLabels = {
     Other: 'Overig',
   },
 }
-function pricedLocationLabel(value, leg, settings) {
+function pricedLocationLabel(value, leg, settings, serviceDate) {
   if (value === OFFICE_RETURN || value === 'Hotel/Airbnb (Pick-Up → Office)' || value === 'Office → Hotel/Airbnb Shuttle') {
     const locale = localeFromPath(window.location.pathname)
     return `${translateText(value, locale)} — ${translateText('Included', locale)}`
@@ -588,7 +588,7 @@ function pricedLocationLabel(value, leg, settings) {
   const isCollection = leg === 'return' && value === 'Hotel/Airbnb Pick-up'
   if (!isDelivery && !isCollection) return value
   const locale = localeFromPath(window.location.pathname)
-  const fee = hotelServiceCharge(value, leg, settings)
+  const fee = hotelServiceCharge(value, leg, settings, serviceDate)
   return `${translateText(isDelivery ? 'Hotel/Airbnb car delivery' : 'Hotel/Airbnb car collection', locale)} — ${fee === 0 ? translateText('Included', locale) : formatCurrency(fee)}`
 }
 
@@ -2359,7 +2359,7 @@ function HomeSearch({ toast, featuredCount, onSearch }) {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Field label="Pick-up location" id="loc">
           <Select id="loc" icon={MapPin} value={location} onChange={(event) => setLocation(event.target.value)} className="h-12 w-full rounded-xl">
-            {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', settings)}</option>)}
+            {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', settings, pickup)}</option>)}
           </Select>
         </Field>
         <Field label="Pick-up date" id="pickup">
@@ -3189,7 +3189,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     chargeTaxForCashPayments: data.settings.chargeTaxForCashPayments !== false,
     minimumRentalCharge: data.settings.minimumRentalCharge ?? 185,
   }), [referralPolicy, selectedCar, trip.pickupDate, pickup, trip.pickupTime, trip.returnDate, ret,
-    trip.returnTime, trip.returnLocation, trip.pickupLocation, data.settings.hotelDeliveryFee, data.settings.hotelDeliveryIncluded, data.settings.hotelCollectionFee, data.settings.hotelCollectionIncluded, customer.driverAge, trip.paymentMethod,
+    trip.returnTime, trip.returnLocation, trip.pickupLocation, data.settings.hotelDeliveryFee, data.settings.hotelDeliveryIncluded, data.settings.hotelCollectionFee, data.settings.hotelCollectionIncluded, data.settings.hotelServiceSeasons, customer.driverAge, trip.paymentMethod,
     selectedAddonQuoteDetails, data.settings.chargeTaxForCashPayments, data.settings.minimumRentalCharge])
   const total = selectedCar ? quote.subtotal : 0
   const tax = selectedCar ? quote.estimatedTax : 0
@@ -3733,7 +3733,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               <div className="booking-dates-grid mt-6">
               <Field label="Pick-up location" className="booking-location-field">
                 <Select icon={MapPin} value={pickupLocation} onChange={(event) => { setPickupLocation(event.target.value); setTrip((current) => ({ ...current, pickupLocation: event.target.value })) }} className="h-11 w-full rounded-xl">
-                  {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', data.settings)}</option>)}
+                  {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', data.settings, pickup)}</option>)}
                 </Select>
               </Field>
               <Field label="Pick-up date" className="booking-pickup-date-field"><DateInput value={pickup} min={earliestPickupDate()} onChange={(event) => {
@@ -4024,14 +4024,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   <div className="booking-trip-location-field">
                   <Field label="Pickup location *" error={tripErrors.pickupLocation}>
                     <Select icon={MapPin} aria-invalid={!!tripErrors.pickupLocation} style={fieldErrorStyle(tripErrors.pickupLocation)} value={trip.pickupLocation} onChange={(event) => { setTripField({ pickupLocation: event.target.value }); setPickupLocation(event.target.value) }} className="h-11 w-full rounded-xl">
-                      {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', data.settings)}</option>)}
+                      {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', data.settings, trip.pickupDate)}</option>)}
                     </Select>
                   </Field>
                   {airportPickup && <div className="mt-3 text-sm"><AirportMeetingButton /></div>}
                   </div>
                   <Field label="Return location *" error={tripErrors.returnLocation} className="booking-trip-location-field">
                     <Select icon={MapPin} aria-invalid={!!tripErrors.returnLocation} style={fieldErrorStyle(tripErrors.returnLocation)} value={trip.returnLocation} onChange={(event) => setTripField({ returnLocation: event.target.value })} className="h-11 w-full rounded-xl">
-                      {dropoffLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'return', data.settings)}</option>)}
+                      {dropoffLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'return', data.settings, trip.returnDate)}</option>)}
                     </Select>
                   </Field>
                   {needsPickupAccommodation && (
@@ -7741,6 +7741,28 @@ function AdminSettings({ data }) {
               </Field>
             </div>
           ))}
+          <section className="space-y-4 rounded-2xl border border-border p-4" aria-label="High-season hotel services">
+            <h3 className="font-semibold">High-season hotel delivery &amp; collection</h3>
+            <p className="text-sm text-muted-foreground">These prices override the normal Included switches during enabled ranges. Delivery uses the pickup date; collection uses the return date. Both dates are included. Passenger shuttles stay free.</p>
+            {(form.hotelServiceSeasons || []).length === 0 && <p className="text-sm text-muted-foreground">No high-season ranges. Normal delivery and collection settings apply.</p>}
+            {(form.hotelServiceSeasons || []).map((season, index) => {
+              const updateSeason = patch => updateForm({ ...form, hotelServiceSeasons: form.hotelServiceSeasons.map((item, i) => i === index ? { ...item, ...patch } : item) })
+              return <div key={season.id} className="space-y-3 rounded-xl border border-border p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h4 className="font-semibold">Range {index + 1}</h4>
+                  <label className="flex items-center gap-2"><input type="checkbox" aria-label={`Range ${index + 1} enabled`} checked={season.enabled !== false} onChange={event => updateSeason({ enabled: event.target.checked })} /> Enabled</label>
+                  <Button type="button" variant="outline" onClick={() => updateForm({ ...form, hotelServiceSeasons: form.hotelServiceSeasons.filter((_, i) => i !== index) })}>Remove range</Button>
+                </div>
+                <div className="seasonal-service-fields">
+                  <Field label="Start date"><DateInput aria-label={`Range ${index + 1} start date`} value={season.startDate} onChange={event => updateSeason({ startDate: event.target.value })} /></Field>
+                  <Field label="End date"><DateInput aria-label={`Range ${index + 1} end date`} min={season.startDate || undefined} value={season.endDate} onChange={event => updateSeason({ endDate: event.target.value })} /></Field>
+                  <Field label="Car delivery price (USD)"><Input aria-label={`Range ${index + 1} delivery price`} type="number" min="0" step="0.01" value={season.deliveryFee} onChange={event => updateSeason({ deliveryFee: event.target.value })} /></Field>
+                  <Field label="Car collection price (USD)"><Input aria-label={`Range ${index + 1} collection price`} type="number" min="0" step="0.01" value={season.collectionFee} onChange={event => updateSeason({ collectionFee: event.target.value })} /></Field>
+                </div>
+              </div>
+            })}
+            <Button type="button" variant="outline" onClick={() => updateForm({ ...form, hotelServiceSeasons: [...(form.hotelServiceSeasons || []), { id: crypto.randomUUID(), startDate: '', endDate: '', deliveryFee: form.hotelDeliveryFee ?? 20, collectionFee: form.hotelCollectionFee ?? 20, enabled: true }] })}>Add high-season range</Button>
+          </section>
         </div>
         <Field label="Minimum rental charge (USD)" full hint="If the vehicle rental is below this amount, the difference is added as a separate minimum-charge adjustment.">
           <Input

@@ -5898,3 +5898,6 @@ body:has(.booking-flow) .whatsapp-widget-copy small {
 .whatsapp-booking-label { display: none; }
 body:has(.booking-flow) .whatsapp-booking-label { display: inline; }
 body:has(.booking-flow) .whatsapp-default-label { display: none; }
+
+.seasonal-service-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+@media (max-width: 640px) { .seasonal-service-fields { grid-template-columns: minmax(0, 1fr); } }
