@@ -2188,8 +2188,6 @@ function GoogleGlyph({ className = '' }) {
 
 function WhatsAppWidget() {
   const { phone, whatsappHref } = useSiteContact()
-  const location = useLocation()
-  const isBooking = stripLocalePath(location.pathname) === '/booking'
   return (
     <a
       className="whatsapp-widget"
@@ -2203,7 +2201,7 @@ function WhatsAppWidget() {
     >
       <span className="whatsapp-widget-icon" aria-hidden="true"><WhatsAppIcon className="h-6 w-6" /></span>
       <span className="whatsapp-widget-copy">
-        <strong>{isBooking ? 'Message us' : 'Message us for instant booking'}</strong>
+        <strong><span className="whatsapp-booking-label">Message us</span><span className="whatsapp-default-label">Message us for instant booking</span></strong>
         <small>WhatsApp · {phone}</small>
       </span>
     </a>
