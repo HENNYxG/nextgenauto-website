@@ -618,6 +618,8 @@ const countryCallingOptions = getCountries()
   })
 const rentalTimeOptions = buildTimeOptions(8, 17, 30)
 const allDayTimeOptions = buildTimeOptions(0, 23, 30, true)
+// Display daytime choices first; retain chronological eligibility for date fallback.
+const bookingTimeOptions = [...allDayTimeOptions.filter(option => option.value >= '08:00'), ...allDayTimeOptions.filter(option => option.value < '08:00')]
 const flightTimeOptions = flightArrivalTimeOptions
 function readStorage(key, fallback) {
   try {
@@ -3207,8 +3209,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const phoneDigits = phoneDigitsFor(phoneCountry)
   const whatsappExample = phoneExampleFor(whatsappCountry)
   const phoneExample = phoneExampleFor(phoneCountry)
-  const pickupTimeOptions = eligiblePickupTimeOptions(trip.pickupDate, trip.afterHoursPickup)
-  const returnTimeOptions = allDayTimeOptions
+  const eligiblePickupTimes = new Set(eligiblePickupTimeOptions(trip.pickupDate, trip.afterHoursPickup).map(option => option.value))
+  const pickupTimeOptions = bookingTimeOptions.filter(option => eligiblePickupTimes.has(option.value))
+  const returnTimeOptions = bookingTimeOptions
   const lastMinutePickupDate = step === 1 ? pickup : trip.pickupDate
   const lastMinutePickup = isShortLeadPickup(lastMinutePickupDate) || isLastMinutePickup(lastMinutePickupDate, trip.pickupTime, 16)
 
