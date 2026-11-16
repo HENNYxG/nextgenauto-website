@@ -2295,6 +2295,7 @@ test('every admin PATCH action routes to its own service call', async () => {
   await applyBookingPatch(spy, 'b1', { action: 'internal_note', internalNote: 'x' })
   await applyBookingPatch(spy, 'b1', { action: 'booking_details' })
   await applyBookingPatch(spy, 'b1', { action: 'rc_state', addedToRc: true })
+  await applyBookingPatch(spy, 'b1', { action: 'pickup_instructions_send_now' })
   await applyBookingPatch(spy, 'b1', { action: 'pickup_instructions_schedule' })
   await applyBookingPatch(spy, 'b1', { action: 'pickup_instructions_cancel' })
   await applyBookingPatch(spy, 'b1', { status: 'confirmed' })
@@ -2304,6 +2305,7 @@ test('every admin PATCH action routes to its own service call', async () => {
     'updateBookingInternalNote',
     'updateBookingDetails',
     'updateBookingRcState',
+    'sendPickupInstructionsNow',
     'schedulePickupInstructions',
     'cancelPickupInstructions',
     'updateBookingStatus',
@@ -2703,4 +2705,120 @@ test('public booking API saves authoritative referral commission privately and a
   assert.equal((await payout('paid')).status, 200)
   assert.equal((await store.get(stored.id)).referral.commissionAmount, 45)
   assert.equal((await payout('unapproved')).status, 409)
+})
+
+for (const monthsAhead of [1, 6]) {
+  test(`send pickup now preserves a future reminder ${monthsAhead} months ahead and survives re-read`, async () => {
+    const store = memoryStore()
+    await store.create({ ...sampleBooking, pickupDate: monthsAhead === 6 ? '2027-01-20' : '2026-08-10', status: 'confirmed' })
+    const calls = []
+    const service = createBookingService({ store, now: () => new Date('2026-07-20T14:00:00Z'), emailer: {
+      async schedulePickupInstructions(payload) { calls.push(payload); return { id: `email-${calls.length}` } },
+    } })
+    await service.sendPickupInstructionsNow(sampleBooking.id)
+    const saved = await store.get(sampleBooking.id)
+    assert.equal(saved.emailState.pickupInstructions.status, monthsAhead === 6 ? 'queued' : 'scheduled')
+    assert.equal(saved.emailState.pickupInstructionsNow.status, 'sent')
+    assert.equal(calls.at(-1).deliveryKind, 'early')
+    assert.equal(calls.at(-1).scheduledAt, undefined)
+    const count = calls.length
+    await service.sendPickupInstructionsNow(sampleBooking.id)
+    assert.equal(calls.length, count)
+  })
+}
+
+test('send now retains an existing provider reminder without cancellation', async () => {
+  const store = memoryStore()
+  const reminder = { status: 'scheduled', resendEmailId: 'keep-me', scheduledFor: '2026-08-08T12:00:00Z', revision: 4 }
+  await store.create({ ...sampleBooking, status: 'confirmed', emailState: { pickupInstructions: reminder } })
+  const calls = []
+  const service = createBookingService({ store, now: () => new Date('2026-07-20T14:00:00Z'), emailer: {
+    async schedulePickupInstructions(payload) { calls.push(payload); return { id: 'early' } },
+    async cancelScheduledEmail() { assert.fail('must retain existing reminder') },
+  } })
+  const saved = await service.sendPickupInstructionsNow(sampleBooking.id)
+  assert.deepEqual(saved.emailState.pickupInstructions, reminder)
+  assert.equal(calls.length, 1)
+  assert.equal((await store.get(sampleBooking.id)).emailState.pickupInstructionsNow.resendEmailId, 'early')
+})
+
+test('early-copy failure can retry independently without replacing reminder', async () => {
+  const store = memoryStore()
+  await store.create({ ...sampleBooking, status: 'confirmed' })
+  let fail = true
+  const calls = []
+  const service = createBookingService({ store, now: () => new Date('2026-07-20T14:00:00Z'), emailer: {
+    async schedulePickupInstructions(payload) {
+      calls.push(payload)
+      if (payload.deliveryKind === 'early' && fail) throw new Error('temporary provider failure')
+      return { id: payload.deliveryKind === 'early' ? 'early' : 'reminder' }
+    },
+  } })
+  const failed = await service.sendPickupInstructionsNow(sampleBooking.id)
+  assert.equal(failed.emailState.pickupInstructions.status, 'scheduled')
+  assert.match(failed.emailState.pickupInstructionsNow.lastError, /temporary/)
+  fail = false
+  const saved = await service.sendPickupInstructionsNow(sampleBooking.id)
+  assert.equal(saved.emailState.pickupInstructionsNow.status, 'sent')
+  assert.equal(saved.emailState.pickupInstructionsNow.lastError, null)
+  assert.equal(calls.filter(x => !x.deliveryKind).length, 1)
+  assert.equal(calls[1].revision, calls[2].revision)
+})
+
+test('failed reminder scheduling does not block early copy or duplicate it on reminder retry', async () => {
+  const store = memoryStore()
+  await store.create({ ...sampleBooking, status: 'confirmed' })
+  let fail = true
+  const calls = []
+  const service = createBookingService({ store, now: () => new Date('2026-07-20T14:00:00Z'), emailer: {
+    async schedulePickupInstructions(payload) {
+      calls.push(payload)
+      if (!payload.deliveryKind && fail) throw new Error('reminder failure')
+      return { id: 'ok' }
+    },
+  } })
+  const failed = await service.sendPickupInstructionsNow(sampleBooking.id)
+  assert.equal(failed.emailState.pickupInstructionsNow.status, 'sent')
+  assert.equal(failed.emailState.pickupInstructions.status, 'queued')
+  fail = false
+  const saved = await service.sendPickupInstructionsNow(sampleBooking.id)
+  assert.equal(saved.emailState.pickupInstructions.status, 'scheduled')
+  assert.equal(calls.filter(x => x.deliveryKind === 'early').length, 1)
+})
+
+test('send now after reminder deadline sends only once', async () => {
+  const store = memoryStore()
+  await store.create({ ...sampleBooking, status: 'confirmed' })
+  const calls = []
+  const service = createBookingService({ store, now: () => new Date('2026-08-09T14:00:00Z'), emailer: {
+    async schedulePickupInstructions(payload) { calls.push(payload); return { id: 'due' } },
+  } })
+  const saved = await service.sendPickupInstructionsNow(sampleBooking.id)
+  assert.equal(saved.emailState.pickupInstructions.status, 'sent')
+  assert.equal(saved.emailState.pickupInstructionsNow, undefined)
+  await service.sendPickupInstructionsNow(sampleBooking.id)
+  assert.equal(calls.length, 1)
+})
+
+test('send now rejects pending, non-airport, deleted and missing bookings', async () => {
+  const store = memoryStore()
+  const service = createBookingService({ store, emailer: {} })
+  await assert.rejects(service.sendPickupInstructionsNow('missing'), /not found/)
+  for (const patch of [{ status: 'pending' }, { status: 'confirmed', pickupLocation: 'Office' }, { status: 'confirmed', deletedAt: '2026-07-01T00:00:00Z' }]) {
+    await store.create({ ...sampleBooking, id: JSON.stringify(patch), ...patch })
+    await assert.rejects(service.sendPickupInstructionsNow(JSON.stringify(patch)))
+  }
+})
+
+test('early and reminder provider keys are independent', async (t) => {
+  const calls = []
+  const emailer = createEmailer({ RESEND_API_KEY: 'fake-key', RESEND_DRY_RUN: 'false' })
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    calls.push(options)
+    return new Response(JSON.stringify({ id: 'fake-email' }), { status: 200 })
+  })
+  const payload = { booking: sampleBooking, pickupEmail: { subject: 'Pickup', html: '<p>Pickup</p>', text: 'Pickup' }, revision: 1 }
+  await emailer.schedulePickupInstructions(payload)
+  await emailer.schedulePickupInstructions({ ...payload, deliveryKind: 'early' })
+  assert.notEqual(calls[0].headers['Idempotency-Key'], calls[1].headers['Idempotency-Key'])
 })

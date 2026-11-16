@@ -117,6 +117,10 @@ async function updatePickupInstructions(id, action, actor) {
   return body.booking
 }
 
+export function sendBookingPickupInstructionsNow(id, actor) {
+  return updatePickupInstructions(id, 'pickup_instructions_send_now', actor)
+}
+
 export function scheduleBookingPickupInstructions(id, actor) {
   return updatePickupInstructions(id, 'pickup_instructions_schedule', actor)
 }

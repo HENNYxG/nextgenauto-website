@@ -237,7 +237,7 @@ export function createEmailer(env = process.env) {
         idempotencyKey: `booking-rejected/${booking.id}`,
       })
     },
-    async schedulePickupInstructions({ booking, pickupEmail, scheduledAt, revision = 1, contentMode = templateMode }) {
+    async schedulePickupInstructions({ booking, pickupEmail, scheduledAt, revision = 1, contentMode = templateMode, deliveryKind = 'reminder' }) {
       return sendEmail({
         to: booking.customerEmail,
         subject: pickupEmail.subject,
@@ -245,7 +245,7 @@ export function createEmailer(env = process.env) {
         templateContext: pickupEmail.templateContext,
         text: pickupEmail.text,
         tags: [{ name: 'category', value: 'airport_pickup_instructions' }],
-        idempotencyKey: `booking-pickup-instructions/${booking.id}/${revision}`,
+        idempotencyKey: `${deliveryKind === 'early' ? 'booking-pickup-early' : 'booking-pickup-instructions'}/${booking.id}/${revision}`,
         scheduledAt,
         contentMode,
       })
