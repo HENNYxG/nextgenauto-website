@@ -14,7 +14,7 @@ import { defaultServiceSettings, hotelServiceCharge, normalizeServiceSettings, v
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import Modal from './Modal.jsx'
-import { adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, restoreBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, validateReferralCode, updateReferralPayout, scheduleBookingPickupInstructions, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
+import { adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, restoreBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, validateReferralCode, updateReferralPayout, scheduleBookingPickupInstructions, sendBookingPickupInstructionsNow, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import {
   consentChoiceFromPreferences,
@@ -973,6 +973,7 @@ function lifecycleLabel(type) {
     removed_from_rc: 'Removed from RC',
     confirmation_email_sent: 'Confirmation email sent',
     rejection_email_sent: 'Rejection email sent',
+    pickup_instructions_early_sent: 'Early pickup instructions email sent',
     pickup_instructions_queued: 'Pickup instructions email queued',
     pickup_instructions_scheduled: 'Pickup instructions email scheduled',
     pickup_instructions_sent: 'Pickup instructions email sent',
@@ -1581,6 +1582,12 @@ function App() {
     return saved
   }
 
+  async function sendPickupInstructionsNow(id) {
+    const saved = await sendBookingPickupInstructionsNow(id, session?.email)
+    setBookings((items) => items.map((item) => item.id === id ? saved : item))
+    return saved
+  }
+
   async function schedulePickupInstructions(id) {
     const saved = await scheduleBookingPickupInstructions(id, session?.email)
     setBookings((items) => items.map((item) => item.id === id ? saved : item))
@@ -1644,7 +1651,7 @@ function App() {
     }
   }, [isAdmin, session, location.pathname])
 
-  const data = { partners, saveReferralPayout, cars, setCars, addons, setAddons, bookings: bookingViews.bookings, deletedBookings: bookingViews.deletedBookings, setBookings, blocks, setBlocks, settings, setSettings, templates, setTemplates, session, setSession: setAdminSession, signOutAdmin, toast, confirmAction, saveBookingRequest, updateBookingStatus, saveBookingNote, saveBookingDetails, saveBookingRcState, schedulePickupInstructions, cancelPickupInstructions, deleteBooking, restoreBooking, saveSiteData, refreshAdminData, siteDataLoaded, bookingsLoaded }
+  const data = { partners, saveReferralPayout, cars, setCars, addons, setAddons, bookings: bookingViews.bookings, deletedBookings: bookingViews.deletedBookings, setBookings, blocks, setBlocks, settings, setSettings, templates, setTemplates, session, setSession: setAdminSession, signOutAdmin, toast, confirmAction, saveBookingRequest, updateBookingStatus, saveBookingNote, saveBookingDetails, saveBookingRcState, schedulePickupInstructions, sendPickupInstructionsNow, cancelPickupInstructions, deleteBooking, restoreBooking, saveSiteData, refreshAdminData, siteDataLoaded, bookingsLoaded }
 
   return (
     <>
@@ -6511,6 +6518,25 @@ function AdminBookingActionModal({ selected, data, onClose }) {
     }
   }
 
+  async function sendPickupEmailNow() {
+    if (!selected) return
+    setSavingPickupEmail(true)
+    try {
+      const saved = await data.sendPickupInstructionsNow(selected.id)
+      const immediate = saved.emailState?.pickupInstructionsNow
+      const reminder = saved.emailState?.pickupInstructions
+      const errors = [immediate?.lastError && 'The immediate copy failed; use Retry immediate copy.', reminder?.lastError && 'The reminder is queued for retry.'].filter(Boolean)
+      if (errors.length) data.toast(errors.join(' '), 'error')
+      else data.confirmAction(immediate?.status === 'sent' && new Date(reminder?.scheduledFor).getTime() > Date.now()
+        ? 'Pickup email sent now. The usual two-day reminder is retained.'
+        : reminder?.status === 'scheduled' ? 'Pickup email is already scheduled with the provider.' : 'Pickup email sent.')
+    } catch (error) {
+      data.toast(error.message || 'Unable to send pickup email.', 'error')
+    } finally {
+      setSavingPickupEmail(false)
+    }
+  }
+
   async function schedulePickupEmail() {
     if (!selected) return
     setSavingPickupEmail(true)
@@ -6784,11 +6810,19 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                     {pickupEmailState?.status === 'scheduled' && `Scheduled in Resend for ${formatArubaDateTime(pickupEmailState.scheduledFor)}.`}
                     {pickupEmailState?.status === 'sent' && `Sent ${formatArubaDateTime(pickupEmailState.sentAt || pickupEmailState.requestedAt)}.`}
                     {pickupEmailState?.status === 'cancelled' && `Cancelled ${formatArubaDateTime(pickupEmailState.cancelledAt)}.`}
+                    {selected?.emailState?.pickupInstructionsNow?.status === 'sent' && <><br />Last immediate copy sent {formatArubaDateTime(selected.emailState.pickupInstructionsNow.sentAt)}. </>}
+                    {selected?.emailState?.pickupInstructionsNow?.lastError && <><br />Immediate copy failed. Retry it separately. </>}
                     {!pickupEmailState && `Delivery time: ${formatArubaDateTime(pickupEmailSendAt)}.`}
                   </p>
+                  {!pickupEmailSendsImmediately && !selected?.emailState?.pickupInstructionsNow && <p className="mt-2 text-sm text-muted-foreground">Send now also keeps the usual two-day reminder.</p>}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {pickupEmailEligible && (!pickupEmailPending || (pickupEmailState?.status === 'queued' && pickupEmailState.lastError)) && pickupEmailState?.status !== 'sent' && (
+                  {pickupEmailEligible && (
+                    <Button className="rounded-full" disabled={savingPickupEmail} onClick={sendPickupEmailNow}>
+                      <Mail className="h-4 w-4" /> {savingPickupEmail ? 'Working...' : selected?.emailState?.pickupInstructionsNow?.lastError ? 'Retry immediate copy' : 'Send pickup email now'}
+                    </Button>
+                  )}
+                  {pickupEmailEligible && !pickupEmailSendsImmediately && (!pickupEmailPending || (pickupEmailState?.status === 'queued' && pickupEmailState.lastError)) && pickupEmailState?.status !== 'sent' && (
                     <Button className="rounded-full" disabled={savingPickupEmail} onClick={schedulePickupEmail}>
                       <Mail className="h-4 w-4" /> {savingPickupEmail ? 'Working...' : pickupEmailState?.lastError ? 'Retry pickup email' : pickupEmailSendsImmediately ? 'Send pickup email now' : 'Schedule pickup email'}
                     </Button>

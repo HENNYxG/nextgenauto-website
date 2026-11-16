@@ -56,6 +56,7 @@ export function applyBookingPatch(bookingService, id, payload = {}) {
     case 'internal_note': return bookingService.updateBookingInternalNote(id, payload)
     case 'booking_details': return bookingService.updateBookingDetails(id, payload)
     case 'rc_state': return bookingService.updateBookingRcState(id, payload)
+    case 'pickup_instructions_send_now': return bookingService.sendPickupInstructionsNow(id, payload)
     case 'pickup_instructions_schedule': return bookingService.schedulePickupInstructions(id, payload)
     case 'pickup_instructions_cancel': return bookingService.cancelPickupInstructions(id, payload)
     default: return bookingService.updateBookingStatus(id, payload)
@@ -601,6 +602,57 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     })
   }
 
+  // Early copy and normal reminder have independent state and idempotency keys.
+  async function sendPickupInstructionsNow(id, payload = {}) {
+    let current = await store.get(id)
+    if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
+    if (isDeletedBooking(current)) throw Object.assign(new Error('Restore this deleted booking before making changes.'), { statusCode: 409 })
+    if (current.status !== 'confirmed') throw Object.assign(new Error('Pickup instructions require a confirmed reservation.'), { statusCode: 400 })
+    if (current.pickupLocation !== airportPickupLocation) throw Object.assign(new Error('Pickup instructions require an Aruba Airport pickup.'), { statusCode: 400 })
+    const scheduledFor = pickupInstructionsSendAt(current.pickupDate)
+    if (!scheduledFor) throw Object.assign(new Error('A valid pickup date is required.'), { statusCode: 400 })
+    // Once due, use the normal delivery rather than creating two immediate copies.
+    if (new Date(scheduledFor).getTime() <= now().getTime()) {
+      if (!['sent', 'scheduled'].includes(current.emailState?.pickupInstructions?.status)) return schedulePickupInstructions(id, payload)
+    }
+    if (!['queued', 'scheduled', 'sent'].includes(current.emailState?.pickupInstructions?.status)) {
+      current = await schedulePickupInstructions(id, payload)
+    } else if (current.emailState?.pickupInstructions?.lastError) {
+      current = await schedulePickupInstructions(id, payload)
+    }
+    const previous = current.emailState?.pickupInstructionsNow
+    emailer.assertReady?.()
+    const at = now().toISOString()
+    const state = previous?.status === 'pending' ? previous : {
+      status: 'pending', revision: Number(previous?.revision || 0) + 1, requestedAt: at, requestedBy: payload.actor || 'admin',
+      contentMode: emailer.templateMode || 'inline',
+    }
+    current = await store.update(id, {
+      emailState: { ...(current.emailState || {}), pickupInstructionsNow: state }, updatedAt: at,
+    })
+    let result
+    try {
+      result = await emailer.schedulePickupInstructions({
+        booking: current, pickupEmail: renderPickupInstructionsEmail(current, await currentContactSettings()),
+        revision: state.revision, contentMode: state.contentMode, deliveryKind: 'early',
+      })
+    } catch (error) {
+      return store.update(id, {
+        emailState: { ...(current.emailState || {}), pickupInstructionsNow: {
+          ...state, status: 'pending', lastAttemptAt: at,
+          lastError: String(error?.message || 'Unable to send pickup email.').slice(0, 240),
+        } }, updatedAt: at,
+      })
+    }
+    return store.update(id, {
+      emailState: { ...(current.emailState || {}), pickupInstructionsNow: {
+        ...state, status: 'sent', sentAt: at, lastError: null,
+        ...(result?.id ? { resendEmailId: result.id } : {}),
+      } }, updatedAt: at,
+      events: [...(current.events || []), { type: 'pickup_instructions_early_sent', at, by: payload.actor || 'admin', revision: state.revision, ...(result?.id ? { resendEmailId: result.id } : {}) }],
+    })
+  }
+
   async function processPickupInstructionsQueue() {
     const currentTime = now()
     const bookings = await store.list()
@@ -748,5 +800,5 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     })
   }
 
-  return { createBookingRequest, listBookings, updateBookingStatus, updateBookingInternalNote, updateBookingDetails, updateBookingRcState, schedulePickupInstructions, cancelPickupInstructions, processPickupInstructionsQueue, deleteBooking, restoreBooking, updateReferralPayout, retryCancellationEmail }
+  return { createBookingRequest, listBookings, updateBookingStatus, updateBookingInternalNote, updateBookingDetails, updateBookingRcState, schedulePickupInstructions, sendPickupInstructionsNow, cancelPickupInstructions, processPickupInstructionsQueue, deleteBooking, restoreBooking, updateReferralPayout, retryCancellationEmail }
 }
