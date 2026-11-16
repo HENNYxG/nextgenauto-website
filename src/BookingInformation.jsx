@@ -29,7 +29,7 @@ export default function BookingInformation({ trip, settings, quote }) {
     <h3 className="text-xl font-bold">Before you send your request</h3>
     <p className="mt-3 text-sm leading-6"><strong>Your reservation is pending review.</strong> We’ll email you within 24 hours after checking availability and your trip details.</p>
     <div className="mt-5 grid gap-4 sm:grid-cols-2">
-      <div className="rounded-2xl border border-border p-4"><h4 className="font-semibold">Your total</h4><p className="mt-2 text-sm leading-6">Your total includes the services and extras selected above.</p><p className="mt-2 text-sm"><strong className="rounded bg-primary/20 px-1">{`US$${settings.minimumRentalCharge ?? 185}`}</strong> <span>minimum vehicle rental before tax.</span></p></div>
+      <div className="rounded-2xl border border-border p-4"><h4 className="font-semibold">Your total</h4><p className="mt-2 text-sm leading-6">Your total includes the services and extras selected above.</p><p className="mt-3 text-2xl font-bold">{`US$${Number(quote.total).toFixed(2)}`}</p></div>
       <div className="rounded-2xl border border-border p-4"><h4 className="font-semibold">Security deposit</h4><p className="mt-2 text-sm leading-6"><strong className="rounded bg-primary/20 px-1">US$350</strong> <span>security deposit, always on a</span> <strong>credit card</strong>.</p><p className="mt-2 text-sm text-muted-foreground">The card must match the name on the reservation.</p></div>
     </div>
     <div className="mt-4 rounded-2xl border border-border p-4">
@@ -42,6 +42,6 @@ export default function BookingInformation({ trip, settings, quote }) {
     {trip.pickupLocation === AIRPORT_SHUTTLE_PICKUP && <div className="mt-5 text-sm font-semibold">
       <AirportMeetingButton />
     </div>}
-    <details className="mt-5 border-t border-border pt-4 text-sm"><summary className="cursor-pointer font-semibold">More rental information</summary><p className="mt-3 whitespace-pre-line leading-6 text-muted-foreground">{String(settings.policies || '').replace(/Free cancellation up to 48 hours before pickup\./g, cancellationPolicySummary).replace(cancellationPolicySummary, t(cancellationPolicySummary))}</p></details>
+    <details className="mt-5 border-t border-border pt-4 text-sm"><summary className="cursor-pointer font-semibold">More rental information</summary><p className="mt-3 text-sm"><strong>{`US$${settings.minimumRentalCharge ?? 185}`}</strong> <span>minimum vehicle rental before tax.</span></p><p className="mt-3 whitespace-pre-line leading-6 text-muted-foreground">{String(settings.policies || '').replace(/Free cancellation up to 48 hours before pickup\./g, cancellationPolicySummary).replace(cancellationPolicySummary, t(cancellationPolicySummary))}</p></details>
   </section>
 }

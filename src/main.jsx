@@ -3696,16 +3696,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     5: { onBack: () => setStep(4), onNext: reviewBooking, nextLabel: submitting ? 'Sending...' : 'Review request', nextDisabled: submitting, icon: Check },
   }[step]
 
-  return (
-    <div ref={bookingShellRef} className={classNames('booking-flow mx-auto max-w-7xl px-4 sm:px-6 lg:px-8', selectedCar && step >= 2 && 'has-visible-estimate', embedded ? 'py-16' : 'py-12')}>
-      {import.meta.env.VITE_BOOKING_PREVIEW === 'true' && <div className="booking-preview-notice">Local test preview · Requests are saved locally and emails are not sent.</div>}
-      <StepIndicator step={step} maxStepReached={maxStepReached} onStepClick={(nextStep) => { if (nextStep === 1 || validateDriverAge()) setStep(nextStep) }} />
-      <BookingNav {...topNavigation} top step={step} />
-      <div className={selectedCar && step >= 2 ? 'booking-estimate-layout' : undefined}>
-      <div className="booking-estimate-main">
-      {selectedCar && step >= 2 && <section className="booking-referral-panel mb-6 rounded-2xl border border-border bg-card p-5">
+  const promoCodePanel = (<section className="booking-referral-panel rounded-2xl border border-border bg-card p-5">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="font-semibold">Have a promo or referral code?</h3><span className="text-sm text-muted-foreground">Optional</span>
+          <h3 className="font-semibold">Have a promo or referral code?</h3>
         </div>
         <div className="mt-4 space-y-3">
           <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-end">
@@ -3720,7 +3713,16 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             {quote.vehicleDiscount > 0 && quote.referralDiscountLimitedByMinimum && <p>Discount limited to preserve the minimum vehicle charge.</p>}
           </div>}
         </div>
-      </section>}
+      </section>)
+
+  return (
+    <div ref={bookingShellRef} className={classNames('booking-flow mx-auto max-w-7xl px-4 sm:px-6 lg:px-8', selectedCar && step >= 2 && 'has-visible-estimate', embedded ? 'py-16' : 'py-12')}>
+      {import.meta.env.VITE_BOOKING_PREVIEW === 'true' && <div className="booking-preview-notice">Local test preview · Requests are saved locally and emails are not sent.</div>}
+      <StepIndicator step={step} maxStepReached={maxStepReached} onStepClick={(nextStep) => { if (nextStep === 1 || validateDriverAge()) setStep(nextStep) }} />
+      <BookingNav {...topNavigation} top step={step} />
+      <div className={selectedCar && step >= 2 ? 'booking-estimate-layout' : undefined}>
+      <div className="booking-estimate-main">
+      {selectedCar && step >= 2 && <div className="booking-referral-mobile mb-6">{promoCodePanel}</div>}
 
       {step === 1 && (
         <>
@@ -4151,6 +4153,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip((current) => ({ ...current, paymentMethod }))} />
           </Field>
           <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes />
+          {promoCodePanel}
           <p className="mt-3 text-sm text-muted-foreground">Your total updates when you change your trip services or extras.</p>
         </div>
       )}
