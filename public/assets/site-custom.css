@@ -5865,3 +5865,24 @@ button.admin-calendar-agenda-item:hover {
 .airport-meeting-button svg { width: 18px; height: 18px; flex-shrink: 0; }
 .airport-meeting-button span { min-width: 0; }
 @media (max-width: 480px) { .airport-meeting-button { gap: 10px; padding: 14px 16px; } }
+
+/* Keep booking prices visible and the contact action understandable. */
+body:has(.booking-flow) .whatsapp-widget {
+  gap: 0.5rem;
+  padding: 0.65rem 0.9rem 0.65rem 0.65rem;
+}
+body:has(.booking-flow) .whatsapp-widget-copy {
+  display: grid;
+}
+body:has(.booking-flow) .whatsapp-widget-copy strong {
+  font-size: 0.875rem;
+}
+body:has(.booking-flow) .whatsapp-widget-copy small {
+  display: none;
+}
+@media (min-width: 1024px) {
+  body:has(.booking-flow) .whatsapp-widget {
+    right: auto;
+    left: 0.75rem;
+  }
+}
