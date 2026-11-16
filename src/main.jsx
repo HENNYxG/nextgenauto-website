@@ -618,6 +618,8 @@ const countryCallingOptions = getCountries()
   })
 const rentalTimeOptions = buildTimeOptions(8, 17, 30)
 const allDayTimeOptions = buildTimeOptions(0, 23, 30, true)
+// Display daytime choices first; retain chronological eligibility for date fallback.
+const bookingTimeOptions = [...allDayTimeOptions.filter(option => option.value >= '08:00'), ...allDayTimeOptions.filter(option => option.value < '08:00')]
 const flightTimeOptions = flightArrivalTimeOptions
 function readStorage(key, fallback) {
   try {
@@ -3153,7 +3155,6 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   })
   const [referralDraft, setReferralDraft] = useState('')
   const [referralPolicy, setReferralPolicy] = useState(null)
-  const [referralOpen, setReferralOpen] = useState(false)
   const [referralError, setReferralError] = useState('')
   const [referralValidating, setReferralValidating] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -3208,8 +3209,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const phoneDigits = phoneDigitsFor(phoneCountry)
   const whatsappExample = phoneExampleFor(whatsappCountry)
   const phoneExample = phoneExampleFor(phoneCountry)
-  const pickupTimeOptions = eligiblePickupTimeOptions(trip.pickupDate, trip.afterHoursPickup)
-  const returnTimeOptions = allDayTimeOptions
+  const eligiblePickupTimes = new Set(eligiblePickupTimeOptions(trip.pickupDate, trip.afterHoursPickup).map(option => option.value))
+  const pickupTimeOptions = bookingTimeOptions.filter(option => eligiblePickupTimes.has(option.value))
+  const returnTimeOptions = bookingTimeOptions
   const lastMinutePickupDate = step === 1 ? pickup : trip.pickupDate
   const lastMinutePickup = isShortLeadPickup(lastMinutePickupDate) || isLastMinutePickup(lastMinutePickupDate, trip.pickupTime, 16)
 
@@ -3504,7 +3506,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     setReferralValidating(true); setReferralError('')
     try {
       const policy = await validateReferralCode(referralDraft)
-      setReferralDraft(policy.code); setReferralPolicy(policy); setReferralOpen(true)
+      setReferralDraft(policy.code); setReferralPolicy(policy)
     } catch (error) {
       setReferralPolicy(null); setReferralError(error.message || 'Unable to apply code. Please try again.')
     } finally { setReferralValidating(false) }
@@ -3513,7 +3515,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   function validateAppliedReferral() {
     if (referralValidating || (referralDraft.trim() && normalizeReferralCode(referralDraft) !== referralPolicy?.code)) {
       const message = 'Apply or remove your promo or referral code before continuing.'
-      setReferralError(message); setReferralOpen(true); data.toast(message, 'error'); return false
+      setReferralError(message); data.toast(message, 'error'); return false
     }
     return true
   }
@@ -3697,18 +3699,11 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     5: { onBack: () => setStep(4), onNext: reviewBooking, nextLabel: submitting ? 'Sending...' : 'Review request', nextDisabled: submitting, icon: Check },
   }[step]
 
-  return (
-    <div ref={bookingShellRef} className={classNames('booking-flow mx-auto max-w-7xl px-4 sm:px-6 lg:px-8', selectedCar && step >= 2 && 'has-visible-estimate', embedded ? 'py-16' : 'py-12')}>
-      {import.meta.env.VITE_BOOKING_PREVIEW === 'true' && <div className="booking-preview-notice">Local test preview · Requests are saved locally and emails are not sent.</div>}
-      <StepIndicator step={step} maxStepReached={maxStepReached} onStepClick={(nextStep) => { if (nextStep === 1 || validateDriverAge()) setStep(nextStep) }} />
-      <BookingNav {...topNavigation} top step={step} />
-      <div className={selectedCar && step >= 2 ? 'booking-estimate-layout' : undefined}>
-      <div className="booking-estimate-main">
-      {selectedCar && step >= 2 && <section className="booking-referral-panel mb-6 rounded-2xl border border-border bg-card p-5">
-        <button type="button" className="flex w-full items-center justify-between gap-3 text-left font-semibold" aria-expanded={referralOpen} onClick={() => setReferralOpen((current) => !current)}>
-          <span>Have a promo or referral code?</span><span className="text-sm text-muted-foreground">{referralPolicy?.code || 'Optional'}</span>
-        </button>
-        {referralOpen && <div className="mt-4 space-y-3">
+  const promoCodePanel = (<section className="booking-referral-panel rounded-2xl border border-border bg-card p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-semibold">Have a promo or referral code?</h3>
+        </div>
+        <div className="mt-4 space-y-3">
           <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-end">
             <div className="min-w-0 flex-1"><Field label="Promo / referral code" error={referralError}><Input aria-label="Promo / referral code" value={referralDraft} disabled={referralValidating} maxLength="32" autoCapitalize="characters" onChange={(event) => { setReferralDraft(event.target.value.toUpperCase()); setReferralError('') }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); applyReferralCode() } }} /></Field></div>
             <Button type="button" disabled={referralValidating || !referralDraft.trim()} className="rounded-full" onClick={applyReferralCode}>{referralValidating ? 'Applying…' : 'Apply code'}</Button>
@@ -3720,8 +3715,17 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             {quote.vehicleDiscount > 0 ? <p><span>Vehicle rental savings:</span> <strong>{formatCurrency(quote.vehicleDiscount)}</strong></p> : <p>{referralPolicy.discountEnabled ? quote.referralDiscountEligible ? 'Your vehicle rental is at the minimum charge; no discount applies.' : 'No customer discount applies to these pickup dates. Your referral is still recorded.' : 'This code tracks your referral without a customer discount.'}</p>}
             {quote.vehicleDiscount > 0 && quote.referralDiscountLimitedByMinimum && <p>Discount limited to preserve the minimum vehicle charge.</p>}
           </div>}
-        </div>}
-      </section>}
+        </div>
+      </section>)
+
+  return (
+    <div ref={bookingShellRef} className={classNames('booking-flow mx-auto max-w-7xl px-4 sm:px-6 lg:px-8', selectedCar && step >= 2 && 'has-visible-estimate', embedded ? 'py-16' : 'py-12')}>
+      {import.meta.env.VITE_BOOKING_PREVIEW === 'true' && <div className="booking-preview-notice">Local test preview · Requests are saved locally and emails are not sent.</div>}
+      <StepIndicator step={step} maxStepReached={maxStepReached} onStepClick={(nextStep) => { if (nextStep === 1 || validateDriverAge()) setStep(nextStep) }} />
+      <BookingNav {...topNavigation} top step={step} />
+      <div className={selectedCar && step >= 2 ? 'booking-estimate-layout' : undefined}>
+      <div className="booking-estimate-main">
+      {selectedCar && step >= 2 && <div className="booking-referral-mobile mb-6">{promoCodePanel}</div>}
 
       {step === 1 && (
         <>
@@ -3996,8 +4000,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                         {pickupTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </Select>
                       <div className="mt-3 text-sm" role="status">
-                        {isAfterHoursTime(trip.pickupTime) ? <p className="font-semibold"><span>After-hours pickup fee automatically included:</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}</p> : <p className="text-muted-foreground">No after-hours fee during 8 AM–5 PM.</p>}
-                        <p className="mt-1 text-xs text-muted-foreground"><span>Before 8 AM or after 5 PM:</span> {formatCurrency(data.settings.afterHoursFee ?? 25)} <span>per service. Determined by your selected time.</span></p>
+                        <p className="text-muted-foreground">Standard pickup hours: 8 AM–5 PM.</p>
+                        <p className="mt-1 text-xs text-muted-foreground"><span>Pickup before 8 AM or after 5 PM adds</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}.</p>
+                        {isAfterHoursTime(trip.pickupTime) && <p className="mt-1 font-semibold"><span>After-hours pickup fee automatically included:</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}</p>}
                       </div>
                     </div>
                   </Field>
@@ -4008,8 +4013,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                         {returnTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </Select>
                       <div className="mt-3 text-sm" role="status">
-                        {isAfterHoursTime(trip.returnTime) ? <p className="font-semibold"><span>After-hours return fee automatically included:</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}</p> : <p className="text-muted-foreground">No after-hours fee during 8 AM–5 PM.</p>}
-                        <p className="mt-1 text-xs text-muted-foreground"><span>Before 8 AM or after 5 PM:</span> {formatCurrency(data.settings.afterHoursFee ?? 25)} <span>per service. Determined by your selected time.</span></p>
+                        <p className="text-muted-foreground">Standard return hours: 8 AM–5 PM.</p>
+                        <p className="mt-1 text-xs text-muted-foreground"><span>Return before 8 AM or after 5 PM adds</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}.</p>
+                        {isAfterHoursTime(trip.returnTime) && <p className="mt-1 font-semibold"><span>After-hours return fee automatically included:</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}</p>}
                       </div>
                     </div>
                   </Field>
@@ -4150,6 +4156,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip((current) => ({ ...current, paymentMethod }))} />
           </Field>
           <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes />
+          {promoCodePanel}
           <p className="mt-3 text-sm text-muted-foreground">Your total updates when you change your trip services or extras.</p>
         </div>
       )}

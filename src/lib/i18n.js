@@ -1214,6 +1214,7 @@ serviceTranslations.push(
   ["Enter your airline or select I haven't booked my flight yet.", 'Introduce tu aerolínea o selecciona Todavía no he reservado mi vuelo.', 'Vul uw luchtvaartmaatschappij in of kies Ik heb mijn vlucht nog niet geboekt.'],
 )
 serviceTranslations.push(
+  ["Optional", "Opcional", "Optioneel"],
   ["Have a promo or referral code?", "¿Tienes un código promocional o de referido?", "Heeft u een kortings- of verwijzingscode?"],
   ["Promo / referral code", "Código promocional / de referido", "Kortings- / verwijzingscode"],
   ["Apply code", "Aplicar código", "Code toepassen"],
@@ -1422,6 +1423,10 @@ serviceTranslations.push(...[
     "Cargo de devolución fuera de horario incluido automáticamente:",
     "Toeslag voor inleveren buiten openingstijden automatisch inbegrepen:"
   ],
+  ["Standard pickup hours: 8 AM–5 PM.", "Horario habitual de recogida: de 8:00 a 17:00.", "Standaard ophaaltijden: 08.00–17.00 uur."],
+  ["Standard return hours: 8 AM–5 PM.", "Horario habitual de devolución: de 8:00 a 17:00.", "Standaard inlevertijden: 08.00–17.00 uur."],
+  ["Pickup before 8 AM or after 5 PM adds", "La recogida antes de las 8:00 o después de las 17:00 tiene un cargo adicional de", "Voor ophalen vóór 08.00 of na 17.00 uur geldt een toeslag van"],
+  ["Return before 8 AM or after 5 PM adds", "La devolución antes de las 8:00 o después de las 17:00 tiene un cargo adicional de", "Voor inleveren vóór 08.00 of na 17.00 uur geldt een toeslag van"],
   [
     "No after-hours fee during 8 AM–5 PM.",
     "Sin cargo fuera de horario entre las 8:00 y las 17:00.",

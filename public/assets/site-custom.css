@@ -5886,3 +5886,10 @@ body:has(.booking-flow) .whatsapp-widget-copy small {
     left: 0.75rem;
   }
 }
+
+@media (min-width: 1024px) {
+  .booking-referral-mobile { display: none; }
+}
+
+/* The outer estimate sidebar owns sticky positioning for summary and promo. */
+.booking-estimate-sidebar .booking-summary-shell { position: static; }
