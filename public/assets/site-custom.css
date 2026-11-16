@@ -5868,10 +5868,41 @@ button.admin-calendar-agenda-item:hover {
 
 /* Keep booking prices visible while retaining the floating contact shortcut. */
 body:has(.booking-flow) .whatsapp-widget {
+  gap: 0;
   padding: 0.65rem;
+  transition: gap 160ms ease, padding 160ms ease, transform 160ms ease, background-color 160ms ease;
 }
 body:has(.booking-flow) .whatsapp-widget-copy {
-  display: none;
+  display: grid;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  white-space: nowrap;
+  transition: max-width 160ms ease, opacity 160ms ease;
+}
+body:has(.booking-flow) .whatsapp-widget:focus-visible {
+  gap: 0.7rem;
+  padding-right: 0.9rem;
+}
+body:has(.booking-flow) .whatsapp-widget:focus-visible .whatsapp-widget-copy {
+  max-width: 16rem;
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  body:has(.booking-flow) .whatsapp-widget:hover {
+    gap: 0.7rem;
+    padding-right: 0.9rem;
+  }
+  body:has(.booking-flow) .whatsapp-widget:hover .whatsapp-widget-copy {
+    max-width: 16rem;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body:has(.booking-flow) .whatsapp-widget,
+  body:has(.booking-flow) .whatsapp-widget-copy {
+    transition: none;
+  }
 }
 @media (min-width: 1024px) {
   body:has(.booking-flow) .whatsapp-widget {
