@@ -6810,19 +6810,19 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                     {pickupEmailState?.status === 'scheduled' && `Scheduled in Resend for ${formatArubaDateTime(pickupEmailState.scheduledFor)}.`}
                     {pickupEmailState?.status === 'sent' && `Sent ${formatArubaDateTime(pickupEmailState.sentAt || pickupEmailState.requestedAt)}.`}
                     {pickupEmailState?.status === 'cancelled' && `Cancelled ${formatArubaDateTime(pickupEmailState.cancelledAt)}.`}
-                    {selected?.emailState?.pickupInstructionsNow?.status === 'sent' && <><br />Early copy sent {formatArubaDateTime(selected.emailState.pickupInstructionsNow.sentAt)}. </>}
+                    {selected?.emailState?.pickupInstructionsNow?.status === 'sent' && <><br />Last immediate copy sent {formatArubaDateTime(selected.emailState.pickupInstructionsNow.sentAt)}. </>}
                     {selected?.emailState?.pickupInstructionsNow?.lastError && <><br />Immediate copy failed. Retry it separately. </>}
                     {!pickupEmailState && `Delivery time: ${formatArubaDateTime(pickupEmailSendAt)}.`}
                   </p>
                   {!pickupEmailSendsImmediately && !selected?.emailState?.pickupInstructionsNow && <p className="mt-2 text-sm text-muted-foreground">Send now also keeps the usual two-day reminder.</p>}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {pickupEmailEligible && !pickupEmailSendsImmediately && selected?.emailState?.pickupInstructionsNow?.status !== 'sent' && (
+                  {pickupEmailEligible && (
                     <Button className="rounded-full" disabled={savingPickupEmail} onClick={sendPickupEmailNow}>
                       <Mail className="h-4 w-4" /> {savingPickupEmail ? 'Working...' : selected?.emailState?.pickupInstructionsNow?.lastError ? 'Retry immediate copy' : 'Send pickup email now'}
                     </Button>
                   )}
-                  {pickupEmailEligible && (!pickupEmailPending || (pickupEmailState?.status === 'queued' && pickupEmailState.lastError)) && pickupEmailState?.status !== 'sent' && (
+                  {pickupEmailEligible && !pickupEmailSendsImmediately && (!pickupEmailPending || (pickupEmailState?.status === 'queued' && pickupEmailState.lastError)) && pickupEmailState?.status !== 'sent' && (
                     <Button className="rounded-full" disabled={savingPickupEmail} onClick={schedulePickupEmail}>
                       <Mail className="h-4 w-4" /> {savingPickupEmail ? 'Working...' : pickupEmailState?.lastError ? 'Retry pickup email' : pickupEmailSendsImmediately ? 'Send pickup email now' : 'Schedule pickup email'}
                     </Button>

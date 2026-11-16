@@ -2723,7 +2723,9 @@ for (const monthsAhead of [1, 6]) {
     assert.equal(calls.at(-1).scheduledAt, undefined)
     const count = calls.length
     await service.sendPickupInstructionsNow(sampleBooking.id)
-    assert.equal(calls.length, count)
+    assert.equal(calls.length, count + 1)
+    assert.equal(calls.at(-1).revision, 2)
+    assert.equal((await store.get(sampleBooking.id)).events.filter(e => e.type === 'pickup_instructions_early_sent').length, 2)
   })
 }
 
@@ -2765,7 +2767,7 @@ test('early-copy failure can retry independently without replacing reminder', as
   assert.equal(calls[1].revision, calls[2].revision)
 })
 
-test('failed reminder scheduling does not block early copy or duplicate it on reminder retry', async () => {
+test('reminder retry alone does not duplicate an already-sent immediate copy', async () => {
   const store = memoryStore()
   await store.create({ ...sampleBooking, status: 'confirmed' })
   let fail = true
@@ -2781,12 +2783,12 @@ test('failed reminder scheduling does not block early copy or duplicate it on re
   assert.equal(failed.emailState.pickupInstructionsNow.status, 'sent')
   assert.equal(failed.emailState.pickupInstructions.status, 'queued')
   fail = false
-  const saved = await service.sendPickupInstructionsNow(sampleBooking.id)
+  const saved = await service.schedulePickupInstructions(sampleBooking.id)
   assert.equal(saved.emailState.pickupInstructions.status, 'scheduled')
   assert.equal(calls.filter(x => x.deliveryKind === 'early').length, 1)
 })
 
-test('send now after reminder deadline sends only once', async () => {
+test('send now after reminder deadline sends one copy per deliberate action', async () => {
   const store = memoryStore()
   await store.create({ ...sampleBooking, status: 'confirmed' })
   const calls = []
@@ -2797,7 +2799,8 @@ test('send now after reminder deadline sends only once', async () => {
   assert.equal(saved.emailState.pickupInstructions.status, 'sent')
   assert.equal(saved.emailState.pickupInstructionsNow, undefined)
   await service.sendPickupInstructionsNow(sampleBooking.id)
-  assert.equal(calls.length, 1)
+  assert.equal(calls.length, 2)
+  assert.equal(calls[1].deliveryKind, 'early')
 })
 
 test('send now rejects pending, non-airport, deleted and missing bookings', async () => {

@@ -613,8 +613,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     if (!scheduledFor) throw Object.assign(new Error('A valid pickup date is required.'), { statusCode: 400 })
     // Once due, use the normal delivery rather than creating two immediate copies.
     if (new Date(scheduledFor).getTime() <= now().getTime()) {
-      if (['sent', 'scheduled'].includes(current.emailState?.pickupInstructions?.status)) return current
-      return schedulePickupInstructions(id, payload)
+      if (!['sent', 'scheduled'].includes(current.emailState?.pickupInstructions?.status)) return schedulePickupInstructions(id, payload)
     }
     if (!['queued', 'scheduled', 'sent'].includes(current.emailState?.pickupInstructions?.status)) {
       current = await schedulePickupInstructions(id, payload)
@@ -622,11 +621,10 @@ export function createBookingService({ store, emailer, analytics, settings = {},
       current = await schedulePickupInstructions(id, payload)
     }
     const previous = current.emailState?.pickupInstructionsNow
-    if (previous?.status === 'sent') return current
     emailer.assertReady?.()
     const at = now().toISOString()
-    const state = previous || {
-      status: 'pending', revision: 1, requestedAt: at, requestedBy: payload.actor || 'admin',
+    const state = previous?.status === 'pending' ? previous : {
+      status: 'pending', revision: Number(previous?.revision || 0) + 1, requestedAt: at, requestedBy: payload.actor || 'admin',
       contentMode: emailer.templateMode || 'inline',
     }
     current = await store.update(id, {
@@ -651,7 +649,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
         ...state, status: 'sent', sentAt: at, lastError: null,
         ...(result?.id ? { resendEmailId: result.id } : {}),
       } }, updatedAt: at,
-      events: [...(current.events || []), { type: 'pickup_instructions_early_sent', at, by: payload.actor || 'admin' }],
+      events: [...(current.events || []), { type: 'pickup_instructions_early_sent', at, by: payload.actor || 'admin', revision: state.revision, ...(result?.id ? { resendEmailId: result.id } : {}) }],
     })
   }
 
