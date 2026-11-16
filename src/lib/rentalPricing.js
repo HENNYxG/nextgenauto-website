@@ -141,8 +141,8 @@ export function calculateRentalQuote({
     ? money(under25FeePerDay * actualRentalDays)
     : 0
 
-  const hotelDeliveryFee = hotelServiceCharge(pickupLocation, 'pickup', serviceSettings)
-  const hotelPickupFee = hotelServiceCharge(returnLocation, 'return', serviceSettings)
+  const hotelDeliveryFee = hotelServiceCharge(pickupLocation, 'pickup', serviceSettings, pickupDate)
+  const hotelPickupFee = hotelServiceCharge(returnLocation, 'return', serviceSettings, returnDate)
   const normalizedAddons = (Array.isArray(addonDetails) ? addonDetails : [])
     .map((addon) => ({ ...addon, total: money(addon?.total) }))
     .filter((addon) => addon.total >= 0)

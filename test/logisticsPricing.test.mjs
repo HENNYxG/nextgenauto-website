@@ -160,3 +160,58 @@ test('round-trip settings persist after save/reload, retain disabled rate, and r
     assert.equal((await store.getAll()).addons[0].roundTripPrice, 30)
   } finally { await rm(dir, { recursive: true, force: true }) }
 })
+
+const hotelSeason = { id: 'winter', startDate: '2026-12-20', endDate: '2027-01-05', deliveryFee: 20, collectionFee: 25, enabled: true }
+const seasonalSettings = { hotelDeliveryIncluded: true, hotelCollectionIncluded: true, hotelServiceSeasons: [hotelSeason] }
+
+test('hotel seasons override Included per service date with inclusive boundaries, without charging shuttles', () => {
+  for (const date of ['2026-12-20', '2026-12-27', '2027-01-05']) {
+    assert.equal(hotelServiceCharge('Hotel/Airbnb Drop Off', 'pickup', seasonalSettings, date), 20)
+    assert.equal(hotelServiceCharge('Hotel/Airbnb Pick-up', 'return', seasonalSettings, date), 25)
+    for (const location of ['Aruba Airport (AUA) (Shuttle)', 'Hotel/Airbnb (Pick-Up → Office)', 'Office → Hotel/Airbnb Shuttle', 'Return at our office']) {
+      for (const leg of ['pickup', 'return']) assert.equal(hotelServiceCharge(location, leg, seasonalSettings, date), 0)
+    }
+  }
+  for (const date of ['2026-12-19', '2027-01-06', '', '2026-02-30']) {
+    assert.equal(hotelServiceCharge('Hotel/Airbnb Drop Off', 'pickup', seasonalSettings, date), 0)
+  }
+  const normalPaid = { ...seasonalSettings, hotelDeliveryIncluded: false, hotelDeliveryFee: 12 }
+  assert.equal(hotelServiceCharge('Hotel/Airbnb Drop Off', 'pickup', normalPaid, '2026-12-19'), 12)
+  assert.equal(hotelServiceCharge('Hotel/Airbnb Drop Off', 'pickup', normalPaid, '2026-12-20'), 20)
+  assert.equal(hotelServiceCharge('Hotel/Airbnb Drop Off', 'pickup', { ...normalPaid, hotelServiceSeasons: [{ ...hotelSeason, enabled: false }] }, '2026-12-20'), 12)
+})
+
+test('cross-boundary quotes independently charge delivery on pickup and collection on return', () => {
+  const quote = calculateRentalQuote({ ...quoteBase, pickupDate: '2026-12-18', returnDate: '2026-12-27', pickupLocation: 'Hotel/Airbnb Drop Off', returnLocation: 'Hotel/Airbnb Pick-up', serviceSettings: seasonalSettings })
+  assert.equal(quote.hotelDeliveryFee, 0)
+  assert.equal(quote.hotelPickupFee, 25)
+  assert.equal(quote.subtotal, 520)
+  assert.equal(quote.estimatedTax, 36.4)
+  assert.equal(quote.total, 556.4)
+  assert.equal(quote.lineItems.find(x => x.type === 'hotel_pickup').total, 25)
+  const end = calculateRentalQuote({ ...quoteBase, pickupDate: '2027-01-05', returnDate: '2027-01-08', pickupLocation: 'Hotel/Airbnb Drop Off', returnLocation: 'Hotel/Airbnb Pick-up', serviceSettings: seasonalSettings, paymentMethod: 'Credit' })
+  assert.equal(end.hotelDeliveryFee, 20)
+  assert.equal(end.hotelPickupFee, 0)
+  assert.equal(end.creditCardFee, Math.round((end.subtotal + end.estimatedTax) * 3.5) / 100)
+})
+
+test('season ranges persist normalized prices across file reloads and reject malformed or overlapping writes', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'nextgen-seasons-'))
+  try {
+    const file = join(dir, 'site.json')
+    const store = createFileSiteDataStore(file)
+    await store.update({ settings: { hotelServiceSeasons: [{ ...hotelSeason, deliveryFee: '20.50', collectionFee: '25' }] } })
+    const read = () => createFileSiteDataStore(file).getAll()
+    const first = (await read()).settings.hotelServiceSeasons
+    assert.equal(first[0].deliveryFee, 20.5)
+    for (const seasons of [null, {}, [{ ...hotelSeason, startDate: '2026-02-30' }], [{ ...hotelSeason, endDate: '2026-12-19' }], [{ ...hotelSeason, deliveryFee: -1 }], [{ ...hotelSeason, collectionFee: true }], [{ ...hotelSeason, enabled: 'true' }], [hotelSeason, { ...hotelSeason, id: 'overlap', startDate: '2027-01-05', endDate: '2027-01-10' }]]) {
+      await assert.rejects(store.update({ settings: { hotelServiceSeasons: seasons } }), /High-season|high-season/)
+      assert.deepEqual((await read()).settings.hotelServiceSeasons, first)
+    }
+    await store.update({ settings: { hotelServiceSeasons: [{ ...first[0], enabled: false }] } })
+    assert.equal((await read()).settings.hotelServiceSeasons[0].enabled, false)
+    await store.update({ settings: { hotelServiceSeasons: [] } })
+    assert.deepEqual((await read()).settings.hotelServiceSeasons, [])
+    assert.deepEqual(normalizeServiceSettings({}).hotelServiceSeasons, [])
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})

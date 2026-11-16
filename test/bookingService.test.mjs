@@ -2825,3 +2825,46 @@ test('early and reminder provider keys are independent', async (t) => {
   await emailer.schedulePickupInstructions({ ...payload, deliveryKind: 'early' })
   assert.notEqual(calls[0].headers['Idempotency-Key'], calls[1].headers['Idempotency-Key'])
 })
+
+test('high-season service ranges require authentication and survive D1 re-read without invalid overwrites', async () => {
+  const env = { DB: fakeD1(), ADMIN_EMAIL: 'office@carsnextgen.com', ADMIN_API_TOKEN: 'admin-token' }
+  const range = { id: 'season', startDate: '2026-12-20', endDate: '2027-01-05', deliveryFee: '20.50', collectionFee: 25, enabled: true }
+  const patch = (hotelServiceSeasons, auth = true) => worker.fetch(new Request('https://admin.carsnextgen.com/api/site-data', {
+    method: 'PATCH', headers: { 'content-type': 'application/json', ...(auth ? { authorization: 'Bearer admin-token' } : {}) },
+    body: JSON.stringify({ siteData: { settings: { hotelServiceSeasons } } }),
+  }), env)
+  const read = async () => (await (await worker.fetch(new Request('https://carsnextgen.com/api/site-data'), env)).json()).siteData.settings.hotelServiceSeasons
+  assert.equal((await patch([range], false)).status, 401)
+  assert.equal((await patch([range])).status, 200)
+  const saved = await read()
+  assert.equal(saved[0].deliveryFee, 20.5)
+  assert.equal((await patch([{ ...range, startDate: '2026-02-30' }])).status, 400)
+  assert.equal((await patch([range, { ...range, id: 'overlap' }])).status, 400)
+  assert.deepEqual(await read(), saved)
+  assert.equal((await patch([{ ...range, enabled: false }])).status, 200)
+  assert.equal((await read())[0].enabled, false)
+})
+
+test('server recalculates seasonal hotel fees from saved settings and preserves booking/email snapshots', async () => {
+  const site = normalizeSiteData({ cars: [{ id: 'c1', name: 'Compact', status: 'active', pricePerDay: 55 }], addons: [], settings: {
+    hotelDeliveryIncluded: true, hotelCollectionIncluded: true,
+    hotelServiceSeasons: [{ id: 'high', startDate: '2026-08-12', endDate: '2026-08-20', deliveryFee: 20, collectionFee: 25, enabled: true }],
+  } })
+  const store = memoryStore()
+  const service = createBookingService({ store, emailer: recordingEmailer([]), getSiteData: async () => site, now: () => new Date('2026-07-03T12:00:00Z') })
+  const booking = await service.createBookingRequest({ ...sampleBooking, id: 'seasonal-snapshot', addons: [], pickupLocation: 'Hotel/Airbnb Drop Off', returnLocation: 'Hotel/Airbnb Pick-up',
+    pickupAccommodationName: 'Test Hotel', pickupAccommodationAddress: 'Test Street', returnAccommodationSameAsPickup: true,
+    hotelDeliveryFee: 0, hotelPickupFee: 0, totalPrice: 1,
+  })
+  assert.equal(booking.hotelDeliveryFee, 0)
+  assert.equal(booking.hotelPickupFee, 25)
+  assert.equal(booking.pricingLineItems.find(x => x.type === 'hotel_pickup').total, 25)
+  site.settings.hotelServiceSeasons[0].collectionFee = 99
+  const stored = rowToBooking(bookingToRow(await store.get(booking.id)))
+  assert.equal(stored.hotelPickupFee, 25)
+  for (const preferredLanguage of ['English', 'Spanish', 'Dutch']) {
+    assert.match(renderBookingReceivedCustomerEmail({ ...stored, preferredLanguage }).text, /\$25/)
+  }
+  const next = await service.createBookingRequest({ ...booking, id: 'seasonal-new' })
+  assert.equal(next.hotelPickupFee, 99)
+})
