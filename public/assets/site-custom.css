@@ -5893,3 +5893,8 @@ body:has(.booking-flow) .whatsapp-widget-copy small {
 
 /* The outer estimate sidebar owns sticky positioning for summary and promo. */
 .booking-estimate-sidebar .booking-summary-shell { position: static; }
+
+/* Embedded homepage bookings use the same concise label as /booking. */
+.whatsapp-booking-label { display: none; }
+body:has(.booking-flow) .whatsapp-booking-label { display: inline; }
+body:has(.booking-flow) .whatsapp-default-label { display: none; }
