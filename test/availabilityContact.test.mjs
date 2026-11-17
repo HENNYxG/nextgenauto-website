@@ -21,6 +21,6 @@ test('undated enquiries do not invent dates and new customer wording translates'
   assert.equal(availabilityWhatsappMessage({name:'Mini-Van'}).includes('\n'),false)
   assert.equal(availabilityWhatsappMessage({name:'Mini-Van'},'bad','bad').includes('Invalid Date'),false)
   for (const locale of ['es','nl']) {
-    for (const text of ['Unavailable for your dates','Check availability','Ask us about availability or alternatives.','Compact is unavailable for your dates']) assert.notEqual(translateText(text,locale),text)
+    for (const text of ['Unavailable for your dates','Contact us','Ask us about availability or alternatives.','Compact is unavailable for your dates']) assert.notEqual(translateText(text,locale),text)
   }
 })
