@@ -34,3 +34,32 @@ export function availabilityMonthDays(anchor) {
   const count = new Date(Date.UTC(year, month, 0)).getUTCDate()
   return Array.from({ length: count }, (_, day) => addIsoDays(first, day))
 }
+
+export function selectionContains(selection, carId, date) {
+  return (selection[carId] || []).some(range => range.startDate <= date && date <= range.endDate)
+}
+
+export function updateAvailabilitySelection(selection, carIds, startDate, endDate, selected = true) {
+  const next = { ...selection }
+  for (const id of carIds) {
+    const ranges = editSoldOutRanges(next[id] || [], startDate, endDate, selected)
+    if (ranges.length) next[id] = ranges
+    else delete next[id]
+  }
+  return next
+}
+
+// Build the complete patch before saving, so one invalid vehicle cannot cause a partial edit.
+export function applyAvailabilitySelection(cars, selection, soldOut) {
+  for (const id of Object.keys(selection)) {
+    const car = cars.find(item => item.id === id)
+    if (!car || car.status !== 'active' || car.soldOut) throw new Error('Selection contains a vehicle that is disabled or sold out until further notice. Clear the selection and try again.')
+    validateSoldOutRanges(selection[id])
+  }
+  return cars.map(car => {
+    if (!selection[car.id]?.length) return car
+    let ranges = car.soldOutRanges || []
+    for (const range of selection[car.id]) ranges = editSoldOutRanges(ranges, range.startDate, range.endDate, soldOut)
+    return { ...car, soldOutRanges: ranges }
+  })
+}
