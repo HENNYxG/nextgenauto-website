@@ -1,3 +1,4 @@
+import { availabilityWhatsappMessage } from './lib/availabilityContact.js'
 import BookingInformation, { AirportMeetingButton, CancellationPolicyDetails } from './BookingInformation.jsx'
 import { accommodationDetails, returnAccommodationErrors } from './lib/accommodationDetails.js'
 import { cancellationPolicySummary } from './lib/cancellationPolicy.js'
@@ -254,6 +255,7 @@ function useSiteContact() {
   return {
     phone,
     whatsappHref: whatsappHrefFor(settings),
+    availabilityHref: car => whatsappHrefFor(settings, availabilityWhatsappMessage(car, '', '', localeFromPath(window.location.pathname))),
   }
 }
 
@@ -2885,7 +2887,7 @@ function LastMinutePickupNotice({ className = '', placement = 'booking' }) {
 }
 
 function CarCard({ car }) {
-  const { whatsappHref } = useSiteContact()
+  const { availabilityHref } = useSiteContact()
   function openCar() {
     navigate(carPath(car.id))
   }
@@ -2928,7 +2930,7 @@ function CarCard({ car }) {
           <div className="fleet-card-price font-bold text-foreground">${car.pricePerDay}<span className="text-xs font-normal text-muted-foreground sm:text-sm">/day</span></div>
           {car.soldOut ? (
             <a
-              href={whatsappHref}
+              href={availabilityHref(car)}
               target="_blank"
               rel="noreferrer"
               className="fleet-card-soldout-cta"
@@ -2945,7 +2947,7 @@ function CarCard({ car }) {
             </Link>
           )}
         </div>
-        {car.soldOut && <p className="mt-2 text-sm font-medium">To reserve please contact us</p>}
+        {car.soldOut && <p className="mt-2 text-sm font-medium">Ask us about availability or alternatives.</p>}
       </div>
     </div>
   )
@@ -2999,7 +3001,7 @@ function CarsPage({ data }) {
 }
 
 function CarDetail({ id, data }) {
-  const { whatsappHref } = useSiteContact()
+  const { availabilityHref } = useSiteContact()
   const car = data.cars.find((item) => item.id === id)
   if (!car) {
     return <CarsPage data={data} />
@@ -3039,15 +3041,15 @@ function CarDetail({ id, data }) {
             {car.soldOut ? (
               <div className="mt-5">
                 <a
-                  href={whatsappHref}
+                  href={availabilityHref(car)}
                   target="_blank"
                   rel="noreferrer"
                   className="car-detail-soldout-cta rental-ready-whatsapp"
                   onClick={() => trackContactIntent('whatsapp', 'sold_out_car_detail')}
                 >
-                  <WhatsAppIcon className="h-5 w-5" /> Contact us
+                  <WhatsAppIcon className="h-5 w-5" /> Ask about availability on WhatsApp
                 </a>
-                <div className="mt-3 text-center text-sm font-medium">To reserve please contact us</div>
+                <div className="mt-3 text-center text-sm font-medium">Ask us about availability or alternatives.</div>
               </div>
             ) : (
               <Link to={`/booking?car=${car.id}`} className="mt-5 block">
@@ -3769,8 +3771,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           <h2 className="text-2xl font-bold">Pick a car</h2>
           <p className="mt-1 text-sm text-muted-foreground">{translateText(`${available.length} of ${activeCars.length} cars available for your dates.`, localeFromPath(window.location.pathname))}</p>
           <div className="booking-car-grid mt-6 grid gap-3 sm:gap-4">
-            {selectionCars.map((car) => (
-              <button key={car.id} disabled={!!car.soldOut} aria-label={car.soldOut ? `${car.name} is sold out` : `Select ${car.name}: ${car.similarModels}`} onClick={() => chooseCar(car.id)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border', carSelectionPulse === car.id && 'is-just-selected', car.soldOut && 'cursor-not-allowed opacity-70')}>
+            {selectionCars.map((car) => {
+              const Card = car.soldOut ? 'article' : 'button'
+              return <Card key={car.id} disabled={car.soldOut ? undefined : false} aria-label={car.soldOut ? `${car.name} is unavailable for your dates` : `Select ${car.name}: ${car.similarModels}`} onClick={car.soldOut ? undefined : () => chooseCar(car.id)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border', carSelectionPulse === car.id && 'is-just-selected', car.soldOut && 'is-unavailable')}>
                 <div className="car-select-image w-full overflow-hidden rounded-2xl bg-secondary p-2">
                   <img src={car.image} alt={car.name} decoding="async" className="h-full w-full object-contain" />
                 </div>
@@ -3787,13 +3790,13 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   <div className="mt-2 text-xl font-bold">${dailyRateForDate(car, pickup)}<span className="text-xs font-normal text-muted-foreground">/day</span></div>
                   {car.soldOut && (
                     <div className="mt-3">
-                      <div className="font-bold text-red-700">Sold out</div>
-                      <div className="mt-1 text-sm font-medium text-foreground">To reserve please contact us</div>
+                      <div className="font-bold text-red-700">Unavailable for your dates</div>
+                      <a href={whatsappHrefFor(data.settings, availabilityWhatsappMessage(car, pickup, ret, localeFromPath(window.location.pathname)))} target="_blank" rel="noreferrer" className="booking-availability-whatsapp" onClick={() => trackContactIntent('whatsapp', 'sold_out_booking_card')}><WhatsAppIcon className="h-5 w-5 shrink-0" /><span>Ask about availability on WhatsApp</span></a>
                     </div>
                   )}
                 </div>
-              </button>
-            ))}
+              </Card>
+            })}
             {selectionCars.length === 0 && <p className="col-span-full py-12 text-center text-muted-foreground">No cars available for the selected dates.</p>}
           </div>
           <BookingNav onBack={() => setStep(1)} onNext={continueFromCars} nextDisabled={!carId} />
