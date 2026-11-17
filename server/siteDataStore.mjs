@@ -1,3 +1,4 @@
+import { validateSoldOutCarsPatch } from '../src/lib/availability.js'
 import { validatePartnersPatch } from '../src/lib/referrals.js'
 import { validateServiceSettingsPatch } from '../src/lib/servicePricing.js'
 import { validateAfterHoursFeePatch, validateLuggageTransferPatch } from '../src/lib/addonPricing.js'
@@ -31,6 +32,7 @@ export function createFileSiteDataStore(filePath = process.env.SITE_DATA_STORAGE
       return readAll()
     },
     async update(patch = {}) {
+      validateSoldOutCarsPatch(patch)
       validatePartnersPatch(patch)
       validateLuggageTransferPatch(patch)
       validateServiceSettingsPatch(patch)

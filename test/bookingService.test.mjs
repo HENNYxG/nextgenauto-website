@@ -2868,3 +2868,30 @@ test('server recalculates seasonal hotel fees from saved settings and preserves 
   const next = await service.createBookingRequest({ ...booking, id: 'seasonal-new' })
   assert.equal(next.hotelPickupFee, 99)
 })
+
+
+test('sold-out date ranges require admin authentication, persist in D1, and reject invalid saves', async () => {
+  const env = { DB: fakeD1(), ADMIN_EMAIL: 'office@carsnextgen.com', ADMIN_API_TOKEN: 'admin-token' }
+  const car = { id: 'range-car', status: 'active', soldOut: false, soldOutRanges: [{ startDate: '2026-12-20', endDate: '2027-01-05' }] }
+  const patch = (cars, auth = true) => worker.fetch(new Request('https://admin.carsnextgen.com/api/site-data', {
+    method: 'PATCH', headers: { 'content-type': 'application/json', ...(auth ? { authorization: 'Bearer admin-token' } : {}) },
+    body: JSON.stringify({ siteData: { cars } }),
+  }), env)
+  const read = async () => (await (await worker.fetch(new Request('https://carsnextgen.com/api/site-data'), env)).json()).siteData.cars
+  assert.equal((await patch([car], false)).status, 401)
+  assert.equal((await patch([car])).status, 200)
+  assert.deepEqual((await read())[0].soldOutRanges, car.soldOutRanges)
+  assert.equal((await patch([{ ...car, soldOutRanges: [{ startDate: 'bad', endDate: '' }] }])).status, 400)
+  assert.deepEqual((await read())[0].soldOutRanges, car.soldOutRanges)
+})
+
+test('server rejects overlapping sold-out dates while allowing requests outside them', async () => {
+  const car = { id: 'c1', name: 'Compact', status: 'active', pricePerDay: 55, soldOutRanges: [{ startDate: '2026-08-12', endDate: '2026-08-20' }] }
+  const store = memoryStore()
+  const make = overrides => createBookingService({ store, emailer: recordingEmailer([]), getSiteData: async () => ({ cars: [{ ...car, ...overrides }] }), now: () => new Date('2026-07-03T12:00:00Z') })
+  await assert.rejects(make().createBookingRequest({ ...sampleBooking }), error => error.statusCode === 409)
+  assert.equal(await store.get(sampleBooking.id), null)
+  const saved = await make({ soldOutRanges: [{ startDate: '2026-08-15', endDate: '2026-08-20' }] }).createBookingRequest({ ...sampleBooking })
+  assert.equal(saved.carId, 'c1')
+  await assert.rejects(make({ soldOut: true, soldOutRanges: [] }).createBookingRequest({ ...sampleBooking, id: 'global-sold-out' }), error => error.statusCode === 409)
+})

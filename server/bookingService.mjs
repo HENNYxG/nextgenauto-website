@@ -1,3 +1,4 @@
+import { isCarSoldOut } from '../src/lib/availability.js'
 import { accommodationDetails, returnAccommodationErrors } from '../src/lib/accommodationDetails.js'
 import { cancellationTerms } from '../src/lib/cancellationPolicy.js'
 import { CRUISE_TERMINAL, hasCruiseTerminal } from '../src/lib/bookingLocations.js'
@@ -181,7 +182,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
       if (referralCode) referralPartner = resolveReferralPartner(siteData.partners, referralCode)
       const car = siteData?.cars?.find((item) => item.id === input.carId)
       if (!car || car.status !== 'active') throw Object.assign(new Error('Selected vehicle is not available.'), { statusCode: 400 })
-      if (car.soldOut) throw Object.assign(new Error('Selected vehicle is sold out. Please contact us to reserve.'), { statusCode: 409 })
+      if (isCarSoldOut(car, input.pickupDate, input.returnDate)) throw Object.assign(new Error('Selected vehicle is sold out. Please contact us to reserve.'), { statusCode: 409 })
       const afterHoursQuantity = afterHoursSelectionCount(input)
       const submittedAddonIds = Array.isArray(input.addons) ? input.addons : []
       const authoritativeAddonIds = [

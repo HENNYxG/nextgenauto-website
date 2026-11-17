@@ -1,3 +1,4 @@
+import { validateSoldOutCarsPatch } from '../src/lib/availability.js'
 import { normalizePartners, validatePartnersPatch } from '../src/lib/referrals.js'
 import { normalizeServiceSettings, validateServiceSettingsPatch } from '../src/lib/servicePricing.js'
 import { isAfterHoursAddon, normalizeLuggageTransferAddon, resolveAfterHoursFee, validateAfterHoursFeePatch, validateLuggageTransferPatch } from '../src/lib/addonPricing.js'
@@ -19,6 +20,7 @@ export function normalizeSiteData(input = {}) {
       under25FeePerDay: 18,
       soldOut: false,
       ...car,
+      soldOutRanges: Array.isArray(car?.soldOutRanges) ? car.soldOutRanges : [],
       dynamicPricing: Array.isArray(car?.dynamicPricing) ? car.dynamicPricing : [],
     }))
   }
@@ -83,6 +85,7 @@ export function createD1SiteDataStore(db) {
       return normalizeSiteData(data)
     },
     async update(patch = {}) {
+      validateSoldOutCarsPatch(patch)
       validatePartnersPatch(patch)
       validateLuggageTransferPatch(patch)
       validateServiceSettingsPatch(patch)

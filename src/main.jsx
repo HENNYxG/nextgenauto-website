@@ -25,7 +25,7 @@ import {
 } from './lib/consent.js'
 import { createMetaEventId, getMetaTrackingSnapshot } from './lib/metaPixel.js'
 import { getLocaleSuggestion, localeFromPath, localizedPath, shouldShowLocaleSuggestion, stripLocalePath, translatePublicDom, translatePublicMutations, translateText } from './lib/i18n.js'
-import { isCarAvailable } from './lib/availability.js'
+import { isCarAvailable, isCarSoldOut, validateSoldOutRanges } from './lib/availability.js'
 import { getAdminBookingStatusPresentation } from './lib/adminBookingPresentation.js'
 import { defaultPickupDate, defaultReturnDate, earliestPickupDate, flightArrivalTimeOptions, hasMinimumPickupLeadTime, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates, pickupInstructionsSendAt } from './lib/bookingDates.js'
 import { afterHoursSelectionCount, isAfterHoursTime, calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
@@ -3097,7 +3097,6 @@ function CarDetail({ id, data }) {
 function BookingPage({ location, data, startAtCars = false, embedded = false }) {
   const params = new URLSearchParams(location.search)
   const initialDates = normalizeRentalDates({ pickup: params.get('pickup'), ret: params.get('return') })
-  const activeCars = useMemo(() => data.cars.filter((car) => car.status === 'active'), [data.cars])
   const addonOrder = { 'child-seat': 0, 'beach-package': 1, 'beach-cooler': 2, 'beach-chairs': 3 }
   const addonPosition = (addon) => addon.id === 'additional-driver' ? 6 : isLuggageTransferAddon(addon) ? 5 : addonOrder[addon.id] ?? 4
   const bookingAddons = data.addons.filter((addon) => !isAfterHoursAddon(addon))
@@ -3107,6 +3106,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const [maxStepReached, setMaxStepReached] = useState(initialStep)
   const [pickup, setPickup] = useState(initialDates.pickup)
   const [ret, setRet] = useState(initialDates.ret)
+  const activeCars = useMemo(() => data.cars.filter(car => car.status === 'active').map(car => ({ ...car, soldOut: isCarSoldOut(car, pickup, ret) })), [data.cars, pickup, ret])
   const [pickupLocation, setPickupLocation] = useState(params.get('location') || pickupLocationOptions[0])
   const [carId, setCarId] = useState(params.get('car') || null)
   const [selectedAddons, setSelectedAddons] = useState([])
@@ -3165,6 +3165,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const noVehicleTrackedKeyRef = useRef('')
   const days = validateRentalDates(pickup, ret).rentalDays
   const selectedCar = activeCars.find((car) => car.id === carId)
+  useEffect(() => { if (selectedCar?.soldOut) setCarId(null) }, [selectedCar?.soldOut])
   const selectedAddonQuoteDetails = useMemo(() => buildBookingAddonDetails({
     addons: data.addons,
     selectedAddonIds: selectedAddons,
@@ -3664,7 +3665,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   function continueFromCars() {
-    if (!selectedCar || !validateDriverAge()) return
+    if (!selectedCar || selectedCar.soldOut || !validateDriverAge()) return
     trackEvent('booking_trip_step_reached', { vehicle_id: selectedCar.id, value: grandTotal, currency: 'USD' })
     trackStepCompleted(2, {
       vehicle_id: selectedCar?.id,
@@ -7254,6 +7255,7 @@ function AdminCars({ data }) {
     under25FeeEnabled: true,
     under25FeePerDay: 18,
     soldOut: false,
+    soldOutRanges: [],
     dynamicPricing: [],
     description: '',
     status: 'active',
@@ -7266,8 +7268,9 @@ function AdminCars({ data }) {
   const [imageDragActive, setImageDragActive] = useState(false)
   const [savingRangeId, setSavingRangeId] = useState(null)
   function add() { setEditing(null); setForm(empty()); setOpen(true) }
-  function edit(car) { setEditing(car); setForm({ ...empty(), ...car, dynamicPricing: Array.isArray(car.dynamicPricing) ? car.dynamicPricing : [] }); setOpen(true) }
+  function edit(car) { setEditing(car); setForm({ ...empty(), ...car, soldOutRanges: Array.isArray(car.soldOutRanges) ? car.soldOutRanges : [], dynamicPricing: Array.isArray(car.dynamicPricing) ? car.dynamicPricing : [] }); setOpen(true) }
   function validateCar() {
+    try { validateSoldOutRanges(form.soldOutRanges) } catch (error) { data.toast(error.message, 'error'); return false }
     if (!form.name || form.pricePerDay <= 0) {
       data.toast('Name and price required.', 'error')
       return false
@@ -7338,7 +7341,7 @@ function AdminCars({ data }) {
             <div className="p-5">
               <div className="flex items-center justify-between">
                 <div><div className="text-xs font-semibold uppercase text-muted-foreground">{car.category}</div><div className="font-bold">{car.name}</div></div>
-                <div className="text-right"><div className="font-bold">${car.pricePerDay}/d</div><div className="text-xs text-muted-foreground capitalize">{car.soldOut ? 'Sold out' : car.status}</div></div>
+                <div className="text-right"><div className="font-bold">${car.pricePerDay}/d</div><div className="text-xs text-muted-foreground capitalize">{car.soldOut ? 'Sold out' : car.status}</div>{!car.soldOut && car.soldOutRanges?.length > 0 && <div className="text-xs text-muted-foreground">{car.soldOutRanges.length} sold-out {car.soldOutRanges.length === 1 ? 'range' : 'ranges'}</div>}</div>
               </div>
               <div className="admin-car-actions mt-4 flex gap-2">
                 <Button className="admin-icon-button" variant="outline" size="icon" aria-label={`Edit ${car.name}`} onClick={() => edit(car)}><Pencil className="h-3 w-3" /></Button>
@@ -7375,8 +7378,31 @@ function AdminCars({ data }) {
               <div className="flex flex-wrap gap-x-5 gap-y-3 sm:col-span-2">
                 <label className="admin-checkbox"><input type="checkbox" checked={form.airCon} onChange={(event) => setForm({ ...form, airCon: event.target.checked })} /> Air conditioning</label>
                 <label className="admin-checkbox"><input type="checkbox" checked={!!form.featured} onChange={(event) => setForm({ ...form, featured: event.target.checked })} /> Featured on homepage</label>
-                <label className="admin-checkbox"><input type="checkbox" checked={!!form.soldOut} onChange={(event) => setForm({ ...form, soldOut: event.target.checked })} /> Sold out</label>
+                <label className="admin-checkbox"><input type="checkbox" checked={!!form.soldOut} onChange={(event) => setForm({ ...form, soldOut: event.target.checked })} /> Sold out until further notice</label>
               </div>
+            </div>
+          </section>
+
+          <section className="admin-car-form-section">
+            <div className="admin-car-section-heading">
+              <h3>Sold-out date ranges</h3>
+              <p>Booking requests that touch any date in a range cannot select this vehicle. Both dates are included. Outside these ranges, normal availability applies.</p>
+              {form.soldOut && <p className="font-semibold">Sold out until further notice is on and overrides all date ranges.</p>}
+            </div>
+            <div className="mt-4 space-y-3">
+              {form.soldOutRanges.length === 0 && <p className="text-sm text-muted-foreground">No sold-out date ranges.</p>}
+              {form.soldOutRanges.map((range, index) => {
+                const updateRange = patch => setForm(current => ({ ...current, soldOutRanges: current.soldOutRanges.map((item, i) => i === index ? { ...item, ...patch } : item) }))
+                return <div key={range.id || index} className="rounded-2xl border border-border p-4">
+                  <div className="seasonal-service-fields">
+                    <Field label="Start date"><DateInput aria-label={`Sold-out range ${index + 1} start date`} value={range.startDate} onChange={event => updateRange({ startDate: event.target.value })} /></Field>
+                    <Field label="End date"><DateInput aria-label={`Sold-out range ${index + 1} end date`} value={range.endDate} min={range.startDate || undefined} onChange={event => updateRange({ endDate: event.target.value })} /></Field>
+                  </div>
+                  <Button type="button" variant="outline" size="sm" className="mt-3" aria-label={`Remove sold-out range ${index + 1}`} onClick={() => setForm(current => ({ ...current, soldOutRanges: current.soldOutRanges.filter((_, i) => i !== index) }))}>Remove range</Button>
+                </div>
+              })}
+              <Button type="button" variant="outline" onClick={() => setForm(current => ({ ...current, soldOutRanges: [...current.soldOutRanges, { id: `sold-${Date.now()}`, startDate: '', endDate: '' }] }))}><Plus className="h-4 w-4" /> Add sold-out range</Button>
+              <p className="text-sm text-muted-foreground">Use Save changes below to save these ranges.</p>
             </div>
           </section>
 
