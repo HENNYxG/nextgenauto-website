@@ -6,6 +6,7 @@ import { hasLuggageCount, luggageCountRequired, luggageCountError } from './lib/
 import { cancellationCategories, cancellationTemplateKey, cancellationMessage, defaultCancellationTemplates } from './lib/cancellationTemplates.js'
 import { renderBookingCancelledEmail } from './lib/cancellationEmail.js'
 import AdminReferrals from './AdminReferrals.jsx'
+import AdminAvailability from './AdminAvailability.jsx'
 import { normalizeReferralCode } from './lib/referrals.js'
 import { isDeletedBooking, partitionBookings } from './lib/bookingDeletion.js'
 import { AIRPORT_SHUTTLE_PICKUP, FLIGHT_NOT_BOOKED_LABEL, FLIGHT_FOLLOWUP_MESSAGE, requiresAirportFlightDetails, airportFlightErrors } from './lib/airportFlight.js'
@@ -5355,6 +5356,7 @@ function AdminApp({ location, data }) {
     { to: '/admin/calendar', label: 'Calendar', icon: CalendarDays },
     { to: '/admin/messages', label: 'Messages', icon: MessageCircle },
     { to: '/admin/cars', label: 'Cars', icon: Car },
+    { to: '/admin/availability', label: 'Availability', icon: CalendarDays },
     { to: '/admin/addons', label: 'Add-ons', icon: Package },
     { to: '/admin/referrals', label: 'Partners & referrals', icon: Users },
     { to: '/admin/policies', label: 'Policies', icon: FileText },
@@ -5548,6 +5550,7 @@ function AdminRoutes({ location, data }) {
   if (location.pathname === '/admin/calendar') return <AdminCalendar data={data} />
   if (location.pathname === '/admin/messages') return <AdminMessages data={data} />
   if (location.pathname === '/admin/cars') return <AdminCars data={data} />
+  if (location.pathname === '/admin/availability') return <AdminAvailability data={data} components={{ Button, Select, Field, DateInput }} />
   if (location.pathname === '/admin/addons') return <AdminAddons data={data} />
   if (location.pathname === '/admin/policies') return <AdminPolicies data={data} />
   if (location.pathname === '/admin/referrals') return <AdminReferrals data={data} components={{ Button, Input, Field, Select, Modal }} />
