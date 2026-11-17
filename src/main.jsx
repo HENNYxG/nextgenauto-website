@@ -3047,7 +3047,7 @@ function CarDetail({ id, data }) {
                   className="car-detail-soldout-cta rental-ready-whatsapp"
                   onClick={() => trackContactIntent('whatsapp', 'sold_out_car_detail')}
                 >
-                  <WhatsAppIcon className="h-5 w-5" /> Ask about availability on WhatsApp
+                  <WhatsAppIcon className="h-5 w-5" /> Check availability
                 </a>
                 <div className="mt-3 text-center text-sm font-medium">Ask us about availability or alternatives.</div>
               </div>
@@ -3791,7 +3791,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   {car.soldOut && (
                     <div className="mt-3">
                       <div className="font-bold text-red-700">Unavailable for your dates</div>
-                      <a href={whatsappHrefFor(data.settings, availabilityWhatsappMessage(car, pickup, ret, localeFromPath(window.location.pathname)))} target="_blank" rel="noreferrer" className="booking-availability-whatsapp" onClick={() => trackContactIntent('whatsapp', 'sold_out_booking_card')}><WhatsAppIcon className="h-5 w-5 shrink-0" /><span>Ask about availability on WhatsApp</span></a>
+                      <a href={whatsappHrefFor(data.settings, availabilityWhatsappMessage(car, pickup, ret, localeFromPath(window.location.pathname)))} target="_blank" rel="noreferrer" className="booking-availability-whatsapp" onClick={() => trackContactIntent('whatsapp', 'sold_out_booking_card')}><WhatsAppIcon className="h-5 w-5 shrink-0" /><span>Check availability</span></a>
                     </div>
                   )}
                 </div>
