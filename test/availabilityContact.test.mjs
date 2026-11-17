@@ -12,9 +12,9 @@ test('availability enquiry preserves vehicle and unambiguous selected dates in a
     assert.equal(message.split('\n').length,3)
     assert.equal(new URL(`https://wa.me/2977428545?text=${encodeURIComponent(message)}`).searchParams.get('text'),message)
   }
-  assert.match(availabilityWhatsappMessage({name:'Compact'},'2026-12-20','2027-01-05'),/Pickup: Dec 20, 2026\nReturn: Jan 5, 2027/)
-  assert.match(availabilityWhatsappMessage({name:'Compact'},'2026-12-20','2027-01-05','es'),/Recogida:.*\nDevolución:/)
-  assert.match(availabilityWhatsappMessage({name:'Compact'},'2026-12-20','2027-01-05','nl'),/Ophalen:.*\nInleveren:/)
+  assert.match(availabilityWhatsappMessage({name:'Compact'},'2026-12-20','2027-01-05'),/alternatives for a compact car\?\nPickup: Dec 20, 2026\nReturn: Jan 5, 2027/)
+  assert.match(availabilityWhatsappMessage({name:'Compact'},'2026-12-20','2027-01-05','es'),/alternativas para un auto compacto\?\nRecogida:.*\nDevolución:/)
+  assert.match(availabilityWhatsappMessage({name:'Compact'},'2026-12-20','2027-01-05','nl'),/voor een compacte auto bekijken\?\nOphalen:.*\nInleveren:/)
 })
 
 test('undated enquiries do not invent dates and new customer wording translates', () => {
