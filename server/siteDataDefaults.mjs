@@ -106,6 +106,7 @@ export const defaultCars = [
   under25FeeEnabled: true,
   under25FeePerDay: 18,
   soldOut: false,
+  soldOutRanges: [],
   dynamicPricing: [],
 }))
 
