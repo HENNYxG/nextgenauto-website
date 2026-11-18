@@ -17,6 +17,11 @@ import {
 import { toAvailabilityBookings, toCustomerBooking } from '../server/publicBookings.mjs'
 import { fetchAdminMessagesFromN8n } from '../server/messagesService.mjs'
 import { submitContactMessage } from '../server/contactService.mjs'
+import { createGoogleReviewsService, createD1GoogleReviewsStore } from '../server/googleReviews.mjs'
+
+function googleReviewsService(env) {
+  return createGoogleReviewsService({ env, store: createD1GoogleReviewsStore(env.DB) })
+}
 
 function configuredOrigins(env) {
   return String(env.ALLOWED_ORIGINS || '')
@@ -180,6 +185,19 @@ async function handleApi(request, env) {
     if (url.pathname === '/api/contact' && request.method === 'POST') {
       await submitContactMessage(await readJson(request), createEmailer(env))
       return json(request, env, { ok: true }, 202)
+    }
+
+    if (url.pathname === '/api/google-reviews' || url.pathname === '/api/admin/google-reviews') {
+      const admin = url.pathname.startsWith('/api/admin/')
+      if (admin) {
+        requireAdminHost()
+        await requireAdminSession(request, env, authStore)
+      }
+      if (request.method !== 'GET' && !(admin && request.method === 'POST')) return json(request, env, { error: 'Method not allowed.' }, 405)
+      const reviews = googleReviewsService(env)
+      if (!admin) return json(request, env, { summary: await reviews.current() }, 200, { 'Cache-Control': 'no-store' })
+      const result = request.method === 'POST' ? await reviews.sync({ force: true }) : null
+      return json(request, env, { ...await reviews.status(), ...(result ? { result } : {}) }, 200, { 'Cache-Control': 'no-store' })
     }
 
     if (url.pathname === '/api/site-data') {
@@ -655,6 +673,12 @@ export default {
   async scheduled(controller, env) {
     const scheduledTime = Number(controller?.scheduledTime)
     const runAt = Number.isFinite(scheduledTime) ? new Date(scheduledTime) : new Date()
-    await service(env, { now: () => runAt }).processPickupInstructionsQueue()
+    // A Google outage must not prevent rental reminder processing (or vice versa).
+    const results = await Promise.allSettled([
+      service(env, { now: () => runAt }).processPickupInstructionsQueue(),
+      googleReviewsService(env).sync(),
+    ])
+    for (const result of results) if (result.status === 'rejected') console.error('Scheduled task failed.')
+    if (results[0].status === 'rejected') throw results[0].reason
   },
 }

@@ -8,6 +8,8 @@ import { cancellationCategories, cancellationTemplateKey, cancellationMessage, d
 import { renderBookingCancelledEmail } from './lib/cancellationEmail.js'
 import AdminReferrals from './AdminReferrals.jsx'
 import AdminAvailability from './AdminAvailability.jsx'
+import GoogleReviewsStatus from './GoogleReviewsStatus.jsx'
+import { googleReviewPresentation } from './lib/googleReviewPresentation.js'
 import { normalizeReferralCode } from './lib/referrals.js'
 import { isDeletedBooking, partitionBookings } from './lib/bookingDeletion.js'
 import { AIRPORT_SHUTTLE_PICKUP, FLIGHT_NOT_BOOKED_LABEL, FLIGHT_FOLLOWUP_MESSAGE, requiresAirportFlightDetails, airportFlightErrors } from './lib/airportFlight.js'
@@ -2443,17 +2445,27 @@ function FleetActionCards({ fleetContent, placement = 'fleet_action_card', class
 
 function GoogleReviewsSection() {
   const [selectedReview, setSelectedReview] = useState(null)
+  const [googleSummary, setGoogleSummary] = useState(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch('/api/google-reviews', { cache: 'no-store', signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => setGoogleSummary(data?.summary || null))
+      .catch(() => {})
+    return () => controller.abort()
+  }, [])
+  const reviewCopy = googleReviewPresentation(googleSummary, localeFromPath(window.location.pathname))
   const marqueeReviews = [...reviewHighlights, ...reviewHighlights]
   const fleetContent = getFleetPageContent(localeFromPath(window.location.pathname))
   return (
-    <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
+    <section id="google-reviews" className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
       <div className="overflow-hidden rounded-3xl border border-border bg-card">
         <div className="grid gap-8 p-5 sm:p-8 lg:grid-cols-3 lg:items-center lg:p-10">
           <div className="flex h-full flex-col justify-between gap-6">
             <div>
             <span className="inline-flex rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary-foreground">Google reviews</span>
-            <h2 className="mt-4 text-4xl font-bold tracking-tight">305+ happy drivers. 5.0 stars.</h2>
-            <p className="mt-3 text-muted-foreground">Customers consistently rate Next Gen Auto five stars for clean cars, clear pricing, and easy Aruba pickup.</p>
+            <h2 className="mt-4 text-4xl font-bold tracking-tight">{reviewCopy.title}</h2>
+            <p className="mt-3 text-muted-foreground">{reviewCopy.description}</p>
             </div>
             <a href={googleMapsUrl} target="_blank" rel="noreferrer" className="google-listing-button" onClick={() => trackContactIntent('map', 'reviews')}>
               <GoogleGlyph className="h-4 w-4" />
@@ -2462,16 +2474,16 @@ function GoogleReviewsSection() {
             </a>
           </div>
           <div className="min-w-0 lg:col-span-2">
-            <div className="grid gap-4 sm:grid-cols-2">
+            {reviewCopy.available && <div className="grid gap-4 sm:grid-cols-2">
               <div className="rounded-2xl border border-primary/30 bg-primary/15 p-5">
-                <div className="flex items-center gap-2 text-3xl font-bold">5.0 <Star className="h-6 w-6 fill-current text-primary" /></div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Google rating</div>
+                <div className="flex items-center gap-2 text-3xl font-bold">{reviewCopy.ratingValue} <Star className="h-6 w-6 fill-current text-primary" /></div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{reviewCopy.rating}</div>
               </div>
               <div className="rounded-2xl border border-border bg-secondary p-5">
-                <div className="text-3xl font-bold">305+</div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Five-star reviews</div>
+                <div className="text-3xl font-bold">{reviewCopy.count}</div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{reviewCopy.reviews}</div>
               </div>
-            </div>
+            </div>}
             <div className="reviews-marquee mt-5 overflow-hidden">
               <div className="reviews-marquee-track flex gap-4">
                 {marqueeReviews.map((review, index) => (
@@ -7733,6 +7745,7 @@ function AdminSettings({ data }) {
   return (
     <div className="admin-page admin-settings-page space-y-6">
       <AdminPageHeader title="Settings" description="Company info shown across the public site." />
+      <GoogleReviewsStatus />
       <div className="admin-form-card grid gap-4 rounded-3xl border border-border bg-card p-8 sm:grid-cols-2">
         <Field label="Company name"><Input value={form.companyName} onChange={(event) => updateForm({ ...form, companyName: event.target.value })} /></Field>
         <Field label="Email"><Input type="email" value={form.email} onChange={(event) => updateForm({ ...form, email: event.target.value })} /></Field>

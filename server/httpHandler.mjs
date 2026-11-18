@@ -17,6 +17,27 @@ import {
 import { toAvailabilityBookings, toCustomerBooking } from './publicBookings.mjs'
 import { submitContactMessage } from './contactService.mjs'
 import { createServerAnalytics } from './analytics.mjs'
+import { createGoogleReviewsService } from './googleReviews.mjs'
+import { createFileGoogleReviewsStore } from './googleReviewsStore.mjs'
+
+export function localGoogleReviewsService() {
+  return createGoogleReviewsService({ env: process.env, store: createFileGoogleReviewsStore() })
+}
+
+export async function handleGoogleReviews(req, res) {
+  res.setHeader('Cache-Control', 'no-store')
+  const admin = new URL(req.url, 'http://localhost').pathname.startsWith('/api/admin/')
+  try {
+    if (admin) await requireAdminSession(toAuthRequest(req), process.env, adminAuthStore())
+    if (req.method !== 'GET' && !(admin && req.method === 'POST')) {
+      sendJson(res, 405, { error: 'Method not allowed.' }); return
+    }
+    const reviews = localGoogleReviewsService()
+    if (!admin) { sendJson(res, 200, { summary: await reviews.current() }); return }
+    const result = req.method === 'POST' ? await reviews.sync({ force: true }) : null
+    sendJson(res, 200, { ...await reviews.status(), ...(result ? { result } : {}) })
+  } catch { sendJson(res, 503, { error: 'Google reviews are temporarily unavailable.' }) }
+}
 
 function service() {
   return createBookingService({
