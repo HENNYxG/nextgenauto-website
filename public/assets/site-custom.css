@@ -5920,3 +5920,13 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
 .booking-availability-whatsapp:hover{background:#066a55}.booking-availability-whatsapp:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
 
 .car-detail-soldout-cta{width:max-content;max-width:100%;min-height:48px;padding:10px 18px;border-radius:14px;font-size:16px;line-height:1.45;background:#07836b;box-shadow:none}
+
+/* Keep the operational RC queue visible independently of scrolling status tabs. */
+.admin-rc-queue { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.admin-rc-queue-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.admin-rc-queue-button { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; border: 1px solid #d6d9dd; background: #fff; color: #171b20; }
+.admin-rc-queue-button span { background: #f0f1f3; }
+.admin-rc-queue-button:first-child { border-color: #e9bc37; background: #fff8dd; }
+.admin-rc-queue-button--selected, .admin-rc-queue-button--selected:first-child { background: #101419; border-color: #101419; color: #fff; }
+.admin-rc-queue-button--selected span { background: #ffffff26; }
+.admin-rc-queue-button:focus-visible { outline: 3px solid #e9bc37; outline-offset: 2px; }

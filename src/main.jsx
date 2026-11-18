@@ -6155,7 +6155,7 @@ function AdminBookings({ data }) {
         description="Search, review, confirm, reject, and track every reservation request."
       />
       <div className="admin-status-filters flex gap-2 rounded-2xl border border-border bg-card p-2" aria-label="Booking status filters">
-        {statuses.map((status) => (
+        {statuses.filter((status) => !rcFilters[status]).map((status) => (
           <button
             key={status}
             type="button"
@@ -6174,6 +6174,21 @@ function AdminBookings({ data }) {
           </button>
         ))}
       </div>
+      <section className="admin-rc-queue rounded-2xl border border-border bg-card p-3" aria-label="RC tracking">
+        <div>
+          <h2 className="font-semibold">RC tracking</h2>
+          <p className="text-sm text-muted-foreground">Confirmed reservations only</p>
+        </div>
+        <div className="admin-rc-queue-actions">
+          {[['not_in_rc', 'Needs adding to RC'], ['in_rc', 'Added to RC']].map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={filter === value}
+              onClick={() => { setFilter(value); setSortConfig((current) => current.key === 'deletedAt' ? { key: 'createdAt', direction: 'desc' } : current) }}
+              className={classNames('admin-rc-queue-button rounded-xl px-3 py-2 text-sm font-semibold', filter === value && 'admin-rc-queue-button--selected')}>
+              {label} <span className="rounded-full px-2 py-0.5 text-xs">{counts[value] || 0}</span>
+            </button>
+          ))}
+        </div>
+      </section>
       <div className="admin-bookings-filter-grid rounded-2xl border border-border bg-card p-3">
         <div className="admin-filter-control admin-bookings-search-field">
           <Label className="admin-filter-label">Search any booking</Label>
@@ -6194,6 +6209,7 @@ function AdminBookings({ data }) {
           <Button variant="outline" className="w-full rounded-full" size="sm" onClick={() => { setSearchTerm(''); setCarFilter('all'); setDateFrom(''); setDateTo(''); setFilter(filter === 'deleted' ? 'deleted' : 'all') }}>Clear</Button>
         </div>
       </div>
+      {filter === 'not_in_rc' && <p className="text-sm text-muted-foreground">Confirmed reservations waiting to be added to RC. Click “Added to RC” in a reservation after entering it in RC.</p>}
       {filter === 'deleted' && <p className="text-sm text-muted-foreground">Deleted bookings are kept here and can be restored.</p>}
       <div className="admin-bookings-card overflow-hidden rounded-3xl border border-border bg-card">
         {rows.length === 0 ? <p className="p-12 text-center text-muted-foreground">{filter === 'deleted' ? 'No deleted bookings found.' : 'No bookings yet.'}</p> : (
