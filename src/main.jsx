@@ -6166,7 +6166,6 @@ function AdminBookings({ data }) {
             }}
             className={classNames(
               'admin-status-filter flex min-w-fit items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              status === 'not_in_rc' && 'admin-status-filter--not-in-rc',
               filter === status ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
             )}
           >

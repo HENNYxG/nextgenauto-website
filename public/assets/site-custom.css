@@ -5921,9 +5921,6 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
 
 .car-detail-soldout-cta{width:max-content;max-width:100%;min-height:48px;padding:10px 18px;border-radius:14px;font-size:16px;line-height:1.45;background:#07836b;box-shadow:none}
 
-/* Highlight the existing Not in RC filter without changing its layout or behavior. */
-.admin-status-filter.admin-status-filter--not-in-rc { background: #fff1b8; color: #704600; box-shadow: inset 0 0 0 1px #dfad25; }
-.admin-status-filter.admin-status-filter--not-in-rc > span { background: #ffdf75; color: #704600; }
-.admin-status-filter.admin-status-filter--not-in-rc:hover { background: #ffe594; color: #704600; }
-.admin-status-filter.admin-status-filter--not-in-rc[aria-pressed="true"] { background: #ffdf75; color: #573600; box-shadow: inset 0 0 0 2px #b57c00; }
-.admin-status-filter.admin-status-filter--not-in-rc[aria-pressed="true"] > span { background: #f7ca4c; color: #573600; }
+/* Selected booking filters use the brand yellow; unselected filters retain their original appearance. */
+.admin-status-filter[aria-pressed="true"] { background: #ffdf3a; color: #101419; }
+.admin-status-filter[aria-pressed="true"] > span { background: #f1cc20; color: #101419; }
