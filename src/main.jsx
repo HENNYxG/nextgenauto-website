@@ -4179,8 +4179,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       {selectedCar && step >= 2 && (
         <>
           <div className="booking-mobile-pricebar">
-            <div><span>Your total</span> <span>({trip.paymentMethod})</span><strong>{formatCurrency(grandTotal)}</strong></div>
-            <Button variant="outline" onClick={() => setSummaryOpen(true)}>View breakdown</Button>
+            <div>
+              <span>Your total</span> <span>({trip.paymentMethod})</span>
+              <strong>{formatCurrency(grandTotal)}</strong>
+              {step === 2 && <button type="button" className="min-h-6 text-sm underline" onClick={() => setSummaryOpen(true)}>View breakdown</button>}
+            </div>
+            {step === 2
+              ? <Button size="lg" className="min-h-11" onClick={continueFromCars}>Continue <ArrowRight aria-hidden="true" /></Button>
+              : <Button variant="outline" onClick={() => setSummaryOpen(true)}>View breakdown</Button>}
           </div>
           <Modal open={summaryOpen} onClose={() => setSummaryOpen(false)} title="Price breakdown">
             <Field label="Payment method">
