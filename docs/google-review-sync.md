@@ -52,3 +52,28 @@ Google approval, OAuth connection and real refresh verification remain required.
 
 Checks: `npm test`, `npm run build`, `npm run verify:seo`; browser desktop/mobile,
 EN/ES/NL, changed aggregates, missing-data fallback and retained review interaction.
+
+## Verified local connection — November 19, 2026
+
+Google approved project 1073262558309 (case 6-1053000041353). The owner explicitly
+authorized the required API terms and Business Profile OAuth scope. Google My Business,
+Account Management and Business Information APIs were enabled. A dedicated web client
+uses only a loopback callback; only the owner account is an approved test user.
+
+Actual token refresh, correct Next Gen Car Rental Aruba location discovery and review
+aggregate retrieval succeeded: 599 reviews / 5.0 at the time of testing. The local
+dashboard Refresh from Google succeeded, wrote a new timestamp and survived reload.
+Desktop1440 and mobile390 displayed real totals without horizontal overflow. Original
+cards and layout remain unchanged. 457 tests, build and 42 SEO routes pass.
+
+Private client/token/env files are kept outside the website checkout at
+`~/.config/nextgenauto/google-reviews/` (directory700/files600), not in source or public
+assets. Local dev uses its connected-preview.env; aggregate cache only remains at
+ignored output/google-review-sync/live-summary.json. The temporary authorization
+server has been stopped; the website preview continues on5208 with hot reload.
+
+IMPORTANT: The Google OAuth app is still in Testing mode. Its authorization expires
+after seven days. Before production, complete permanent OAuth publishing/verification
+requirements as applicable, then obtain a fresh durable refresh token and re-test.
+This is separate from Google Business Profile API allowlisting. No website release,
+Cloudflare secret changes, or live listing edits were performed.
