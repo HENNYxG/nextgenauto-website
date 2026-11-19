@@ -5851,6 +5851,7 @@ button.admin-calendar-agenda-item:hover {
 @media (max-width: 1023px) {
   .booking-flow.has-visible-estimate { padding-bottom: 7rem; }
   body:has(.booking-mobile-pricebar) .whatsapp-widget { bottom: 6.5rem; }
+  body:has(.booking-mobile-pricebar) .cookie-notice { bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
 }
 @media (min-width: 1024px) {
   .booking-estimate-layout { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; align-items: start; gap: 2rem; }

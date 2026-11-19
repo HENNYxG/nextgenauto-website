@@ -3705,7 +3705,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     goToStep(5)
   }
 
-  const topNavigation = {
+  const stepNavigation = {
     1: { showBack: false, onNext: continueFromDates, nextDisabled: days < 1 },
     2: { onBack: () => setStep(1), onNext: continueFromCars, nextDisabled: !carId },
     3: { onBack: () => setStep(2), onNext: continueFromTrip },
@@ -3736,7 +3736,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     <div ref={bookingShellRef} className={classNames('booking-flow mx-auto max-w-7xl px-4 sm:px-6 lg:px-8', selectedCar && step >= 2 && 'has-visible-estimate', embedded ? 'py-16' : 'py-12')}>
       {import.meta.env.VITE_BOOKING_PREVIEW === 'true' && <div className="booking-preview-notice">Local test preview · Requests are saved locally and emails are not sent.</div>}
       <StepIndicator step={step} maxStepReached={maxStepReached} onStepClick={(nextStep) => { if (nextStep === 1 || validateDriverAge()) setStep(nextStep) }} />
-      <BookingNav {...topNavigation} top step={step} />
+      <BookingNav {...stepNavigation} top step={step} />
       <div className={selectedCar && step >= 2 ? 'booking-estimate-layout' : undefined}>
       <div className="booking-estimate-main">
       {selectedCar && step >= 2 && <div className="booking-referral-mobile mb-6">{promoCodePanel}</div>}
@@ -4182,11 +4182,11 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <div>
               <span>Your total</span> <span>({trip.paymentMethod})</span>
               <strong>{formatCurrency(grandTotal)}</strong>
-              {step === 2 && <button type="button" className="min-h-6 text-sm underline" onClick={() => setSummaryOpen(true)}>View breakdown</button>}
+              <button type="button" className="min-h-6 text-sm underline" onClick={() => setSummaryOpen(true)}>View breakdown</button>
             </div>
-            {step === 2
-              ? <Button size="lg" className="min-h-11" onClick={continueFromCars}>Continue <ArrowRight aria-hidden="true" /></Button>
-              : <Button variant="outline" onClick={() => setSummaryOpen(true)}>View breakdown</Button>}
+            <Button size="lg" className="min-h-11" disabled={stepNavigation.nextDisabled} onClick={stepNavigation.onNext}>
+              {stepNavigation.nextLabel || 'Continue'} <ArrowRight aria-hidden="true" />
+            </Button>
           </div>
           <Modal open={summaryOpen} onClose={() => setSummaryOpen(false)} title="Price breakdown">
             <Field label="Payment method">
