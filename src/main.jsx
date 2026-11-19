@@ -1467,15 +1467,18 @@ function App() {
 
   useEffect(() => {
     applySeo(location.pathname, settings)
-    if (isAdmin) return
-    trackPageView(location.pathname, location.search)
-  }, [isAdmin, location.pathname, location.search, settings.phone])
+  }, [location.pathname, location.search, settings.phone])
 
+  const lastMeasuredPage = useRef(null)
   useEffect(() => {
-    if (isAdmin) return undefined
-    const onConsentChanged = () => trackPageView(location.pathname, location.search)
-    window.addEventListener('nga:analytics-consent-changed', onConsentChanged)
-    return () => window.removeEventListener('nga:analytics-consent-changed', onConsentChanged)
+    if (isAdmin) {
+      lastMeasuredPage.current = null
+      return
+    }
+    const page = location.pathname + location.search
+    if (lastMeasuredPage.current === page) return
+    lastMeasuredPage.current = page
+    trackPageView(location.pathname, location.search)
   }, [isAdmin, location.pathname, location.search])
 
   useEffect(() => {
@@ -3176,6 +3179,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const [confirmingAnimation, setConfirmingAnimation] = useState(false)
   const [carSelectionPulse, setCarSelectionPulse] = useState('')
   const bookingShellRef = useRef(null)
+  const lastCarSelection = useRef(null)
   const formStartTrackedRef = useRef(false)
   const noVehicleTrackedKeyRef = useRef('')
   const days = validateRentalDates(pickup, ret).rentalDays
@@ -3305,6 +3309,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   function chooseCar(car, displayedDailyRate) {
     const nextId = car.id
     setCarId(nextId)
+    lastCarSelection.current = { carId: nextId, pickup, ret }
     trackEvent('select_item', {
       item_id: nextId,
       item_name: car?.name,
@@ -3316,6 +3321,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       duration_days: days,
       available_count: available.length,
     }, { googleParams: {
+      vehicle_id: nextId,
+      vehicle_name: car.name,
+      vehicle_category: car.category,
       value: displayedDailyRate,
       displayed_daily_rate: displayedDailyRate,
       displayed_total: calculateRentalQuote({ ...quoteOptions, car }).total,
@@ -3652,6 +3660,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       const metaEventId = createMetaEventId('booking-lead')
       const metaTracking = getMetaTrackingSnapshot({ eventId: metaEventId })
       const saved = await data.saveBookingRequest(booking, metaTracking)
+      const selection = lastCarSelection.current
+      const matchesSelection = selection?.carId === saved.carId && selection.pickup === saved.pickupDate && selection.ret === saved.returnDate
       trackEvent('generate_lead', {
         booking_id: saved.id,
         vehicle_id: saved.carId,
@@ -3665,7 +3675,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         addon_count: saved.addons?.length || 0,
         value: saved.totalPrice,
         currency: 'USD',
-      }, { eventId: metaEventId })
+      }, { eventId: metaEventId, googleParams: { matches_car_selection: matchesSelection ? 'yes' : 'no' } })
       data.toast('Booking received. Final confirmation will be emailed within 24 hours.')
       navigate(`/booking/confirmed?id=${saved.id}`)
     } catch (error) {

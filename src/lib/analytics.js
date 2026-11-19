@@ -351,6 +351,8 @@ export function notifyAnalyticsConsentChanged() {
   if (ensureGtag(pathname)) {
     globalThis.gtag('consent', 'update', currentConsentDefaults())
   }
+  captureAttribution(pathname)
   notifyMetaConsentChanged()
+  if (canMeasure(pathname) && !isAdminSurface(pathname)) trackMetaPageView(pathname)
   globalThis.dispatchEvent(new CustomEvent('nga:analytics-consent-changed'))
 }
