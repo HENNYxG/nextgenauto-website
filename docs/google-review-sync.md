@@ -72,8 +72,22 @@ assets. Local dev uses its connected-preview.env; aggregate cache only remains a
 ignored output/google-review-sync/live-summary.json. The temporary authorization
 server has been stopped; the website preview continues on5208 with hot reload.
 
-IMPORTANT: The Google OAuth app is still in Testing mode. Its authorization expires
-after seven days. Before production, complete permanent OAuth publishing/verification
-requirements as applicable, then obtain a fresh durable refresh token and re-test.
-This is separate from Google Business Profile API allowlisting. No website release,
-Cloudflare secret changes, or live listing edits were performed.
+## Google connection moved out of Testing — November 19, 2026
+
+At the owner's explicit request, Google Auth Platform publishing status was changed
+from Testing to In production. This publishes only the OAuth connection configuration;
+the website has not been deployed. Branding uses the existing website home, privacy
+policy and rental terms pages, with carsnextgen.com as its authorized domain. No logo,
+additional OAuth scope, or public website sign-in feature was added.
+
+After the mode change, the existing owner grant was renewed through a loopback
+state/PKCE flow, yielding a new refresh token. Google returned no
+refresh_token_expires_in. A token refresh and actual review fetch succeeded; then the
+local server was restarted with the renewed private env file and its authenticated
+Settings refresh succeeded again (599 reviews / 5.0 at the time of testing).
+The seven-day Testing limitation no longer applies. As with any OAuth connection,
+revocation or other Google token invalidation can still require reauthorization.
+The original Testing token/env and prior branding/audience snapshots were preserved
+privately. The one-time authorization server is stopped; website hot reload remains
+on5208. No Cloudflare secrets, production website, live listing data or customer
+messages were changed.
