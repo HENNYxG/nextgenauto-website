@@ -3189,8 +3189,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     settings: data.settings,
     days,
   }), [selectedAddons, data.addons, trip.pickupTime, trip.returnTime, trip.afterHoursPickup, trip.afterHoursDropoff, trip.luggageTransferPickup, trip.luggageTransferReturn, data.settings.afterHoursFee, addonQuantities, days])
-  const quote = useMemo(() => calculateRentalQuote({
-    car: selectedCar,
+  const quoteOptions = useMemo(() => ({
     referral: referralPolicy,
     pickupDate: trip.pickupDate || pickup,
     pickupTime: trip.pickupTime,
@@ -3204,9 +3203,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     addonDetails: selectedAddonQuoteDetails,
     chargeTaxForCashPayments: data.settings.chargeTaxForCashPayments !== false,
     minimumRentalCharge: data.settings.minimumRentalCharge ?? 185,
-  }), [referralPolicy, selectedCar, trip.pickupDate, pickup, trip.pickupTime, trip.returnDate, ret,
+  }), [referralPolicy, trip.pickupDate, pickup, trip.pickupTime, trip.returnDate, ret,
     trip.returnTime, trip.returnLocation, trip.pickupLocation, data.settings.hotelDeliveryFee, data.settings.hotelDeliveryIncluded, data.settings.hotelCollectionFee, data.settings.hotelCollectionIncluded, data.settings.hotelServiceSeasons, customer.driverAge, trip.paymentMethod,
     selectedAddonQuoteDetails, data.settings.chargeTaxForCashPayments, data.settings.minimumRentalCharge])
+  const quote = useMemo(() => calculateRentalQuote({ ...quoteOptions, car: selectedCar }), [quoteOptions, selectedCar])
   const total = selectedCar ? quote.subtotal : 0
   const tax = selectedCar ? quote.estimatedTax : 0
   const grandTotal = selectedCar ? quote.total : 0
@@ -3302,9 +3302,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     }))
   }
 
-  function chooseCar(nextId) {
+  function chooseCar(car, displayedDailyRate) {
+    const nextId = car.id
     setCarId(nextId)
-    const car = activeCars.find((item) => item.id === nextId)
     trackEvent('select_item', {
       item_id: nextId,
       item_name: car?.name,
@@ -3315,7 +3315,11 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       return_date: ret,
       duration_days: days,
       available_count: available.length,
-    })
+    }, { googleParams: {
+      value: displayedDailyRate,
+      displayed_daily_rate: displayedDailyRate,
+      displayed_total: calculateRentalQuote({ ...quoteOptions, car }).total,
+    } })
     setCarSelectionPulse('')
     window.requestAnimationFrame(() => {
       setCarSelectionPulse(nextId)
@@ -3785,7 +3789,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           <div className="booking-car-grid mt-6 grid gap-3 sm:gap-4">
             {selectionCars.map((car) => {
               const Card = car.soldOut ? 'article' : 'button'
-              return <Card key={car.id} disabled={car.soldOut ? undefined : false} aria-label={car.soldOut ? `${car.name} is unavailable for your dates` : `Select ${car.name}: ${car.similarModels}`} onClick={car.soldOut ? undefined : () => chooseCar(car.id)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border', carSelectionPulse === car.id && 'is-just-selected', car.soldOut && 'is-unavailable')}>
+              const displayedDailyRate = dailyRateForDate(car, pickup)
+              return <Card key={car.id} disabled={car.soldOut ? undefined : false} aria-label={car.soldOut ? `${car.name} is unavailable for your dates` : `Select ${car.name}: ${car.similarModels}`} onClick={car.soldOut ? undefined : () => chooseCar(car, displayedDailyRate)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border', carSelectionPulse === car.id && 'is-just-selected', car.soldOut && 'is-unavailable')}>
                 <div className="car-select-image w-full overflow-hidden rounded-2xl bg-secondary p-2">
                   <img src={car.image} alt={car.name} decoding="async" className="h-full w-full object-contain" />
                 </div>
@@ -3799,7 +3804,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     <span className="flex items-center gap-1"><Users className="h-3 w-3" />{car.seats}</span>
                     <span className="flex items-center gap-1"><Cog className="h-3 w-3" />{car.transmission}</span>
                   </div>
-                  <div className="mt-2 text-xl font-bold">${dailyRateForDate(car, pickup)}<span className="text-xs font-normal text-muted-foreground">/day</span></div>
+                  <div className="mt-2 text-xl font-bold">${displayedDailyRate}<span className="text-xs font-normal text-muted-foreground">/day</span></div>
                   {car.soldOut && (
                     <div className="mt-3">
                       <div className="font-bold text-red-700">Unavailable for your dates</div>
