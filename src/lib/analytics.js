@@ -342,7 +342,7 @@ export function trackEvent(name, params = {}, options = {}) {
   globalThis.gtag('event', name, {
     ...attributionEventParams(),
     ...runtimeMeasurementParams(),
-    ...attributionSafeEventParams(params),
+    ...attributionSafeEventParams({ ...params, ...options.googleParams }),
   })
 }
 
