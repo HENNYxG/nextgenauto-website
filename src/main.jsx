@@ -34,7 +34,7 @@ import { getAdminBookingStatusPresentation } from './lib/adminBookingPresentatio
 import { defaultPickupDate, defaultReturnDate, earliestPickupDate, flightArrivalTimeOptions, hasMinimumPickupLeadTime, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates, pickupInstructionsSendAt } from './lib/bookingDates.js'
 import { afterHoursSelectionCount, isAfterHoursTime, calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
 import { buildBookingAddonDetails, buildLuggageTransferDetail, luggageTransferBothWaysPrice, isLuggageTransferAddon, validateLuggageTransferPatch, validateAfterHoursFeePatch, addonPriceLabel, addonQuantity, addonShowsQuantity, buildAddonDetail, isAfterHoursAddon } from './lib/addonPricing.js'
-import { applySeo, carIdFromRoute, carPath, getCarSeoContent, getFleetPageContent } from './seo.js'
+import { applySeo, carIdFromRoute, carPath, getCarSeoContent, getFleetPageContent, homeHero } from './seo.js'
 import {
   Armchair,
   ArrowDown,
@@ -2233,6 +2233,7 @@ function PublicRoutes({ location, data }) {
 }
 
 function Home({ data }) {
+  const heroCopy = homeHero[localeFromPath(window.location.pathname)]
   const featured = data.cars.filter((car) => car.status === 'active' && car.featured)
   const [searchQuery, setSearchQuery] = useState(null)
 
@@ -2249,9 +2250,10 @@ function Home({ data }) {
               <span className="h-1.5 w-1.5 rounded-full bg-primary" /> Aruba's modern car rental
             </span>
             <h1 className="mt-6 text-5xl font-bold tracking-tight sm:text-6xl lg:text-7xl">
-              Drive the island<br />
-              <span className="bg-gradient-to-r from-primary to-amber-400 bg-clip-text text-transparent">your way.</span>
+              {heroCopy.lead}{' '}<br />
+              <span className="bg-gradient-to-r from-primary to-amber-400 bg-clip-text text-transparent">{heroCopy.place}</span>
             </h1>
+            <p className="mt-3 text-2xl font-semibold">{heroCopy.slogan}</p>
             <p className="mt-6 max-w-xl text-lg text-muted-foreground">
               From weekend trips to monthly rentals; compact cars to 12-seater vans, our family-owned rental agency makes pickup fast, easy and FREE to help you start discovering Aruba as soon as you land! Message us directly on WhatsApp for special pricing.
             </p>
