@@ -272,11 +272,17 @@ export function getFleetPageContent(locale = 'en') {
   return fleetPageContent[locale] || fleetPageContent.en
 }
 
+export const homeHero = {
+  en: { lead: 'Car rental', place: 'in Aruba', slogan: 'Drive the island your way' },
+  es: { lead: 'Alquiler de autos', place: 'en Aruba', slogan: 'Recorre la isla a tu manera' },
+  nl: { lead: 'Auto huren', place: 'op Aruba', slogan: 'Ontdek het eiland op uw manier' },
+}
+
 const routeMeta = {
   en: {
     '/': {
       title: 'Next Gen Car Rental Aruba | Airport Pickup and Hotel Delivery',
-      heading: 'Rental cars in Aruba with easy airport and hotel pickup',
+      heading: `${homeHero.en.lead} ${homeHero.en.place}`,
       description: localeInfo.en.siteDescription,
       imageAlt: 'Next Gen Auto rental cars in Aruba',
       breadcrumbs: [['Home', '/']],
@@ -334,7 +340,7 @@ const routeMeta = {
   es: {
     '/': {
       title: 'Alquiler de Autos en Aruba | Next Gen Auto',
-      heading: 'Alquiler de autos en Aruba con recogida fácil',
+      heading: `${homeHero.es.lead} ${homeHero.es.place}`,
       description: localeInfo.es.siteDescription,
       imageAlt: 'Autos de alquiler de Next Gen Auto en Aruba',
       breadcrumbs: [['Inicio', '/']],
@@ -392,7 +398,7 @@ const routeMeta = {
   nl: {
     '/': {
       title: 'Auto huren op Aruba | Next Gen Auto autoverhuur',
-      heading: 'Auto huren op Aruba met eenvoudig ophalen',
+      heading: `${homeHero.nl.lead} ${homeHero.nl.place}`,
       description: localeInfo.nl.siteDescription,
       imageAlt: 'Huurauto’s van Next Gen Auto op Aruba',
       breadcrumbs: [['Home', '/']],
@@ -727,6 +733,7 @@ export function renderStaticSeoBody(pathname) {
   </header>
   <main class="static-seo-main">
     <h1>${escapeHtml(meta.heading || meta.title)}</h1>
+    ${basePath === '/' ? `<p>${escapeHtml(homeHero[locale].slogan)}</p>` : ''}
     <p>${escapeHtml(meta.description)}</p>
     ${extra}
     <nav class="static-seo-related" aria-label="${byLocale(locale, { en: 'Related pages', es: 'Páginas relacionadas', nl: 'Gerelateerde pagina’s' })}">
