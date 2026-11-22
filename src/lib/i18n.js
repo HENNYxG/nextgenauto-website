@@ -1407,6 +1407,16 @@ serviceTranslations.push(...[
     "één dag huur plus belasting"
   ],
   [
+    "No-show fee",
+    "Cargo por no presentarse",
+    "Kosten bij niet verschijnen"
+  ],
+  [
+    "If you miss pickup without canceling, we charge one day’s rental.",
+    "Si no se presenta a recoger el vehículo y no ha cancelado, le cobraremos un día de alquiler.",
+    "Als u de auto niet ophaalt en niet hebt geannuleerd, brengen we één huurdag in rekening."
+  ],
+  [
     "All cancellation deadlines use Aruba time.",
     "Todos los plazos de cancelación se expresan en la hora de Aruba.",
     "Alle annuleringsdeadlines volgen de tijd op Aruba."

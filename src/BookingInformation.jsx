@@ -15,6 +15,7 @@ export function CancellationPolicyDetails() {
     <p><strong>Booked more than 72 hours and up to 7 days before pickup:</strong> free cancellation at least <strong>48 hours</strong> before pickup.</p>
     <p><strong>Booked within 72 hours of pickup, or canceling after your deadline:</strong> the charge is <strong>one day’s rental plus tax</strong>.</p>
     <p>If already paid, the remaining amount is refunded.</p>
+    <p><strong>No-show fee</strong> — <span>If you miss pickup without canceling, we charge one day’s rental.</span></p>
   </div>
 }
 
