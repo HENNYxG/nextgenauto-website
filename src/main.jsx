@@ -1,3 +1,4 @@
+import BookingAlerts from './BookingAlerts.jsx'
 import { availabilityWhatsappMessage } from './lib/availabilityContact.js'
 import BookingInformation, { AirportMeetingButton, CancellationPolicyDetails } from './BookingInformation.jsx'
 import { accommodationDetails, returnAccommodationErrors } from './lib/accommodationDetails.js'
@@ -5556,7 +5557,7 @@ function AdminLogin({ data }) {
       data.setBookings([])
       data.setSession(session)
       data.toast('Welcome back!')
-      navigate('/admin')
+      if (window.location.pathname !== '/admin/bookings') navigate('/admin')
     } catch (error) {
       const message = error.message || 'Invalid credentials.'
       setFormError(message)
@@ -6193,6 +6194,7 @@ function AdminBookings({ data }) {
         title="Bookings"
         description="Search, review, confirm, reject, and track every reservation request."
       />
+      <BookingAlerts />
       <div className="admin-status-filters flex gap-2 rounded-2xl border border-border bg-card p-2" aria-label="Booking status filters">
         {statuses.map((status) => (
           <button

@@ -103,7 +103,7 @@ function normalizeMetaTracking(value) {
   }
 }
 
-export function createBookingService({ store, emailer, analytics, settings = {}, getSiteData, now = () => new Date(), uuid = () => crypto.randomUUID() }) {
+export function createBookingService({ store, emailer, analytics, onCreated, settings = {}, getSiteData, now = () => new Date(), uuid = () => crypto.randomUUID() }) {
   async function currentContactSettings() {
     if (!getSiteData) return settings
     try {
@@ -227,6 +227,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
       })
       if (referralCode && input.quotedVehicleDiscount !== undefined && (!Number.isFinite(Number(input.quotedVehicleDiscount)) || Math.abs(Number(input.quotedVehicleDiscount) - quote.vehicleDiscount) > 0.001)) throw Object.assign(new Error('The discount has changed. Please apply your code again and review the updated total.'), { statusCode: 409 })
       authoritativePricing = {
+        vehicleName: car.name,
         vehiclePricePerDay: Number(car.pricePerDay),
         days: quote.actualRentalDays,
         actualRentalDays: quote.actualRentalDays,
@@ -297,6 +298,7 @@ export function createBookingService({ store, emailer, analytics, settings = {},
     }
 
     await store.create(booking)
+    await onCreated?.(booking)
     const contactSettings = await currentContactSettings()
     const customerEmail = renderBookingReceivedCustomerEmail(booking, contactSettings)
     const teamEmail = renderBookingReceivedTeamEmail(booking, contactSettings)
