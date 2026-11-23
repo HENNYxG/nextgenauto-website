@@ -638,7 +638,11 @@ function readStorage(key, fallback) {
 function useStoredState(key, fallback) {
   const [value, setValue] = useState(() => readStorage(key, fallback))
   useEffect(() => {
-    localStorage.setItem(key, JSON.stringify(value))
+    try {
+      localStorage.setItem(key, JSON.stringify(value))
+    } catch {
+      // Browser storage can be full or unavailable. Keep using the current state.
+    }
   }, [key, value])
   return [value, setValue]
 }
