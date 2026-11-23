@@ -26,6 +26,7 @@ test('send encrypts the alert and removes expired subscriptions', async t => {
   let removed = false
   const env = {PUSH_PUBLIC_KEY:vapid.getPublicKey().toString('base64url'), PUSH_PRIVATE_KEY:vapid.getPrivateKey().toString('base64url'), DB:{prepare(){return {bind(){return {run(){removed=true}}}}}}}
   t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(init.redirect, 'manual')
     assert.equal(url, sub.endpoint)
     assert.equal(init.headers['content-encoding'], 'aes128gcm')
     assert.match(init.headers.authorization, /^vapid /)
