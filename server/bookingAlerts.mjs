@@ -23,7 +23,7 @@ export async function deliverAlert(env, sub, data) {
   const payload = await buildPushPayload({ data, options: { ttl: 3600 } }, sub, {
     subject: 'mailto:office@carsnextgen.com', publicKey: env.PUSH_PUBLIC_KEY, privateKey: env.PUSH_PRIVATE_KEY,
   })
-  const response = await fetch(sub.endpoint, { ...payload, redirect: 'error' })
+  const response = await fetch(sub.endpoint, { ...payload, redirect: 'manual' })
   if ([404,410].includes(response.status)) await env.DB.prepare('DELETE FROM booking_push_devices WHERE endpoint=? AND subscription=?').bind(sub.endpoint, JSON.stringify(sub)).run()
   if (!response.ok) fail('The phone alert service declined delivery. Enable alerts again and retry.', 502)
 }
