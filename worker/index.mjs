@@ -1,3 +1,4 @@
+import { alertDevices, deviceAction } from '../server/bookingAlerts.mjs'
 import { publicReferral, resolveReferralPartner } from '../src/lib/referrals.js'
 import { applyBookingPatch, createBookingService } from '../server/bookingService.mjs'
 import { createD1BookingStore } from '../server/d1BookingStore.mjs'
@@ -125,7 +126,7 @@ async function serveCarImage(request, env, pathname) {
   return new Response(request.method === 'HEAD' ? null : object.body, { headers })
 }
 
-async function handleApi(request, env) {
+async function handleApi(request, env, ctx) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(request, env) })
 
   const url = new URL(request.url)
@@ -143,6 +144,19 @@ async function handleApi(request, env) {
         country,
         suggestedLanguage: suggestedLanguage(request, country),
       })
+    }
+
+    const alertsRoute = url.pathname.match(/^\/api\/admin\/alerts\/(config|enable|disable|test|status)$/)
+    if (alertsRoute) {
+      requireAdminHost()
+      const session = await requireAdminSession(request, env, authStore)
+      const action = alertsRoute[1]
+      if (request.method !== (action === 'config' ? 'GET' : 'POST')) return json(request, env, { error: 'Method not allowed.' }, 405)
+      if (action !== 'config' && (!request.headers.get('content-type')?.includes('application/json') ||
+        (request.headers.get('origin') && request.headers.get('origin') !== url.origin))) return json(request, env, { error: 'Invalid origin.' }, 403)
+      const result = deviceAction(env, session.email, action, await readJson(request))
+      if (action === 'test' && ctx) ctx.waitUntil(result.catch(() => console.error('Test alert failed.')))
+      return json(request, env, await result)
     }
 
     if (url.pathname === '/api/admin/login' && request.method === 'POST') {
@@ -237,7 +251,11 @@ async function handleApi(request, env) {
             clientUserAgent: request.headers.get('User-Agent') || '',
           }
         }
-        return json(request, env, { booking: toCustomerBooking(await service(env).createBookingRequest(payload)) }, 201)
+        return json(request, env, { booking: toCustomerBooking(await service(env, { onCreated(booking) {
+          const task = alertDevices(env, booking).catch(() => console.error('Booking alert dispatch failed.'))
+          if (ctx) ctx.waitUntil(task)
+          else return task
+        } }).createBookingRequest(payload)) }, 201)
       }
     }
 
@@ -497,7 +515,7 @@ async function withNoindexHeaders(response, headers, status = response.status, e
   const noindexMeta = '<meta name="robots" content="noindex, nofollow" />'
   let html = await response.text()
   if (excludeTracking) {
-    html = html
+    html = html.replace('</head>', '<link rel="manifest" href="/admin/alerts.webmanifest"></head>')
       .replace(/<script\b[^>]*data-nga-gtm="true"[^>]*>[\s\S]*?<\/script>/gi, '')
       .replace(/<noscript\b[^>]*data-nga-gtm="true"[^>]*>[\s\S]*?<\/noscript>/gi, '')
   }
@@ -596,12 +614,12 @@ async function serve404(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url)
     const redirectUrl = canonicalRedirectUrl(request, env)
     if (redirectUrl) return Response.redirect(redirectUrl, 301)
 
-    if (url.pathname.startsWith('/api/')) return handleApi(request, env)
+    if (url.pathname.startsWith('/api/')) return handleApi(request, env, ctx)
 
     if (url.pathname.startsWith('/car-images/')) {
       const image = await serveCarImage(request, env, url.pathname)

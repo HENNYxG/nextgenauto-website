@@ -1,0 +1,9 @@
+{
+  "id": "/admin",
+  "name": "Next Gen Auto",
+  "short_name": "Next Gen Auto",
+  "start_url": "/admin/bookings",
+  "scope": "/admin",
+  "display": "standalone",
+  "icons": [{"src":"/apple-touch-icon.png","sizes":"180x180","type":"image/png"}]
+}
