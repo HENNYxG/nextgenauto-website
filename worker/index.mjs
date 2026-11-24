@@ -252,7 +252,7 @@ async function handleApi(request, env, ctx) {
           }
         }
         return json(request, env, { booking: toCustomerBooking(await service(env, { onCreated(booking) {
-          const task = alertDevices(env, booking).catch(() => console.error('Booking alert dispatch failed.'))
+          const task = alertDevices(env, booking).catch(() => console.error('booking_push_dispatch_failed', { bookingId: booking.id }))
           if (ctx) ctx.waitUntil(task)
           else return task
         } }).createBookingRequest(payload)) }, 201)

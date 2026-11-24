@@ -24,14 +24,19 @@ export async function deliverAlert(env, sub, data) {
     subject: 'mailto:office@carsnextgen.com', publicKey: env.PUSH_PUBLIC_KEY, privateKey: env.PUSH_PRIVATE_KEY,
   })
   const response = await fetch(sub.endpoint, { ...payload, redirect: 'manual' })
+  console.info('booking_push_response', { bookingId: data.booking, sample: data.sample, provider: new URL(sub.endpoint).hostname, status: response.status })
   if ([404,410].includes(response.status)) await env.DB.prepare('DELETE FROM booking_push_devices WHERE endpoint=? AND subscription=?').bind(sub.endpoint, JSON.stringify(sub)).run()
   if (!response.ok) fail('The phone alert service declined delivery. Enable alerts again and retry.', 502)
 }
 export async function alertDevices(env, booking) {
-  if (!env.PUSH_PRIVATE_KEY) return
+  if (!env.PUSH_PRIVATE_KEY || !env.PUSH_PUBLIC_KEY) {
+    console.error('booking_push_unconfigured', { bookingId: booking.id })
+    return
+  }
   const { results } = await env.DB.prepare('SELECT subscription FROM booking_push_devices').all()
+  console.info('booking_push_attempt', { bookingId: booking.id, deviceCount: results.length })
   const statuses = await Promise.allSettled(results.map(row => deliverAlert(env, JSON.parse(row.subscription), bookingAlert(booking))))
-  if (statuses.some(status => status.status === 'rejected')) console.error('A booking alert could not be delivered.')
+  if (statuses.some(status => status.status === 'rejected')) console.error('booking_push_failure', { bookingId: booking.id, failedDeviceCount: statuses.filter(s => s.status === 'rejected').length })
 }
 export async function deviceAction(env, owner, action, body) {
   if (!env.PUSH_PRIVATE_KEY || !env.PUSH_PUBLIC_KEY) fail('Booking alerts are not configured.', 503)
