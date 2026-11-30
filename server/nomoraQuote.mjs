@@ -6,6 +6,12 @@
 // from pricing-quote, add-on lines from its addonRates, tax and fees in the
 // order class-booking computes them (see nomoraMoney.mjs). The site's own
 // rules decide only which Nomora add-ons go on the booking.
+//
+// Row labels: a row that the site's own formula also prints (vehicle days,
+// free hours, the minimum line, hotel delivery and collection, luggage) keeps
+// that wording. Paid hours, the after-hours row and the add-on rows have a
+// wording of their own here, so that their Spanish and Dutch entries in
+// src/lib/i18n.js can never touch a row of the switch-off site.
 
 import { AFTER_HOURS_ADDON_ID } from '../src/lib/addonPricing.js'
 import { afterHoursSelectionCount, validateRentalDates } from '../src/lib/rentalPricing.js'
@@ -17,6 +23,18 @@ const HOTEL_DELIVERY_PICKUP = 'Hotel/Airbnb Drop Off'
 const HOTEL_COLLECTION_RETURN = /^hotel\/airbnb pick[- ]?up$/i
 const MAX_ADDON_QUANTITY = 99
 const MAX_MINIMUM_QUANTITY = 100000
+
+// A site charge whose Nomora item is missing is not in the total. The customer
+// reads which one, and that the team will price it. English here; i18n.js
+// holds the Spanish and Dutch.
+export const UNPRICED_RULE_NOTICES = {
+  under25: 'The under-25 fee is not included in this total. Our team will confirm its price.',
+  afterHours: 'The after-hours fee is not included in this total. Our team will confirm its price.',
+  hotelDelivery: 'Hotel delivery is not included in this total. Our team will confirm its price.',
+  hotelCollection: 'Hotel collection is not included in this total. Our team will confirm its price.',
+  luggage: 'Luggage transfer is not included in this total. Our team will confirm its price.',
+  minimumCharge: 'The minimum rental charge is not included in this total. Our team will confirm its price.',
+}
 
 // "185" for a whole amount, "185.50" otherwise: the figures a label quotes.
 function money(value) {
@@ -100,6 +118,8 @@ export function composeNomoraQuote({
   const nomoraAddons = new Map()
   const missingItems = []
   const notices = []
+  // Rules that apply but could not be priced, by rule key.
+  const unpriced = new Set()
   // Nomora multiplies the unrounded rate (rate × days × quantity), adds the
   // lines up and rounds the sum once. The same steps here; only what is shown
   // is rounded, afterwards.
@@ -111,71 +131,81 @@ export function composeNomoraQuote({
   const rateOf = (item) => round2(exactRate(item))
   const isDaily = (item) => item.pricingType !== 'one_time'
   const exactLine = (item, quantity) => (isDaily(item) ? exactRate(item) * addonDays * quantity : exactRate(item) * quantity)
+  // One entry per add-on row. `shown` is the row's rounded amount; the last
+  // row takes up the cent or two by which the rounded rows miss Nomora's
+  // rounded add-on total (see below).
   const charge = (item, quantity) => {
     nomoraAddons.set(item.id, (nomoraAddons.get(item.id) || 0) + quantity)
-    return round2(exactLine(item, quantity))
+    return { item, quantity, shown: round2(exactLine(item, quantity)) }
   }
   // The add-on total as Nomora sums it: its own item order, unrounded lines.
   const exactEquipmentTotal = (extraItem = null, extraQuantity = 0) => equipment.reduce((sum, item) => {
     const quantity = (nomoraAddons.get(item.id) || 0) + (extraItem && item.id === extraItem.id ? extraQuantity : 0)
     return quantity > 0 ? sum + exactLine(item, quantity) : sum
   }, 0)
-  const ruleItem = (key) => {
+  // The Nomora item that carries a site rule. When it is missing the rule is
+  // not charged: it is logged, noted for the staff, and shown to the customer
+  // as a service the team will price, never as free.
+  const ruleItem = (key, rule) => {
     const item = findNomoraItem(equipment, NOMORA_RULE_ITEMS[key])
-    if (!item) missingItems.push(NOMORA_RULE_ITEMS[key])
+    if (!item) {
+      missingItems.push(NOMORA_RULE_ITEMS[key])
+      if (!unpriced.has(rule)) {
+        unpriced.add(rule)
+        notices.push({ code: 'RULE_UNPRICED', rule, message: UNPRICED_RULE_NOTICES[rule] })
+      }
+    }
     return item
   }
+  const rowLabel = (name, item, quantity) => `${name}${quantity > 1 ? ` × ${quantity}` : ''} (${isDaily(item) ? `${plural(addonDays, 'day')} × ` : 'one-time '}$${money(rateOf(item))})`
 
   // Driver aged 21 to 24.
-  let under25FeePerDay = 0
-  let under25FeeTotal = 0
-  let under25Label = ''
+  let under25 = null
   const age = Number(trip.driverAge)
-  if (car.under25FeeEnabled !== false && age >= 21 && age < 25) {
-    const item = ruleItem('under25')
-    if (item) {
-      under25FeePerDay = rateOf(item)
-      under25FeeTotal = charge(item, 1)
-      under25Label = isDaily(item) ? `Under 25 fee (${plural(addonDays, 'day')} × $${under25FeePerDay})` : 'Under 25 fee (one-time)'
-    }
+  const under25Applies = car.under25FeeEnabled !== false && age >= 21 && age < 25
+  if (under25Applies) {
+    const item = ruleItem('under25', 'under25')
+    if (item) under25 = charge(item, 1)
   }
 
   // Pickup or return outside 08:00 to 17:00.
-  const addonDetails = []
+  const addonRows = []
   const afterHoursQuantity = afterHoursSelectionCount({ pickupTime: trip.pickupTime, returnTime: trip.returnTime })
   if (afterHoursQuantity > 0) {
-    const item = ruleItem('afterHours')
+    const item = ruleItem('afterHours', 'afterHours')
     if (item) {
       const price = rateOf(item)
-      addonDetails.push({
-        id: AFTER_HOURS_ADDON_ID,
-        name: 'After Hours Pickup/Dropoff',
-        label: `After Hours Pickup/Dropoff (${afterHoursQuantity} × $${price})`,
-        quantity: afterHoursQuantity,
-        billingType: 'per-service',
-        pricePerDay: price,
-        total: charge(item, afterHoursQuantity),
+      addonRows.push({
+        entry: charge(item, afterHoursQuantity),
+        detail: {
+          id: AFTER_HOURS_ADDON_ID,
+          name: 'After Hours Pickup/Dropoff',
+          label: `After-hours pickup/return (${afterHoursQuantity} × $${money(price)})`,
+          quantity: afterHoursQuantity,
+          billingType: 'per-service',
+          pricePerDay: price,
+        },
       })
     }
   }
 
   // Hotel delivery and collection: the window and the included switches stay
   // in the site's settings, the price is Nomora's.
-  let hotelDeliveryFee = 0
+  let delivery = null
   const hotelDelivery = trip.pickupLocation === HOTEL_DELIVERY_PICKUP
   if (hotelDelivery) {
     const inSeason = seasonFor(settings, trip.pickupDate)
     const charged = inSeason || normalizeServiceSettings(settings).hotelDeliveryIncluded === false
-    const item = charged ? ruleItem(inSeason ? 'hotelDeliverySeason' : 'hotelDelivery') : null
-    if (item) hotelDeliveryFee = charge(item, 1)
+    const item = charged ? ruleItem(inSeason ? 'hotelDeliverySeason' : 'hotelDelivery', 'hotelDelivery') : null
+    if (item) delivery = charge(item, 1)
   }
-  let hotelPickupFee = 0
+  let collection = null
   const hotelCollection = HOTEL_COLLECTION_RETURN.test(String(trip.returnLocation || ''))
   if (hotelCollection) {
     const inSeason = seasonFor(settings, trip.returnDate)
     const charged = inSeason || normalizeServiceSettings(settings).hotelCollectionIncluded === false
-    const item = charged ? ruleItem(inSeason ? 'hotelCollectionSeason' : 'hotelCollection') : null
-    if (item) hotelPickupFee = charge(item, 1)
+    const item = charged ? ruleItem(inSeason ? 'hotelCollectionSeason' : 'hotelCollection', 'hotelCollection') : null
+    if (item) collection = charge(item, 1)
   }
 
   // The add-ons the customer ticked.
@@ -192,14 +222,16 @@ export function composeNomoraQuote({
     const quantity = item.allowQuantity === true && Number.isSafeInteger(requested) && requested > 0 ? Math.min(requested, limit) : 1
     const price = rateOf(item)
     const daily = isDaily(item)
-    addonDetails.push({
-      id: definition.siteId,
-      name: item.name,
-      label: `${quantity > 1 ? `${item.name} x${quantity}` : item.name} (${daily ? plural(addonDays, 'day') : 'one-time'})`,
-      quantity,
-      billingType: daily ? 'daily' : 'one-time',
-      ...(daily ? { pricePerDay: price } : { price }),
-      total: charge(item, quantity),
+    addonRows.push({
+      entry: charge(item, quantity),
+      detail: {
+        id: definition.siteId,
+        name: item.name,
+        label: rowLabel(item.name, item, quantity),
+        quantity,
+        billingType: daily ? 'daily' : 'one-time',
+        ...(daily ? { pricePerDay: price } : { price }),
+      },
     })
   }
 
@@ -210,31 +242,35 @@ export function composeNomoraQuote({
     const directions = [luggagePickup && 'At pickup', luggageReturn && 'At return'].filter(Boolean)
     const both = directions.length === 2
     const roundTrip = both ? findNomoraItem(equipment, NOMORA_RULE_ITEMS.luggageRoundTrip) : null
-    const oneWay = roundTrip ? null : ruleItem('luggageOneWay')
+    const oneWay = roundTrip ? null : ruleItem('luggageOneWay', 'luggage')
     if (roundTrip) {
-      const total = charge(roundTrip, 1)
-      addonDetails.push({
-        id: luggageAddonId,
-        name: 'Luggage Transfer',
-        label: `Luggage transfer (At pickup + At return; round trip — $${total})`,
-        quantity: 2,
-        billingType: 'round-trip',
-        pricePerDay: total,
-        roundTripPrice: total,
-        total,
-        directions: { pickup: true, return: true },
+      addonRows.push({
+        entry: charge(roundTrip, 1),
+        // The label quotes the row's amount, so it is written once that is final.
+        detail: (shown) => ({
+          id: luggageAddonId,
+          name: 'Luggage Transfer',
+          label: `Luggage transfer (At pickup + At return; round trip — $${money(shown)})`,
+          quantity: 2,
+          billingType: 'round-trip',
+          pricePerDay: shown,
+          roundTripPrice: shown,
+          directions: { pickup: true, return: true },
+        }),
       })
     } else if (oneWay) {
       const price = rateOf(oneWay)
-      addonDetails.push({
-        id: luggageAddonId,
-        name: 'Luggage Transfer',
-        label: `Luggage transfer (${directions.join(' + ')}; ${directions.length} × $${price})`,
-        quantity: directions.length,
-        billingType: 'per-service',
-        pricePerDay: price,
-        total: charge(oneWay, directions.length),
-        directions: { pickup: luggagePickup, return: luggageReturn },
+      addonRows.push({
+        entry: charge(oneWay, directions.length),
+        detail: {
+          id: luggageAddonId,
+          name: 'Luggage Transfer',
+          label: `Luggage transfer (${directions.join(' + ')}; ${directions.length} × $${money(price)})`,
+          quantity: directions.length,
+          billingType: 'per-service',
+          pricePerDay: price,
+          directions: { pickup: luggagePickup, return: luggageReturn },
+        },
       })
     }
   }
@@ -248,47 +284,94 @@ export function composeNomoraQuote({
   const minimumBase = hasDays ? vehicleDaysTotal : vehicleBaseCharge
   const minimumItem = minimumRentalCharge > 0 ? findNomoraItem(equipment, NOMORA_RULE_ITEMS.minimumCharge) : null
   const minimumUnit = minimumItem ? exactRate(minimumItem) : 0
+  const minimumLimit = Number(minimumItem?.maxQuantity) > 0 ? Number(minimumItem.maxQuantity) : MAX_MINIMUM_QUANTITY
 
   // Everything below is a function of the top-up quantity, because a
   // whole-booking code also discounts the top-up itself.
   const quoteTotalWith = (quantity) => round2(vehicleBaseCharge + exactEquipmentTotal(minimumItem, quantity) + insuranceTotal + locationTotal)
+  const wholeBooking = (code) => Boolean(code) && code.rentalOnly === false
   const discountWith = (quantity, code = promo) => !code ? 0 : promoDiscountAmount({
     discountType: code.discountType,
     discountValue: code.discountValue,
     // A rental-only code (Nomora's default) discounts the vehicle charge
     // alone; any other code discounts the whole quote total.
-    base: code.rentalOnly === false ? quoteTotalWith(quantity) : vehicleBaseCharge,
+    base: wholeBooking(code) ? quoteTotalWith(quantity) : vehicleBaseCharge,
   })
   // The day charges after Nomora's discount, the discount counted against
   // them in full, with `quantity` of the top-up item added.
   const dayChargesWith = (quantity, code = promo) => round2(minimumBase + minimumUnit * quantity - discountWith(quantity, code))
-  // The smallest whole quantity that brings the day charges to the minimum.
+  // The smallest whole quantity of the top-up item that brings the day
+  // charges to the minimum, worked out directly, or null when no quantity
+  // can: a whole-booking code of 100% discounts every top-up away, and the
+  // item may cap its quantity below what is needed.
   const minimumQuantityFor = (code = promo) => {
-    if (!minimumItem || !(minimumUnit > 0) || dayChargesWith(0, code) >= minimumRentalCharge) return 0
-    const start = Math.max(1, Math.ceil((minimumRentalCharge - dayChargesWith(0, code)) / minimumUnit) - 1)
-    for (let quantity = start; quantity <= MAX_MINIMUM_QUANTITY; quantity += 1) {
-      if (dayChargesWith(quantity, code) >= minimumRentalCharge) return quantity
+    if (dayChargesWith(0, code) >= minimumRentalCharge) return 0
+    if (!minimumItem || !(minimumUnit > 0)) return null
+    const value = Number(code?.discountValue) || 0
+    let estimate
+    if (!wholeBooking(code)) {
+      // The discount does not move with the top-up.
+      estimate = (minimumRentalCharge - dayChargesWith(0, code)) / minimumUnit
+    } else if (code.discountType === 'fixed') {
+      // Once the quote total passes the amount, the discount is that amount.
+      estimate = (minimumRentalCharge - minimumBase + value) / minimumUnit
+    } else {
+      const kept = 1 - value / 100
+      if (!(kept > 0)) return null
+      estimate = (minimumRentalCharge - minimumBase + (value / 100) * quoteTotalWith(0)) / (minimumUnit * kept)
     }
-    // A code that discounts everything away cannot be topped up.
-    return 0
+    if (!Number.isFinite(estimate) || estimate > minimumLimit) return null
+    // Cent rounding can move the answer by a unit: settle it within a few
+    // steps of the estimate, never by searching.
+    let quantity = Math.max(0, Math.ceil(estimate) - 2)
+    for (let step = 0; step < 5 && dayChargesWith(quantity, code) < minimumRentalCharge; step += 1) quantity += 1
+    return dayChargesWith(quantity, code) >= minimumRentalCharge && quantity <= minimumLimit ? quantity : null
   }
-  const minimumQuantity = minimumQuantityFor()
-  const minimumQuantityWithoutCode = minimumQuantityFor(null)
-  if (minimumRentalCharge > 0 && !minimumItem && round2(minimumBase - discountWith(0)) < minimumRentalCharge) missingItems.push(NOMORA_RULE_ITEMS.minimumCharge)
-  const minimumChargeAdjustment = minimumQuantity > 0 ? charge(minimumItem, minimumQuantity) : 0
+  const neededWithCode = minimumQuantityFor()
+  const neededWithoutCode = minimumQuantityFor(null)
+  // A code that leaves the minimum out of reach cannot be used on this
+  // booking online. The caller prices the trip again without it.
+  if (promo && neededWithCode === null && minimumItem && minimumUnit > 0 && neededWithoutCode !== null) {
+    return { promoUnusable: 'minimum' }
+  }
+  let minimum = null
+  if (neededWithCode === null) {
+    // No item to top up with: the minimum is left for the team to price.
+    missingItems.push(NOMORA_RULE_ITEMS.minimumCharge)
+    unpriced.add('minimumCharge')
+    notices.push({ code: 'RULE_UNPRICED', rule: 'minimumCharge', message: UNPRICED_RULE_NOTICES.minimumCharge })
+  } else if (neededWithCode > 0) {
+    minimum = charge(minimumItem, neededWithCode)
+  }
 
   // ── Totals, in class-booking's order ──
   const equipmentTotal = round2(exactEquipmentTotal())
   const quoteTotal = round2(vehicleBaseCharge + equipmentTotal + insuranceTotal + locationTotal)
   const vehicleDiscount = Math.min(discountWith(0), quoteTotal)
-  // What the day charges come to after the discount and the top-up. The item
-  // is sold in whole units, so this can sit up to one unit above the minimum.
-  const minimumChargeTotal = round2(minimumBase + minimumChargeAdjustment - vehicleDiscount)
   const subtotal = round2(Math.max(0, quoteTotal - vehicleDiscount))
   const vatRate = Number(pricing.vatOnTop?.ratePercent)
   const vat = Number.isFinite(vatRate) && vatRate > 0 ? applyVatOnTop(subtotal, vatRate) : null
   const estimatedTax = vat ? vat.vatAmount : 0
   const afterTax = vat ? vat.grossTotal : subtotal
+
+  // The rows show rounded amounts; Nomora rounds their sum once. Where the
+  // two differ, by a cent or two, the last add-on row carries the difference,
+  // so the rows a customer reads add up to the subtotal.
+  const shownRows = [minimum, delivery, collection, under25, ...addonRows.map((row) => row.entry)].filter(Boolean)
+  const roundingGap = round2(equipmentTotal - shownRows.reduce((sum, entry) => sum + entry.shown, 0))
+  if (roundingGap !== 0 && shownRows.length) {
+    const last = shownRows.at(-1)
+    last.shown = round2(last.shown + roundingGap)
+  }
+  const minimumChargeAdjustment = minimum ? minimum.shown : 0
+  const hotelDeliveryFee = delivery ? delivery.shown : 0
+  const hotelPickupFee = collection ? collection.shown : 0
+  const under25FeeTotal = under25 ? under25.shown : 0
+  const under25FeePerDay = under25 ? rateOf(under25.item) : 0
+  const addonDetails = addonRows.map(({ entry, detail }) => ({ ...(typeof detail === 'function' ? detail(entry.shown) : detail), total: entry.shown }))
+  // What the day charges come to after the discount and the top-up. The item
+  // is sold in whole units, so this can sit up to one unit above the minimum.
+  const minimumChargeTotal = round2(minimumBase + minimumChargeAdjustment - vehicleDiscount)
 
   // Fees: the ones every request takes, plus the card fee when asked for.
   const mandatoryFees = (Array.isArray(pricing.fees) ? pricing.fees : []).filter((fee) => !fee.onlinePaymentOnly)
@@ -324,6 +407,8 @@ export function composeNomoraQuote({
   const creditCardFee = cardFeeLine ? cardFeeLine.amount : 0
 
   // ── The lines the summary, the review dialog and the receipt print ──
+  // A row with `unpriced: true` has no amount: the team prices that service.
+  const unpricedRow = (type, label) => ({ type, label, quantity: 1, unitPrice: 0, total: 0, unpriced: true })
   const dailyGroups = groupDailyRates(dailyRates)
   const groupedDaysTotal = round2(dailyGroups.reduce((sum, group) => sum + group.total, 0))
   const lineItems = []
@@ -342,6 +427,8 @@ export function composeNomoraQuote({
   }
   if (minimumChargeAdjustment > 0) {
     lineItems.push({ type: 'minimum_charge', label: `Minimum charge adjustment (to $${money(minimumChargeTotal)})`, quantity: 1, unitPrice: minimumChargeAdjustment, total: minimumChargeAdjustment })
+  } else if (unpriced.has('minimumCharge')) {
+    lineItems.push(unpricedRow('minimum_charge', 'Minimum rental charge top-up'))
   }
   if (vehicleDiscount > 0) {
     lineItems.push({ type: 'referral_discount', label: `Referral discount (${promo.code})`, quantity: 1, unitPrice: -vehicleDiscount, total: -vehicleDiscount })
@@ -350,17 +437,27 @@ export function composeNomoraQuote({
     lineItems.push({ type: 'free_hours', label: `${plural(freeGraceHours, 'hour')} → FREE`, quantity: freeGraceHours, unitPrice: 0, total: 0 })
   }
   if (billableExtraHours > 0) {
-    lineItems.push({ type: 'paid_hours', label: `${plural(billableExtraHours, 'hour')} × $${hourlyRate}`, quantity: billableExtraHours, unitPrice: hourlyRate, total: hourlyTotal })
+    lineItems.push({ type: 'paid_hours', label: `Extra hours (${billableExtraHours} × $${money(hourlyRate)})`, quantity: billableExtraHours, unitPrice: hourlyRate, total: hourlyTotal })
   }
   if (hotelDelivery) {
-    lineItems.push({ type: 'hotel_delivery', label: `Hotel/Airbnb car delivery${hotelDeliveryFee === 0 ? ' — Included' : ''}`, quantity: 1, unitPrice: hotelDeliveryFee, total: hotelDeliveryFee })
+    lineItems.push(unpriced.has('hotelDelivery')
+      ? unpricedRow('hotel_delivery', 'Hotel/Airbnb car delivery')
+      : { type: 'hotel_delivery', label: `Hotel/Airbnb car delivery${delivery ? '' : ' — Included'}`, quantity: 1, unitPrice: hotelDeliveryFee, total: hotelDeliveryFee })
   }
   if (hotelCollection) {
-    lineItems.push({ type: 'hotel_pickup', label: `Hotel/Airbnb car collection${hotelPickupFee === 0 ? ' — Included' : ''}`, quantity: 1, unitPrice: hotelPickupFee, total: hotelPickupFee })
+    lineItems.push(unpriced.has('hotelCollection')
+      ? unpricedRow('hotel_pickup', 'Hotel/Airbnb car collection')
+      : { type: 'hotel_pickup', label: `Hotel/Airbnb car collection${collection ? '' : ' — Included'}`, quantity: 1, unitPrice: hotelPickupFee, total: hotelPickupFee })
   }
-  if (under25FeeTotal > 0) {
-    lineItems.push({ type: 'under_25', label: under25Label, quantity: addonDays, unitPrice: under25FeePerDay, total: under25FeeTotal })
+  if (under25) {
+    // Billed once, the row carries no bracket: "Under 25 fee" has its own
+    // Spanish and Dutch entry, a bracketed one-time variant would not.
+    const label = isDaily(under25.item) ? `Under 25 fee (${plural(addonDays, 'day')} × $${money(under25FeePerDay)})` : 'Under 25 fee'
+    lineItems.push({ type: 'under_25', label, quantity: addonDays, unitPrice: under25FeePerDay, total: under25FeeTotal })
+  } else if (unpriced.has('under25')) {
+    lineItems.push(unpricedRow('under_25', 'Under 25 fee'))
   }
+  if (unpriced.has('afterHours')) lineItems.push(unpricedRow('addon', 'After Hours Pickup/Dropoff'))
   lineItems.push(...addonDetails.map((addon) => ({
     type: 'addon',
     label: addon.label,
@@ -369,6 +466,7 @@ export function composeNomoraQuote({
     total: addon.total,
     id: addon.id,
   })))
+  if (unpriced.has('luggage')) lineItems.push(unpricedRow('addon', 'Luggage transfer'))
   if (locationTotal > 0) {
     lineItems.push({ type: 'location_fee', label: 'Location fee', quantity: 1, unitPrice: locationTotal, total: locationTotal })
   }
@@ -410,7 +508,7 @@ export function composeNomoraQuote({
     vehicleDiscount,
     referralDiscountEligible: discountEligible,
     // The discount is given in full; the minimum charge tops the rental back up.
-    referralDiscountLimitedByMinimum: vehicleDiscount > 0 && minimumQuantity > minimumQuantityWithoutCode,
+    referralDiscountLimitedByMinimum: vehicleDiscount > 0 && (neededWithCode || 0) > (neededWithoutCode || 0),
     extraHours,
     gracePeriodHours: freeGraceHours || usualGraceHours,
     freeGraceHours,

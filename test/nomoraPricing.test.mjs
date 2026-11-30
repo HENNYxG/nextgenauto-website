@@ -3,8 +3,9 @@ import test from 'node:test'
 import * as bookingApi from '../src/lib/bookingApi.js'
 import { translateText } from '../src/lib/i18n.js'
 import { calculateRentalQuote } from '../src/lib/rentalPricing.js'
-import { NOMORA_RECEIPT_KEY, PENDING_BOOKING_KEY, availabilityQuery, cardFeeNotice, carsWithRemoteAvailability, clearPendingBookingId, isInquiry, pendingBookingId, pendingRemoteQuote, readNomoraReceipt, remoteQuoteTrip, saveNomoraReceipt, usesNomoraPricing } from '../src/lib/nomoraPricing.js'
+import { NOMORA_RECEIPT_KEY, PENDING_BOOKING_KEY, availabilityQuery, cardFeeNotice, carsWithRemoteAvailability, clearNomoraReceipt, clearPendingBooking, isInquiry, pendingBooking, pendingRemoteQuote, readNomoraReceipt, receiptForStorage, remoteQuoteTrip, saveNomoraReceipt, usesNomoraPricing } from '../src/lib/nomoraPricing.js'
 import { NOMORA_MESSAGES } from '../server/nomoraBackend.mjs'
+import { UNPRICED_RULE_NOTICES } from '../server/nomoraQuote.mjs'
 
 test('the frontend is in Nomora mode only when site data says so', () => {
   assert.equal(usesNomoraPricing('nomora'), true)
@@ -63,47 +64,115 @@ const blockedStorage = {
   removeItem() { throw new Error('blocked') },
 }
 
-test('the pending booking id survives retries and a reload, until a booking comes back', () => {
-  let counter = 0
-  const generate = () => `id-${++counter}`
+test('the pending booking keeps its id and its lead event id across retries and a reload', () => {
+  let ids = 0
+  let events = 0
+  const generateId = () => `id-${++ids}`
+  const generateEventId = () => `booking-lead.${++events}`
   const storage = memoryStorage()
-  const first = pendingBookingId(storage, generate)
-  assert.equal(first, 'id-1')
-  assert.equal(storage.values.get(PENDING_BOOKING_KEY), 'id-1')
+  const first = pendingBooking(storage, generateId, generateEventId)
+  assert.deepEqual(first, { id: 'id-1', metaEventId: 'booking-lead.1' })
+  assert.deepEqual(JSON.parse(storage.values.get(PENDING_BOOKING_KEY)), first)
   // A retry, a changed request and a reload (a new page reading the same
-  // storage) all get the same id: no new one is started.
-  assert.equal(pendingBookingId(storage, generate), 'id-1')
-  assert.equal(pendingBookingId(memoryStorage(Object.fromEntries(storage.values)), generate), 'id-1')
-  assert.equal(counter, 1)
+  // storage) all get the same pair: no new id, and the same Meta event id, so
+  // the lead event after a retry matches the one the server already sent.
+  assert.deepEqual(pendingBooking(storage, generateId, generateEventId), first)
+  assert.deepEqual(pendingBooking(memoryStorage(Object.fromEntries(storage.values)), generateId, generateEventId), first)
+  assert.deepEqual([ids, events], [1, 1])
 
-  // Only a definite answer ends it.
-  clearPendingBookingId(storage)
+  // Only a definite answer ends it; the next booking gets a new pair.
+  clearPendingBooking(storage)
   assert.equal(storage.values.has(PENDING_BOOKING_KEY), false)
-  assert.equal(pendingBookingId(storage, generate), 'id-2')
+  assert.deepEqual(pendingBooking(storage, generateId, generateEventId), { id: 'id-2', metaEventId: 'booking-lead.2' })
 
-  // A stored value that could not be an Idempotency-Key is replaced.
-  assert.equal(pendingBookingId(memoryStorage({ [PENDING_BOOKING_KEY]: 'has space' }), generate), 'id-3')
-  // Blocked storage still yields an id; the form keeps it in memory.
-  assert.equal(pendingBookingId(blockedStorage, generate), 'id-4')
-  assert.equal(pendingBookingId(null, generate), 'id-5')
-  assert.doesNotThrow(() => clearPendingBookingId(blockedStorage))
+  // A stored value that cannot be used is replaced.
+  assert.equal(pendingBooking(memoryStorage({ [PENDING_BOOKING_KEY]: 'not json' }), generateId, generateEventId).id, 'id-3')
+  assert.equal(pendingBooking(memoryStorage({ [PENDING_BOOKING_KEY]: JSON.stringify({ id: 'has space', metaEventId: 'x' }) }), generateId, generateEventId).id, 'id-4')
+  assert.equal(pendingBooking(memoryStorage({ [PENDING_BOOKING_KEY]: JSON.stringify({ id: 'kept-id' }) }), generateId, generateEventId).id, 'id-5', 'an id without its event id is not half-reused')
+  // Blocked storage still yields a pair; the form keeps it in memory.
+  assert.equal(pendingBooking(blockedStorage, generateId, generateEventId).id, 'id-6')
+  assert.equal(pendingBooking(null, generateId, generateEventId).id, 'id-7')
+  assert.doesNotThrow(() => clearPendingBooking(blockedStorage))
 })
 
-test('the receipt is kept in its own storage entry and read back only for its own id', () => {
+test('the stored receipt holds only what the confirmation page prints, and only for its own id', () => {
   const storage = memoryStorage()
-  const receipt = { id: 'KQ7M2XPA', customerEmail: 'jane@example.com', totalPrice: 197.95, requestKind: 'request', pricingLineItems: [{ type: 'vehicle_days', label: 'Vehicle rental (3 days × $55)', total: 165 }] }
-  saveNomoraReceipt(storage, receipt)
-  assert.ok(storage.values.has(NOMORA_RECEIPT_KEY))
-  // A reload: the stored booking list no longer has it, the entry does.
-  assert.deepEqual(readNomoraReceipt(memoryStorage(Object.fromEntries(storage.values)), 'KQ7M2XPA'), receipt)
+  const saved = {
+    id: 'KQ7M2XPA',
+    requestKind: 'inquiry',
+    carId: 'c1',
+    vehicleName: 'Compact',
+    pickupDate: '2026-12-02',
+    pickupTime: '10:00',
+    returnDate: '2026-12-05',
+    returnTime: '10:00',
+    pickupLocation: 'NextGen Rental Office Walk-In',
+    returnLocation: 'Return at our office',
+    customerName: 'Jane Traveler',
+    customerEmail: 'jane@example.com',
+    customerWhatsapp: '+1 555 123 4567',
+    driverAge: '34',
+    passengerCount: 2,
+    paymentMethod: 'Cash',
+    preferredLanguage: 'English',
+    notes: 'Line one\nLine two',
+    referral: { partnerName: 'Hotel X', code: 'HOTELX', discountAmount: 16.5, commissionAmount: 9 },
+    addons: ['after-hours', 'beach-chairs'],
+    pricingLineItems: [
+      { type: 'vehicle_days', label: 'Vehicle rental (3 days × $55)', quantity: 3, unitPrice: 55, total: 165, startDate: '2026-12-02', endDate: '2026-12-04' },
+      { type: 'hotel_delivery', label: 'Hotel/Airbnb car delivery', quantity: 1, unitPrice: 0, total: 0, unpriced: true },
+      { type: 'credit_card_fee', label: 'Credit card processing fee (3.5%)', quantity: 1, unitPrice: 0.035, total: 6.48, feeId: 'fee-1' },
+    ],
+    subtotalPrice: 185,
+    estimatedTax: 12.95,
+    creditCardFee: 6.48,
+    totalPrice: 204.43,
+    carTotal: 185,
+    days: 3,
+    // Not printed on the receipt: none of this may reach browser storage.
+    nomoraBookingId: 'b0000000-0000-4000-8000-000000000001',
+    websiteRequestId: 'a1b2c3d4-e5f',
+    analyticsClientId: 'GA1.2.123.456',
+    attribution: { last_touch: { source: 'google', medium: 'cpc' }, client_id: 'GA1.2.123.456' },
+    metaLeadEventId: 'booking-lead.1',
+    metaMarketingConsent: true,
+    dailyRates: [{ date: '2026-12-02', rate: 55 }],
+    cancellationPolicy: { cutoffHours: 72 },
+    addonDetails: [{ id: 'beach-chairs', total: 15 }],
+    vehicleImage: '/assets/fleet-compact.webp',
+  }
+  saveNomoraReceipt(storage, saved)
+  const stored = JSON.parse(storage.values.get(NOMORA_RECEIPT_KEY))
+  for (const dropped of ['nomoraBookingId', 'websiteRequestId', 'analyticsClientId', 'attribution', 'metaLeadEventId', 'metaMarketingConsent', 'dailyRates', 'cancellationPolicy', 'addonDetails', 'vehicleImage']) {
+    assert.equal(dropped in stored, false, `${dropped} is not stored`)
+  }
+  assert.deepEqual(stored.referral, { partnerName: 'Hotel X', code: 'HOTELX' })
+  assert.deepEqual(stored.pricingLineItems, [
+    { type: 'vehicle_days', label: 'Vehicle rental (3 days × $55)', total: 165 },
+    { type: 'hotel_delivery', label: 'Hotel/Airbnb car delivery', total: 0, unpriced: true },
+    { type: 'credit_card_fee', label: 'Credit card processing fee (3.5%)', total: 6.48, feeId: 'fee-1' },
+  ])
+  assert.deepEqual(stored, receiptForStorage(saved))
+  for (const kept of ['id', 'requestKind', 'customerName', 'customerEmail', 'customerWhatsapp', 'notes', 'totalPrice', 'subtotalPrice', 'estimatedTax', 'creditCardFee', 'pickupDate', 'returnTime', 'paymentMethod']) {
+    assert.deepEqual(stored[kept], saved[kept], `${kept} is kept for the receipt`)
+  }
+
+  // A reload: the stored booking list does not have it, the entry does.
+  assert.deepEqual(readNomoraReceipt(memoryStorage(Object.fromEntries(storage.values)), 'KQ7M2XPA'), stored)
   assert.equal(readNomoraReceipt(storage, 'OTHER123'), null)
   assert.equal(readNomoraReceipt(storage, ''), null)
   assert.equal(readNomoraReceipt(memoryStorage(), 'KQ7M2XPA'), null, 'switch off: nothing was stored, nothing is read')
   assert.equal(readNomoraReceipt(memoryStorage({ [NOMORA_RECEIPT_KEY]: '{broken' }), 'KQ7M2XPA'), null)
   assert.equal(readNomoraReceipt(blockedStorage, 'KQ7M2XPA'), null)
-  assert.doesNotThrow(() => saveNomoraReceipt(blockedStorage, receipt))
+  assert.doesNotThrow(() => saveNomoraReceipt(blockedStorage, saved))
   saveNomoraReceipt(storage, { totalPrice: 1 })
-  assert.equal(readNomoraReceipt(storage, 'KQ7M2XPA').totalPrice, 197.95, 'a receipt without an id replaces nothing')
+  assert.equal(readNomoraReceipt(storage, 'KQ7M2XPA').totalPrice, 204.43, 'a receipt without an id replaces nothing')
+
+  // A new booking drops it.
+  clearNomoraReceipt(storage)
+  assert.equal(storage.values.has(NOMORA_RECEIPT_KEY), false)
+  assert.equal(readNomoraReceipt(storage, 'KQ7M2XPA'), null)
+  assert.doesNotThrow(() => clearNomoraReceipt(blockedStorage))
 })
 
 test('availability asks by dates until the times are known, then by times', () => {
@@ -170,11 +239,15 @@ test('Spanish and Dutch have every new string, and price lines keep translating'
     'The card processing fee is not included in this total. It is added when you pay by card.',
     'One of the selected extras is not available for this vehicle and was left out of the total.',
     'We could not check availability. Please try again.',
-    'Try again',
+    'Check again',
+    'Priced by our team',
+    'Price in the next step',
+    'Price adjustment',
+    'Location fee',
+    ...Object.values(UNPRICED_RULE_NOTICES),
     'This vehicle may not be free at your times. You can still send the request and our team will contact you.',
     'We received your request. Our team will contact you to confirm availability.',
     'Request received. Our team will contact you to confirm availability.',
-    'Adjustment',
     'Choose your dates and vehicle before applying a code.',
     'Choose a vehicle first.',
     'Choose valid pickup and return times.',
@@ -184,9 +257,9 @@ test('Spanish and Dutch have every new string, and price lines keep translating'
   for (const text of strings) {
     for (const locale of ['es', 'nl']) assert.notEqual(translateText(text, locale), text, `${locale}: "${text}"`)
   }
-  assert.equal(translateText('3 hours × $11', 'es'), '3 horas × $11')
-  assert.equal(translateText('1 hour × $11', 'es'), '1 hora × $11')
-  assert.equal(translateText('3 hours × $11', 'nl'), '3 uur × $11')
+  // The hours row of the stored-price site was English on these pages and stays so.
+  assert.equal(translateText('3 hours × $11', 'es'), '3 hours × $11')
+  assert.equal(translateText('3 hours × $11', 'nl'), '3 hours × $11')
   assert.equal(translateText('2 hours × $10 (Daily maximum)', 'es'), '2 horas × $10 (máximo diario)')
   assert.equal(translateText('Credit card processing fee (3.5%)', 'es'), 'Cargo por procesamiento de tarjeta de crédito (3,5 %)')
   assert.equal(translateText('Credit card processing fee (4%)', 'nl'), 'Creditcardverwerkingskosten (4%)')

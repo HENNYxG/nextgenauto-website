@@ -26,7 +26,7 @@ function retryAfterSeconds(response) {
 export function createNomoraClient({ apiUrl, slug, apiKey, fetch: fetchImpl = globalThis.fetch } = {}) {
   const base = `${String(apiUrl || '').replace(/\/+$/, '')}/api/public/${encodeURIComponent(slug || '')}`
 
-  async function call(path, { method = 'GET', query, body, headers = {}, timeoutMs = READ_TIMEOUT_MS } = {}) {
+  async function call(path, { method = 'GET', query, body, headers = {}, timeoutMs = READ_TIMEOUT_MS, withHeaders = false } = {}) {
     const url = new URL(`${base}/${path}`)
     for (const [key, value] of Object.entries(query || {})) {
       if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, String(value))
@@ -69,7 +69,7 @@ export function createNomoraClient({ apiUrl, slug, apiKey, fetch: fetchImpl = gl
     if (!parsed || typeof parsed !== 'object') {
       throw new NomoraError('Nomora answered without a JSON body.', { status: response.status, network: true })
     }
-    return parsed
+    return withHeaders ? { body: parsed, headers: response.headers } : parsed
   }
 
   return {
@@ -108,16 +108,20 @@ export function createNomoraClient({ apiUrl, slug, apiKey, fetch: fetchImpl = gl
     },
     // POST class-booking. One Idempotency-Key per booking attempt, so a repeat
     // gets the first booking back; the customer's address is counted by Nomora.
-    createClassBooking(body, { idempotencyKey, clientIp } = {}) {
-      return call('class-booking', {
+    // Answers { answer, replayed }: `replayed` is true when Nomora returned the
+    // answer of an earlier request with this key (Idempotent-Replayed: true).
+    async createClassBooking(body, { idempotencyKey, clientIp } = {}) {
+      const result = await call('class-booking', {
         method: 'POST',
         body,
         timeoutMs: WRITE_TIMEOUT_MS,
+        withHeaders: true,
         headers: {
           ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
           ...(clientIp ? { 'X-Nomora-Client-IP': clientIp } : {}),
         },
       })
+      return { answer: result.body, replayed: String(result.headers?.get?.('Idempotent-Replayed') || '').toLowerCase() === 'true' }
     },
   }
 }

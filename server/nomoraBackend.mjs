@@ -53,7 +53,10 @@ export const NOMORA_MESSAGES = {
   addonOutOfStock: 'One of the selected extras is not available on these dates. Please remove it or contact us.',
   refused: 'We could not send this request online. Please contact us and we will help you.',
   discountChanged: 'The discount has changed. Please apply your code again and review the updated total.',
-  vehicleUnavailable: 'Selected vehicle is not available.',
+  promoMinimum: 'This code cannot be combined with the minimum rental charge online. Please contact our office.',
+  // Worded apart from the stored-booking path's "Selected vehicle is not
+  // available.", so its translations touch only this mode.
+  vehicleUnavailable: 'This vehicle cannot be requested online right now. Please choose another one.',
   phoneRequired: 'A WhatsApp or phone number is required.',
 }
 
@@ -93,9 +96,15 @@ function cleanLine(value, max = 300) {
   return String(value ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
 }
 
+// A hotel's name and address as one line. Nomora's location field holds 200
+// characters; when the line is longer, `sent` is the cut value and `full` goes
+// into the booking notes.
 function joinedAddress(name, address) {
-  return [cleanLine(name, 200), cleanLine(address, 240)].filter(Boolean).join(', ').slice(0, 200)
+  const full = [cleanLine(name, 200), cleanLine(address, 240)].filter(Boolean).join(', ')
+  return { sent: full.slice(0, 200), full, cut: full.length > 200 }
 }
+
+const cents = (value) => Math.round(Number(value) * 100)
 
 function boundedInteger(value, min, max) {
   const number = Number(value)
@@ -205,11 +214,14 @@ export function createNomoraBackend({
     })
   }
 
-  function readBookingConfig(vehicleClass) {
+  // `fresh` is for a submission: the read goes to Nomora, and no older copy
+  // stands in if it fails.
+  function readBookingConfig(vehicleClass, { fresh = false } = {}) {
     return cache.get(`${scope}|config|${vehicleClass}`, {
       ttlMs: CATALOGUE_TTL_MS,
-      staleMs: CATALOGUE_STALE_MS,
+      staleMs: fresh ? 0 : CATALOGUE_STALE_MS,
       staleIf: isTransientNomoraFailure,
+      fresh,
       load: () => client.bookingConfig(vehicleClass),
     })
   }
@@ -357,14 +369,24 @@ export function createNomoraBackend({
         staleIf: isTransientNomoraFailure,
         load: () => client.vehicleClasses({ startDate: start, endDate: end }),
       }).then((classes) => ({ classes }), (error) => ({ error })),
-      ...cars.map(({ vehicleClass }) => readPricing({ vehicleClass, start: rateStart, end: rateEnd, pickupSlug: '', returnSlug: '' }, { ttlMs: AVAILABILITY_TTL_MS }).catch(() => null)),
+      ...cars.map(({ vehicleClass }) => readPricing({ vehicleClass, start: rateStart, end: rateEnd, pickupSlug: '', returnSlug: '' }, { ttlMs: AVAILABILITY_TTL_MS })
+        .then((value) => value, (error) => ({ failure: error }))),
     ])
+    // A refused price read (401, 403, 404) is the same configuration fault as
+    // a refused vehicle-classes read: an error, and no car is offered. A read
+    // that failed for a passing reason leaves that car without a day rate; the
+    // price then comes with the quote.
+    const refusedPrice = quotes.find((quote) => quote?.failure && !isTransientNomoraFailure(quote.failure))
+    if (refusedPrice) {
+      logError('nomora_availability_unavailable', { part: 'pricing-quote', reason: refusedPrice.failure.message, status: refusedPrice.failure.status })
+      throw customerErrorFromNomora(refusedPrice.failure)
+    }
     if (freeUnits.error) {
       logError('nomora_availability_unavailable', { reason: freeUnits.error.message, status: freeUnits.error.status })
       // A refusal is a configuration fault: an error, and no car is offered.
       // A fault that may pass (no answer, a 5xx) leaves every car requestable.
       if (!isTransientNomoraFailure(freeUnits.error)) throw customerErrorFromNomora(freeUnits.error)
-      if (quotes.every((quote) => !quote)) throw customerErrorFromNomora(freeUnits.error)
+      if (quotes.every((quote) => !quote?.quote)) throw customerErrorFromNomora(freeUnits.error)
     }
     const classes = freeUnits.classes || []
     return {
@@ -413,7 +435,7 @@ export function createNomoraBackend({
     return trip
   }
 
-  async function resolvePromo({ trip, vehicleClass, start, end, vehicleCharge, fullTotal, partners }) {
+  async function resolvePromo({ trip, vehicleClass, start, end, vehicleCharge, fullTotal, partners, fresh = false }) {
     const typed = trip.referralCode
     const partner = normalizePartners(partners).find((item) => item.code === typed) || null
     // A partner's high season: the discount is off, the referral still counts.
@@ -422,6 +444,7 @@ export function createNomoraBackend({
     const sentCode = twin || typed
     const answer = await cache.get(`${scope}|promo|${sentCode}|${vehicleClass}|${start}|${end}|${vehicleCharge}`, {
       ttlMs: PROMO_TTL_MS,
+      fresh,
       load: () => client.validatePromo({ code: sentCode, classSlug: vehicleClass, subtotal: fullTotal, rentalSubtotal: vehicleCharge, bookingStart: start, bookingEnd: end }),
     })
     if (!answer?.valid) return { error: promoRefusalMessage(answer?.error) }
@@ -456,7 +479,7 @@ export function createNomoraBackend({
     try {
       [pricing, bookingConfig] = await Promise.all([
         readPricing({ vehicleClass, start, end, pickupSlug, returnSlug }, { fresh }),
-        readBookingConfig(vehicleClass),
+        readBookingConfig(vehicleClass, { fresh }),
       ])
     } catch (error) {
       logError('nomora_quote_failed', { vehicleClass, reason: error.message, status: error.status })
@@ -489,6 +512,7 @@ export function createNomoraBackend({
           vehicleCharge: round2(pricing.quote.vehicleBaseCharge),
           fullTotal: composed.nomora.quoteTotal,
           partners: siteData?.partners,
+          fresh,
         })
       } catch (error) {
         logError('nomora_promo_failed', { reason: error.message, status: error.status })
@@ -496,8 +520,15 @@ export function createNomoraBackend({
       }
       if (resolved.error) referralError = resolved.error
       else {
-        composed = composeNomoraQuote({ ...base, promo: resolved.promo })
-        referral = resolved.promo
+        const discounted = composeNomoraQuote({ ...base, promo: resolved.promo })
+        // A code that leaves the minimum rental charge out of reach is not
+        // usable here: the trip keeps its price without it, and the customer
+        // is told to contact the office.
+        if (discounted.promoUnusable) referralError = NOMORA_MESSAGES.promoMinimum
+        else {
+          composed = discounted
+          referral = resolved.promo
+        }
       }
     }
     if (composed.missingItems.length) logError('nomora_rule_item_missing', { vehicleClass, items: composed.missingItems })
@@ -544,7 +575,7 @@ export function createNomoraBackend({
   }
 
   // ── Booking ────────────────────────────────────────────────────────────
-  function bookingNotes({ input, flightNotBooked, composed, pickupSlug, returnSlug }) {
+  function bookingNotes({ input, flightNotBooked, composed, pickupSlug, returnSlug, pickupAddress, returnAddress }) {
     const lines = []
     const add = (label, value) => { const text = cleanLine(value); if (text) lines.push(`${label}: ${text}`) }
     const cruisePickup = input.pickupLocation === CRUISE_TERMINAL
@@ -560,6 +591,10 @@ export function createNomoraBackend({
     const cardFee = composed.quote.cardFee
     add('Payment method', input.paymentMethod === 'Credit' && !cardFee.applied ? 'Credit (card fee not added online)' : input.paymentMethod)
     if (input.returnAccommodationNotKnown === true) lines.push('Return accommodation: not decided yet')
+    // Nomora's location field holds 200 characters. A longer name and address
+    // is cut there and written here in full.
+    if (pickupAddress?.cut) lines.push(`Pickup accommodation: ${pickupAddress.full}`)
+    if (returnAddress?.cut) lines.push(`Return accommodation: ${returnAddress.full}`)
     if (!pickupSlug) add('Pickup option', input.pickupLocation)
     if (!returnSlug) add('Return option', input.returnLocation)
     if (input.preferredLanguage === 'Dutch') lines.push('Preferred language: Dutch')
@@ -582,14 +617,14 @@ export function createNomoraBackend({
     if (!phone) throw fail(NOMORA_MESSAGES.phoneRequired, 400)
     const hotelPickup = /hotel\/airbnb/i.test(input.pickupLocation || '')
     const hotelReturn = /hotel\/airbnb/i.test(input.returnLocation || '')
-    const pickupAddress = hotelPickup ? joinedAddress(input.pickupAccommodationName, input.pickupAccommodationAddress) : ''
-    const returnAddress = hotelReturn && input.returnAccommodationNotKnown !== true ? joinedAddress(input.returnAccommodationName, input.returnAccommodationAddress) : ''
+    const pickupAddress = hotelPickup ? joinedAddress(input.pickupAccommodationName, input.pickupAccommodationAddress) : null
+    const returnAddress = hotelReturn && input.returnAccommodationNotKnown !== true ? joinedAddress(input.returnAccommodationName, input.returnAccommodationAddress) : null
     const language = { English: 'en', Spanish: 'es' }[input.preferredLanguage]
     const cruisePickup = input.pickupLocation === CRUISE_TERMINAL
     const flightNumber = flightNotBooked || cruisePickup ? '' : cleanLine(input.flightNumber, 100)
     const passengers = boundedInteger(input.passengerCount, 1, 99)
     const luggage = hasLuggageCount(input.luggageCount) ? boundedInteger(input.luggageCount, 0, 99) : undefined
-    const notes = bookingNotes({ input, flightNotBooked, composed, pickupSlug, returnSlug })
+    const notes = bookingNotes({ input, flightNotBooked, composed, pickupSlug, returnSlug, pickupAddress, returnAddress })
     return {
       vehicleClassSlug: vehicleClass,
       startDate: trip.pickupDate,
@@ -608,12 +643,15 @@ export function createNomoraBackend({
       ...(composed.nomora.feeIds.length ? { feeIds: composed.nomora.feeIds } : {}),
       ...(pickupSlug ? { pickupLocationId: pickupSlug } : {}),
       ...(returnSlug ? { returnLocationId: returnSlug } : {}),
-      ...(pickupAddress ? { pickupAddress } : {}),
-      ...(returnAddress ? { returnAddress } : {}),
+      ...(pickupAddress?.sent ? { pickupAddress: pickupAddress.sent } : {}),
+      ...(returnAddress?.sent ? { returnAddress: returnAddress.sent } : {}),
       ...(language ? { language } : {}),
       ...(flightNumber ? { flightNumber } : {}),
       ...(passengers !== undefined ? { numberOfPassengers: passengers } : {}),
       ...(luggage !== undefined ? { luggageCount: luggage } : {}),
+      // The total the customer approved. Nomora books nothing at another
+      // amount and answers 409 STALE_PRICING instead.
+      expectedTotal: composed.quote.total,
     }
   }
 
@@ -635,8 +673,9 @@ export function createNomoraBackend({
     const { input, flightNotBooked } = validateBookingRequestInput(payload, now())
     const metaTracking = normalizeMetaTracking(payload?.tracking)
     if (input.referralCode !== undefined && typeof input.referralCode !== 'string') throw fail('Enter a valid promo or referral code.', 400)
-    // The price is always recomputed here. The browser's figures are used for
-    // one thing only: to check the customer approved this total.
+    // The price is always recomputed here, from fresh reads of every input:
+    // no cached quote, add-on list or promo answer. The browser's figures are
+    // used for one thing only: to check the customer approved this total.
     const priced = await priceTrip(input, { fresh: true })
     const { composed, car, referral } = priced
     const quote = composed.quote
@@ -645,11 +684,12 @@ export function createNomoraBackend({
       && (!Number.isFinite(Number(input.quotedVehicleDiscount)) || Math.abs(Number(input.quotedVehicleDiscount) - quote.vehicleDiscount) > 0.001)) {
       throw fail(NOMORA_MESSAGES.discountChanged, 409, { publicCode: 'DISCOUNT_CHANGED' })
     }
-    // The total the customer saw at review. If the price moved since, nothing
-    // is booked: the form gets the new quote and the customer confirms again.
+    // The total the customer saw at review, to the cent. If the price moved
+    // since, nothing is booked: the form gets the new quote and the customer
+    // confirms again. Nomora enforces the same total (`expectedTotal`).
     const approvedTotal = Number(input.totalPrice)
     if (input.totalPrice === undefined || input.totalPrice === null || input.totalPrice === ''
-      || !Number.isFinite(approvedTotal) || Math.abs(Math.round(approvedTotal * 100) - Math.round(quote.total * 100)) > 1) {
+      || !Number.isFinite(approvedTotal) || cents(approvedTotal) !== cents(quote.total)) {
       throw fail(NOMORA_MESSAGES.priceChanged, 409, { publicCode: 'PRICE_CHANGED', publicBody: quoteAnswer(priced) })
     }
     const body = classBookingBody({ input, flightNotBooked, priced })
@@ -657,10 +697,25 @@ export function createNomoraBackend({
     const idempotencyKey = idempotencyKeyPattern.test(requestId) ? requestId : uuid()
 
     let answer
+    let replayed = false
     try {
-      answer = await sendBooking(body, { idempotencyKey, clientIp: cleanLine(clientIp, 80) })
+      ({ answer, replayed } = await sendBooking(body, { idempotencyKey, clientIp: cleanLine(clientIp, 80) }))
     } catch (error) {
       logError('nomora_booking_refused', { status: error.status, code: error.code, reason: error.message, requestId: idempotencyKey })
+      if (error instanceof NomoraError && error.status === 409 && error.code === 'STALE_PRICING') {
+        // Nomora would save another amount than the customer approved, so it
+        // booked nothing. Price the trip once more, fresh, and hand the form
+        // the new quote, as for this Worker's own check.
+        const repriced = await priceTrip(input, { fresh: true })
+        if (cents(repriced.composed.quote.total) === cents(quote.total)) {
+          // The same total again, which Nomora does not accept: this site and
+          // Nomora price the trip differently, and no quote from here can be
+          // approved. Refuse plainly instead of asking the customer in a loop.
+          logError('nomora_total_mismatch', { quoted: quote.total, nomora: error.body?.totalPrice, requestId: idempotencyKey })
+          throw fail(NOMORA_MESSAGES.refused, 409, { publicCode: 'PRICE_UNCONFIRMED' })
+        }
+        throw fail(NOMORA_MESSAGES.priceChanged, 409, { publicCode: 'PRICE_CHANGED', publicBody: quoteAnswer(repriced) })
+      }
       throw customerErrorFromNomora(error, { booking: true })
     }
     // Only a confirmed booking with a reference is a success.
@@ -669,10 +724,11 @@ export function createNomoraBackend({
       throw fail(NOMORA_MESSAGES.notSent, 502, { publicCode: 'NOMORA_UNAVAILABLE' })
     }
 
-    // Nomora's saved total wins. If it differs from the total just quoted (a
-    // price changed in the last instant, or this site's arithmetic drifted),
-    // the receipt shows Nomora's figure and one "Adjustment" line carries the
-    // difference, so the lines still add up to the total.
+    // Nomora refuses to save another total than `expectedTotal`, so the saved
+    // total is the approved one. The last defence, for a Nomora that answers
+    // 201 with another total all the same (a version without `expectedTotal`):
+    // the receipt shows Nomora's figure and one "Price adjustment" row carries
+    // the difference, so the rows still add up to the total.
     const savedTotal = Number(answer.totalPrice)
     const hasSavedTotal = answer.totalPrice !== undefined && answer.totalPrice !== null && Number.isFinite(savedTotal)
     const adjustment = hasSavedTotal ? round2(savedTotal - quote.total) : 0
@@ -680,7 +736,7 @@ export function createNomoraBackend({
       logError('nomora_total_mismatch', { bookingReference: answer.bookingReference, quoted: quote.total, saved: savedTotal })
     }
     const receiptLines = adjustment !== 0
-      ? [...quote.lineItems, { type: 'fee', label: 'Adjustment', quantity: 1, unitPrice: adjustment, total: adjustment }]
+      ? [...quote.lineItems, { type: 'fee', label: 'Price adjustment', quantity: 1, unitPrice: adjustment, total: adjustment }]
       : quote.lineItems
     // What Nomora made of it. An inquiry holds no car and gets no email.
     const requestKind = answer.kind === 'inquiry' ? 'inquiry' : answer.kind === 'booking' ? 'booking' : 'request'
@@ -753,8 +809,10 @@ export function createNomoraBackend({
       ...(metaTracking ? { metaMarketingConsent: true, metaLeadEventId: metaTracking.eventId } : {}),
     }
 
-    // The GA and Meta "lead" events fire as before. Nomora sends the emails.
-    if (analytics?.trackBookingRequestCreated) {
+    // The GA and Meta "lead" events fire as before; Nomora sends the emails.
+    // A replayed answer is a booking these events already went out for, when
+    // its first request was answered: nothing is sent again.
+    if (analytics?.trackBookingRequestCreated && !replayed) {
       const task = Promise.resolve()
         // An empty object, not null: the Meta sender reads fields off it.
         .then(() => analytics.trackBookingRequestCreated(booking, metaTracking || {}))

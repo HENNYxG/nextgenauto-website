@@ -45,7 +45,8 @@ test('every Nomora call carries the organization key and goes to the operator pa
 test('a booking is posted with its Idempotency-Key and the customer address', async () => {
   const { client, calls } = clientWith(() => jsonResponse(201, { success: true, bookingReference: 'ABCD2345' }))
 
-  const answer = await client.createClassBooking({ vehicleClassSlug: 'Compact' }, { idempotencyKey: 'a1b2c3d4-e5f', clientIp: '190.112.5.9' })
+  const { answer, replayed } = await client.createClassBooking({ vehicleClassSlug: 'Compact' }, { idempotencyKey: 'a1b2c3d4-e5f', clientIp: '190.112.5.9' })
+  assert.equal(replayed, false)
 
   assert.equal(answer.bookingReference, 'ABCD2345')
   const { init, url } = calls[0]
@@ -151,4 +152,13 @@ test('a keyed request never follows a redirect: any 3xx is a failure', async () 
   // What a browser-style fetch hands back for a manual redirect.
   const opaque = clientWith(() => ({ type: 'opaqueredirect', status: 0, ok: false, headers: new Headers(), json: async () => ({}) }))
   await assert.rejects(opaque.client.bookingConfig('Compact'), (error) => error instanceof NomoraError && error.network === true)
+})
+
+test('a replayed booking answer is told apart by Nomora\'s Idempotent-Replayed header', async () => {
+  const replay = clientWith(() => jsonResponse(201, { success: true, bookingReference: 'ABCD2345' }, { 'Idempotent-Replayed': 'true' }))
+  assert.deepEqual(await replay.client.createClassBooking({}, { idempotencyKey: 'k' }), { answer: { success: true, bookingReference: 'ABCD2345' }, replayed: true })
+  const first = clientWith(() => jsonResponse(201, { success: true, bookingReference: 'ABCD2345' }))
+  assert.equal((await first.client.createClassBooking({}, { idempotencyKey: 'k' })).replayed, false)
+  const odd = clientWith(() => jsonResponse(201, { success: true, bookingReference: 'ABCD2345' }, { 'Idempotent-Replayed': 'false' }))
+  assert.equal((await odd.client.createClassBooking({}, { idempotencyKey: 'k' })).replayed, false)
 })

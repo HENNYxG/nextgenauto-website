@@ -6,7 +6,9 @@ import { calculateRentalQuote } from '../src/lib/rentalPricing.js'
 import { nomoraPickupLocationSlug, nomoraReturnLocationSlug } from '../server/nomoraBackend.mjs'
 import { NOMORA_CUSTOMER_ADDONS, NOMORA_RULE_ITEMS, findNomoraItem } from '../server/nomoraConfig.mjs'
 import { applyVatOnTop, priceQuotableFees, quoteFeeBaseAmounts } from '../server/nomoraMoney.mjs'
-import { composeNomoraQuote } from '../server/nomoraQuote.mjs'
+import { UNPRICED_RULE_NOTICES, composeNomoraQuote } from '../server/nomoraQuote.mjs'
+import { buildBookingAddonDetails } from '../src/lib/addonPricing.js'
+import { translateText } from '../src/lib/i18n.js'
 
 // Answers Nomora's production API gave on 2026-11-30 (GET, read-only).
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/nomora/${name}.json`, import.meta.url), 'utf8'))
@@ -54,6 +56,15 @@ function compose(trip = {}, options = {}) {
 
 const addonsSent = (result) => Object.fromEntries(result.nomora.addons.map((addon) => [addon.itemId, addon.quantity]))
 const lines = (result) => result.quote.lineItems.map((line) => [line.type, line.label, line.total])
+const cents = (value) => Math.round(value * 100)
+// The rows a customer reads above "Subtotal" must add up to it, to the cent.
+function assertRowsAddUp(result) {
+  const { quote } = result
+  const preTax = quote.lineItems.filter((line) => !['fee', 'credit_card_fee'].includes(line.type))
+  assert.equal(preTax.reduce((sum, line) => sum + cents(line.total), 0), cents(quote.subtotal), 'the rows add up to the subtotal')
+  const afterTax = quote.lineItems.filter((line) => ['fee', 'credit_card_fee'].includes(line.type))
+  assert.equal(cents(quote.subtotal) + cents(quote.estimatedTax) + afterTax.reduce((sum, line) => sum + cents(line.total), 0), cents(quote.total), 'subtotal, tax and fees add up to the total')
+}
 
 test('the config tables cover every pickup and return option, with slugs Nomora has', () => {
   const known = new Set(locations.map((location) => location.id))
@@ -222,10 +233,44 @@ test('a whole-booking percentage code also discounts the top-up, so the top-up i
   const rentalOnly = compose({}, { promo: { ...wholeBooking, rentalOnly: true } })
   assert.equal(rentalOnly.quote.minimumChargeAdjustment, 37)
 
-  // A code that discounts the whole booking away cannot be topped up.
-  const everything = compose({}, { promo: { ...wholeBooking, discountValue: 100 } })
-  assert.equal(everything.quote.minimumChargeAdjustment, 0)
-  assert.equal(everything.quote.subtotal, 0)
+  assertRowsAddUp(plain)
+  assertRowsAddUp(withFee)
+})
+
+test('a code that puts the minimum out of reach is not usable, and is found without searching', () => {
+  const wholeBooking = { code: 'ALL', promoCodeId: 'promo-5', discountType: 'percentage', discountValue: 100, rentalOnly: false }
+  const started = Date.now()
+  // 100% off the whole booking discounts every top-up away.
+  assert.deepEqual(compose({}, { promo: wholeBooking }), { promoUnusable: 'minimum' })
+  assert.deepEqual(compose({}, { promo: { ...wholeBooking, discountValue: 250 } }), { promoUnusable: 'minimum' })
+  // A top-up item that caps its quantity below what the code would need.
+  const capped = equipment.map((item) => item.name === 'Minimum rental charge' ? { ...item, maxQuantity: 30 } : item)
+  assert.deepEqual(compose({}, { equipment: capped, promo: { ...wholeBooking, discountType: 'fixed', discountValue: 5000 } }), { promoUnusable: 'minimum' })
+  assert.deepEqual(compose({}, { equipment: capped, promo: { ...wholeBooking, discountValue: 10, rentalOnly: true } }), { promoUnusable: 'minimum' }, '37 units needed, 30 allowed')
+  assert.ok(Date.now() - started < 200, 'detected directly, with no search over quantities')
+
+  // The same codes are fine where the minimum is not in play.
+  const above = { ...seasonHotel, quote: { ...seasonHotel.quote, vehicleBaseCharge: 4000, totalPrice: 4000, perUnitBreakdown: seasonHotel.quote.perUnitBreakdown.map((entry, index) => ({ ...entry, effectiveRate: index === 0 ? 1334 : 1333 })) } }
+  const rentalOnlyFull = composeNomoraQuote({ trip: officeTrip, pricing: above, equipment, settings, promo: { ...wholeBooking, discountValue: 50, rentalOnly: true } })
+  assert.equal(rentalOnlyFull.quote.vehicleDiscount, 2000)
+  assert.equal(rentalOnlyFull.quote.minimumChargeAdjustment, 0)
+
+  // A large fixed whole-booking code is reachable when the item allows it:
+  // 165 + q - 500 >= 185 needs q = 520.
+  const fixed = compose({}, { promo: { ...wholeBooking, discountType: 'fixed', discountValue: 500 } })
+  assert.equal(fixed.quote.minimumChargeAdjustment, 520)
+  assert.equal(fixed.quote.vehicleDiscount, 500)
+  assert.equal(fixed.quote.minimumChargeTotal, 185)
+  assert.equal(fixed.quote.subtotal, 185)
+  assertRowsAddUp(fixed)
+
+  // A high percentage is worked out directly too: 99% off the whole booking.
+  const steep = compose({}, { promo: { ...wholeBooking, discountValue: 99 } })
+  assert.ok(steep.quote.minimumChargeTotal >= 185 && steep.quote.minimumChargeTotal < 186, `day charges land just above the minimum: ${steep.quote.minimumChargeTotal}`)
+  // 165 + q - 0.99 x (165 + q) >= 185 gives q = 18,335.
+  assert.equal(steep.quote.minimumChargeAdjustment, 18335)
+  assert.equal(steep.quote.minimumChargeTotal, 185)
+  assertRowsAddUp(steep)
 })
 
 test('add-on lines are multiplied and summed unrounded, as Nomora does, and rounded once', () => {
@@ -240,8 +285,36 @@ test('add-on lines are multiplied and summed unrounded, as Nomora does, and roun
   assert.notEqual(nomoraSum, Math.round(lineByLine * 100) / 100, 'the two ways of rounding disagree here')
   assert.equal(result.quote.subtotal, Math.round((165 + nomoraSum) * 100) / 100)
   assert.equal(result.quote.subtotal, 175.02)
-  // Shown figures are rounded for display only.
+  // Shown rates are rounded for display only.
   assert.deepEqual(result.addonDetails.map((addon) => [addon.id, addon.pricePerDay]), [['beach-cooler', 2.23], ['beach-chairs', 1.12]])
+})
+
+test('the displayed rows add up to the subtotal: the last add-on row takes the rounding cent', () => {
+  const chairs = itemId('Beach Chairs')
+  const cooler = itemId('Beach Cooler')
+  const pricing = { ...threeDays, addonRates: { ...threeDays.addonRates, [chairs]: 1.115, [cooler]: 2.225 } }
+  const result = compose({}, { selectedAddonIds: ['beach-chairs', 'beach-cooler'], pricing, settings: { ...settings, minimumRentalCharge: 0 } })
+  // Rounded each on its own the rows are 6.68 and 3.35, a cent over Nomora's
+  // 10.02. The last row carries the cent.
+  assert.deepEqual(result.addonDetails.map((addon) => [addon.id, addon.total]), [['beach-cooler', 6.68], ['beach-chairs', 3.34]])
+  assert.equal(result.quote.addonTotal, 10.02)
+  assert.equal(result.quote.subtotal, 175.02)
+  assertRowsAddUp(result)
+
+  // With several rounding rows the gap can reach two cents.
+  const seat = itemId('Child Seat')
+  const three = compose({ driverAge: '22', pickupTime: '07:00' }, {
+    selectedAddonIds: ['beach-chairs', 'beach-cooler', 'child-seat'],
+    pricing: { ...threeDays, addonRates: { ...threeDays.addonRates, [chairs]: 1.115, [cooler]: 2.225, [seat]: 0.335 } },
+  })
+  assertRowsAddUp(three)
+  // Every scenario in this file adds up, with and without odd rates.
+  for (const scenario of [
+    compose(),
+    compose({ driverAge: '23', pickupLocation: 'Hotel/Airbnb Drop Off', returnLocation: 'Hotel/Airbnb Pick-up', luggageTransferPickup: true, luggageTransferReturn: true, paymentMethod: 'Credit' }, { selectedAddonIds: ['beach-package'], pricing: { ...threeDays, optionalFees: [cardFee] }, cardFeeId: cardFee.feeId }),
+    compose({}, { promo: { code: 'HOTELX', promoCodeId: 'promo-1', discountType: 'percentage', discountValue: 10, rentalOnly: true } }),
+    composeNomoraQuote({ trip: { ...officeTrip, returnTime: '15:00' }, pricing: threeDaysLate, equipment, settings }),
+  ]) assertRowsAddUp(scenario)
 })
 
 test('a driver aged 21 to 24 takes the Under 25 Fee per billed day', () => {
@@ -268,11 +341,12 @@ test('pickup or return outside 08:00 to 17:00 takes After Hours once per leg', (
 
   const one = compose({ pickupTime: '07:30' })
   assert.equal(addonsSent(one)[afterHours], 1)
-  assert.deepEqual(one.addonDetails[0], { id: 'after-hours', name: 'After Hours Pickup/Dropoff', label: 'After Hours Pickup/Dropoff (1 × $25)', quantity: 1, billingType: 'per-service', pricePerDay: 25, total: 25 })
+  assert.deepEqual(one.addonDetails[0], { id: 'after-hours', name: 'After Hours Pickup/Dropoff', label: 'After-hours pickup/return (1 × $25)', quantity: 1, billingType: 'per-service', pricePerDay: 25, total: 25 })
 
   const both = compose({ pickupTime: '07:30', returnTime: '17:30' })
   assert.equal(addonsSent(both)[afterHours], 2)
-  assert.ok(lines(both).some(([type, label, total]) => type === 'addon' && label === 'After Hours Pickup/Dropoff (2 × $25)' && total === 50))
+  assert.ok(lines(both).some(([type, label, total]) => type === 'addon' && label === 'After-hours pickup/return (2 × $25)' && total === 50))
+  assertRowsAddUp(both)
   assert.equal(both.quote.addonTotal, 50)
   assert.equal(both.quote.subtotal, 235)
 })
@@ -338,11 +412,12 @@ test('customer add-ons carry their quantities and bill per day or once, as Nomor
     [itemId('Minimum rental charge')]: 20,
   })
   assert.deepEqual(result.addonDetails.map((addon) => [addon.id, addon.label, addon.quantity, addon.billingType, addon.total]), [
-    ['child-seat', 'Child Seat (Subject To Availability) (3 days)', 1, 'daily', 15],
-    ['additional-driver', 'Additional Driver (one-time)', 1, 'one-time', 0],
-    ['beach-chairs', 'Beach Chairs x2 (3 days)', 2, 'daily', 30],
-    ['beach-package', 'Beach Package (3 days)', 1, 'daily', 30],
+    ['child-seat', 'Child Seat (Subject To Availability) (3 days × $5)', 1, 'daily', 15],
+    ['additional-driver', 'Additional Driver (one-time $0)', 1, 'one-time', 0],
+    ['beach-chairs', 'Beach Chairs × 2 (3 days × $5)', 2, 'daily', 30],
+    ['beach-package', 'Beach Package (3 days × $10)', 1, 'daily', 30],
   ])
+  assertRowsAddUp(result)
   assert.equal(result.quote.addonTotal, 75)
   assert.equal(result.quote.subtotal, 260)
   assert.equal(result.quote.total, 278.2)
@@ -407,8 +482,9 @@ test('a later return is priced by Nomora: two free hours, then its hourly rate, 
     ['vehicle_days', 'Vehicle rental (3 days × $55)', 165],
     ['minimum_charge', 'Minimum charge adjustment (to $185)', 20],
     ['free_hours', '2 hours → FREE', 0],
-    ['paid_hours', '3 hours × $11', 33],
+    ['paid_hours', 'Extra hours (3 × $11)', 33],
   ])
+  assertRowsAddUp(result)
   // The hours are in Nomora's vehicle charge; nothing is sent for them.
   assert.deepEqual(addonsSent(result), { [itemId('Minimum rental charge')]: 20 })
   assert.equal(result.quote.subtotal, threeDaysLate.quote.vehicleBaseCharge + 20)
@@ -501,12 +577,58 @@ test('fees every request takes are added after tax; online-only ones are not', (
   assert.equal(asked.quote.creditCardFee, 6.48)
 })
 
-test('a rule item missing in Nomora is reported and not charged', () => {
-  const without = equipment.filter((item) => !['Under 25 Fee', 'After Hours Pickup/Dropoff'].includes(item.name))
-  const result = compose({ driverAge: '22', pickupTime: '06:00' }, { equipment: without })
-  assert.deepEqual(result.missingItems, ['Under 25 Fee', 'After Hours Pickup/Dropoff'])
-  assert.equal(result.quote.under25FeeTotal, 0)
-  assert.equal(result.quote.total, 197.95)
+test('a rule whose Nomora item is missing is shown as priced by the team, never as included or $0', () => {
+  const ruleNames = ['Under 25 Fee', 'After Hours Pickup/Dropoff', 'Hotel Delivery', 'Hotel Collection', 'Luggage Transfer (one way)', 'Minimum rental charge']
+  const without = equipment.filter((item) => !ruleNames.some((name) => item.name === name || item.name.startsWith(`${name} (`)))
+  const trip = {
+    pickupDate: '2026-12-12', returnDate: '2026-12-15', // inside the hotel window: both season items apply
+    driverAge: '22', pickupTime: '06:00', pickupLocation: 'Hotel/Airbnb Drop Off', returnLocation: 'Hotel/Airbnb Pick-up', luggageTransferPickup: true,
+  }
+  const result = compose(trip, { equipment: without })
+
+  // Still bookable, at the price of what Nomora could price.
+  assert.equal(result.quote.subtotal, 165)
+  assert.equal(result.quote.total, 176.55)
+  assert.deepEqual(result.nomora.addons, [])
+  assert.deepEqual(result.missingItems, ['Under 25 Fee', 'After Hours Pickup/Dropoff', 'Hotel Delivery', 'Hotel Collection', 'Luggage Transfer (one way)', 'Minimum rental charge'])
+  // Each rule is one row with no amount, and one notice.
+  const unpricedRows = result.quote.lineItems.filter((line) => line.unpriced)
+  assert.deepEqual(unpricedRows.map((line) => [line.type, line.label]), [
+    ['minimum_charge', 'Minimum rental charge top-up'],
+    ['hotel_delivery', 'Hotel/Airbnb car delivery'],
+    ['hotel_pickup', 'Hotel/Airbnb car collection'],
+    ['under_25', 'Under 25 fee'],
+    ['addon', 'After Hours Pickup/Dropoff'],
+    ['addon', 'Luggage transfer'],
+  ])
+  assert.equal(result.quote.lineItems.some((line) => / — Included$/.test(line.label)), false, 'nothing unpriced is called included')
+  assert.equal(result.quote.lineItems.filter((line) => !line.unpriced && line.type !== 'vehicle_days').length, 0, 'no row shows $0 for a service')
+  assert.deepEqual(result.notices, [
+    { code: 'RULE_UNPRICED', rule: 'under25', message: UNPRICED_RULE_NOTICES.under25 },
+    { code: 'RULE_UNPRICED', rule: 'afterHours', message: UNPRICED_RULE_NOTICES.afterHours },
+    { code: 'RULE_UNPRICED', rule: 'hotelDelivery', message: UNPRICED_RULE_NOTICES.hotelDelivery },
+    { code: 'RULE_UNPRICED', rule: 'hotelCollection', message: UNPRICED_RULE_NOTICES.hotelCollection },
+    { code: 'RULE_UNPRICED', rule: 'luggage', message: UNPRICED_RULE_NOTICES.luggage },
+    { code: 'RULE_UNPRICED', rule: 'minimumCharge', message: UNPRICED_RULE_NOTICES.minimumCharge },
+  ])
+  assert.equal(UNPRICED_RULE_NOTICES.hotelDelivery, 'Hotel delivery is not included in this total. Our team will confirm its price.')
+  // Rows and notices read in Spanish and Dutch too.
+  for (const locale of ['es', 'nl']) {
+    for (const line of unpricedRows) assert.notEqual(translateText(line.label, locale), line.label, `${locale}: ${line.label}`)
+    for (const notice of result.notices) assert.notEqual(translateText(notice.message, locale), notice.message, `${locale}: ${notice.message}`)
+    assert.notEqual(translateText('Priced by our team', locale), 'Priced by our team')
+  }
+  assertRowsAddUp(result)
+
+  // Delivery that the settings include, with its item present, is still "Included".
+  const included = compose({ pickupLocation: 'Hotel/Airbnb Drop Off' })
+  assert.ok(included.quote.lineItems.some((line) => line.label === 'Hotel/Airbnb car delivery — Included' && !line.unpriced))
+  // One missing item marks one rule only.
+  const oneMissing = compose({ driverAge: '22', pickupTime: '06:00' }, { equipment: equipment.filter((item) => item.name !== 'Under 25 Fee') })
+  assert.deepEqual(oneMissing.missingItems, ['Under 25 Fee'])
+  assert.deepEqual(oneMissing.notices.map((notice) => notice.rule), ['under25'])
+  assert.equal(oneMissing.quote.under25FeeTotal, 0)
+  assert.equal(oneMissing.addonDetails[0].total, 25)
 })
 
 test('a rental Nomora bills by the hour alone still gets a vehicle line and the minimum', () => {
@@ -517,7 +639,7 @@ test('a rental Nomora bills by the hour alone still gets a vehicle line and the 
   const result = composeNomoraQuote({ trip: { ...officeTrip, pickupTime: '23:00', returnDate: '2026-12-03', returnTime: '05:00' }, pricing: hourly, equipment, settings: { ...settings, minimumRentalCharge: 185 } })
   assert.deepEqual(lines(result).filter(([type]) => type !== 'addon'), [
     ['minimum_charge', 'Minimum charge adjustment (to $185)', 119],
-    ['paid_hours', '6 hours × $11', 66],
+    ['paid_hours', 'Extra hours (6 × $11)', 66],
   ])
   assert.equal(result.quote.actualRentalDays, 1)
 })
@@ -539,4 +661,116 @@ test('the money helpers match Nomora on the cents that matter', () => {
   assert.equal(perDay.amount, 7.5)
   assert.equal(fixed.amount, 7)
   assert.equal(typed.amount, 4.2)
+})
+
+test('every row a Nomora quote can print reads in Spanish and Dutch', () => {
+  const everything = composeNomoraQuote({
+    trip: { ...officeTrip, pickupDate: '2026-12-12', pickupTime: '07:00', returnDate: '2026-12-15', returnTime: '12:00', pickupLocation: 'Hotel/Airbnb Drop Off', returnLocation: 'Hotel/Airbnb Pick-up', driverAge: '22', paymentMethod: 'Credit', luggageTransferPickup: true, luggageTransferReturn: true },
+    selectedAddonIds: ['child-seat', 'additional-driver', 'beach-cooler', 'beach-chairs', 'beach-package'],
+    addonQuantities: { 'beach-chairs': 2, 'child-seat': 3 },
+    pricing: { ...threeDaysLate, optionalFees: [{ ...cardFee, rate: 4 }], quote: { ...threeDaysLate.quote, pickupSurcharge: 10 } },
+    equipment,
+    settings,
+    promo: { code: 'HOTELX', promoCodeId: 'promo-1', discountType: 'percentage', discountValue: 10, rentalOnly: true },
+    cardFeeId: cardFee.feeId,
+  })
+  const oneWayLuggage = compose({ luggageTransferReturn: true, returnTime: '12:00', pickupLocation: 'Hotel/Airbnb Drop Off' })
+  const labels = [...everything.quote.lineItems, ...oneWayLuggage.quote.lineItems].map((line) => line.label)
+  // The set this test is about: every kind of row is in it.
+  for (const expected of [
+    'Vehicle rental (3 days × $55)', 'Minimum charge adjustment (to $185.20)', 'Referral discount (HOTELX)', '2 hours → FREE', 'Extra hours (3 × $11)',
+    'Hotel/Airbnb car delivery', 'Hotel/Airbnb car delivery — Included', 'Hotel/Airbnb car collection', 'Under 25 fee (3 days × $18)',
+    'After-hours pickup/return (1 × $25)', 'Child Seat (Subject To Availability) × 3 (3 days × $5)', 'Additional Driver (one-time $0)',
+    'Beach Cooler (3 days × $5)', 'Beach Chairs × 2 (3 days × $5)', 'Beach Package (3 days × $10)',
+    'Luggage transfer (At pickup + At return; round trip — $35)', 'Luggage transfer (At return; 1 × $20)', 'Location fee', 'Credit card processing fee (4%)',
+  ]) assert.ok(labels.includes(expected), `the quote prints "${expected}"`)
+
+  const spanish = Object.fromEntries(labels.map((label) => [label, translateText(label, 'es')]))
+  const dutch = Object.fromEntries(labels.map((label) => [label, translateText(label, 'nl')]))
+  for (const label of labels) {
+    assert.notEqual(spanish[label], label, `es: ${label}`)
+    assert.notEqual(dutch[label], label, `nl: ${label}`)
+    for (const english of [' days', ' day ', 'one-time', 'hours', 'After-hours', 'pickup', 'return', 'Beach', 'Child', 'Driver', 'Luggage']) {
+      assert.equal(spanish[label].includes(english), false, `es keeps "${english}" in: ${spanish[label]}`)
+      assert.equal(dutch[label].includes(english), false, `nl keeps "${english}" in: ${dutch[label]}`)
+    }
+  }
+  assert.equal(spanish['After-hours pickup/return (1 × $25)'], 'Recogida/devolución fuera de horario (1 × $25)')
+  assert.equal(dutch['After-hours pickup/return (1 × $25)'], 'Ophalen/inleveren buiten openingstijden (1 × $25)')
+  assert.equal(spanish['Extra hours (3 × $11)'], 'Horas adicionales (3 × $11)')
+  assert.equal(dutch['Extra hours (3 × $11)'], 'Extra uren (3 × $11)')
+  assert.equal(spanish['Beach Chairs × 2 (3 days × $5)'], 'Sillas de playa × 2 (3 días × $5)')
+  assert.equal(dutch['Beach Chairs × 2 (3 days × $5)'], 'Strandstoelen × 2 (3 dagen × $5)')
+  assert.equal(spanish['Child Seat (Subject To Availability) × 3 (3 days × $5)'], 'Asiento infantil (sujeto a disponibilidad) × 3 (3 días × $5)')
+  assert.equal(dutch['Additional Driver (one-time $0)'], 'Extra bestuurder (eenmalig $0)')
+  assert.equal(spanish['Additional Driver (one-time $0)'], 'Conductor adicional (cargo único $0)')
+})
+
+test('the same paid-hours trip in both modes: the stored-price site reads as before, Nomora mode has its own row', () => {
+  // Switch off: the site's own formula, 10:00 to 15:00 with a $10 hourly rate.
+  const local = calculateRentalQuote({ car: { pricePerDay: 55, hourlyRate: 10, gracePeriodHours: 2 }, pickupDate: '2026-12-02', pickupTime: '10:00', returnDate: '2026-12-05', returnTime: '15:00', minimumRentalCharge: 0 })
+  const localRow = local.lineItems.find((line) => line.type === 'paid_hours')
+  assert.equal(localRow.label, '3 hours × $10')
+  // Spanish and Dutch pages showed this row in English before, and still do.
+  assert.equal(translateText(localRow.label, 'es'), '3 hours × $10')
+  assert.equal(translateText(localRow.label, 'nl'), '3 hours × $10')
+  assert.equal(translateText('1 hour × $10', 'es'), '1 hour × $10')
+  // The capped variant kept its existing translation.
+  assert.equal(translateText('12 hours × $10 (Daily maximum)', 'es'), '12 horas × $10 (máximo diario)')
+
+  // Switch on: the same trip, priced by Nomora, in a row of its own wording.
+  const remote = composeNomoraQuote({ trip: { ...officeTrip, returnTime: '15:00' }, pricing: threeDaysLate, equipment, settings: { ...settings, minimumRentalCharge: 0 } })
+  const remoteRow = remote.quote.lineItems.find((line) => line.type === 'paid_hours')
+  assert.equal(remoteRow.label, 'Extra hours (3 × $11)')
+  assert.notEqual(remoteRow.label, localRow.label)
+  assert.equal(translateText(remoteRow.label, 'es'), 'Horas adicionales (3 × $11)')
+  assert.equal(translateText(remoteRow.label, 'nl'), 'Extra uren (3 × $11)')
+})
+
+test('no translation added for Nomora mode touches a row the stored-price site prints', () => {
+  // The rows the switch-off site builds for a trip with every kind of charge.
+  const addons = [
+    { id: 'child-seat', name: 'Child Seat (Subject To Availability)', pricePerDay: 5, billingType: 'daily', quantity: true },
+    { id: 'additional-driver', name: 'Additional Driver', pricePerDay: 0 },
+    { id: 'beach-chairs', name: 'Beach Chairs', pricePerDay: 5, quantity: true },
+    { id: 'gps', name: 'GPS', pricePerDay: 12, billingType: 'one-time' },
+    { id: 'luggage-transfer', serviceType: 'luggage-transfer', name: 'Luggage Transfer', pricePerDay: 20, roundTripEnabled: true, roundTripPrice: 35 },
+  ]
+  const trip = { pickupTime: '07:00', returnTime: '18:00', luggageTransferPickup: true, luggageTransferReturn: false }
+  const addonDetails = buildBookingAddonDetails({ addons, selectedAddonIds: ['child-seat', 'additional-driver', 'beach-chairs', 'gps'], addonQuantities: { 'beach-chairs': 2 }, trip, settings: { afterHoursFee: 25 }, days: 3 })
+  const local = calculateRentalQuote({
+    car: { pricePerDay: 55, hourlyRate: 10, gracePeriodHours: 2 }, pickupDate: '2026-12-02', pickupTime: '07:00', returnDate: '2026-12-05', returnTime: '12:00',
+    pickupLocation: 'Hotel/Airbnb Drop Off', returnLocation: 'Hotel/Airbnb Pick-up', serviceSettings: settings, driverAge: '22', paymentMethod: 'Credit', addonDetails,
+    referral: { code: 'HOTELX', enabled: true, discountEnabled: true, discountType: 'percent', discountValue: 10 },
+  })
+  // What origin/main's dictionary made of each row (checked against main when
+  // this test was written). English in, same Spanish and Dutch out as before.
+  const before = {
+    'Vehicle rental (3 days × $55)': ['Alquiler del vehículo (3 días × $55)', 'Autohuur (3 dagen × $55)'],
+    'Minimum charge adjustment (to $185)': ['Ajuste por cargo mínimo (hasta $185)', 'Aanpassing minimumtarief (tot $185)'],
+    '2 hours → FREE': ['2 horas → GRATIS', '2 uur → GRATIS'],
+    '3 hours × $10': ['3 hours × $10', '3 hours × $10'],
+    'Hotel/Airbnb car delivery — Included': ['Entrega del vehículo en hotel/Airbnb — Incluido', 'Auto bezorgen bij hotel/Airbnb — Inbegrepen'],
+    'Hotel/Airbnb car collection': ['Recogida del vehículo en hotel/Airbnb', 'Auto ophalen bij hotel/Airbnb'],
+    'Under 25 fee (3 days × $18)': ['Cargo para menores de 25 años (3 días × $18)', 'Toeslag jonger dan 25 (3 dagen × $18)'],
+    'After Hours Pickup/Dropoff (2 × $25)': ['After Hours Pickup/Dropoff (2 × $25)', 'After Hours Pickup/Dropoff (2 × $25)'],
+    'Child Seat (Subject To Availability) (3 days)': ['Child Seat (Subject To Availability) (3 days)', 'Child Seat (Subject To Availability) (3 days)'],
+    'Additional Driver (3 days)': ['Additional Driver (3 days)', 'Additional Driver (3 days)'],
+    'Beach Chairs x2 (3 days)': ['Beach Chairs x2 (3 days)', 'Beach Chairs x2 (3 days)'],
+    'GPS (one-time)': ['GPS (cargo único)', 'GPS (eenmalig)'],
+    'Luggage transfer (At pickup; 1 × $20)': ['Traslado de equipaje (Al recoger; 1 × $20)', 'Bagagevervoer (Bij ophalen; 1 × $20)'],
+    'Credit card processing fee (3.5%)': ['Cargo por procesamiento de tarjeta de crédito (3,5 %)', 'Creditcardverwerkingskosten (3,5%)'],
+  }
+  const printed = local.lineItems.map((line) => line.label)
+  for (const label of printed) assert.ok(label in before, `this test knows the row "${label}"`)
+  for (const [label, [spanish, dutch]] of Object.entries(before)) {
+    if (label !== '3 hours × $10') assert.ok(printed.includes(label), `the stored-price site prints "${label}"`)
+    assert.equal(translateText(label, 'es'), spanish)
+    assert.equal(translateText(label, 'nl'), dutch)
+  }
+  // Messages of the stored-price path that had no translation keep none.
+  for (const text of ['Selected vehicle is not available.', 'Try again', 'Adjustment']) {
+    assert.equal(translateText(text, 'es'), text)
+    assert.equal(translateText(text, 'nl'), text)
+  }
 })

@@ -114,31 +114,38 @@ export function availabilityQuery({ pickup, ret, pickupTime, returnTime, timesKn
     : { pickup, ret }
 }
 
-// The id of a booking request that has no definite answer yet. It is the
-// request's Idempotency-Key at Nomora, so it stays the same across retries and
-// reloads until a booking comes back: a repeated send returns the first
-// booking, and a changed one is refused instead of booking twice. Nomora frees
-// the key itself after any refusal that made no booking.
+// A booking request that has no definite answer yet: its id and the id of
+// its Meta lead event, kept together. The id is the request's Idempotency-Key
+// at Nomora, so it stays the same across retries and reloads until a booking
+// comes back: a repeated send returns the first booking, and a changed one is
+// refused instead of booking twice. Nomora frees the key itself after any
+// refusal that made no booking. The event id stays with it, so the lead event
+// the browser fires after a retry matches the one the server sent the first
+// time and is counted once.
 export const PENDING_BOOKING_KEY = 'nga.nomoraPendingBooking'
 const requestIdPattern = /^[\x21-\x7e]{1,255}$/
+const eventIdPattern = /^[A-Za-z0-9._:-]{1,120}$/
 
-export function pendingBookingId(storage, generate) {
+export function pendingBooking(storage, generateId, generateEventId) {
   try {
-    const saved = storage?.getItem(PENDING_BOOKING_KEY)
-    if (saved && requestIdPattern.test(saved)) return saved
+    const saved = JSON.parse(storage?.getItem(PENDING_BOOKING_KEY) || 'null')
+    if (saved && requestIdPattern.test(String(saved.id || '')) && eventIdPattern.test(String(saved.metaEventId || ''))) {
+      return { id: saved.id, metaEventId: saved.metaEventId }
+    }
   } catch {
-    // Storage can be blocked; the caller keeps the id in memory as well.
+    // Storage can be blocked or hold something else; the caller keeps the
+    // pending booking in memory as well.
   }
-  const id = generate()
+  const pending = { id: generateId(), metaEventId: generateEventId() }
   try {
-    storage?.setItem(PENDING_BOOKING_KEY, id)
+    storage?.setItem(PENDING_BOOKING_KEY, JSON.stringify(pending))
   } catch {
     // See above.
   }
-  return id
+  return pending
 }
 
-export function clearPendingBookingId(storage) {
+export function clearPendingBooking(storage) {
   try {
     storage?.removeItem(PENDING_BOOKING_KEY)
   } catch {
@@ -146,17 +153,52 @@ export function clearPendingBookingId(storage) {
   }
 }
 
-// The receipt of the last request sent, in its own storage entry: the list of
-// stored bookings the site loads does not hold Nomora bookings, so a reload of
-// the confirmation page reads the receipt from here.
+// The receipt of the last request sent, in its own session storage entry: a
+// Nomora booking is not in the list of stored bookings the site loads, so a
+// reload of the confirmation page reads the receipt from here. Only what that
+// page prints is kept, for this tab, until the customer starts a new booking.
 export const NOMORA_RECEIPT_KEY = 'nga.nomoraReceipt'
+const receiptFields = [
+  'id', 'requestKind', 'carId', 'vehicleName', 'vehicleCategory',
+  'pickupDate', 'pickupTime', 'returnDate', 'returnTime', 'pickupLocation', 'returnLocation', 'days',
+  'cruiseShipName', 'flightNotBooked', 'flightArrivalDate', 'flightArrivalTime', 'flightNumber', 'airline',
+  'pickupAccommodationName', 'pickupAccommodationAddress', 'returnAccommodationName', 'returnAccommodationAddress', 'returnAccommodationNotKnown',
+  'customerName', 'customerEmail', 'customerWhatsapp', 'customerPhone', 'driverAge', 'passengerCount', 'luggageCount',
+  'paymentMethod', 'preferredLanguage', 'notes',
+  'carTotal', 'subtotalPrice', 'estimatedTax', 'creditCardFee', 'totalPrice',
+]
+
+export function receiptForStorage(booking) {
+  if (!booking?.id) return null
+  const receipt = Object.fromEntries(receiptFields.filter((field) => booking[field] !== undefined && booking[field] !== null).map((field) => [field, booking[field]]))
+  if (booking.referral?.code) receipt.referral = { partnerName: booking.referral.partnerName, code: booking.referral.code }
+  receipt.addons = Array.isArray(booking.addons) ? booking.addons.map(String) : []
+  receipt.pricingLineItems = (Array.isArray(booking.pricingLineItems) ? booking.pricingLineItems : []).map((line) => ({
+    type: line.type,
+    label: line.label,
+    total: line.total,
+    ...(line.id ? { id: line.id } : {}),
+    ...(line.feeId ? { feeId: line.feeId } : {}),
+    ...(line.unpriced ? { unpriced: true } : {}),
+  }))
+  return receipt
+}
 
 export function saveNomoraReceipt(storage, booking) {
-  if (!booking?.id) return
+  const receipt = receiptForStorage(booking)
+  if (!receipt) return
   try {
-    storage?.setItem(NOMORA_RECEIPT_KEY, JSON.stringify(booking))
+    storage?.setItem(NOMORA_RECEIPT_KEY, JSON.stringify(receipt))
   } catch {
     // Without storage the receipt still shows until the page is reloaded.
+  }
+}
+
+export function clearNomoraReceipt(storage) {
+  try {
+    storage?.removeItem(NOMORA_RECEIPT_KEY)
+  } catch {
+    // Nothing to clear.
   }
 }
 

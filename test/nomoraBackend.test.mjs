@@ -428,6 +428,34 @@ test('availability: a network failure or 5xx serves the last good answer, else e
   }
 })
 
+test('availability: a refused price read is the same error as a refused vehicle-classes read', async () => {
+  const original = console.error
+  console.error = () => {}
+  try {
+    for (const refusal of [
+      { status: 401, body: { error: 'Invalid or revoked API key', code: 'INVALID_API_KEY' } },
+      { status: 403, body: { error: 'Guest booking is not enabled for this operator' } },
+      { status: 404, body: { error: 'Operator not found' } },
+    ]) {
+      // One class refused is enough: the fault is the configuration's.
+      const { backend } = backendWith({ nomora: fakeNomora({ 'pricing-quote': (call) => call.query.vehicleClass === 'Mid-Size' ? refusal : threeDays }) })
+      await assert.rejects(backend.availability({ pickup: '2026-12-02', ret: '2026-12-05' }), (error) => {
+        assert.deepEqual([error.statusCode, error.publicCode, error.message], [503, 'NOMORA_REFUSED_ACCESS', NOMORA_MESSAGES.offline])
+        return true
+      })
+    }
+    // A price read that failed for a passing reason: that car has no day rate
+    // (the stored catalogue price is not shown as Nomora's), the others do.
+    for (const passing of [{ status: 500, body: { error: 'Failed to calculate pricing quote' } }, { status: 429, body: { error: 'Slow down' } }]) {
+      const { backend } = backendWith({ nomora: fakeNomora({ 'pricing-quote': (call) => call.query.vehicleClass === 'Mid-Size' ? passing : threeDays }) })
+      const answer = await backend.availability({ pickup: '2026-12-02', ret: '2026-12-05' })
+      assert.deepEqual(answer.cars.map((car) => [car.id, car.dailyRate]), [['c1', 55], ['c2', null], ['c3', 55]])
+    }
+  } finally {
+    console.error = original
+  }
+})
+
 test('availability: bad dates are refused', async () => {
   const { backend } = backendWith()
   await assert.rejects(backend.availability({ pickup: '2026-12-05', ret: '2026-12-05' }), (error) => error.statusCode === 400)
@@ -541,6 +569,27 @@ test('promo: a code Nomora refuses is an error on the panel and a plain quote', 
   await assert.rejects(backendWith().backend.validateReferral({ code: 'HOTELX' }), (error) => error.statusCode === 400)
 })
 
+test('promo: a code that makes the minimum rental charge unreachable is not usable, and says so', async () => {
+  const everything = { valid: true, promoCodeId: '33333333-3333-4333-8333-333333333333', code: 'FREE100', discountType: 'percentage', discountValue: 100, discountAmount: 185, rentalOnly: false }
+  const { backend, nomora } = backendWith({ nomora: fakeNomora({ 'promo/validate': () => everything }) })
+
+  await assert.rejects(backend.validateReferral({ code: 'FREE100', trip }), (error) => {
+    assert.deepEqual([error.statusCode, error.publicCode, error.message], [400, 'PROMO_INVALID', NOMORA_MESSAGES.promoMinimum])
+    return true
+  })
+  assert.match(NOMORA_MESSAGES.promoMinimum, /cannot be combined with the minimum rental charge online/)
+
+  // The trip keeps its price without the code; nothing is quoted at $0.
+  const answer = await backend.quote({ trip: { ...trip, referralCode: 'FREE100' } })
+  assert.equal(answer.referralError, NOMORA_MESSAGES.promoMinimum)
+  assert.equal(answer.referral, null)
+  assert.equal(answer.quote.vehicleDiscount, 0)
+  assert.equal(answer.quote.total, 197.95)
+
+  await assert.rejects(backend.createBooking({ booking: { ...bookingInput, referralCode: 'FREE100' } }), (error) => error.statusCode === 409 && error.message === NOMORA_MESSAGES.promoMinimum)
+  assert.equal(nomora.count('class-booking'), 0)
+})
+
 test('promo: on a partner blackout date the zero-discount twin code is sent', async () => {
   const blackoutTrip = { ...trip, pickupDate: '2026-12-22', returnDate: '2026-12-25' }
   const twinAnswer = { valid: true, promoCodeId: '22222222-2222-4222-8222-222222222222', code: 'HOTELX0', discountType: 'percentage', discountValue: 0, discountAmount: 0, rentalOnly: true }
@@ -609,6 +658,8 @@ test('booking: the request goes to class-booking with the mapped body and both h
     flightNumber: 'AA 1021',
     numberOfPassengers: 2,
     luggageCount: 3,
+    // The total the customer approved: Nomora books at this amount or not at all.
+    expectedTotal: 197.95,
   })
 
   // The receipt: Nomora's reference and Nomora's money, not the browser's.
@@ -724,10 +775,34 @@ test('booking: Dutch sends no language; long addresses are cut to 200; an undeci
   const body = nomora.calls.find((entry) => entry.path === 'class-booking').body
   assert.equal('language' in body, false)
   assert.equal(body.pickupLocationId, 'hotel-airbnb-pick-up')
+  // 150 + ", " + 150 characters do not fit Nomora's 200: the field gets the
+  // cut value, the notes the whole name and address.
+  assert.equal(body.pickupAddress, `${'A'.repeat(150)}, ${'B'.repeat(48)}`)
   assert.equal(body.pickupAddress.length, 200)
+  assert.ok(body.customer.notes.includes(`Pickup accommodation: ${'A'.repeat(150)}, ${'B'.repeat(150)}`))
   assert.equal('returnAddress' in body, false)
   assert.match(body.customer.notes, /Return accommodation: not decided yet/)
   assert.match(body.customer.notes, /Preferred language: Dutch/)
+})
+
+test('booking: a hotel name and address that fit are sent whole and not repeated in the notes', async () => {
+  const { backend, nomora } = backendWith()
+  await backend.createBooking({ booking: {
+    ...bookingInput,
+    totalPrice: 219.35,
+    pickupLocation: 'Hotel/Airbnb Drop Off',
+    returnLocation: 'Hotel/Airbnb Pick-up',
+    pickupAccommodationName: 'Sunset Suites',
+    pickupAccommodationAddress: 'J.E. Irausquin Blvd 250, Noord',
+    returnAccommodationName: 'R'.repeat(120),
+    returnAccommodationAddress: 'S'.repeat(120),
+  } })
+  const body = nomora.calls.find((entry) => entry.path === 'class-booking').body
+  assert.equal(body.pickupAddress, 'Sunset Suites, J.E. Irausquin Blvd 250, Noord')
+  assert.doesNotMatch(body.customer.notes, /Pickup accommodation:/)
+  // The return one is too long: cut in the field, whole in the notes.
+  assert.equal(body.returnAddress.length, 200)
+  assert.ok(body.customer.notes.includes(`Return accommodation: ${'R'.repeat(120)}, ${'S'.repeat(120)}`))
 })
 
 test('booking: flight not booked and a cruise ship are written into the notes', async () => {
@@ -777,13 +852,128 @@ test('booking: the customer must have approved the price; if it moved, nothing i
     assert.equal(nomora.count('class-booking'), 0, `approved=${String(approved)}: no booking is created`)
   }
 
-  // A cent of rounding is not a changed price.
-  const close = backendWith()
-  assert.equal((await close.backend.createBooking({ booking: { ...bookingInput, totalPrice: 197.96 } })).id, 'KQ7M2XPA')
+  // The comparison is in exact cents: one cent off is a changed price.
+  for (const approved of [197.96, 197.94, 197.944, 197.956]) {
+    const { backend, nomora } = backendWith()
+    await assert.rejects(backend.createBooking({ booking: { ...bookingInput, totalPrice: approved } }), (error) => error.publicCode === 'PRICE_CHANGED')
+    assert.equal(nomora.count('class-booking'), 0)
+  }
+  // The same amount written another way is the same amount.
   assert.equal((await backendWith().backend.createBooking({ booking: { ...bookingInput, totalPrice: '197.95' } })).totalPrice, 197.95)
+  assert.equal((await backendWith().backend.createBooking({ booking: { ...bookingInput, totalPrice: 197.95000000000002 } })).id, 'KQ7M2XPA')
 })
 
-test('booking: when Nomora saves another total, the receipt shows it with an Adjustment line that makes the lines add up', async () => {
+test('booking: every price input is read fresh at submission, with no cached quote, add-on list or promo answer', async () => {
+  const { backend, nomora } = backendWith()
+  const quoted = { ...trip, pickupLocation: bookingInput.pickupLocation, returnLocation: bookingInput.returnLocation, driverAge: '34', referralCode: 'HOTELX' }
+  // The form quoted this trip a moment ago: everything is in the cache.
+  const shown = await backend.quote({ trip: quoted })
+  await backend.quote({ trip: quoted })
+  assert.deepEqual([nomora.count('pricing-quote'), nomora.count('booking-config'), nomora.count('promo/validate')], [1, 1, 1])
+
+  await backend.createBooking({ booking: { ...bookingInput, referralCode: 'HOTELX', quotedVehicleDiscount: 16.5, totalPrice: shown.quote.total } })
+  assert.deepEqual([nomora.count('pricing-quote'), nomora.count('booking-config'), nomora.count('promo/validate')], [2, 2, 2])
+  assert.equal(nomora.calls.find((entry) => entry.path === 'class-booking').body.expectedTotal, shown.quote.total)
+})
+
+test('booking: a submission does not fall back to an older add-on list when Nomora cannot be read', async () => {
+  let down = false
+  const nomora = fakeNomora({ 'booking-config': () => down ? { status: 503, body: { error: 'down' } } : bookingConfig })
+  const { backend } = backendWith({ nomora })
+  await backend.quote({ trip })
+  down = true
+  const original = [console.error, console.warn]
+  console.error = () => {}
+  console.warn = () => {}
+  try {
+    // A quote may still use the last good list; a booking may not.
+    assert.equal((await backend.quote({ trip: { ...trip, addons: ['child-seat'] } })).quote.pricingSource, 'nomora')
+    await assert.rejects(backend.createBooking({ booking: bookingInput }), (error) => error.statusCode === 502 && error.message === NOMORA_MESSAGES.unavailable)
+    assert.equal(nomora.count('class-booking'), 0)
+  } finally {
+    [console.error, console.warn] = original
+  }
+})
+
+test('booking: Nomora\'s own STALE_PRICING refusal reprices once, fresh, and answers the form like the Worker\'s check', async () => {
+  // The price moves after the Worker priced the trip and before Nomora saved it.
+  let rate = 55
+  const pricingFor = () => ({ ...threeDays, quote: { ...threeDays.quote, vehicleBaseCharge: rate * 3, subtotal: rate * 3, totalPrice: rate * 3, perUnitBreakdown: threeDays.quote.perUnitBreakdown.map((entry) => ({ ...entry, effectiveRate: rate })) } })
+  const nomora = fakeNomora({
+    'pricing-quote': () => pricingFor(),
+    'class-booking': (call) => {
+      rate = 70 // from here on Nomora prices the car at 70 a day: 210 + 7% = 224.70
+      return call.body.expectedTotal === 224.7
+        ? { status: 201, body: { success: true, bookingId: 'b9', bookingReference: 'STALE001', kind: 'request', totalPrice: 224.7 } }
+        : { status: 409, body: { error: 'The booking price changed. Please review the updated total and try again.', code: 'STALE_PRICING', totalPrice: 224.7 } }
+    },
+  })
+  const { backend } = backendWith({ nomora })
+  const original = console.error
+  console.error = () => {}
+  try {
+    await assert.rejects(backend.createBooking({ booking: bookingInput }), (error) => {
+      assert.deepEqual([error.statusCode, error.expose, error.publicCode, error.message], [409, true, 'PRICE_CHANGED', NOMORA_MESSAGES.priceChanged])
+      assert.equal(error.publicBody.quote.total, 224.7)
+      assert.equal(error.publicBody.quote.lineItems[0].label, 'Vehicle rental (3 days × $70)')
+      return true
+    })
+    assert.equal(nomora.count('class-booking'), 1, 'the refused request is not sent again by itself')
+    assert.equal(nomora.count('pricing-quote'), 2, 'one fresh reprice')
+    assert.equal(nomora.calls.find((entry) => entry.path === 'class-booking').body.expectedTotal, 197.95)
+
+    // The customer approves the new total: the booking goes through at it.
+    const booking = await backend.createBooking({ booking: { ...bookingInput, totalPrice: 224.7 } })
+    assert.deepEqual([booking.id, booking.totalPrice], ['STALE001', 224.7])
+    assert.equal(booking.pricingLineItems.some((line) => line.label === 'Price adjustment'), false)
+  } finally {
+    console.error = original
+  }
+})
+
+test('booking: when Nomora refuses a total this site keeps quoting, the customer is not asked in a loop', async () => {
+  const nomora = fakeNomora({
+    'class-booking': () => ({ status: 409, body: { error: 'The booking price changed. Please review the updated total and try again.', code: 'STALE_PRICING', totalPrice: 201.16 } }),
+  })
+  const { backend } = backendWith({ nomora })
+  const logged = []
+  const original = console.error
+  console.error = (line) => logged.push(JSON.parse(line))
+  try {
+    await assert.rejects(backend.createBooking({ booking: bookingInput }), (error) => {
+      assert.deepEqual([error.statusCode, error.publicCode, error.message], [409, 'PRICE_UNCONFIRMED', NOMORA_MESSAGES.refused])
+      assert.equal(error.publicBody, undefined)
+      return true
+    })
+  } finally {
+    console.error = original
+  }
+  const entry = logged.find((line) => line.message === 'nomora_total_mismatch')
+  assert.deepEqual([entry.quoted, entry.nomora], [197.95, 201.16])
+})
+
+test('booking: a replayed answer sends no GA or Meta event again', async () => {
+  const tracked = []
+  const analytics = { trackBookingRequestCreated: async (booking, tracking) => { tracked.push({ id: booking.id, eventId: tracking.eventId }) } }
+  const tracking = { consent: true, eventId: 'booking-lead.777', eventSourceUrl: 'https://carsnextgen.com/booking' }
+  const answer = { success: true, bookingId: 'b8', bookingReference: 'REPLAY01', kind: 'request', totalPrice: 197.95 }
+
+  const first = backendWith({ analytics, nomora: fakeNomora({ 'class-booking': () => ({ status: 201, body: answer }) }) })
+  assert.equal((await first.backend.createBooking({ booking: bookingInput, tracking })).id, 'REPLAY01')
+  assert.deepEqual(tracked, [{ id: 'REPLAY01', eventId: 'booking-lead.777' }])
+
+  // The browser never got that answer and sends the request again: Nomora
+  // replays it, marked, and the lead events are not sent a second time.
+  const replay = backendWith({ analytics, nomora: fakeNomora({ 'class-booking': () => ({ status: 201, headers: { 'Idempotent-Replayed': 'true' }, body: answer }) }) })
+  const again = await replay.backend.createBooking({ booking: bookingInput, tracking })
+  assert.equal(again.id, 'REPLAY01')
+  assert.equal(again.totalPrice, 197.95)
+  assert.equal(tracked.length, 1)
+})
+
+// The last defence, for a Nomora that answers 201 with another total (one
+// without `expectedTotal`): the receipt still adds up.
+test('booking: when Nomora saves another total, the receipt shows it with a Price adjustment row that makes the rows add up', async () => {
   const receiptFor = async (savedTotal) => {
     const nomora = fakeNomora({
       'class-booking': () => ({ status: 201, body: { success: true, bookingId: 'b3', bookingReference: 'TOTAL001', kind: 'request', totalPrice: savedTotal, fees: [], vatOnTop: { ratePercent: 7, netTotal: 190, vatAmount: 13.3, grossTotal: savedTotal } } }),
@@ -810,7 +1000,7 @@ test('booking: when Nomora saves another total, the receipt shows it with an Adj
   assert.equal(higher.booking.subtotalPrice, 185)
   assert.equal(higher.booking.estimatedTax, 12.95)
   assert.equal(higher.booking.priceAdjustment, 5.35)
-  assert.deepEqual(higher.booking.pricingLineItems.at(-1), { type: 'fee', label: 'Adjustment', quantity: 1, unitPrice: 5.35, total: 5.35 })
+  assert.deepEqual(higher.booking.pricingLineItems.at(-1), { type: 'fee', label: 'Price adjustment', quantity: 1, unitPrice: 5.35, total: 5.35 })
   addsUp(higher.booking)
   const entry = higher.logged.find((line) => line.message === 'nomora_total_mismatch')
   assert.deepEqual({ quoted: entry.quoted, saved: entry.saved, bookingReference: entry.bookingReference }, { quoted: 197.95, saved: 203.3, bookingReference: 'TOTAL001' })
@@ -828,7 +1018,7 @@ test('booking: when Nomora saves another total, the receipt shows it with an Adj
   // The same total: no adjustment line, nothing logged.
   const same = await receiptFor(197.95)
   assert.equal(same.booking.totalPrice, 197.95)
-  assert.equal(same.booking.pricingLineItems.some((line) => line.label === 'Adjustment'), false)
+  assert.equal(same.booking.pricingLineItems.some((line) => line.label === 'Price adjustment'), false)
   assert.equal('priceAdjustment' in same.booking, false)
   assert.equal(same.logged.some((line) => line.message === 'nomora_total_mismatch'), false)
   addsUp(same.booking)

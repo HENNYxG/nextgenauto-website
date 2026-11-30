@@ -276,6 +276,37 @@ test('switch on: a booking Nomora did not confirm is an error with a clear messa
   }
 })
 
+test('switch on: Nomora\'s STALE_PRICING refusal reaches the form as 409 PRICE_CHANGED with the new quote', async () => {
+  let rate = 55
+  const pricing = () => ({ ...threeDays, quote: { ...threeDays.quote, vehicleBaseCharge: rate * 3, subtotal: rate * 3, totalPrice: rate * 3, perUnitBreakdown: threeDays.quote.perUnitBreakdown.map((entry) => ({ ...entry, effectiveRate: rate })) } })
+  const routes = {
+    ...nomoraRoutes,
+    'pricing-quote': () => pricing(),
+    'class-booking': () => {
+      rate = 70
+      return { status: 409, body: { error: 'The booking price changed. Please review the updated total and try again.', code: 'STALE_PRICING', totalPrice: 224.7 } }
+    },
+  }
+  const original = console.error
+  console.error = () => {}
+  try {
+    await withFetch(routes, async ({ nomoraCalls }) => {
+      const env = nomoraEnv()
+      const response = await worker.fetch(post('/api/bookings', bookingPayload), env)
+      const body = await response.json()
+      assert.equal(response.status, 409)
+      assert.deepEqual([body.error, body.code], [NOMORA_MESSAGES.priceChanged, 'PRICE_CHANGED'])
+      assert.equal(body.quote.total, 224.7)
+      assert.equal('booking' in body, false)
+      const [sent] = nomoraCalls('class-booking')
+      assert.equal(JSON.parse(sent.body).expectedTotal, 197.95, 'the approved total goes to Nomora')
+      assert.equal(env.writes.length, 0)
+    })
+  } finally {
+    console.error = original
+  }
+})
+
 test('switch on: the dashboard still reads and edits the stored catalogue', async () => {
   await withFetch(nomoraRoutes, async ({ nomoraCalls }) => {
     const env = nomoraEnv()
