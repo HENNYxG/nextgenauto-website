@@ -27,3 +27,21 @@ GitHub Actions reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from its
 - Resend delivers booking and contact emails using the sender configured in Wrangler. Sender authentication is managed in Cloudflare DNS.
 
 After a release, check the workflow result, public home and booking pages, `/sitemap.xml`, and the admin sign-in page. Exercise booking and email changes locally with dry-run email before merging.
+
+## Nomora backend
+
+The rental system Nomora can be the backend for prices, the add-on catalogue, promo codes, availability and bookings. One Worker var switches it: `NOMORA_BACKEND` in [Wrangler configuration](../wrangler.jsonc). It ships as `"off"`, and the site then prices and stores bookings in D1 as before.
+
+To switch it on:
+
+1. Create a website API key in Nomora (Settings, Channels, Website, API keys) and store it as a Worker secret: `npx wrangler secret put NOMORA_API_KEY`. The key never goes in the repository.
+2. In Nomora, switch the booking website on for the organization. Until then `vehicle-classes` and `class-booking` answer 403.
+3. Set `NOMORA_CARD_FEE_ID` to the id of the card fee in Nomora's fee list. Left empty, a customer who picks Credit pays no card fee online and the summary says the fee is added at payment.
+4. Set `NOMORA_PROMO_TWIN_CODES` to a JSON object that maps each partner code with a high-season blackout to its zero-discount twin code in Nomora, for example `{"HOTELX":"HOTELX0"}`.
+5. Set `NOMORA_BACKEND` to `"on"` and release.
+
+`NOMORA_BACKEND` set to anything else, or a missing key, puts every route back on D1 without a new build: `GET /api/site-data` tells the browser which mode is live.
+
+[`server/nomoraConfig.mjs`](../server/nomoraConfig.mjs) holds the tables that tie the site to the Nomora organization: site car id to vehicle class, pickup and return option to Nomora location, and the Nomora add-on that carries each site charge (under-25 fee, after hours, hotel delivery and collection, luggage transfer, minimum rental charge). Prices are read from Nomora, never from that file. A car added in the dashboard maps to the Nomora class with the same name.
+
+In Nomora mode the dashboard keeps its stored bookings for history. New requests appear in Nomora, which also sends the "request received" emails.

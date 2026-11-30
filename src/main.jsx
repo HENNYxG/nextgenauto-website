@@ -12,6 +12,7 @@ import AdminAvailability from './AdminAvailability.jsx'
 import GoogleReviewsStatus from './GoogleReviewsStatus.jsx'
 import { googleReviewPresentation } from './lib/googleReviewPresentation.js'
 import { normalizeReferralCode } from './lib/referrals.js'
+import { QUOTE_DEBOUNCE_MS, bookingRequestId, cardFeeNotice, carsWithRemoteAvailability, pendingRemoteQuote, remoteQuoteTrip, usesNomoraPricing } from './lib/nomoraPricing.js'
 import { isDeletedBooking, partitionBookings } from './lib/bookingDeletion.js'
 import { AIRPORT_SHUTTLE_PICKUP, FLIGHT_NOT_BOOKED_LABEL, FLIGHT_FOLLOWUP_MESSAGE, requiresAirportFlightDetails, airportFlightErrors } from './lib/airportFlight.js'
 import { bookingSteps, driverAgeValidationMessage } from './lib/bookingFlow.js'
@@ -19,7 +20,7 @@ import { defaultServiceSettings, hotelServiceCharge, normalizeServiceSettings, v
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import Modal from './Modal.jsx'
-import { adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, restoreBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchSiteData, validateReferralCode, updateReferralPayout, scheduleBookingPickupInstructions, sendBookingPickupInstructionsNow, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
+import { adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, restoreBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchRentalQuote, fetchSiteData, fetchVehicleAvailability, validateReferralCode, updateReferralPayout, scheduleBookingPickupInstructions, sendBookingPickupInstructionsNow, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import {
   consentChoiceFromPreferences,
@@ -646,6 +647,59 @@ function useStoredState(key, fallback) {
     }
   }, [key, value])
   return [value, setValue]
+}
+
+// Nomora mode: asks /api/quote for the price of `trip`, a short while after the
+// last change. The last answer stays on screen while a new one loads, and
+// `current` says whether that answer is for the trip as it stands now.
+function useRemoteQuote(trip) {
+  const key = trip ? JSON.stringify(trip) : ''
+  const [state, setState] = useState({ key: '', answer: null, error: '' })
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    if (!key) return undefined
+    const controller = new AbortController()
+    setState((current) => current.key === key && current.error ? { ...current, key: '' } : current)
+    const timer = window.setTimeout(() => {
+      fetchRentalQuote(JSON.parse(key), controller.signal)
+        .then((answer) => { if (!controller.signal.aborted) setState({ key, answer, error: '' }) })
+        .catch((error) => {
+          if (controller.signal.aborted) return
+          setState((current) => ({ ...current, key, error: error.message || 'We could not load the price. Please try again.' }))
+        })
+    }, QUOTE_DEBOUNCE_MS)
+    return () => { controller.abort(); window.clearTimeout(timer) }
+  }, [key, attempt])
+  const settled = Boolean(key) && state.key === key
+  return {
+    retry: () => setAttempt((count) => count + 1),
+    answer: state.answer,
+    error: settled ? state.error : '',
+    current: settled && !state.error && Boolean(state.answer),
+    loading: Boolean(key) && !settled,
+  }
+}
+
+// Nomora mode: which cars are free for the dates, and each car's day rate.
+function useVehicleAvailability(enabled, pickup, ret) {
+  const key = enabled && pickup && ret && validateRentalDates(pickup, ret).valid ? `${pickup}|${ret}` : ''
+  const [state, setState] = useState({ key: '', answer: null })
+  useEffect(() => {
+    if (!key) return undefined
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      const [start, end] = key.split('|')
+      fetchVehicleAvailability({ pickup: start, ret: end }, controller.signal)
+        .then((answer) => { if (!controller.signal.aborted) setState({ key, answer }) })
+        .catch((error) => {
+          if (controller.signal.aborted) return
+          console.warn('Vehicle availability unavailable:', error)
+          setState({ key, answer: null })
+        })
+    }, 200)
+    return () => { controller.abort(); window.clearTimeout(timer) }
+  }, [key])
+  return { answer: state.key === key ? state.answer : null, loading: Boolean(key) && state.key !== key }
 }
 
 function todayISO() {
@@ -1421,6 +1475,8 @@ function App() {
   const [blocks, setBlocks] = useState([])
   const [partners, setPartners] = useState([])
   const [settings, setSettings] = useState(initialSettings)
+  // "nomora" when the rental system prices and stores bookings; the Worker says so.
+  const [pricingSource, setPricingSource] = useState('')
   const [templates, setTemplates] = useState(Object.fromEntries(['English', 'Spanish', 'Dutch'].map(language => [language, { ...rejectionTemplates[language], ...defaultCancellationTemplates[language] }])))
   const [session, setSession] = useStoredState('nga.session', null)
   const sessionCheck = useRef(null)
@@ -1441,6 +1497,7 @@ function App() {
 
   function applyRemoteSiteData(siteData) {
     if (!siteData) return
+    setPricingSource(usesNomoraPricing(siteData.pricingSource) ? siteData.pricingSource : '')
     if (Array.isArray(siteData.cars)) replaceIfChanged(setCars, siteData.cars)
     if (Array.isArray(siteData.addons)) replaceIfChanged(setAddons, siteData.addons)
     if (Array.isArray(siteData.blocks)) replaceIfChanged(setBlocks, siteData.blocks)
@@ -1666,7 +1723,7 @@ function App() {
     }
   }, [isAdmin, session, location.pathname])
 
-  const data = { partners, saveReferralPayout, cars, setCars, addons, setAddons, bookings: bookingViews.bookings, deletedBookings: bookingViews.deletedBookings, setBookings, blocks, setBlocks, settings, setSettings, templates, setTemplates, session, setSession: setAdminSession, signOutAdmin, toast, confirmAction, saveBookingRequest, updateBookingStatus, saveBookingNote, saveBookingDetails, saveBookingRcState, schedulePickupInstructions, sendPickupInstructionsNow, cancelPickupInstructions, deleteBooking, restoreBooking, saveSiteData, refreshAdminData, siteDataLoaded, bookingsLoaded }
+  const data = { pricingSource, partners, saveReferralPayout, cars, setCars, addons, setAddons, bookings: bookingViews.bookings, deletedBookings: bookingViews.deletedBookings, setBookings, blocks, setBlocks, settings, setSettings, templates, setTemplates, session, setSession: setAdminSession, signOutAdmin, toast, confirmAction, saveBookingRequest, updateBookingStatus, saveBookingNote, saveBookingDetails, saveBookingRcState, schedulePickupInstructions, sendPickupInstructionsNow, cancelPickupInstructions, deleteBooking, restoreBooking, saveSiteData, refreshAdminData, siteDataLoaded, bookingsLoaded }
 
   return (
     <>
@@ -3131,7 +3188,16 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const [maxStepReached, setMaxStepReached] = useState(initialStep)
   const [pickup, setPickup] = useState(initialDates.pickup)
   const [ret, setRet] = useState(initialDates.ret)
-  const activeCars = useMemo(() => data.cars.filter(car => car.status === 'active').map(car => ({ ...car, soldOut: isCarSoldOut(car, pickup, ret) })), [data.cars, pickup, ret])
+  // Nomora mode: free units and day rates come from the rental system for the
+  // chosen dates. Otherwise the stored sold-out switches decide, as before.
+  const nomoraPricing = usesNomoraPricing(data.pricingSource)
+  const vehicleAvailability = useVehicleAvailability(nomoraPricing, pickup, ret)
+  const activeCars = useMemo(() => {
+    const active = data.cars.filter(car => car.status === 'active')
+    return nomoraPricing
+      ? carsWithRemoteAvailability(active, vehicleAvailability.answer)
+      : active.map(car => ({ ...car, soldOut: isCarSoldOut(car, pickup, ret) }))
+  }, [data.cars, pickup, ret, nomoraPricing, vehicleAvailability.answer])
   const [pickupLocation, setPickupLocation] = useState(params.get('location') || pickupLocationOptions[0])
   const [carId, setCarId] = useState(params.get('car') || null)
   const [selectedAddons, setSelectedAddons] = useState([])
@@ -3189,6 +3255,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const lastCarSelection = useRef(null)
   const formStartTrackedRef = useRef(false)
   const noVehicleTrackedKeyRef = useRef('')
+  const bookingRequestRef = useRef(null)
   const days = validateRentalDates(pickup, ret).rentalDays
   const selectedCar = activeCars.find((car) => car.id === carId)
   useEffect(() => { if (selectedCar?.soldOut) setCarId(null) }, [selectedCar?.soldOut])
@@ -3217,7 +3284,35 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }), [referralPolicy, trip.pickupDate, pickup, trip.pickupTime, trip.returnDate, ret,
     trip.returnTime, trip.returnLocation, trip.pickupLocation, data.settings.hotelDeliveryFee, data.settings.hotelDeliveryIncluded, data.settings.hotelCollectionFee, data.settings.hotelCollectionIncluded, data.settings.hotelServiceSeasons, customer.driverAge, trip.paymentMethod,
     selectedAddonQuoteDetails, data.settings.chargeTaxForCashPayments, data.settings.minimumRentalCharge])
-  const quote = useMemo(() => calculateRentalQuote({ ...quoteOptions, car: selectedCar }), [quoteOptions, selectedCar])
+  const localQuote = useMemo(() => calculateRentalQuote({ ...quoteOptions, car: selectedCar }), [quoteOptions, selectedCar])
+  // Nomora mode: the Worker prices the trip. The request is rebuilt whenever
+  // anything that moves the price changes; the hook debounces the call.
+  const remoteTrip = useMemo(() => (nomoraPricing && selectedCar && days >= 1 ? remoteQuoteTrip({
+    carId: selectedCar.id,
+    pickupDate: trip.pickupDate || pickup,
+    pickupTime: trip.pickupTime,
+    returnDate: trip.returnDate || ret,
+    returnTime: trip.returnTime,
+    pickupLocation: trip.pickupLocation,
+    returnLocation: trip.returnLocation,
+    driverAge: customer.driverAge,
+    paymentMethod: trip.paymentMethod,
+    addons: selectedAddons,
+    addonQuantities,
+    luggageTransferPickup: trip.luggageTransferPickup,
+    luggageTransferReturn: trip.luggageTransferReturn,
+    referralCode: referralPolicy?.code || '',
+  }) : null), [nomoraPricing, selectedCar?.id, days, trip.pickupDate, pickup, trip.pickupTime, trip.returnDate, ret, trip.returnTime,
+    trip.pickupLocation, trip.returnLocation, customer.driverAge, trip.paymentMethod, selectedAddons, addonQuantities,
+    trip.luggageTransferPickup, trip.luggageTransferReturn, referralPolicy?.code])
+  const remoteQuote = useRemoteQuote(remoteTrip)
+  const quote = nomoraPricing
+    ? remoteQuote.answer?.quote || pendingRemoteQuote({ minimumRentalCharge: data.settings.minimumRentalCharge ?? 185, actualRentalDays: days })
+    : localQuote
+  const quoteAddonDetails = nomoraPricing ? remoteQuote.answer?.addonDetails || [] : selectedAddonQuoteDetails
+  // True while the price on screen is not yet the price of the trip as entered.
+  const priceUpdating = nomoraPricing && Boolean(remoteTrip) && !remoteQuote.current && !remoteQuote.error
+  const priceError = nomoraPricing && Boolean(remoteTrip) ? remoteQuote.error : ''
   const total = selectedCar ? quote.subtotal : 0
   const tax = selectedCar ? quote.estimatedTax : 0
   const grandTotal = selectedCar ? quote.total : 0
@@ -3268,6 +3363,19 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }, [])
 
   useEffect(() => { setSummaryOpen(false) }, [step])
+
+  // Nomora mode: a code can stop applying when the dates or the car change.
+  // The quote says so; the code comes off and the panel explains why.
+  useEffect(() => {
+    if (!nomoraPricing || !remoteQuote.current || !referralPolicy) return
+    const answer = remoteQuote.answer
+    if (answer.referralError) {
+      setReferralPolicy(null)
+      setReferralError(answer.referralError)
+    } else if (answer.referral && answer.referral.code === referralPolicy.code && answer.referral.discountEnabled !== referralPolicy.discountEnabled) {
+      setReferralPolicy(answer.referral)
+    }
+  }, [nomoraPricing, remoteQuote.current, remoteQuote.answer])
 
   useEffect(() => {
     trackEvent('booking_step_viewed', bookingAnalyticsParams({
@@ -3333,7 +3441,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       vehicle_category: car.category,
       value: displayedDailyRate,
       displayed_daily_rate: displayedDailyRate,
-      displayed_total: calculateRentalQuote({ ...quoteOptions, car }).total,
+      displayed_total: nomoraPricing ? undefined : calculateRentalQuote({ ...quoteOptions, car }).total,
     } })
     setCarSelectionPulse('')
     window.requestAnimationFrame(() => {
@@ -3538,7 +3646,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   async function applyReferralCode() {
     setReferralValidating(true); setReferralError('')
     try {
-      const policy = await validateReferralCode(referralDraft)
+      const policy = await validateReferralCode(referralDraft, nomoraPricing && remoteTrip ? { ...remoteTrip, referralCode: '' } : null)
       setReferralDraft(policy.code); setReferralPolicy(policy)
     } catch (error) {
       setReferralPolicy(null); setReferralError(error.message || 'Unable to apply code. Please try again.')
@@ -3553,9 +3661,23 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     return true
   }
 
+  // Nomora mode: a request goes out only with the price of the trip as it
+  // stands, so the customer never confirms a total that is still loading.
+  function validateCurrentPrice() {
+    if (!nomoraPricing) return true
+    if (remoteQuote.current) {
+      if (quote.bookingRulesOutcome !== 'block') return true
+      data.toast('These dates and times cannot be requested online. Please contact us and we will help you.', 'error')
+      return false
+    }
+    if (priceError) remoteQuote.retry()
+    data.toast(priceError || 'The price is still updating. Please try again in a moment.', 'error')
+    return false
+  }
+
   function reviewBooking() {
     if (!selectedCar) return
-    if (!validateAppliedReferral() || !validateDriverAge() || !validateTripDetails() || !validateCustomerDetails()) return
+    if (!validateAppliedReferral() || !validateDriverAge() || !validateTripDetails() || !validateCustomerDetails() || !validateCurrentPrice()) return
     trackStepCompleted(5, {
       review_opened: true,
     })
@@ -3577,7 +3699,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
 
   async function confirmBooking() {
     if (!selectedCar) return
-    if (!validateAppliedReferral() || !validateDriverAge() || !validateTripDetails() || !validateCustomerDetails()) return
+    if (!validateAppliedReferral() || !validateDriverAge() || !validateTripDetails() || !validateCustomerDetails() || !validateCurrentPrice()) return
     trackEvent('booking_confirm_clicked', bookingAnalyticsParams({
       vehicle_id: selectedCar.id,
       vehicle_category: selectedCar.category,
@@ -3588,11 +3710,15 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     }
     setReviewOpen(false)
     setSubmitting(true)
-    const addonDetails = selectedAddonQuoteDetails
+    const addonDetails = quoteAddonDetails
     const carTotal = quote.vehicleRentalTotal
     const addonTotalPrice = quote.addonTotal
+    // Nomora mode: the id is the booking's Idempotency-Key. A retry of the
+    // same request reuses it, so a repeated send cannot book twice.
+    const requestSignature = JSON.stringify([remoteTrip, customer, trip])
+    if (nomoraPricing) bookingRequestRef.current = bookingRequestId(bookingRequestRef.current, requestSignature, () => crypto.randomUUID().slice(0, 12))
     const booking = {
-      id: crypto.randomUUID().slice(0, 12),
+      id: nomoraPricing ? bookingRequestRef.current.id : crypto.randomUUID().slice(0, 12),
       carId: selectedCar.id,
       vehicleName: selectedCar.name,
       vehicleCategory: selectedCar.category,
@@ -3683,9 +3809,13 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         value: saved.totalPrice,
         currency: 'USD',
       }, { eventId: metaEventId, googleParams: { matches_car_selection: matchesSelection ? 'yes' : 'no' } })
+      bookingRequestRef.current = null
       data.toast('Booking received. Final confirmation will be emailed within 24 hours.')
       navigate(`/booking/confirmed?id=${saved.id}`)
     } catch (error) {
+      // Nomora saw this id with other details: the next send needs a new one.
+      if (error.code === 'IDEMPOTENCY_KEY_REUSED') bookingRequestRef.current = null
+      if (nomoraPricing && ['PROMO_INVALID', 'DISCOUNT_CHANGED'].includes(error.code)) remoteQuote.retry()
       trackEvent('booking_submit_failed', {
         vehicle_id: selectedCar.id,
         vehicle_category: selectedCar.category,
@@ -3726,6 +3856,13 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     goToStep(5)
   }
 
+  const priceStatus = priceUpdating ? 'Updating price…' : priceError
+  const priceNotes = nomoraPricing && remoteQuote.current ? [
+    cardFeeNotice(quote),
+    ...(remoteQuote.answer?.notices || []).filter((notice) => notice.code === 'ADDON_UNAVAILABLE').map(() => 'One of the selected extras is not available for this vehicle and was left out of the total.').slice(0, 1),
+    quote.bookingRulesOutcome === 'block' ? 'These dates and times cannot be requested online. Please contact us and we will help you.' : '',
+  ].filter(Boolean) : []
+
   const stepNavigation = {
     1: { showBack: false, onNext: continueFromDates, nextDisabled: days < 1 },
     2: { onBack: () => setStep(1), onNext: continueFromCars, nextDisabled: !carId },
@@ -3747,8 +3884,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           {referralPolicy && <div className="rounded-xl bg-secondary/60 p-3 text-sm leading-6" role="status">
             <p className="font-semibold">{referralPolicy.name} · {referralPolicy.code}</p>
             <p>Referral recorded.</p>
-            {quote.vehicleDiscount > 0 ? <p><span>Vehicle rental savings:</span> <strong>{formatCurrency(quote.vehicleDiscount)}</strong></p> : <p>{referralPolicy.discountEnabled ? quote.referralDiscountEligible ? 'Your vehicle rental is at the minimum charge; no discount applies.' : 'No customer discount applies to these pickup dates. Your referral is still recorded.' : 'This code tracks your referral without a customer discount.'}</p>}
-            {quote.vehicleDiscount > 0 && quote.referralDiscountLimitedByMinimum && <p>Discount limited to preserve the minimum vehicle charge.</p>}
+            {priceUpdating ? <p>Updating price…</p> : quote.vehicleDiscount > 0 ? <p><span>Vehicle rental savings:</span> <strong>{formatCurrency(quote.vehicleDiscount)}</strong></p> : <p>{referralPolicy.discountEnabled ? quote.referralDiscountEligible ? 'Your vehicle rental is at the minimum charge; no discount applies.' : 'No customer discount applies to these pickup dates. Your referral is still recorded.' : 'This code tracks your referral without a customer discount.'}</p>}
+            {!priceUpdating && quote.vehicleDiscount > 0 && quote.referralDiscountLimitedByMinimum && <p>Discount limited to preserve the minimum vehicle charge.</p>}
           </div>}
         </div>
       </section>)
@@ -3803,10 +3940,11 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         <section>
           <h2 className="text-2xl font-bold">Pick a car</h2>
           <p className="mt-1 text-sm text-muted-foreground">{translateText(`${available.length} of ${activeCars.length} cars available for your dates.`, localeFromPath(window.location.pathname))}</p>
+          {nomoraPricing && vehicleAvailability.loading && <p className="mt-1 text-sm font-medium text-muted-foreground" role="status" aria-live="polite">Updating prices…</p>}
           <div className="booking-car-grid mt-6 grid gap-3 sm:gap-4">
             {selectionCars.map((car) => {
               const Card = car.soldOut ? 'article' : 'button'
-              const displayedDailyRate = dailyRateForDate(car, pickup)
+              const displayedDailyRate = nomoraPricing ? car.remoteDailyRate ?? car.pricePerDay : dailyRateForDate(car, pickup)
               return <Card key={car.id} disabled={car.soldOut ? undefined : false} aria-label={car.soldOut ? `${car.name} is unavailable for your dates` : `Select ${car.name}: ${car.similarModels}`} onClick={car.soldOut ? undefined : () => chooseCar(car, displayedDailyRate)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border', carSelectionPulse === car.id && 'is-just-selected', car.soldOut && 'is-unavailable')}>
                 <div className="car-select-image w-full overflow-hidden rounded-2xl bg-secondary p-2">
                   <img src={car.image} alt={car.name} decoding="async" className="h-full w-full object-contain" />
@@ -4192,7 +4330,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           <Field label="Payment method">
             <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip((current) => ({ ...current, paymentMethod }))} />
           </Field>
-          <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes />
+          <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes priceStatus={priceStatus} priceNotes={priceNotes} />
           {promoCodePanel}
           <p className="mt-3 text-sm text-muted-foreground">Your total updates when you change your trip services or extras.</p>
         </div>
@@ -4203,7 +4341,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           <div className="booking-mobile-pricebar">
             <div>
               <span>Your total</span> <span>({trip.paymentMethod})</span>
-              <strong>{formatCurrency(grandTotal)}</strong>
+              <strong>{quote.pending ? '—' : formatCurrency(grandTotal)}</strong>
+              {priceUpdating && <span className="text-xs" role="status" aria-live="polite">Updating price…</span>}
               <button type="button" className="min-h-6 text-sm underline" onClick={() => setSummaryOpen(true)}>View breakdown</button>
             </div>
             <Button size="lg" className="min-h-11" disabled={stepNavigation.nextDisabled} onClick={stepNavigation.onNext}>
@@ -4214,7 +4353,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <Field label="Payment method">
               <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip((current) => ({ ...current, paymentMethod }))} />
             </Field>
-            <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes />
+            <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes priceStatus={priceStatus} priceNotes={priceNotes} />
           </Modal>
         </>
       )}
@@ -4235,7 +4374,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             {withoutCreditCardFee(quote.lineItems).map((item, index) => <SummaryRow key={`${item.type}-${index}`} k={item.label} v={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} />)}
             <SummaryRow k="Subtotal" v={formatCurrency(total)} />
             {tax > 0 && <SummaryRow k="Taxes (7%)" v={formatCurrency(tax)} />}
-            {quote.creditCardFee > 0 && <SummaryRow k="Credit card processing fee (3.5%)" v={formatCurrency(quote.creditCardFee)} />}
+            <AfterTaxFeeRows lineItems={quote.lineItems} />
+            {quote.creditCardFee > 0 && <SummaryRow k={creditCardFeeLabel(quote.lineItems)} v={formatCurrency(quote.creditCardFee)} />}
+            {priceNotes.map((note) => <p key={note} className="mt-2 text-xs leading-5 text-muted-foreground">{note}</p>)}
             <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
               <span className="font-semibold">Your total</span>
               <span className="text-xl font-bold">{formatCurrency(grandTotal)}</span>
@@ -4256,7 +4397,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   )
 }
 
-function BookingSummary({ selectedCar, quote, pickup, ret, pickupLocation, returnLocation, showTaxes = true }) {
+function BookingSummary({ selectedCar, quote, pickup, ret, pickupLocation, returnLocation, showTaxes = true, priceStatus = '', priceNotes = [] }) {
   const finalTotal = showTaxes ? quote.total : quote.subtotal
   return (
     <aside className="booking-summary-shell lg:sticky lg:top-24 lg:h-fit">
@@ -4282,14 +4423,17 @@ function BookingSummary({ selectedCar, quote, pickup, ret, pickupLocation, retur
             <>
               <SummaryRow k="Subtotal" v={formatCurrency(quote.subtotal)} />
               {quote.estimatedTax > 0 && <SummaryRow k="Taxes (7%)" v={formatCurrency(quote.estimatedTax)} />}
-              {quote.creditCardFee > 0 && <SummaryRow k="Credit card processing fee (3.5%)" v={formatCurrency(quote.creditCardFee)} />}
+              <AfterTaxFeeRows lineItems={quote.lineItems} />
+              {quote.creditCardFee > 0 && <SummaryRow k={creditCardFeeLabel(quote.lineItems)} v={formatCurrency(quote.creditCardFee)} />}
             </>
           )}
+          {priceNotes.map((note) => <p key={note} className="mt-2 text-xs leading-5 text-muted-foreground">{note}</p>)}
         </div>
         <div className="booking-summary-total mt-5 flex items-center justify-between gap-4 border-t border-border pt-5">
           <span className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{showTaxes ? 'Your total' : 'Total'}</span>
-          <span className="text-3xl font-bold">{formatCurrency(finalTotal)}</span>
+          <span className="text-3xl font-bold" style={priceStatus && !quote.pending ? { opacity: 0.55 } : undefined}>{quote.pending ? '—' : formatCurrency(finalTotal)}</span>
         </div>
+        {priceStatus && <p className="mt-2 text-right text-sm font-medium text-muted-foreground" role="status" aria-live="polite">{priceStatus}</p>}
       </div>
     </aside>
   )
@@ -4361,8 +4505,21 @@ function SummaryRow({ k, v }) {
   )
 }
 
+// Fees go on after tax, so they print below the tax row, not among the lines
+// the subtotal adds up.
 function withoutCreditCardFee(lineItems = []) {
-  return (Array.isArray(lineItems) ? lineItems : []).filter((item) => item.type !== 'credit_card_fee')
+  return (Array.isArray(lineItems) ? lineItems : []).filter((item) => item.type !== 'credit_card_fee' && item.type !== 'fee')
+}
+
+function AfterTaxFeeRows({ lineItems = [] }) {
+  return (Array.isArray(lineItems) ? lineItems : []).filter((item) => item.type === 'fee')
+    .map((item, index) => <SummaryRow key={`fee-${item.feeId || index}`} k={item.label} v={formatCurrency(item.total)} />)
+}
+
+// The card fee's own line carries its rate when Nomora prices the booking.
+function creditCardFeeLabel(lineItems = []) {
+  const line = (Array.isArray(lineItems) ? lineItems : []).find((item) => item.type === 'credit_card_fee')
+  return line?.label || 'Credit card processing fee (3.5%)'
 }
 
 function bookingCreditCardFee(booking = {}) {
@@ -4522,7 +4679,8 @@ function BookingConfirmed({ location, data }) {
               ).map((item, index) => <SummaryRow key={`${item.type}-${item.id || index}`} k={item.label} v={item.type === 'free_hours' ? 'FREE' : formatCurrency(item.total)} />)}
               <SummaryRow k="Subtotal" v={formatCurrency(subtotal)} />
               {tax > 0 && <SummaryRow k="Taxes (7%)" v={formatCurrency(tax)} />}
-              {creditCardFee > 0 && <SummaryRow k="Credit card processing fee (3.5%)" v={formatCurrency(creditCardFee)} />}
+              <AfterTaxFeeRows lineItems={booking.pricingLineItems} />
+              {creditCardFee > 0 && <SummaryRow k={creditCardFeeLabel(booking.pricingLineItems)} v={formatCurrency(creditCardFee)} />}
             </dl>
           </div>
           <div className="booking-confirmed-total mt-4">

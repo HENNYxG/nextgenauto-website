@@ -19,6 +19,10 @@ import { toAvailabilityBookings, toCustomerBooking } from '../server/publicBooki
 import { fetchAdminMessagesFromN8n } from '../server/messagesService.mjs'
 import { submitContactMessage } from '../server/contactService.mjs'
 import { createGoogleReviewsService, createD1GoogleReviewsStore } from '../server/googleReviews.mjs'
+import { createNomoraBackend } from '../server/nomoraBackend.mjs'
+import { sharedNomoraCache } from '../server/nomoraCache.mjs'
+import { createNomoraClient } from '../server/nomoraClient.mjs'
+import { nomoraConfigFromEnv } from '../server/nomoraConfig.mjs'
 
 function googleReviewsService(env) {
   return createGoogleReviewsService({ env, store: createD1GoogleReviewsStore(env.DB) })
@@ -73,6 +77,22 @@ function service(env, options = {}) {
 
 function siteDataStore(env) {
   return createD1SiteDataStore(env.DB)
+}
+
+// Nomora as the backend for prices, add-ons, promo codes, availability and
+// bookings. Null unless NOMORA_BACKEND is "on" and the API key is set, and
+// then every route below behaves as it did before Nomora.
+function nomoraBackend(env, ctx) {
+  const config = nomoraConfigFromEnv(env)
+  if (!config.enabled) return null
+  return createNomoraBackend({
+    config,
+    client: createNomoraClient({ apiUrl: config.apiUrl, slug: config.slug, apiKey: config.apiKey, fetch: (...args) => fetch(...args) }),
+    cache: sharedNomoraCache(),
+    getSiteData: () => siteDataStore(env).getAll(),
+    analytics: createServerAnalytics(env),
+    defer: ctx ? (task) => ctx.waitUntil(task) : null,
+  })
 }
 
 function adminAuthStore(env) {
@@ -218,7 +238,12 @@ async function handleApi(request, env, ctx) {
       if (request.method === 'GET') {
         const session = await getAdminSession(request, env, authStore)
         const data = await siteDataStore(env).getAll()
-        return json(request, env, { siteData: sanitizeSiteData(data, { admin: Boolean(session) }) })
+        const siteData = sanitizeSiteData(data, { admin: Boolean(session) })
+        const nomora = nomoraBackend(env, ctx)
+        if (!nomora) return json(request, env, { siteData })
+        // The dashboard keeps editing what is stored; visitors get Nomora's
+        // cars, add-ons and prices laid over it.
+        return json(request, env, { siteData: session ? { ...siteData, pricingSource: 'nomora' } : await nomora.publicSiteData(siteData, data) })
       }
       if (request.method === 'PATCH') {
         requireAdminHost()
@@ -232,8 +257,27 @@ async function handleApi(request, env, ctx) {
     if (url.pathname === '/api/referrals/validate') {
       if (request.method !== 'POST') return json(request, env, { error: 'Method not allowed.' }, 405)
       const payload = await readJson(request)
+      const nomora = nomoraBackend(env, ctx)
+      if (nomora) return json(request, env, await nomora.validateReferral(payload))
       const data = await siteDataStore(env).getAll()
       return json(request, env, { referral: publicReferral(resolveReferralPartner(data.partners, payload?.code)) })
+    }
+
+    // Nomora mode only: the price of a trip, and the vehicle step's free
+    // units and day rates. With the switch off both paths are a 404, as before.
+    if (url.pathname === '/api/quote' || url.pathname === '/api/availability') {
+      const nomora = nomoraBackend(env, ctx)
+      if (nomora) {
+        const quoting = url.pathname === '/api/quote'
+        if (request.method !== (quoting ? 'POST' : 'GET')) return json(request, env, { error: 'Method not allowed.' }, 405)
+        if (quoting) return json(request, env, await nomora.quote(await readJson(request)), 200, { 'Cache-Control': 'no-store' })
+        return json(request, env, await nomora.availability({
+          pickup: url.searchParams.get('pickup'),
+          ret: url.searchParams.get('return'),
+          pickupTime: url.searchParams.get('pickupTime'),
+          returnTime: url.searchParams.get('returnTime'),
+        }), 200, { 'Cache-Control': 'no-store' })
+      }
     }
 
     if (url.pathname === '/api/bookings') {
@@ -250,6 +294,13 @@ async function handleApi(request, env, ctx) {
             clientIp: request.headers.get('CF-Connecting-IP') || '',
             clientUserAgent: request.headers.get('User-Agent') || '',
           }
+        }
+        // Nomora stores the booking and sends its own emails; nothing is
+        // written to D1 and no Resend email or dashboard alert goes out.
+        const nomora = nomoraBackend(env, ctx)
+        if (nomora) {
+          const booking = await nomora.createBooking(payload, { clientIp: request.headers.get('CF-Connecting-IP') || '' })
+          return json(request, env, { booking: toCustomerBooking(booking) }, 201)
         }
         return json(request, env, { booking: toCustomerBooking(await service(env, { onCreated(booking) {
           const task = alertDevices(env, booking).catch(() => console.error('booking_push_dispatch_failed', { bookingId: booking.id }))
@@ -287,8 +338,12 @@ async function handleApi(request, env, ctx) {
         path: url.pathname,
       }))
     }
-    const message = status >= 500 ? 'Unexpected server error.' : (error.message || 'Request failed.')
-    return json(request, env, { error: message }, status)
+    // `expose` marks a message written for the customer, such as Nomora being
+    // unreachable; every other server error stays generic.
+    const message = status >= 500 && error.expose !== true ? 'Unexpected server error.' : (error.message || 'Request failed.')
+    const code = error.expose === true && error.publicCode ? { code: String(error.publicCode) } : {}
+    const retryAfter = error.expose === true && Number.isFinite(error.retryAfter) ? { 'Retry-After': String(Math.max(1, Math.ceil(error.retryAfter))) } : {}
+    return json(request, env, { error: message, ...code }, status, retryAfter)
   }
 }
 

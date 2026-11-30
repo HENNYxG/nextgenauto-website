@@ -550,6 +550,8 @@ const spanishPatterns = [
   [/^Reservation #(.+)$/, (_, id) => `Solicitud n.º ${id}`],
   [/^We sent a booking REQUEST confirmation to (.+)\.$/, (_, email) => `Enviamos un comprobante de la SOLICITUD de reserva a ${email}.`],
   [/^This (\d+)-day request is priced at our \$(.+) minimum vehicle charge\.$/, (_, days, amount) => `Esta solicitud de ${days} días se calcula con nuestro cargo mínimo de $${amount} por vehículo.`],
+  [/^(\d+) hours? × \$(.+)$/, (_, hours, price) => `${hours} ${hours === '1' ? 'hora' : 'horas'} × $${price}`],
+  [/^Credit card processing fee \((.+)%\)$/, (_, rate) => `Cargo por procesamiento de tarjeta de crédito (${rate.replace('.', ',')} %)`],
 ]
 
 const dutchText = new Map([
@@ -915,6 +917,8 @@ const dutchPatterns = [
   [/^Reservation #(.+)$/, (_, id) => `Aanvraagnummer ${id}`],
   [/^We sent a booking REQUEST confirmation to (.+)\.$/, (_, email) => `We hebben een bevestiging van de BOEKINGSAANVRAAG naar ${email} gestuurd.`],
   [/^This (\d+)-day request is priced at our \$(.+) minimum vehicle charge\.$/, (_, days, amount) => `Deze aanvraag van ${days} dagen wordt berekend tegen ons minimumtarief van $${amount} voor het voertuig.`],
+  [/^(\d+) hours? × \$(.+)$/, (_, hours, price) => `${hours} uur × $${price}`],
+  [/^Credit card processing fee \((.+)%\)$/, (_, rate) => `Creditcardverwerkingskosten (${rate.replace('.', ',')}%)`],
 ]
 
 const dutchAdditionalText = [
@@ -1523,6 +1527,31 @@ serviceTranslations.push(...[
 ])
 serviceTranslations.push(["Bookings made more than 7 days before pickup: free cancellation at least 72 hours before pickup. Bookings made more than 72 hours and up to 7 days before pickup: free cancellation at least 48 hours before pickup. Bookings made within 72 hours of pickup, and cancellations after the applicable deadline: one day’s rental plus tax. If already paid, the remaining amount is refunded.", "Reservas realizadas más de 7 días antes de la recogida: cancelación gratuita con al menos 72 horas de antelación. Reservas realizadas más de 72 horas y hasta 7 días antes de la recogida: cancelación gratuita con al menos 48 horas de antelación. Reservas realizadas dentro de las 72 horas anteriores a la recogida y cancelaciones después del plazo correspondiente: se cobra un día de alquiler más impuestos. Si ya pagó, se reembolsa el importe restante.", "Boekingen meer dan 7 dagen vóór ophalen: gratis annuleren tot uiterlijk 72 uur vóór ophalen. Boekingen meer dan 72 uur en tot 7 dagen vóór ophalen: gratis annuleren tot uiterlijk 48 uur vóór ophalen. Boekingen binnen 72 uur vóór ophalen en annuleringen na de toepasselijke deadline: één dag huur plus belasting. Als u al betaald heeft, wordt het resterende bedrag terugbetaald."])
 serviceTranslations.push(...[["Taxes (7%)", "Impuestos (7%)", "Belastingen (7%)"], ["Your total updates when you change your trip services or extras.", "Su total se actualiza cuando cambia los servicios o extras de su viaje.", "Uw totaal wordt bijgewerkt wanneer u uw reisdiensten of extra’s wijzigt."]])
+// Strings of the mode where the rental system Nomora prices and stores bookings.
+serviceTranslations.push(...[
+  ["Updating price…", "Actualizando precio…", "Prijs wordt bijgewerkt…"],
+  ["Updating prices…", "Actualizando precios…", "Prijzen worden bijgewerkt…"],
+  ["We could not load the price. Please try again.", "No pudimos cargar el precio. Inténtalo de nuevo.", "We konden de prijs niet laden. Probeer het opnieuw."],
+  ["The price is still updating. Please try again in a moment.", "El precio aún se está actualizando. Inténtalo de nuevo en un momento.", "De prijs wordt nog bijgewerkt. Probeer het zo meteen opnieuw."],
+  ["These dates and times cannot be requested online. Please contact us and we will help you.", "Estas fechas y horas no se pueden solicitar en línea. Contáctanos y te ayudaremos.", "Deze datums en tijden kunnen niet online worden aangevraagd. Neem contact met ons op, dan helpen we u verder."],
+  ["The card processing fee is not included in this total. It is added when you pay by card.", "El cargo por pago con tarjeta no está incluido en este total. Se añade cuando pagas con tarjeta.", "De toeslag voor kaartbetaling is niet in dit totaal inbegrepen. Deze wordt toegevoegd wanneer u met een kaart betaalt."],
+  ["One of the selected extras is not available for this vehicle and was left out of the total.", "Uno de los extras seleccionados no está disponible para este vehículo y no se incluyó en el total.", "Een van de gekozen extra’s is niet beschikbaar voor dit voertuig en is niet in het totaal opgenomen."],
+  ["We could not reach our reservation system. Please try again in a moment.", "No pudimos conectar con nuestro sistema de reservas. Inténtalo de nuevo en un momento.", "We konden ons reserveringssysteem niet bereiken. Probeer het zo meteen opnieuw."],
+  ["We could not confirm your booking request, so it was not sent. Please try again.", "No pudimos confirmar tu solicitud de reserva, por lo que no se envió. Inténtalo de nuevo.", "We konden uw boekingsaanvraag niet bevestigen, dus deze is niet verzonden. Probeer het opnieuw."],
+  ["Online booking is temporarily unavailable. Please contact us to reserve.", "La reserva en línea no está disponible temporalmente. Contáctanos para reservar.", "Online boeken is tijdelijk niet beschikbaar. Neem contact met ons op om te reserveren."],
+  ["We could not add the card processing fee to this request. Please contact us to reserve.", "No pudimos añadir el cargo por pago con tarjeta a esta solicitud. Contáctanos para reservar.", "We konden de toeslag voor kaartbetaling niet aan deze aanvraag toevoegen. Neem contact met ons op om te reserveren."],
+  ["Your booking request is still being processed. Please wait a moment and try again.", "Tu solicitud de reserva aún se está procesando. Espera un momento e inténtalo de nuevo.", "Uw boekingsaanvraag wordt nog verwerkt. Wacht even en probeer het opnieuw."],
+  ["We are receiving too many booking requests right now. Please try again in a few minutes.", "Estamos recibiendo demasiadas solicitudes de reserva en este momento. Inténtalo de nuevo en unos minutos.", "We ontvangen op dit moment te veel boekingsaanvragen. Probeer het over een paar minuten opnieuw."],
+  ["Your booking details changed since your last attempt. Please review the total and send it again.", "Los datos de tu reserva cambiaron desde tu último intento. Revisa el total y envíala de nuevo.", "Uw boekingsgegevens zijn gewijzigd sinds uw laatste poging. Controleer het totaal en verstuur de aanvraag opnieuw."],
+  ["Selected vehicle is not available.", "El vehículo seleccionado no está disponible.", "Het geselecteerde voertuig is niet beschikbaar."],
+  ["A WhatsApp or phone number is required.", "Se requiere un número de WhatsApp o de teléfono.", "Een WhatsApp- of telefoonnummer is verplicht."],
+  ["Choose your dates and vehicle before applying a code.", "Elige tus fechas y tu vehículo antes de aplicar un código.", "Kies uw datums en voertuig voordat u een code toepast."],
+  ["Choose a vehicle first.", "Elige primero un vehículo.", "Kies eerst een voertuig."],
+  ["Choose valid pickup and return times.", "Elige horas de recogida y devolución válidas.", "Kies geldige ophaal- en inlevertijden."],
+  ["First name and last name are required.", "El nombre y el apellido son obligatorios.", "Voornaam en achternaam zijn verplicht."],
+  ["Promo code", "Código promocional", "Kortingscode"],
+  ["Location fee", "Cargo por ubicación", "Locatietoeslag"],
+])
 serviceTranslations.forEach(([english, spanish, dutch]) => { spanishText.set(english, spanish); dutchText.set(english, dutch) })
 
 const localizedText = { es: spanishText, nl: dutchText }

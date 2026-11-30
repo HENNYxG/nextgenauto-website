@@ -77,7 +77,7 @@ function cleanTrackingValue(value, max = 200) {
   return String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max)
 }
 
-function normalizeMetaTracking(value) {
+export function normalizeMetaTracking(value) {
   if (!value || typeof value !== 'object' || value.consent !== true) return null
   const eventId = cleanTrackingValue(value.eventId, 120)
   if (!eventId || !/^[A-Za-z0-9._:-]+$/.test(eventId)) return null
@@ -103,6 +103,59 @@ function normalizeMetaTracking(value) {
   }
 }
 
+// The checks every booking request passes before it is priced or stored. The
+// D1 path and the Nomora path share them, so a request refused by one is
+// refused by the other.
+export function validateBookingRequestInput(payload, at = new Date()) {
+  let input = payload?.booking || payload
+  if (!input || typeof input !== 'object') throw Object.assign(new Error('Booking payload is required.'), { statusCode: 400 })
+  const missing = ['carId', 'pickupDate', 'pickupTime', 'returnDate', 'customerName', 'customerEmail', 'passengerCount', 'paymentMethod', 'preferredLanguage'].filter((key) => !required(input[key]))
+  if (missing.length > 0) throw Object.assign(new Error(`Missing required booking fields: ${missing.join(', ')}`), { statusCode: 400 })
+  const dateValidation = validateRentalDates(input.pickupDate, input.returnDate)
+  if (!dateValidation.valid) throw Object.assign(new Error('Rental duration must be at least 1 day.'), { statusCode: 400 })
+  if (!hasMinimumPickupLeadTime(input.pickupDate, input.pickupTime, at)) {
+    throw Object.assign(new Error('Pickup time must be at or after the current time rounded up to the next half-hour.'), { statusCode: 400 })
+  }
+  if (!Number.isInteger(Number(input.passengerCount)) || Number(input.passengerCount) < 1) {
+    throw Object.assign(new Error('Passenger count must be at least 1.'), { statusCode: 400 })
+  }
+  const luggageError = luggageCountError(input)
+  if (luggageError) throw Object.assign(new Error(luggageError), { statusCode: 400 })
+  if (!['Cash', 'Credit'].includes(input.paymentMethod)) {
+    throw Object.assign(new Error('Payment method must be Cash or Credit.'), { statusCode: 400 })
+  }
+  if (!['English', 'Spanish', 'Dutch'].includes(input.preferredLanguage)) {
+    throw Object.assign(new Error('Preferred language must be English, Spanish, or Dutch.'), { statusCode: 400 })
+  }
+  if (input.cruiseShipName !== undefined && (typeof input.cruiseShipName !== 'string' || input.cruiseShipName.length > 120)) throw Object.assign(new Error('Cruise ship name must be 120 characters or fewer.'), { statusCode: 400 })
+  if (String(input.notes || '').length > 1000) {
+    throw Object.assign(new Error('Additional information must be 1000 characters or fewer.'), { statusCode: 400 })
+  }
+  if (/hotel\/airbnb/i.test(String(input.pickupLocation || ''))) {
+    const missingAccommodationFields = [
+      ['pickupAccommodationName', input.pickupAccommodationName],
+      ['pickupAccommodationAddress', input.pickupAccommodationAddress],
+    ].filter(([, value]) => !required(value)).map(([key]) => key)
+    if (missingAccommodationFields.length > 0) {
+      throw Object.assign(new Error(`Missing required booking fields: ${missingAccommodationFields.join(', ')}`), { statusCode: 400 })
+    }
+  }
+  for (const key of ['returnAccommodationSameAsPickup', 'returnAccommodationNotKnown']) {
+    if (input[key] !== undefined && typeof input[key] !== 'boolean') throw Object.assign(new Error('Choose a valid return accommodation option.'), { statusCode: 400 })
+  }
+  if (input.returnAccommodationSameAsPickup === true && input.returnAccommodationNotKnown === true) throw Object.assign(new Error('Choose only one return accommodation option.'), { statusCode: 400 })
+  input = { ...input, ...accommodationDetails(input) }
+  const returnErrors = Object.values(returnAccommodationErrors(input))
+  if (returnErrors.length) throw Object.assign(new Error(returnErrors.join(' ')), { statusCode: 400 })
+  if (input.flightNotBooked !== undefined && typeof input.flightNotBooked !== 'boolean') {
+    throw Object.assign(new Error('Flight not booked must be true or false.'), { statusCode: 400 })
+  }
+  const flightError = Object.values(airportFlightErrors(input, at)).join(' ')
+  if (flightError) throw Object.assign(new Error(flightError), { statusCode: 400 })
+  const flightNotBooked = input.pickupLocation === AIRPORT_SHUTTLE_PICKUP && input.flightNotBooked === true
+  return { input, flightNotBooked, dateValidation }
+}
+
 export function createBookingService({ store, emailer, analytics, onCreated, settings = {}, getSiteData, now = () => new Date(), uuid = () => crypto.randomUUID() }) {
   async function currentContactSettings() {
     if (!getSiteData) return settings
@@ -121,53 +174,8 @@ export function createBookingService({ store, emailer, analytics, onCreated, set
   }
 
   async function createBookingRequest(payload) {
-    let input = payload?.booking || payload
     const metaTracking = normalizeMetaTracking(payload?.tracking)
-    if (!input || typeof input !== 'object') throw Object.assign(new Error('Booking payload is required.'), { statusCode: 400 })
-    const missing = ['carId', 'pickupDate', 'pickupTime', 'returnDate', 'customerName', 'customerEmail', 'passengerCount', 'paymentMethod', 'preferredLanguage'].filter((key) => !required(input[key]))
-    if (missing.length > 0) throw Object.assign(new Error(`Missing required booking fields: ${missing.join(', ')}`), { statusCode: 400 })
-    const dateValidation = validateRentalDates(input.pickupDate, input.returnDate)
-    if (!dateValidation.valid) throw Object.assign(new Error('Rental duration must be at least 1 day.'), { statusCode: 400 })
-    if (!hasMinimumPickupLeadTime(input.pickupDate, input.pickupTime, now())) {
-      throw Object.assign(new Error('Pickup time must be at or after the current time rounded up to the next half-hour.'), { statusCode: 400 })
-    }
-    if (!Number.isInteger(Number(input.passengerCount)) || Number(input.passengerCount) < 1) {
-      throw Object.assign(new Error('Passenger count must be at least 1.'), { statusCode: 400 })
-    }
-    const luggageError = luggageCountError(input)
-    if (luggageError) throw Object.assign(new Error(luggageError), { statusCode: 400 })
-    if (!['Cash', 'Credit'].includes(input.paymentMethod)) {
-      throw Object.assign(new Error('Payment method must be Cash or Credit.'), { statusCode: 400 })
-    }
-    if (!['English', 'Spanish', 'Dutch'].includes(input.preferredLanguage)) {
-      throw Object.assign(new Error('Preferred language must be English, Spanish, or Dutch.'), { statusCode: 400 })
-    }
-    if (input.cruiseShipName !== undefined && (typeof input.cruiseShipName !== 'string' || input.cruiseShipName.length > 120)) throw Object.assign(new Error('Cruise ship name must be 120 characters or fewer.'), { statusCode: 400 })
-    if (String(input.notes || '').length > 1000) {
-      throw Object.assign(new Error('Additional information must be 1000 characters or fewer.'), { statusCode: 400 })
-    }
-    if (/hotel\/airbnb/i.test(String(input.pickupLocation || ''))) {
-      const missingAccommodationFields = [
-        ['pickupAccommodationName', input.pickupAccommodationName],
-        ['pickupAccommodationAddress', input.pickupAccommodationAddress],
-      ].filter(([, value]) => !required(value)).map(([key]) => key)
-      if (missingAccommodationFields.length > 0) {
-        throw Object.assign(new Error(`Missing required booking fields: ${missingAccommodationFields.join(', ')}`), { statusCode: 400 })
-      }
-    }
-    for (const key of ['returnAccommodationSameAsPickup', 'returnAccommodationNotKnown']) {
-      if (input[key] !== undefined && typeof input[key] !== 'boolean') throw Object.assign(new Error('Choose a valid return accommodation option.'), { statusCode: 400 })
-    }
-    if (input.returnAccommodationSameAsPickup === true && input.returnAccommodationNotKnown === true) throw Object.assign(new Error('Choose only one return accommodation option.'), { statusCode: 400 })
-    input = { ...input, ...accommodationDetails(input) }
-    const returnErrors = Object.values(returnAccommodationErrors(input))
-    if (returnErrors.length) throw Object.assign(new Error(returnErrors.join(' ')), { statusCode: 400 })
-    if (input.flightNotBooked !== undefined && typeof input.flightNotBooked !== 'boolean') {
-      throw Object.assign(new Error('Flight not booked must be true or false.'), { statusCode: 400 })
-    }
-    const flightError = Object.values(airportFlightErrors(input, now())).join(' ')
-    if (flightError) throw Object.assign(new Error(flightError), { statusCode: 400 })
-    const flightNotBooked = input.pickupLocation === AIRPORT_SHUTTLE_PICKUP && input.flightNotBooked === true
+    const { input, flightNotBooked, dateValidation } = validateBookingRequestInput(payload, now())
     emailer.assertReady?.()
 
     const id = normalizeId(input.id) || uuid().replaceAll('-', '').slice(0, 12)

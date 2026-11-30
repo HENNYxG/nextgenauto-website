@@ -1,0 +1,232 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { NOMORA_MESSAGES } from '../server/nomoraBackend.mjs'
+import { resetSharedNomoraCache } from '../server/nomoraCache.mjs'
+import worker from '../worker/index.mjs'
+
+const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/nomora/${name}.json`, import.meta.url), 'utf8'))
+const bookingConfig = fixture('booking-config-compact')
+const threeDays = fixture('pricing-quote-compact-3-days')
+
+const storedCars = [
+  { id: 'c1', name: 'Compact', category: 'Compact', image: '/assets/fleet-compact.webp', transmission: 'Automatic', seats: 5, doors: 5, similarModels: 'Kia Picanto or similar', pricePerDay: 39, description: 'Stored description.', status: 'active', featured: true },
+]
+
+// D1 as the Worker sees it: site_data rows to read, and a log of every write.
+function fakeD1() {
+  const siteData = new Map([['cars', JSON.stringify(storedCars)]])
+  const writes = []
+  const statement = (sql, args = []) => ({
+    bind: (...next) => statement(sql, next),
+    async all() {
+      return /FROM site_data/i.test(sql) ? { results: [...siteData].map(([key, value]) => ({ key, value })) } : { results: [] }
+    },
+    async first() { return null },
+    async run() { writes.push({ sql, args }); return { success: true, meta: { changes: 1 } } },
+  })
+  return { DB: { prepare: (sql) => statement(sql), batch: async (statements) => Promise.all(statements.map((item) => item.run())) }, writes }
+}
+
+function jsonResponse(status, body, headers = {}) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } })
+}
+
+// Replaces global fetch for one test: Nomora is faked, every other host is
+// recorded, so a test can prove Resend was or was not called.
+async function withFetch(nomoraRoutes, run) {
+  const calls = []
+  const original = globalThis.fetch
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(typeof input === 'string' ? input : input.url)
+    const call = { host: url.hostname, path: url.pathname.replace(/^\/api\/public\/[^/]+\//, ''), method: init.method || 'GET', headers: init.headers || {}, body: typeof init.body === 'string' ? init.body : undefined }
+    calls.push(call)
+    if (url.hostname !== 'app.nomora.io') return jsonResponse(200, { id: 'other-host' })
+    const route = nomoraRoutes[call.path]
+    if (!route) return jsonResponse(404, { error: 'not mocked' })
+    const result = await route(call)
+    return typeof result?.status === 'number' && 'body' in result ? jsonResponse(result.status, result.body, result.headers) : jsonResponse(200, result)
+  }
+  resetSharedNomoraCache()
+  try {
+    return await run({ calls, nomoraCalls: (path) => calls.filter((call) => call.host === 'app.nomora.io' && (!path || call.path === path)) })
+  } finally {
+    globalThis.fetch = original
+    resetSharedNomoraCache()
+  }
+}
+
+const nomoraRoutes = {
+  'vehicle-classes': () => ({ success: true, data: [{ slug: 'Compact', name: 'Compact', description: 'From Nomora.', image: '', seatRange: '5', minPricePerDay: 50, availableCount: 2, totalCount: 2, isAvailable: true }] }),
+  'booking-config': () => bookingConfig,
+  'pricing-quote': () => threeDays,
+  'class-booking': () => ({ status: 201, body: { success: true, bookingId: 'b0000000-0000-4000-8000-000000000001', bookingReference: 'KQ7M2XPA', kind: 'request', isInquiry: true, totalPrice: 197.95, fees: [] } }),
+}
+
+const nomoraEnv = (extra = {}) => ({
+  ...fakeD1(),
+  NOMORA_BACKEND: 'on',
+  NOMORA_API_URL: 'https://app.nomora.io',
+  NOMORA_OPERATOR_SLUG: 'next-gen-1793294730505784028',
+  NOMORA_API_KEY: 'nmr_live_worker-test',
+  RESEND_DRY_RUN: 'true',
+  ...extra,
+})
+
+const bookingPayload = {
+  booking: {
+    id: 'a1b2c3d4-e5f',
+    carId: 'c1',
+    pickupDate: '2031-03-10',
+    pickupTime: '10:00',
+    returnDate: '2031-03-13',
+    returnTime: '10:00',
+    pickupLocation: 'NextGen Rental Office Walk-In',
+    returnLocation: 'Return at our office',
+    customerName: 'Jane Traveler',
+    customerFirstName: 'Jane',
+    customerLastName: 'Traveler',
+    customerEmail: 'jane@example.com',
+    customerWhatsapp: '+1 555 123 4567',
+    driverAge: '34',
+    passengerCount: 2,
+    paymentMethod: 'Cash',
+    preferredLanguage: 'English',
+    totalPrice: 1,
+  },
+}
+
+const post = (path, body, headers = {}) => new Request(`https://carsnextgen.com${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })
+const quoteTrip = { carId: 'c1', pickupDate: '2031-03-10', pickupTime: '10:00', returnDate: '2031-03-13', returnTime: '10:00', pickupLocation: 'NextGen Rental Office Walk-In', returnLocation: 'Return at our office', driverAge: '34', paymentMethod: 'Cash' }
+
+test('switch off: no Nomora call, the Nomora routes are 404 and bookings still go to D1', async () => {
+  for (const env of [
+    { ...fakeD1(), RESEND_DRY_RUN: 'true' },
+    nomoraEnv({ NOMORA_BACKEND: 'off' }),
+    nomoraEnv({ NOMORA_API_KEY: '' }), // "on" without the key is off
+    nomoraEnv({ NOMORA_BACKEND: 'ON ', NOMORA_OPERATOR_SLUG: '' }),
+  ]) {
+    await withFetch(nomoraRoutes, async ({ nomoraCalls }) => {
+      const siteData = await (await worker.fetch(new Request('https://carsnextgen.com/api/site-data'), env)).json()
+      assert.equal('pricingSource' in siteData.siteData, false)
+      assert.equal(siteData.siteData.cars[0].pricePerDay, 39)
+      assert.equal(siteData.siteData.cars[0].description, 'Stored description.')
+
+      assert.equal((await worker.fetch(post('/api/quote', { trip: quoteTrip }), env)).status, 404)
+      assert.equal((await worker.fetch(new Request('https://carsnextgen.com/api/availability?pickup=2031-03-10&return=2031-03-13'), env)).status, 404)
+
+      // No partners are stored, so the site's own check refuses the code.
+      const referral = await worker.fetch(post('/api/referrals/validate', { code: 'HOTELX', trip: quoteTrip }), env)
+      assert.equal(referral.status, 400)
+      assert.equal((await referral.json()).error, 'This promo or referral code is invalid or no longer active.')
+
+      const booked = await worker.fetch(post('/api/bookings', bookingPayload), env)
+      assert.equal(booked.status, 201)
+      assert.ok(env.writes.some((write) => /INSERT INTO bookings/i.test(write.sql)), 'the booking is stored in D1')
+      assert.equal(nomoraCalls().length, 0)
+    })
+  }
+})
+
+test('switch on: site data says "nomora" and carries Nomora prices', async () => {
+  await withFetch(nomoraRoutes, async ({ nomoraCalls }) => {
+    const env = nomoraEnv()
+    const response = await worker.fetch(new Request('https://carsnextgen.com/api/site-data'), env)
+    const { siteData } = await response.json()
+
+    assert.equal(response.status, 200)
+    assert.equal(siteData.pricingSource, 'nomora')
+    assert.equal(siteData.cars[0].pricePerDay, 50)
+    assert.equal(siteData.cars[0].description, 'From Nomora.')
+    assert.equal(siteData.cars[0].image, '/assets/fleet-compact.webp')
+    assert.equal(siteData.addons.find((addon) => addon.id === 'beach-chairs').pricePerDay, 5)
+    assert.equal(siteData.settings.afterHoursFee, 25)
+    for (const call of nomoraCalls()) assert.equal(call.headers.Authorization, 'Bearer nmr_live_worker-test')
+
+    // A second page load is served from the cache.
+    const before = nomoraCalls().length
+    await worker.fetch(new Request('https://carsnextgen.com/api/site-data'), env)
+    assert.equal(nomoraCalls().length, before)
+  })
+})
+
+test('switch on: /api/quote and /api/availability answer from Nomora', async () => {
+  await withFetch(nomoraRoutes, async () => {
+    const env = nomoraEnv()
+    const quoted = await worker.fetch(post('/api/quote', { trip: quoteTrip }), env)
+    assert.equal(quoted.status, 200)
+    assert.equal(quoted.headers.get('cache-control'), 'no-store')
+    const { quote } = await quoted.json()
+    assert.equal(quote.pricingSource, 'nomora')
+    assert.equal(quote.total, 197.95)
+
+    assert.equal((await worker.fetch(new Request('https://carsnextgen.com/api/quote'), env)).status, 405)
+
+    const availability = await worker.fetch(new Request('https://carsnextgen.com/api/availability?pickup=2031-03-10&return=2031-03-13'), env)
+    assert.equal(availability.status, 200)
+    assert.deepEqual((await availability.json()).cars, [{ id: 'c1', dailyRate: 55, soldOut: false }])
+  })
+})
+
+test('switch on: a booking goes to Nomora only: no D1 row, no Resend email, no push alert', async () => {
+  await withFetch(nomoraRoutes, async ({ calls, nomoraCalls }) => {
+    const env = nomoraEnv({ RESEND_API_KEY: 're_test', RESEND_DRY_RUN: 'false' })
+    const waiting = []
+    const response = await worker.fetch(post('/api/bookings', bookingPayload, { 'CF-Connecting-IP': '190.112.5.9' }), env, { waitUntil: (task) => waiting.push(task) })
+    await Promise.all(waiting)
+
+    assert.equal(response.status, 201)
+    const { booking } = await response.json()
+    assert.equal(booking.id, 'KQ7M2XPA')
+    assert.equal(booking.totalPrice, 197.95)
+    assert.equal(booking.status, 'pending')
+
+    const [sent] = nomoraCalls('class-booking')
+    assert.equal(sent.method, 'POST')
+    assert.equal(sent.headers.Authorization, 'Bearer nmr_live_worker-test')
+    assert.equal(sent.headers['Idempotency-Key'], 'a1b2c3d4-e5f')
+    assert.equal(sent.headers['X-Nomora-Client-IP'], '190.112.5.9')
+    assert.equal(JSON.parse(sent.body).vehicleClassSlug, 'Compact')
+
+    assert.equal(env.writes.length, 0, 'nothing is written to D1')
+    assert.equal(calls.some((call) => /resend/i.test(call.host)), false, 'no Resend email')
+    assert.equal(calls.some((call) => /push|fcm|apple|mozilla/i.test(call.host)), false, 'no dashboard push alert')
+  })
+})
+
+test('switch on: a booking Nomora did not confirm is an error with a clear message', async () => {
+  const cases = [
+    [() => ({ status: 500, body: { error: 'Failed to create booking' } }), 502, NOMORA_MESSAGES.notSent, 'NOMORA_UNAVAILABLE'],
+    [() => { throw new TypeError('fetch failed') }, 502, NOMORA_MESSAGES.notSent, 'NOMORA_UNAVAILABLE'],
+    [() => ({ status: 400, body: { error: "These dates can't be booked online", code: 'BOOKING_RULES' } }), 400, NOMORA_MESSAGES.bookingRules, 'BOOKING_RULES'],
+    [() => ({ status: 429, headers: { 'Retry-After': '90' }, body: { error: 'Too many', code: 'TOO_MANY_BOOKINGS' } }), 429, NOMORA_MESSAGES.tooMany, 'TOO_MANY_BOOKINGS'],
+  ]
+  const original = console.error
+  console.error = () => {}
+  try {
+    for (const [route, status, message, code] of cases) {
+      await withFetch({ ...nomoraRoutes, 'class-booking': route }, async () => {
+        const env = nomoraEnv()
+        const response = await worker.fetch(post('/api/bookings', bookingPayload), env)
+        const body = await response.json()
+        assert.equal(response.status, status)
+        assert.deepEqual(body, { error: message, code })
+        assert.equal('booking' in body, false)
+        if (status === 429) assert.equal(response.headers.get('retry-after'), '90')
+        assert.equal(env.writes.length, 0)
+      })
+    }
+  } finally {
+    console.error = original
+  }
+})
+
+test('switch on: the dashboard still reads and edits the stored catalogue', async () => {
+  await withFetch(nomoraRoutes, async ({ nomoraCalls }) => {
+    const env = nomoraEnv()
+    const bookings = await worker.fetch(new Request('https://carsnextgen.com/api/bookings'), env)
+    assert.equal(bookings.status, 200)
+    assert.deepEqual(await bookings.json(), { bookings: [] })
+    assert.equal(nomoraCalls().length, 0, 'the booking list stays on D1')
+  })
+})
