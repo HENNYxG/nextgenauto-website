@@ -5,8 +5,8 @@
 //   src/app/api/public/[operatorSlug]/class-booking/route.ts   the order
 // The order class-booking uses: quote total (vehicle + add-ons + location
 // surcharges), minus the promo discount, plus tax on that, plus fees. A
-// percentage fee is taken from the booking's net parts, never from tax or
-// another fee.
+// percentage fee is taken from the booking's net parts, and from the tax too
+// when the fee lists the `tax` part, never from another fee.
 
 export function round2(value) {
   return Math.round((Number(value) || 0) * 100) / 100
@@ -23,13 +23,16 @@ export function applyVatOnTop(net, ratePercent) {
   return { netTotal, ratePercent, vatAmount: vatRound(grossTotal - netTotal), grossTotal }
 }
 
-export function quoteFeeBaseAmounts({ vehicleTotal, discountAmount, equipmentTotal, insuranceTotal = 0, locationTotal = 0 }) {
+export function quoteFeeBaseAmounts({ vehicleTotal, discountAmount, equipmentTotal, insuranceTotal = 0, locationTotal = 0, taxTotal = 0 }) {
   return {
     rent: Math.max(0, round2(vehicleTotal - discountAmount)),
     addons: equipmentTotal,
     insurance: insuranceTotal,
     location: locationTotal,
     charges: 0,
+    // The tax added on top of the booking. A fee that lists it takes its
+    // percentage from the total with tax.
+    tax: taxTotal,
   }
 }
 

@@ -663,6 +663,27 @@ test('the money helpers match Nomora on the cents that matter', () => {
   assert.equal(typed.amount, 4.2)
 })
 
+test('a fee that lists the tax part takes its percentage from the total with tax', () => {
+  const vat = applyVatOnTop(500, 7)
+  const amounts = quoteFeeBaseAmounts({ vehicleTotal: 500, discountAmount: 0, equipmentTotal: 0, taxTotal: vat.vatAmount })
+  const withTax = { ...cardFee, appliesTo: [...cardFee.appliesTo, 'tax'] }
+  const [net, gross] = priceQuotableFees({ fees: [cardFee, withTax], amounts, days: 3 })
+  assert.equal(net.amount, 17.5, 'without the tax part the fee stays on the net parts')
+  assert.equal(gross.base, 535)
+  assert.equal(gross.amount, 18.73)
+})
+
+test('a card booking prices a tax-inclusive card fee from the total with tax', () => {
+  const withTax = { ...cardFee, appliesTo: [...cardFee.appliesTo, 'tax'] }
+  const pricing = { ...threeDays, optionalFees: [withTax] }
+  const plain = composeNomoraQuote({ trip: { ...officeTrip, paymentMethod: 'Credit' }, car: {}, pricing: { ...threeDays, optionalFees: [cardFee] }, equipment, settings, cardFeeId: cardFee.feeId })
+  const result = composeNomoraQuote({ trip: { ...officeTrip, paymentMethod: 'Credit' }, car: {}, pricing, equipment, settings, cardFeeId: cardFee.feeId })
+  const q = result.quote
+  assert.equal(cents(q.creditCardFee), Math.round((cents(q.subtotal) + cents(q.estimatedTax)) * 0.035))
+  assert.ok(q.creditCardFee > plain.quote.creditCardFee)
+  assert.equal(cents(q.total), cents(q.subtotal) + cents(q.estimatedTax) + cents(q.creditCardFee))
+})
+
 test('every row a Nomora quote can print reads in Spanish and Dutch', () => {
   const everything = composeNomoraQuote({
     trip: { ...officeTrip, pickupDate: '2026-12-12', pickupTime: '07:00', returnDate: '2026-12-15', returnTime: '12:00', pickupLocation: 'Hotel/Airbnb Drop Off', returnLocation: 'Hotel/Airbnb Pick-up', driverAge: '22', paymentMethod: 'Credit', luggageTransferPickup: true, luggageTransferReturn: true },

@@ -398,7 +398,7 @@ export function composeNomoraQuote({
   const requestedFees = cardFeeEntry && !applied.has(String(cardFeeEntry.feeId || '').toLowerCase()) ? [cardFeeEntry] : []
   const feeLines = priceQuotableFees({
     fees: [...mandatoryFees, ...requestedFees],
-    amounts: quoteFeeBaseAmounts({ vehicleTotal: vehicleBaseCharge, discountAmount: vehicleDiscount, equipmentTotal, insuranceTotal, locationTotal }),
+    amounts: quoteFeeBaseAmounts({ vehicleTotal: vehicleBaseCharge, discountAmount: vehicleDiscount, equipmentTotal, insuranceTotal, locationTotal, taxTotal: estimatedTax }),
     days: addonDays,
   })
   const total = round2(afterTax + quotedFeesTotal(feeLines))
