@@ -1217,3 +1217,96 @@ test('refusals: a 2xx that confirms no booking is not a success', async () => {
   const notSuccess = await refusal(() => ({ status: 200, body: { success: false, bookingReference: 'X' } }))
   assert.equal(notSuccess.error.statusCode, 502)
 })
+
+test('setup: a payment mode other than inquiry only is logged once per read from Nomora, and changes no price', async () => {
+  const withMode = (paymentMode) => ({ ...bookingConfig, data: { ...bookingConfig.data, paymentMode } })
+  const run = async (paymentMode) => {
+    const { backend, clock, nomora } = backendWith({ nomora: fakeNomora({ 'booking-config': () => withMode(paymentMode) }) })
+    const logged = []
+    const original = console.error
+    console.error = (line) => logged.push(JSON.parse(line))
+    try {
+      const first = await backend.quote({ trip })
+      await backend.quote({ trip: { ...trip, addons: ['child-seat'] } }) // same class, still cached: no second read
+      clock.at += 6 * 60 * 1000
+      await backend.quote({ trip }) // a new read from Nomora
+      return { total: first.quote.total, reads: nomora.count('booking-config'), entries: logged.filter((line) => line.message === 'nomora_payment_mode_unsupported') }
+    } finally {
+      console.error = original
+    }
+  }
+
+  assert.equal(bookingConfig.data.paymentMode, 'inquiry_only', 'the organization is set to inquiry only today')
+  const supported = await run('inquiry_only')
+  assert.deepEqual([supported.reads, supported.entries.length, supported.total], [2, 0, 197.95])
+
+  for (const mode of ['online_optional', 'online_required', undefined]) {
+    const other = await run(mode)
+    assert.equal(other.reads, 2)
+    assert.equal(other.entries.length, 2, `${mode}: one entry per read, none for a cached answer`)
+    assert.deepEqual(other.entries[0], { level: 'error', message: 'nomora_payment_mode_unsupported', vehicleClass: 'Compact', paymentMode: mode ?? null, expected: 'inquiry_only' })
+    assert.equal(other.total, 197.95, 'the price is the same')
+  }
+
+  // The catalogue read reports it too.
+  const { backend, siteData } = backendWith({ nomora: fakeNomora({ 'booking-config': () => withMode('online_optional') }) })
+  const logged = []
+  const original = console.error
+  console.error = (line) => logged.push(JSON.parse(line))
+  try {
+    await backend.publicSiteData(sanitizeSiteData(siteData), siteData)
+    await backend.publicSiteData(sanitizeSiteData(siteData), siteData)
+  } finally {
+    console.error = original
+  }
+  assert.equal(logged.filter((line) => line.message === 'nomora_payment_mode_unsupported').length, 1)
+
+  // The cutover guide states the requirement.
+  const guide = readFileSync(new URL('../docs/deployment.md', import.meta.url), 'utf8')
+  assert.match(guide, /payment mode on \*\*inquiry only\*\*/)
+  assert.match(guide, /nomora_payment_mode_unsupported/)
+})
+
+test('booking: luggage legs the customer asked for are in the notes when the transfer is not charged', async () => {
+  const notesFor = async (input, equipmentFilter = () => true) => {
+    const config = { ...bookingConfig, data: { ...bookingConfig.data, equipment: equipment.filter(equipmentFilter) } }
+    const { backend, nomora } = backendWith({ nomora: fakeNomora({ 'booking-config': () => config }) })
+    const original = console.error
+    console.error = () => {}
+    try {
+      await backend.createBooking({ booking: { ...bookingInput, ...input } })
+    } finally {
+      console.error = original
+    }
+    return nomora.calls.find((entry) => entry.path === 'class-booking').body
+  }
+  const noLuggage = (item) => !item.name.startsWith('Luggage Transfer')
+
+  // Neither luggage item exists in Nomora: the transfer is not charged, and
+  // the legs would be lost without the note.
+  const pickupOnly = await notesFor({ luggageTransferPickup: true }, noLuggage)
+  assert.ok(pickupOnly.customer.notes.includes('Luggage transfer requested, not charged online: at pickup'))
+  assert.equal(pickupOnly.addons.some((addon) => addon.itemId === itemId('Luggage Transfer (one way)')), false)
+  const returnOnly = await notesFor({ luggageTransferReturn: true }, noLuggage)
+  assert.ok(returnOnly.customer.notes.includes('Luggage transfer requested, not charged online: at return'))
+  const both = await notesFor({ luggageTransferPickup: true, luggageTransferReturn: true }, noLuggage)
+  assert.ok(both.customer.notes.includes('Luggage transfer requested, not charged online: at pickup and at return'))
+  assert.ok(both.customer.notes.includes('Not charged online, item missing in Nomora: Luggage Transfer (one way)'))
+
+  // Charged transfers need no such line: the add-on on the booking says it.
+  const charged = await notesFor({ luggageTransferPickup: true, totalPrice: 219.35 })
+  assert.doesNotMatch(charged.customer.notes, /Luggage transfer requested/)
+  assert.ok(charged.addons.some((addon) => addon.itemId === itemId('Luggage Transfer (one way)')))
+  // No luggage asked for, no line.
+  assert.doesNotMatch((await notesFor({}, noLuggage)).customer.notes, /Luggage transfer requested/)
+})
+
+test('booking: the receipt carries the tax rate of the quote', async () => {
+  const booking = await backendWith().backend.createBooking({ booking: bookingInput })
+  assert.equal(booking.taxRatePercent, 7)
+  assert.equal(booking.pricingSource, 'nomora')
+
+  const sixPercent = fakeNomora({ 'pricing-quote': () => ({ ...threeDays, vatOnTop: { ratePercent: 6, vatAmount: 9.9, grossTotal: 174.9 } }) })
+  const other = await backendWith({ nomora: sixPercent }).backend.createBooking({ booking: { ...bookingInput, totalPrice: 196.1 } })
+  assert.deepEqual([other.taxRatePercent, other.subtotalPrice, other.estimatedTax, other.totalPrice], [6, 185, 11.1, 196.1])
+})

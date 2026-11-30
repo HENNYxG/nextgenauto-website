@@ -355,14 +355,13 @@ export function composeNomoraQuote({
   const afterTax = vat ? vat.grossTotal : subtotal
 
   // The rows show rounded amounts; Nomora rounds their sum once. Where the
-  // two differ, by a cent or two, the last add-on row carries the difference,
-  // so the rows a customer reads add up to the subtotal.
+  // two differ, by a cent or two, the last add-on row with a price carries the
+  // difference, so the rows a customer reads add up to the subtotal. A free
+  // row stays at zero.
   const shownRows = [minimum, delivery, collection, under25, ...addonRows.map((row) => row.entry)].filter(Boolean)
   const roundingGap = round2(equipmentTotal - shownRows.reduce((sum, entry) => sum + entry.shown, 0))
-  if (roundingGap !== 0 && shownRows.length) {
-    const last = shownRows.at(-1)
-    last.shown = round2(last.shown + roundingGap)
-  }
+  const lastPriced = shownRows.findLast((entry) => entry.shown > 0)
+  if (roundingGap !== 0 && lastPriced) lastPriced.shown = round2(lastPriced.shown + roundingGap)
   const minimumChargeAdjustment = minimum ? minimum.shown : 0
   const hotelDeliveryFee = delivery ? delivery.shown : 0
   const hotelPickupFee = collection ? collection.shown : 0

@@ -166,6 +166,8 @@ const receiptFields = [
   'customerName', 'customerEmail', 'customerWhatsapp', 'customerPhone', 'driverAge', 'passengerCount', 'luggageCount',
   'paymentMethod', 'preferredLanguage', 'notes',
   'carTotal', 'subtotalPrice', 'estimatedTax', 'creditCardFee', 'totalPrice',
+  // How the page labels the tax row and words the email line.
+  'pricingSource', 'taxRatePercent',
 ]
 
 export function receiptForStorage(booking) {
@@ -212,10 +214,27 @@ export function readNomoraReceipt(storage, id) {
   }
 }
 
-// Nomora takes a request for a class with no free unit as an inquiry: it holds
-// no car and Nomora sends no email for it.
-export function isInquiry(booking) {
-  return booking?.requestKind === 'inquiry'
+// Whether the answer to a submitted booking is a Nomora booking. The answer
+// says so itself (`pricingSource`), whatever mode the page loaded with: a tab
+// opened before the switch still must not write a Nomora booking into the
+// stored booking list.
+export function isNomoraBooking(booking) {
+  return usesNomoraPricing(booking?.pricingSource)
+}
+
+// Whether the confirmation may say a request email was sent. Nomora sends one
+// for a `request` only; an inquiry (no free unit at the customer's times) and
+// a plain booking get none. A booking the site stored itself has no kind and
+// is promised its email, as it always was.
+export function promisesRequestEmail(booking) {
+  return !booking?.requestKind || booking.requestKind === 'request'
+}
+
+// The label of the tax row. A Nomora quote or receipt carries its rate; the
+// site's own quotes are always 7%, labelled exactly as before.
+export function taxLabel(priced) {
+  const rate = Number(priced?.taxRatePercent)
+  return isNomoraBooking(priced) && Number.isFinite(rate) && rate > 0 ? `Taxes (${rate}%)` : 'Taxes (7%)'
 }
 
 // A line the customer reads under the total when a card fee is asked for but

@@ -35,7 +35,7 @@ The rental system Nomora can be the backend for prices, the add-on catalogue, pr
 To switch it on:
 
 1. Create a website API key in Nomora (Settings, Channels, Website, API keys) and store it as a Worker secret: `npx wrangler secret put NOMORA_API_KEY`. The key never goes in the repository.
-2. In Nomora, switch the booking website on for the organization. Until then `vehicle-classes` and `class-booking` answer 403.
+2. In Nomora, switch the booking website on for the organization. Until then `vehicle-classes` and `class-booking` answer 403. Keep the organization's payment mode on **inquiry only**. The Worker prices on the assumption that every website booking arrives in Nomora as a request with no online payment, and that is true only in that mode. In any other mode Nomora can add online-only fees and a payment step the site does not price. The Worker logs `nomora_payment_mode_unsupported` each time it reads a class's booking configuration from Nomora and finds another mode.
 3. Set `NOMORA_CARD_FEE_ID` to the id of the card fee in Nomora's fee list. Left empty, a customer who picks Credit pays no card fee online and the summary says the fee is added at payment.
 4. Set `NOMORA_PROMO_TWIN_CODES` to a JSON object that maps each partner code with a high-season blackout to its zero-discount twin code in Nomora, for example `{"HOTELX":"HOTELX0"}`.
 5. Set `NOMORA_BACKEND` to `"on"` and release.

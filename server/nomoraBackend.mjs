@@ -222,7 +222,18 @@ export function createNomoraBackend({
       staleMs: fresh ? 0 : CATALOGUE_STALE_MS,
       staleIf: isTransientNomoraFailure,
       fresh,
-      load: () => client.bookingConfig(vehicleClass),
+      load: async () => {
+        const bookingConfig = await client.bookingConfig(vehicleClass)
+        // This Worker prices on one assumption: every website booking arrives
+        // in Nomora as a request, with no online payment. That holds while the
+        // organization's payment mode is "inquiry only". Any other mode can
+        // add online-only fees and payment steps this site does not price, so
+        // it is reported, once per read from Nomora. No price changes here.
+        if (bookingConfig?.paymentMode !== 'inquiry_only') {
+          logError('nomora_payment_mode_unsupported', { vehicleClass, paymentMode: bookingConfig?.paymentMode ?? null, expected: 'inquiry_only' })
+        }
+        return bookingConfig
+      },
     })
   }
 
@@ -600,6 +611,12 @@ export function createNomoraBackend({
     if (input.preferredLanguage === 'Dutch') lines.push('Preferred language: Dutch')
     if (!input.customerWhatsapp && input.customerPhone) lines.push('Contact: phone, no WhatsApp')
     if (composed.missingItems.length) add('Not charged online, item missing in Nomora', composed.missingItems.join(', '))
+    // Luggage transfer the customer asked for that is not among the charged
+    // items: the legs are written here, or the staff could not tell which.
+    const luggageLegs = [input.luggageTransferPickup === true && 'at pickup', input.luggageTransferReturn === true && 'at return'].filter(Boolean)
+    if (luggageLegs.length && !composed.addonDetails.some((addon) => addon.directions)) {
+      lines.push(`Luggage transfer requested, not charged online: ${luggageLegs.join(' and ')}`)
+    }
     const note = customerNote(input.notes)
     if (note) lines.push(`Customer note: ${note}`)
     const lastTouch = input.attribution?.last_touch || {}
@@ -793,6 +810,7 @@ export function createNomoraBackend({
       pricingLineItems: receiptLines,
       subtotalPrice: quote.subtotal,
       estimatedTax: quote.estimatedTax,
+      taxRatePercent: quote.taxRatePercent,
       totalPrice: adjustment !== 0 ? savedTotal : quote.total,
       ...(adjustment !== 0 ? { priceAdjustment: adjustment } : {}),
       afterHoursPickup: isAfterHoursTime(input.pickupTime),

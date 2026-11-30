@@ -12,7 +12,7 @@ import AdminAvailability from './AdminAvailability.jsx'
 import GoogleReviewsStatus from './GoogleReviewsStatus.jsx'
 import { googleReviewPresentation } from './lib/googleReviewPresentation.js'
 import { normalizeReferralCode } from './lib/referrals.js'
-import { QUOTE_DEBOUNCE_MS, availabilityQuery, cardFeeNotice, carsWithRemoteAvailability, clearNomoraReceipt, clearPendingBooking, isInquiry, pendingBooking, pendingRemoteQuote, readNomoraReceipt, remoteQuoteTrip, saveNomoraReceipt, usesNomoraPricing } from './lib/nomoraPricing.js'
+import { QUOTE_DEBOUNCE_MS, availabilityQuery, cardFeeNotice, carsWithRemoteAvailability, clearNomoraReceipt, clearPendingBooking, isNomoraBooking, pendingBooking, pendingRemoteQuote, promisesRequestEmail, readNomoraReceipt, remoteQuoteTrip, saveNomoraReceipt, taxLabel, usesNomoraPricing } from './lib/nomoraPricing.js'
 import { isDeletedBooking, partitionBookings } from './lib/bookingDeletion.js'
 import { AIRPORT_SHUTTLE_PICKUP, FLIGHT_NOT_BOOKED_LABEL, FLIGHT_FOLLOWUP_MESSAGE, requiresAirportFlightDetails, airportFlightErrors } from './lib/airportFlight.js'
 import { bookingSteps, driverAgeValidationMessage } from './lib/bookingFlow.js'
@@ -1649,10 +1649,11 @@ function App() {
 
   async function saveBookingRequest(booking, tracking = null) {
     const saved = await createBookingRequest(booking, tracking)
-    // Nomora mode: the booking lives in Nomora. It is not added to the stored
-    // list, which is kept in the browser's persistent storage; the receipt is
-    // held in memory for the confirmation page.
-    if (usesNomoraPricing(pricingSource)) setNomoraReceipt(saved)
+    // A Nomora booking lives in Nomora. It is not added to the stored list,
+    // which is kept in the browser's persistent storage; the receipt is held
+    // in memory for the confirmation page. The answer itself says which kind
+    // it is, so a tab that loaded before the switch decides correctly too.
+    if (isNomoraBooking(saved)) setNomoraReceipt(saved)
     else setBookings((items) => [saved, ...items.filter((item) => item.id !== saved.id)])
     return saved
   }
@@ -3865,14 +3866,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         value: saved.totalPrice,
         currency: 'USD',
       }, { eventId: metaEventId, googleParams: { matches_car_selection: matchesSelection ? 'yes' : 'no' } })
-      if (nomoraPricing) {
+      if (isNomoraBooking(saved)) {
         // A definite answer: the request id is done, and the receipt goes into
         // its own storage entry so a reload of the confirmation still shows it.
         bookingRequestRef.current = null
         clearPendingBooking(browserSessionStorage())
         saveNomoraReceipt(browserSessionStorage(), saved)
       }
-      data.toast(isInquiry(saved) ? 'Request received. Our team will contact you to confirm availability.' : 'Booking received. Final confirmation will be emailed within 24 hours.')
+      data.toast(promisesRequestEmail(saved) ? 'Booking received. Final confirmation will be emailed within 24 hours.' : 'Request received. Our team will contact you to confirm availability.')
       navigate(`/booking/confirmed?id=${saved.id}`)
     } catch (error) {
       // No definite answer, or a refusal: the request id stays, whatever the
@@ -4452,7 +4453,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             {trip.notes.trim() && <SummaryRow k="Additional information" v={trip.notes.trim()} />}
             {withoutCreditCardFee(quote.lineItems).map((item, index) => <SummaryRow key={`${item.type}-${index}`} k={item.label} v={lineItemValue(item)} />)}
             <SummaryRow k="Subtotal" v={formatCurrency(total)} />
-            {tax > 0 && <SummaryRow k="Taxes (7%)" v={formatCurrency(tax)} />}
+            {tax > 0 && <SummaryRow k={taxLabel(quote)} v={formatCurrency(tax)} />}
             <AfterTaxFeeRows lineItems={quote.lineItems} />
             {quote.creditCardFee > 0 && <SummaryRow k={creditCardFeeLabel(quote.lineItems)} v={formatCurrency(quote.creditCardFee)} />}
             {priceNotes.map((note) => <p key={note} className="mt-2 text-xs leading-5 text-muted-foreground">{note}</p>)}
@@ -4501,7 +4502,7 @@ function BookingSummary({ selectedCar, quote, pickup, ret, pickupLocation, retur
           {showTaxes && (
             <>
               <SummaryRow k="Subtotal" v={formatCurrency(quote.subtotal)} />
-              {quote.estimatedTax > 0 && <SummaryRow k="Taxes (7%)" v={formatCurrency(quote.estimatedTax)} />}
+              {quote.estimatedTax > 0 && <SummaryRow k={taxLabel(quote)} v={formatCurrency(quote.estimatedTax)} />}
               <AfterTaxFeeRows lineItems={quote.lineItems} />
               {quote.creditCardFee > 0 && <SummaryRow k={creditCardFeeLabel(quote.lineItems)} v={formatCurrency(quote.creditCardFee)} />}
             </>
@@ -4659,12 +4660,12 @@ function BookingConfirmed({ location, data }) {
         <p className="mt-6 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Reservation #{reservationNumber}</p>
         <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">BOOKING REQUEST RECEIVED</h1>
         <p className="mt-3 text-xl font-bold">THIS IS NOT A CONFIRMATION</p>
-        {isInquiry(booking) ? (
-          <p className="mt-4 text-muted-foreground sm:text-lg">We received your request. Our team will contact you to confirm availability.</p>
-        ) : (
+        {promisesRequestEmail(booking) ? (
           <p className="mt-4 text-muted-foreground sm:text-lg">
             We sent a booking REQUEST confirmation to <span className="font-medium text-foreground">{booking.customerEmail}</span>.
           </p>
+        ) : (
+          <p className="mt-4 text-muted-foreground sm:text-lg">We received your request. Our team will contact you to confirm availability.</p>
         )}
         <p className="mt-3 font-bold">THIS IS NOT A Booking CONFIRMATION, we will respond to the booking request within 24hrs.</p>
         <div className="mt-5 flex justify-center">
@@ -4772,7 +4773,7 @@ function BookingConfirmed({ location, data }) {
                 : [{ type: 'vehicle_days', label: `Car rental (${days} day${days === 1 ? '' : 's'})`, total: carTotal }]
               ).map((item, index) => <SummaryRow key={`${item.type}-${item.id || index}`} k={item.label} v={lineItemValue(item)} />)}
               <SummaryRow k="Subtotal" v={formatCurrency(subtotal)} />
-              {tax > 0 && <SummaryRow k="Taxes (7%)" v={formatCurrency(tax)} />}
+              {tax > 0 && <SummaryRow k={taxLabel(booking)} v={formatCurrency(tax)} />}
               <AfterTaxFeeRows lineItems={booking.pricingLineItems} />
               {creditCardFee > 0 && <SummaryRow k={creditCardFeeLabel(booking.pricingLineItems)} v={formatCurrency(creditCardFee)} />}
             </dl>

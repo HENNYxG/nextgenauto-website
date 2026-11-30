@@ -559,6 +559,8 @@ const spanishPatterns = [
   [/^(.+?)(?: × (\d+))? \(one-time \$(.+)\)$/, (_, name, quantity, price) => `${nomoraRowName(name, spanishText, 'es')}${quantity ? ` × ${quantity}` : ''} (cargo único $${price})`],
   // The card fee at a rate other than the site's own 3.5%, which has its entry.
   [/^Credit card processing fee \((?!3\.5%\)$)(.+)%\)$/, (_, rate) => `Cargo por procesamiento de tarjeta de crédito (${rate.replace('.', ',')} %)`],
+  // The tax row at a rate other than 7%, which has its entry.
+  [/^Taxes \((?!7%\)$)(.+)%\)$/, (_, rate) => `Impuestos (${rate}%)`],
 ]
 
 const dutchText = new Map([
@@ -930,6 +932,7 @@ const dutchPatterns = [
   [/^(.+?)(?: × (\d+))? \((\d+) days? × \$(.+)\)$/, (_, name, quantity, days, price) => `${nomoraRowName(name, dutchText, 'nl')}${quantity ? ` × ${quantity}` : ''} (${days} ${days === '1' ? 'dag' : 'dagen'} × $${price})`],
   [/^(.+?)(?: × (\d+))? \(one-time \$(.+)\)$/, (_, name, quantity, price) => `${nomoraRowName(name, dutchText, 'nl')}${quantity ? ` × ${quantity}` : ''} (eenmalig $${price})`],
   [/^Credit card processing fee \((?!3\.5%\)$)(.+)%\)$/, (_, rate) => `Creditcardverwerkingskosten (${rate.replace('.', ',')}%)`],
+  [/^Taxes \((?!7%\)$)(.+)%\)$/, (_, rate) => `Belastingen (${rate}%)`],
 ]
 
 const dutchAdditionalText = [

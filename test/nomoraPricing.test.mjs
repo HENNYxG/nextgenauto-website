@@ -3,7 +3,7 @@ import test from 'node:test'
 import * as bookingApi from '../src/lib/bookingApi.js'
 import { translateText } from '../src/lib/i18n.js'
 import { calculateRentalQuote } from '../src/lib/rentalPricing.js'
-import { NOMORA_RECEIPT_KEY, PENDING_BOOKING_KEY, availabilityQuery, cardFeeNotice, carsWithRemoteAvailability, clearNomoraReceipt, clearPendingBooking, isInquiry, pendingBooking, pendingRemoteQuote, readNomoraReceipt, receiptForStorage, remoteQuoteTrip, saveNomoraReceipt, usesNomoraPricing } from '../src/lib/nomoraPricing.js'
+import { NOMORA_RECEIPT_KEY, PENDING_BOOKING_KEY, availabilityQuery, cardFeeNotice, carsWithRemoteAvailability, clearNomoraReceipt, clearPendingBooking, isNomoraBooking, pendingBooking, promisesRequestEmail, taxLabel, pendingRemoteQuote, readNomoraReceipt, receiptForStorage, remoteQuoteTrip, saveNomoraReceipt, usesNomoraPricing } from '../src/lib/nomoraPricing.js'
 import { NOMORA_MESSAGES } from '../server/nomoraBackend.mjs'
 import { UNPRICED_RULE_NOTICES } from '../server/nomoraQuote.mjs'
 
@@ -189,11 +189,14 @@ test('availability asks by dates until the times are known, then by times', () =
   assert.equal(availabilityQuery({ pickup: '', ret: '2026-12-05' }), null)
 })
 
-test('an inquiry is told apart from a request by Nomora\'s kind', () => {
-  assert.equal(isInquiry({ requestKind: 'inquiry' }), true)
-  assert.equal(isInquiry({ requestKind: 'request' }), false)
-  assert.equal(isInquiry({}), false, 'a stored D1 booking is never an inquiry')
-  assert.equal(isInquiry(null), false)
+test('the request email is promised only when Nomora\'s kind is request', () => {
+  // The request email is promised for Nomora's `request` only.
+  assert.equal(promisesRequestEmail({ pricingSource: 'nomora', requestKind: 'request' }), true)
+  assert.equal(promisesRequestEmail({ pricingSource: 'nomora', requestKind: 'inquiry' }), false)
+  assert.equal(promisesRequestEmail({ pricingSource: 'nomora', requestKind: 'booking' }), false)
+  // A booking the site stored itself has no kind: its receipt reads as before.
+  assert.equal(promisesRequestEmail({ id: 'abc123', status: 'pending' }), true)
+  assert.equal(promisesRequestEmail(null), true)
 })
 
 test('the card fee notice shows only when card is chosen and no fee is in the total', () => {
@@ -269,4 +272,38 @@ test('Spanish and Dutch have every new string, and price lines keep translating'
   assert.equal(translateText('Minimum charge adjustment (to $185.50)', 'es'), 'Ajuste por cargo mínimo (hasta $185.50)')
   assert.equal(translateText('Minimum charge adjustment (to $185.50)', 'nl'), 'Aanpassing minimumtarief (tot $185.50)')
   assert.equal(translateText('This 3-day request is priced at our $185.50 minimum vehicle charge.', 'es'), 'Esta solicitud de 3 días se calcula con nuestro cargo mínimo de $185.50 por vehículo.')
+})
+
+test('where a saved booking is kept follows the answer, not the mode the page loaded with', () => {
+  // A tab that loaded before the switch gets a Nomora answer: it is a Nomora
+  // booking all the same, so it stays out of the stored booking list.
+  assert.equal(isNomoraBooking({ id: 'KQ7M2XPA', pricingSource: 'nomora' }), true)
+  // A tab that loaded in Nomora mode gets a stored booking back (switch turned
+  // off since): it goes into the list as it always did.
+  assert.equal(isNomoraBooking({ id: 'abc123', status: 'pending', source: 'website' }), false)
+  assert.equal(isNomoraBooking({ id: 'abc123', pricingSource: 'd1' }), false)
+  assert.equal(isNomoraBooking(null), false)
+  assert.equal(isNomoraBooking(undefined), false)
+})
+
+test('the tax row carries the quote\'s rate in Nomora mode and stays "Taxes (7%)" on the stored-price site', () => {
+  // Nomora mode: the rate on the quote, and on the receipt.
+  assert.equal(taxLabel({ pricingSource: 'nomora', taxRatePercent: 7 }), 'Taxes (7%)')
+  assert.equal(taxLabel({ pricingSource: 'nomora', taxRatePercent: 6 }), 'Taxes (6%)')
+  assert.equal(taxLabel({ pricingSource: 'nomora', taxRatePercent: 7.5 }), 'Taxes (7.5%)')
+  assert.equal(taxLabel(receiptForStorage({ id: 'KQ7M2XPA', pricingSource: 'nomora', taxRatePercent: 6, pricingLineItems: [] })), 'Taxes (6%)')
+  // The site's own quote has no source and no rate field: the label is as before.
+  const local = calculateRentalQuote({ car: { pricePerDay: 55 }, pickupDate: '2026-12-02', returnDate: '2026-12-05' })
+  assert.equal(taxLabel(local), 'Taxes (7%)')
+  assert.equal(taxLabel({ id: 'abc123', estimatedTax: 12.95 }), 'Taxes (7%)')
+  assert.equal(taxLabel({ taxRatePercent: 6 }), 'Taxes (7%)', 'a rate alone does not make it a Nomora quote')
+  assert.equal(taxLabel({ pricingSource: 'nomora', taxRatePercent: 0 }), 'Taxes (7%)')
+  assert.equal(taxLabel(null), 'Taxes (7%)')
+
+  // The 7% label translates as it did; another rate now translates too.
+  assert.equal(translateText('Taxes (7%)', 'es'), 'Impuestos (7%)')
+  assert.equal(translateText('Taxes (7%)', 'nl'), 'Belastingen (7%)')
+  assert.equal(translateText('Taxes (6%)', 'es'), 'Impuestos (6%)')
+  assert.equal(translateText('Taxes (6%)', 'nl'), 'Belastingen (6%)')
+  assert.equal(translateText('Taxes (7.5%)', 'es'), 'Impuestos (7.5%)')
 })

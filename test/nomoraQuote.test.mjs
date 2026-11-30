@@ -774,3 +774,30 @@ test('no translation added for Nomora mode touches a row the stored-price site p
     assert.equal(translateText(text, 'nl'), text)
   }
 })
+
+test('the rounding cent goes on the last add-on row that has a price; a free row stays at zero', () => {
+  const seat = itemId('Child Seat')
+  const under25 = itemId('Under 25 Fee')
+  // Under-25 6.68 and the seat 3.35 are a cent over Nomora's 10.02. The last
+  // row is Additional Driver, which is free.
+  const result = compose({ driverAge: '22' }, {
+    selectedAddonIds: ['child-seat', 'additional-driver'],
+    pricing: { ...threeDays, addonRates: { ...threeDays.addonRates, [under25]: 2.225, [seat]: 1.115 } },
+    settings: { ...settings, minimumRentalCharge: 0 },
+  })
+  assert.deepEqual(result.addonDetails.map((addon) => [addon.id, addon.total]), [['child-seat', 3.34], ['additional-driver', 0]])
+  assert.equal(result.quote.under25FeeTotal, 6.68)
+  assert.equal(result.quote.lineItems.find((line) => line.id === 'additional-driver').total, 0)
+  assert.equal(result.quote.lineItems.find((line) => line.id === 'additional-driver').label, 'Additional Driver (one-time $0)')
+  assert.equal(result.quote.subtotal, 175.02)
+  assertRowsAddUp(result)
+
+  // With only free rows after it, the under-25 row takes the cent.
+  const feeOnly = compose({ driverAge: '22' }, {
+    selectedAddonIds: ['additional-driver'],
+    pricing: { ...threeDays, addonRates: { ...threeDays.addonRates, [under25]: 0.335 } },
+    settings: { ...settings, minimumRentalCharge: 0 },
+  })
+  assert.equal(feeOnly.addonDetails[0].total, 0)
+  assertRowsAddUp(feeOnly)
+})
