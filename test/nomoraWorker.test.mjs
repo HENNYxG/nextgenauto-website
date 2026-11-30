@@ -39,7 +39,7 @@ async function withFetch(nomoraRoutes, run) {
   const original = globalThis.fetch
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(typeof input === 'string' ? input : input.url)
-    const call = { host: url.hostname, path: url.pathname.replace(/^\/api\/public\/[^/]+\//, ''), method: init.method || 'GET', headers: init.headers || {}, body: typeof init.body === 'string' ? init.body : undefined }
+    const call = { host: url.hostname, path: url.pathname.replace(/^\/api\/public\/[^/]+\//, ''), query: Object.fromEntries(url.searchParams), method: init.method || 'GET', headers: init.headers || {}, body: typeof init.body === 'string' ? init.body : undefined }
     calls.push(call)
     if (url.hostname !== 'app.nomora.io') return jsonResponse(200, { id: 'other-host' })
     const route = nomoraRoutes[call.path]
@@ -92,7 +92,8 @@ const bookingPayload = {
     passengerCount: 2,
     paymentMethod: 'Cash',
     preferredLanguage: 'English',
-    totalPrice: 1,
+    // The total the form showed at review.
+    totalPrice: 197.95,
   },
 }
 
@@ -165,6 +166,60 @@ test('switch on: /api/quote and /api/availability answer from Nomora', async () 
     const availability = await worker.fetch(new Request('https://carsnextgen.com/api/availability?pickup=2031-03-10&return=2031-03-13'), env)
     assert.equal(availability.status, 200)
     assert.deepEqual((await availability.json()).cars, [{ id: 'c1', dailyRate: 55, soldOut: false }])
+  })
+})
+
+test('switch on: availability sends the narrow window, then the customer\'s times', async () => {
+  await withFetch(nomoraRoutes, async ({ nomoraCalls }) => {
+    const env = nomoraEnv()
+    const windows = () => nomoraCalls('vehicle-classes').map((call) => call.query).filter((query) => query.startDate)
+    await worker.fetch(new Request('https://carsnextgen.com/api/availability?pickup=2031-03-10&return=2031-03-13'), env)
+    assert.deepEqual(windows().at(-1), { startDate: '2031-03-10T23:59:00.000Z', endDate: '2031-03-13T00:01:00.000Z' })
+    const timed = await worker.fetch(new Request('https://carsnextgen.com/api/availability?pickup=2031-03-10&return=2031-03-13&pickupTime=09:30&returnTime=16:00'), env)
+    assert.equal((await timed.json()).window, 'times')
+    assert.deepEqual(windows().at(-1), { startDate: '2031-03-10T09:30:00.000Z', endDate: '2031-03-13T16:00:00.000Z' })
+  })
+})
+
+test('switch on: a 401 or 403 on availability is an error the vehicle step can show, not a list of bookable cars', async () => {
+  const original = console.error
+  console.error = () => {}
+  try {
+    for (const refusal of [
+      { status: 403, body: { error: 'Booking website is not enabled for this operator' } },
+      { status: 401, body: { error: 'Invalid or revoked API key', code: 'INVALID_API_KEY' } },
+    ]) {
+      await withFetch({ ...nomoraRoutes, 'vehicle-classes': () => refusal }, async () => {
+        const response = await worker.fetch(new Request('https://carsnextgen.com/api/availability?pickup=2031-03-10&return=2031-03-13'), nomoraEnv())
+        assert.equal(response.status, 503)
+        assert.deepEqual(await response.json(), { error: NOMORA_MESSAGES.offline, code: 'NOMORA_REFUSED_ACCESS' })
+      })
+    }
+    // A 5xx keeps the cars requestable.
+    await withFetch({ ...nomoraRoutes, 'vehicle-classes': () => ({ status: 502, body: { error: 'Bad gateway' } }) }, async () => {
+      const response = await worker.fetch(new Request('https://carsnextgen.com/api/availability?pickup=2031-03-10&return=2031-03-13'), nomoraEnv())
+      assert.equal(response.status, 200)
+      assert.deepEqual((await response.json()).cars, [{ id: 'c1', dailyRate: 55, soldOut: false }])
+    })
+  } finally {
+    console.error = original
+  }
+})
+
+test('switch on: a price that moved since review books nothing and answers 409 with the new quote', async () => {
+  await withFetch(nomoraRoutes, async ({ nomoraCalls }) => {
+    const env = nomoraEnv()
+    const response = await worker.fetch(post('/api/bookings', { booking: { ...bookingPayload.booking, totalPrice: 176.55 } }), env)
+    const body = await response.json()
+    assert.equal(response.status, 409)
+    assert.equal(body.error, NOMORA_MESSAGES.priceChanged)
+    assert.equal(body.code, 'PRICE_CHANGED')
+    assert.equal(body.quote.total, 197.95)
+    assert.equal(body.quote.subtotal, 185)
+    assert.ok(Array.isArray(body.quote.lineItems))
+    assert.equal('booking' in body, false)
+    assert.equal(nomoraCalls('class-booking').length, 0)
+    assert.equal(env.writes.length, 0)
   })
 })
 

@@ -1,8 +1,8 @@
 async function parseResponse(response) {
   const body = await response.json().catch(() => ({}))
   if (!response.ok) {
-    // `code` and `status` let the booking form tell refusals apart.
-    throw Object.assign(new Error(body.error || 'Request failed.'), { status: response.status, code: body.code || '' })
+    // `code`, `status` and `body` let the booking form tell refusals apart.
+    throw Object.assign(new Error(body.error || 'Request failed.'), { status: response.status, code: body.code || '', body })
   }
   return body
 }

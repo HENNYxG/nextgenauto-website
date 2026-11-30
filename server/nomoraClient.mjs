@@ -42,10 +42,15 @@ export function createNomoraClient({ apiUrl, slug, apiKey, fetch: fetchImpl = gl
           ...headers,
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        // The request carries the key: it never follows a redirect elsewhere.
+        redirect: 'manual',
         signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(timeoutMs) : undefined,
       })
     } catch (error) {
       throw new NomoraError(`Nomora did not answer: ${error?.message || 'network error'}`, { network: true })
+    }
+    if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
+      throw new NomoraError(`Nomora answered with a redirect (${response.status || 'opaque'}), which is not followed.`, { status: response.status || 0, network: true })
     }
     let parsed = null
     try {

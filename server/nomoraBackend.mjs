@@ -25,6 +25,7 @@ import { round2 } from './nomoraMoney.mjs'
 const CATALOGUE_TTL_MS = 5 * 60 * 1000
 const CATALOGUE_STALE_MS = 24 * 60 * 60 * 1000
 const AVAILABILITY_TTL_MS = 3 * 60 * 1000
+const AVAILABILITY_STALE_MS = 30 * 60 * 1000
 const QUOTE_TTL_MS = 60 * 1000
 const PROMO_TTL_MS = 60 * 1000
 const MAX_RETRY_WAIT_MS = 5000
@@ -43,8 +44,14 @@ export const NOMORA_MESSAGES = {
   invalidFee: 'We could not add the card processing fee to this request. Please contact us to reserve.',
   inProgress: 'Your booking request is still being processed. Please wait a moment and try again.',
   tooMany: 'We are receiving too many booking requests right now. Please try again in a few minutes.',
-  changed: 'Your booking details changed since your last attempt. Please review the total and send it again.',
+  earlierRequest: 'Your earlier request may already have reached us. Please contact our office before sending it again.',
+  priceChanged: 'The price has changed. Please review the updated total.',
   promoInvalid: 'This promo or referral code is invalid or no longer active.',
+  promoWrongVehicle: 'This code cannot be used with the selected vehicle.',
+  promoWrongDates: 'This code cannot be used on the selected dates.',
+  addonUnavailable: 'One of the selected extras is no longer available. Please remove it and try again.',
+  addonOutOfStock: 'One of the selected extras is not available on these dates. Please remove it or contact us.',
+  refused: 'We could not send this request online. Please contact us and we will help you.',
   discountChanged: 'The discount has changed. Please apply your code again and review the updated total.',
   vehicleUnavailable: 'Selected vehicle is not available.',
   phoneRequired: 'A WhatsApp or phone number is required.',
@@ -103,32 +110,78 @@ function seatsFrom(seatRange, fallback) {
   return fallback
 }
 
-// What Nomora refused, as the customer should hear it. Never a success.
+// A fault that may pass by itself: no answer, a 5xx, or a rate limit. A 401,
+// 403 or 404 is a configuration fault and never falls back to an old copy.
+export function isTransientNomoraFailure(error) {
+  if (!(error instanceof NomoraError)) return true
+  return error.network || error.status >= 500 || error.status === 429
+}
+
+// The refusals Nomora's routes write, by what they mean to a customer. The
+// texts are Nomora's own (promo-validation.ts, class-booking/route.ts,
+// rental-item-availability.ts); none of them is shown as is.
+const refusalTexts = [
+  [/^promo code not found$/i, 'promoInvalid'],
+  [/^this promo code (is not active|is not yet active|has expired|has reached its usage limit|has an invalid discount)/i, 'promoInvalid'],
+  [/^this promo code does not apply to the selected vehicle class$/i, 'promoWrongVehicle'],
+  [/^this promo code is not valid for your booking dates$/i, 'promoWrongDates'],
+  [/^one of the selected add-ons is no longer available$/i, 'addonUnavailable'],
+  [/^invalid add-on option for this vehicle class$/i, 'addonUnavailable'],
+  [/^insufficient stock for /i, 'addonOutOfStock'],
+]
+const refusalCodes = {
+  BOOKING_RULES: 'bookingRules',
+  RENTAL_TOO_LONG: 'bookingRules',
+  PICKUP_TOO_FAR_AHEAD: 'bookingRules',
+  PICKUP_IN_PAST: 'pickupInPast',
+  INVALID_FEE: 'invalidFee',
+  TOO_MANY_BOOKINGS: 'tooMany',
+}
+
+// The message key for one of Nomora's refusals, or '' when it is not known.
+function refusalKey(code, text) {
+  if (refusalCodes[code]) return refusalCodes[code]
+  const match = refusalTexts.find(([pattern]) => pattern.test(String(text || '').trim()))
+  return match ? match[1] : ''
+}
+
+// What Nomora refused, as the customer should hear it. Never a success, and
+// never Nomora's own English: an unknown refusal gets one general sentence.
 export function customerErrorFromNomora(error, { booking = false } = {}) {
   if (!(error instanceof NomoraError)) return error
   const retryAfter = error.retryAfterSeconds
-  if (error.network || error.status >= 500) {
-    return fail(booking ? NOMORA_MESSAGES.notSent : NOMORA_MESSAGES.unavailable, 502, { publicCode: 'NOMORA_UNAVAILABLE' })
-  }
+  const unreachable = () => fail(booking ? NOMORA_MESSAGES.notSent : NOMORA_MESSAGES.unavailable, 502, { publicCode: 'NOMORA_UNAVAILABLE' })
+  if (error.network || error.status >= 500) return unreachable()
   if (error.status === 401 || error.status === 403 || error.status === 404) {
     return fail(NOMORA_MESSAGES.offline, 503, { publicCode: 'NOMORA_REFUSED_ACCESS' })
   }
   if (error.status === 429) return fail(NOMORA_MESSAGES.tooMany, 429, { publicCode: 'TOO_MANY_BOOKINGS', retryAfter })
-  if (error.status === 422 && error.code === 'IDEMPOTENCY_KEY_REUSED') return fail(NOMORA_MESSAGES.changed, 409, { publicCode: 'IDEMPOTENCY_KEY_REUSED' })
+  if (error.status === 422 && error.code === 'IDEMPOTENCY_KEY_REUSED') return fail(NOMORA_MESSAGES.earlierRequest, 409, { publicCode: 'IDEMPOTENCY_KEY_REUSED' })
   if (error.status === 409 && error.code === 'IDEMPOTENCY_KEY_IN_PROGRESS') return fail(NOMORA_MESSAGES.inProgress, 409, { publicCode: error.code, retryAfter })
-  if (error.status === 409) return fail(error.message, 409, { publicCode: error.code || 'CONFLICT', retryAfter })
-  if (error.status === 400 && error.code === 'BOOKING_RULES') return fail(NOMORA_MESSAGES.bookingRules, 400, { publicCode: 'BOOKING_RULES' })
-  if (error.status === 400 && error.code === 'PICKUP_IN_PAST') return fail(NOMORA_MESSAGES.pickupInPast, 400, { publicCode: 'PICKUP_IN_PAST' })
-  if (error.status === 400 && error.code === 'INVALID_FEE') return fail(NOMORA_MESSAGES.invalidFee, 400, { publicCode: 'INVALID_FEE' })
-  if (error.status === 400 && /^promo code not found$/i.test(error.message)) return fail(NOMORA_MESSAGES.promoInvalid, 400, { publicCode: 'PROMO_INVALID' })
-  if (error.status === 400) return fail(error.message || 'Request failed.', 400, { publicCode: error.code || 'REFUSED' })
-  return fail(booking ? NOMORA_MESSAGES.notSent : NOMORA_MESSAGES.unavailable, 502, { publicCode: 'NOMORA_UNAVAILABLE' })
+  if (error.status === 400 || error.status === 409 || error.status === 422) {
+    const key = refusalKey(error.code, error.message)
+    if (key) return fail(NOMORA_MESSAGES[key], error.status === 422 ? 400 : error.status, { publicCode: error.code || key.replace(/[A-Z]/g, (letter) => `_${letter}`).toUpperCase(), retryAfter })
+    return fail(booking ? NOMORA_MESSAGES.refused : NOMORA_MESSAGES.unavailable, error.status === 422 ? 400 : error.status, { publicCode: 'REFUSED', retryAfter })
+  }
+  return unreachable()
 }
 
 function promoRefusalMessage(reason) {
-  return /not found|not active|not yet active|expired|usage limit|invalid discount/i.test(String(reason || ''))
-    ? NOMORA_MESSAGES.promoInvalid
-    : cleanLine(reason, 240) || NOMORA_MESSAGES.promoInvalid
+  const key = refusalKey('', reason)
+  return key && key.startsWith('promo') ? NOMORA_MESSAGES[key] : NOMORA_MESSAGES.promoInvalid
+}
+
+// The customer's own note, whole: up to the form's 1,000 characters, with its
+// line breaks. Only control characters are dropped.
+function customerNote(value) {
+  return String(value ?? '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/\t/g, ' ')
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, 1000)
 }
 
 export function createNomoraBackend({
@@ -144,9 +197,9 @@ export function createNomoraBackend({
 }) {
   const scope = `${config.apiUrl}|${config.slug}`
 
-  function readPricing({ vehicleClass, start, end, pickupSlug, returnSlug }, { fresh = false } = {}) {
+  function readPricing({ vehicleClass, start, end, pickupSlug, returnSlug }, { fresh = false, ttlMs = QUOTE_TTL_MS } = {}) {
     return cache.get(`${scope}|quote|${vehicleClass}|${start}|${end}|${pickupSlug}|${returnSlug}`, {
-      ttlMs: QUOTE_TTL_MS,
+      ttlMs,
       fresh,
       load: () => client.pricingQuote({ vehicleClass, startDate: start, endDate: end, pickupLocationSlug: pickupSlug, returnLocationSlug: returnSlug }),
     })
@@ -156,6 +209,7 @@ export function createNomoraBackend({
     return cache.get(`${scope}|config|${vehicleClass}`, {
       ttlMs: CATALOGUE_TTL_MS,
       staleMs: CATALOGUE_STALE_MS,
+      staleIf: isTransientNomoraFailure,
       load: () => client.bookingConfig(vehicleClass),
     })
   }
@@ -164,6 +218,7 @@ export function createNomoraBackend({
     return cache.get(`${scope}|classes`, {
       ttlMs: CATALOGUE_TTL_MS,
       staleMs: CATALOGUE_STALE_MS,
+      staleIf: isTransientNomoraFailure,
       load: () => client.vehicleClasses(),
     })
   }
@@ -181,11 +236,17 @@ export function createNomoraBackend({
   async function publicSiteData(publicData, siteData) {
     const cars = mappedCars(siteData)
     const referenceClass = cars[0]?.vehicleClass
+    // A read that fails leaves the stored content in place, so the site still
+    // renders. A refusal (401, 403) is a configuration fault: it is logged as
+    // one, no old Nomora copy stands in for it, and the vehicle step, which
+    // asks Nomora again, shows no car as bookable.
+    const unavailable = (part) => (error) => {
+      logError(isTransientNomoraFailure(error) ? 'nomora_catalogue_unavailable' : 'nomora_catalogue_refused', { part, reason: error.message, status: error.status })
+      return null
+    }
     const [classes, bookingConfig] = await Promise.all([
-      readClasses().catch((error) => { logError('nomora_catalogue_unavailable', { part: 'vehicle-classes', reason: error.message, status: error.status }); return null }),
-      referenceClass
-        ? readBookingConfig(referenceClass).catch((error) => { logError('nomora_catalogue_unavailable', { part: 'booking-config', reason: error.message, status: error.status }); return null })
-        : null,
+      readClasses().catch(unavailable('vehicle-classes')),
+      referenceClass ? readBookingConfig(referenceClass).catch(unavailable('booking-config')) : null,
     ])
     const equipment = Array.isArray(bookingConfig?.equipment) ? bookingConfig.equipment : null
     const priceOf = (name) => {
@@ -278,40 +339,51 @@ export function createNomoraBackend({
     if (!datePattern.test(String(pickup || '')) || !datePattern.test(String(ret || '')) || !validateRentalDates(pickup, ret).valid) {
       throw fail('The return date must be at least 1 day after pickup.', 400)
     }
-    const startTime = timePattern.test(String(pickupTime || '')) ? pickupTime : '08:00'
-    const endTime = timePattern.test(String(returnTime || '')) ? returnTime : startTime
-    const start = wallClock(pickup, startTime)
-    const end = wallClock(ret, endTime)
-    return cache.get(`${scope}|availability|${start}|${end}`, {
-      ttlMs: AVAILABILITY_TTL_MS,
-      load: async () => {
-        const cars = mappedCars(await getSiteData())
-        const [classes, ...quotes] = await Promise.all([
-          client.vehicleClasses({ startDate: start, endDate: end }).catch((error) => {
-            logError('nomora_availability_unavailable', { reason: error.message, status: error.status })
-            return null
-          }),
-          ...cars.map(({ vehicleClass }) => readPricing({ vehicleClass, start, end, pickupSlug: '', returnSlug: '' }).catch(() => null)),
-        ])
-        if (!classes && quotes.every((quote) => !quote)) throw new NomoraError('Nomora availability and prices are both unavailable.', { network: true })
+    // The vehicle step comes before the times. Until both are known, free
+    // units are counted for the narrowest window on those dates (pickup last
+    // thing on the pickup date, return first thing on the return date), so a
+    // class is sold out only when no time of day could work.
+    const timesKnown = timePattern.test(String(pickupTime || '')) && timePattern.test(String(returnTime || ''))
+    const start = wallClock(pickup, timesKnown ? pickupTime : '23:59')
+    const end = wallClock(ret, timesKnown ? returnTime : '00:01')
+    // The day rate belongs to the date pair, whatever the times.
+    const rateStart = wallClock(pickup, '10:00')
+    const rateEnd = wallClock(ret, '10:00')
+    const cars = mappedCars(await getSiteData())
+    const [freeUnits, ...quotes] = await Promise.all([
+      cache.get(`${scope}|free-units|${start}|${end}`, {
+        ttlMs: AVAILABILITY_TTL_MS,
+        staleMs: AVAILABILITY_STALE_MS,
+        staleIf: isTransientNomoraFailure,
+        load: () => client.vehicleClasses({ startDate: start, endDate: end }),
+      }).then((classes) => ({ classes }), (error) => ({ error })),
+      ...cars.map(({ vehicleClass }) => readPricing({ vehicleClass, start: rateStart, end: rateEnd, pickupSlug: '', returnSlug: '' }, { ttlMs: AVAILABILITY_TTL_MS }).catch(() => null)),
+    ])
+    if (freeUnits.error) {
+      logError('nomora_availability_unavailable', { reason: freeUnits.error.message, status: freeUnits.error.status })
+      // A refusal is a configuration fault: an error, and no car is offered.
+      // A fault that may pass (no answer, a 5xx) leaves every car requestable.
+      if (!isTransientNomoraFailure(freeUnits.error)) throw customerErrorFromNomora(freeUnits.error)
+      if (quotes.every((quote) => !quote)) throw customerErrorFromNomora(freeUnits.error)
+    }
+    const classes = freeUnits.classes || []
+    return {
+      pickup,
+      return: ret,
+      window: timesKnown ? 'times' : 'dates',
+      cars: cars.map(({ car, vehicleClass }, index) => {
+        const listed = classes.find((entry) => entry?.slug === vehicleClass)
+        const firstDay = (quotes[index]?.quote?.perUnitBreakdown || []).find((entry) => entry?.date !== 'hourly')
+        const rate = Number(firstDay?.effectiveRate)
         return {
-          pickup,
-          return: ret,
-          cars: cars.map(({ car, vehicleClass }, index) => {
-            const listed = (classes || []).find((entry) => entry?.slug === vehicleClass)
-            const firstDay = (quotes[index]?.quote?.perUnitBreakdown || []).find((entry) => entry?.date !== 'hourly')
-            const rate = Number(firstDay?.effectiveRate)
-            return {
-              id: car.id,
-              dailyRate: Number.isFinite(rate) && rate > 0 ? round2(rate) : null,
-              // Sold out means the class has cars and none is free. A class
-              // Nomora does not list has no cars yet and stays requestable.
-              soldOut: Boolean(listed) && Number(listed.totalCount) > 0 && (listed.isAvailable === false || Number(listed.availableCount) <= 0),
-            }
-          }),
+          id: car.id,
+          dailyRate: Number.isFinite(rate) && rate > 0 ? round2(rate) : null,
+          // Sold out means the class has cars and none is free. A class
+          // Nomora does not list has no cars yet and stays requestable.
+          soldOut: Boolean(listed) && Number(listed.totalCount) > 0 && (listed.isAvailable === false || Number(listed.availableCount) <= 0),
         }
-      },
-    }).catch((error) => { throw customerErrorFromNomora(error) })
+      }),
+    }
   }
 
   // ── Quote ──────────────────────────────────────────────────────────────
@@ -445,9 +517,7 @@ export function createNomoraBackend({
     }
   }
 
-  // POST /api/quote
-  async function quote(payload) {
-    const priced = await priceTrip(payload?.trip || payload || {})
+  function quoteAnswer(priced) {
     const { composed } = priced
     return {
       quote: composed.quote,
@@ -456,6 +526,11 @@ export function createNomoraBackend({
       referral: publicReferral(priced.referral, composed.quote),
       ...(priced.referralError ? { referralError: priced.referralError } : {}),
     }
+  }
+
+  // POST /api/quote
+  async function quote(payload) {
+    return quoteAnswer(await priceTrip(payload?.trip || payload || {}))
   }
 
   // POST /api/referrals/validate
@@ -490,7 +565,8 @@ export function createNomoraBackend({
     if (input.preferredLanguage === 'Dutch') lines.push('Preferred language: Dutch')
     if (!input.customerWhatsapp && input.customerPhone) lines.push('Contact: phone, no WhatsApp')
     if (composed.missingItems.length) add('Not charged online, item missing in Nomora', composed.missingItems.join(', '))
-    add('Customer note', String(input.notes || '').slice(0, 1000))
+    const note = customerNote(input.notes)
+    if (note) lines.push(`Customer note: ${note}`)
     const lastTouch = input.attribution?.last_touch || {}
     add('Source', [lastTouch.source, lastTouch.medium].map((value) => cleanLine(value, 80)).filter(Boolean).join(' / '))
     add('Campaign', cleanLine(lastTouch.campaign, 100))
@@ -559,7 +635,8 @@ export function createNomoraBackend({
     const { input, flightNotBooked } = validateBookingRequestInput(payload, now())
     const metaTracking = normalizeMetaTracking(payload?.tracking)
     if (input.referralCode !== undefined && typeof input.referralCode !== 'string') throw fail('Enter a valid promo or referral code.', 400)
-    // The price is always recomputed here; the browser's figures are ignored.
+    // The price is always recomputed here. The browser's figures are used for
+    // one thing only: to check the customer approved this total.
     const priced = await priceTrip(input, { fresh: true })
     const { composed, car, referral } = priced
     const quote = composed.quote
@@ -567,6 +644,13 @@ export function createNomoraBackend({
     if (priced.trip.referralCode && input.quotedVehicleDiscount !== undefined
       && (!Number.isFinite(Number(input.quotedVehicleDiscount)) || Math.abs(Number(input.quotedVehicleDiscount) - quote.vehicleDiscount) > 0.001)) {
       throw fail(NOMORA_MESSAGES.discountChanged, 409, { publicCode: 'DISCOUNT_CHANGED' })
+    }
+    // The total the customer saw at review. If the price moved since, nothing
+    // is booked: the form gets the new quote and the customer confirms again.
+    const approvedTotal = Number(input.totalPrice)
+    if (input.totalPrice === undefined || input.totalPrice === null || input.totalPrice === ''
+      || !Number.isFinite(approvedTotal) || Math.abs(Math.round(approvedTotal * 100) - Math.round(quote.total * 100)) > 1) {
+      throw fail(NOMORA_MESSAGES.priceChanged, 409, { publicCode: 'PRICE_CHANGED', publicBody: quoteAnswer(priced) })
     }
     const body = classBookingBody({ input, flightNotBooked, priced })
     const requestId = String(input.id || '').trim()
@@ -585,18 +669,21 @@ export function createNomoraBackend({
       throw fail(NOMORA_MESSAGES.notSent, 502, { publicCode: 'NOMORA_UNAVAILABLE' })
     }
 
-    // Nomora's figures win. A difference means this site's arithmetic drifted.
+    // Nomora's saved total wins. If it differs from the total just quoted (a
+    // price changed in the last instant, or this site's arithmetic drifted),
+    // the receipt shows Nomora's figure and one "Adjustment" line carries the
+    // difference, so the lines still add up to the total.
     const savedTotal = Number(answer.totalPrice)
-    const hasSavedTotal = answer.totalPrice !== undefined && Number.isFinite(savedTotal)
-    const totalDiffers = hasSavedTotal && Math.abs(savedTotal - quote.total) > 0.01
-    if (totalDiffers) {
+    const hasSavedTotal = answer.totalPrice !== undefined && answer.totalPrice !== null && Number.isFinite(savedTotal)
+    const adjustment = hasSavedTotal ? round2(savedTotal - quote.total) : 0
+    if (adjustment !== 0) {
       logError('nomora_total_mismatch', { bookingReference: answer.bookingReference, quoted: quote.total, saved: savedTotal })
     }
-    const savedFees = Array.isArray(answer.fees) ? answer.fees : null
-    const savedCardFee = savedFees && config.cardFeeId
-      ? savedFees.find((fee) => String(fee?.feeId || '').toLowerCase() === config.cardFeeId)
-      : null
-    const savedVat = answer.vatOnTop && typeof answer.vatOnTop === 'object' ? answer.vatOnTop : null
+    const receiptLines = adjustment !== 0
+      ? [...quote.lineItems, { type: 'fee', label: 'Adjustment', quantity: 1, unitPrice: adjustment, total: adjustment }]
+      : quote.lineItems
+    // What Nomora made of it. An inquiry holds no car and gets no email.
+    const requestKind = answer.kind === 'inquiry' ? 'inquiry' : answer.kind === 'booking' ? 'booking' : 'request'
     const createdAt = now().toISOString()
     const cruisePickup = input.pickupLocation === CRUISE_TERMINAL
     const {
@@ -607,6 +694,7 @@ export function createNomoraBackend({
       ...entered,
       ...accommodationDetails(input),
       id: String(answer.bookingReference),
+      requestKind,
       nomoraBookingId: answer.bookingId ? String(answer.bookingId) : undefined,
       websiteRequestId: idempotencyKey,
       pricingSource: 'nomora',
@@ -645,11 +733,12 @@ export function createNomoraBackend({
       addonQuantities: Object.fromEntries(composed.addonDetails.map((addon) => [addon.id, addon.quantity])),
       addonDetails: composed.addonDetails,
       addonTotalPrice: quote.addonTotal,
-      creditCardFee: savedCardFee && Number.isFinite(Number(savedCardFee.amount)) ? Number(savedCardFee.amount) : quote.creditCardFee,
-      pricingLineItems: quote.lineItems,
-      subtotalPrice: totalDiffers && Number.isFinite(Number(savedVat?.netTotal)) ? Number(savedVat.netTotal) : quote.subtotal,
-      estimatedTax: totalDiffers && Number.isFinite(Number(savedVat?.vatAmount)) ? Number(savedVat.vatAmount) : quote.estimatedTax,
-      totalPrice: hasSavedTotal ? savedTotal : quote.total,
+      creditCardFee: quote.creditCardFee,
+      pricingLineItems: receiptLines,
+      subtotalPrice: quote.subtotal,
+      estimatedTax: quote.estimatedTax,
+      totalPrice: adjustment !== 0 ? savedTotal : quote.total,
+      ...(adjustment !== 0 ? { priceAdjustment: adjustment } : {}),
       afterHoursPickup: isAfterHoursTime(input.pickupTime),
       afterHoursDropoff: isAfterHoursTime(priced.trip.returnTime),
       cancellationPolicy: cancellationTerms({ pickupDate: input.pickupDate, pickupTime: input.pickupTime, bookedAt: now() }),

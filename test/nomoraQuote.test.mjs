@@ -106,6 +106,7 @@ test('a plain rental shows Nomora day lines and tops up to the minimum with the 
   ])
   assert.deepEqual(addonsSent(result), { [itemId('Minimum rental charge')]: 20 })
   assert.equal(result.quote.vehicleDaysTotal, 165)
+  assert.equal(result.quote.minimumChargeTotal, 185)
   assert.equal(result.quote.minimumChargeApplied, true)
   assert.equal(result.quote.vehicleRentalTotal, 185)
   assert.equal(result.quote.subtotal, 185)
@@ -142,11 +143,14 @@ test('a shortfall with cents is rounded up to a whole dollar', () => {
   assert.equal(result.quote.vehicleDiscount, 16.5)
   assert.equal(result.quote.minimumChargeAdjustment, 37)
   assert.deepEqual(addonsSent(result), { [itemId('Minimum rental charge')]: 37 })
+  // The label states what the day charges really come to, not the $185 setting.
   assert.deepEqual(lines(result), [
     ['vehicle_days', 'Vehicle rental (3 days × $55)', 165],
-    ['minimum_charge', 'Minimum charge adjustment (to $185)', 37],
+    ['minimum_charge', 'Minimum charge adjustment (to $185.50)', 37],
     ['referral_discount', 'Referral discount (HOTELX)', -16.5],
   ])
+  assert.equal(result.quote.minimumChargeTotal, 185.5)
+  assert.equal(result.quote.minimumRentalCharge, 185)
   assert.equal(result.quote.subtotal, 185.5)
   assert.equal(result.quote.estimatedTax, 12.99)
   assert.equal(result.quote.total, 198.49)
@@ -189,6 +193,55 @@ test('a code that is not rental-only discounts the whole quote total, as class-b
   assert.equal(result.quote.vehicleDiscount, 10)
   assert.equal(result.quote.minimumChargeAdjustment, 30)
   assert.equal(result.quote.subtotal, 185)
+})
+
+test('a whole-booking percentage code also discounts the top-up, so the top-up is solved for', () => {
+  const wholeBooking = { code: 'ALL10', promoCodeId: 'promo-4', discountType: 'percentage', discountValue: 10, rentalOnly: false }
+  // 165 of day charges. With q top-up units the quote total is 165 + q and
+  // the discount a tenth of it. q = 40 leaves 184.50, q = 41 leaves 185.40.
+  const plain = compose({}, { promo: wholeBooking })
+  assert.equal(plain.quote.minimumChargeAdjustment, 41)
+  assert.equal(plain.quote.vehicleDiscount, 20.6)
+  assert.equal(plain.quote.minimumChargeTotal, 185.4)
+  assert.ok(plain.quote.minimumChargeTotal >= 185, 'the day charges are never left below the minimum')
+  assert.equal(plain.quote.subtotal, 185.4)
+  assert.equal(plain.quote.total, 198.38)
+  assert.equal(plain.quote.lineItems[1].label, 'Minimum charge adjustment (to $185.40)')
+  assert.deepEqual(addonsSent(plain), { [itemId('Minimum rental charge')]: 41 })
+  // One unit fewer would have left the day charges short.
+  assert.ok(165 + 40 - Math.round((165 + 40) * 10) / 100 < 185)
+
+  // Add-ons raise the discount too: quote total 219 + q, so q = 47.
+  const withFee = compose({ driverAge: '23' }, { promo: wholeBooking })
+  assert.equal(withFee.quote.minimumChargeAdjustment, 47)
+  assert.equal(withFee.quote.vehicleDiscount, 26.6)
+  assert.equal(withFee.quote.minimumChargeTotal, 185.4)
+  assert.equal(withFee.quote.subtotal, 239.4)
+
+  // A rental-only code of the same rate needs fewer units: 37.
+  const rentalOnly = compose({}, { promo: { ...wholeBooking, rentalOnly: true } })
+  assert.equal(rentalOnly.quote.minimumChargeAdjustment, 37)
+
+  // A code that discounts the whole booking away cannot be topped up.
+  const everything = compose({}, { promo: { ...wholeBooking, discountValue: 100 } })
+  assert.equal(everything.quote.minimumChargeAdjustment, 0)
+  assert.equal(everything.quote.subtotal, 0)
+})
+
+test('add-on lines are multiplied and summed unrounded, as Nomora does, and rounded once', () => {
+  const chairs = itemId('Beach Chairs')
+  const cooler = itemId('Beach Cooler')
+  // Two rates with a third decimal. Nomora rounds the sum of the raw lines;
+  // rounding each line first would give a different cent.
+  const pricing = { ...threeDays, addonRates: { ...threeDays.addonRates, [chairs]: 1.115, [cooler]: 2.225 } }
+  const result = compose({}, { selectedAddonIds: ['beach-chairs', 'beach-cooler'], pricing, settings: { ...settings, minimumRentalCharge: 0 } })
+  const nomoraSum = Math.round((2.225 * 3 * 1 + 1.115 * 3 * 1) * 100) / 100
+  const lineByLine = Math.round(2.225 * 3 * 100) / 100 + Math.round(1.115 * 3 * 100) / 100
+  assert.notEqual(nomoraSum, Math.round(lineByLine * 100) / 100, 'the two ways of rounding disagree here')
+  assert.equal(result.quote.subtotal, Math.round((165 + nomoraSum) * 100) / 100)
+  assert.equal(result.quote.subtotal, 175.02)
+  // Shown figures are rounded for display only.
+  assert.deepEqual(result.addonDetails.map((addon) => [addon.id, addon.pricePerDay]), [['beach-cooler', 2.23], ['beach-chairs', 1.12]])
 })
 
 test('a driver aged 21 to 24 takes the Under 25 Fee per billed day', () => {

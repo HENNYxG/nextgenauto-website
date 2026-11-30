@@ -2,7 +2,8 @@
 // Nomora calls on every request. Entries live in this isolate's memory and,
 // where the runtime has one, in Cloudflare's Cache API, which every isolate in
 // a data centre shares. A read that fails falls back to the last good copy
-// while that copy is younger than `staleMs`.
+// while that copy is younger than `staleMs`, unless `staleIf` says the failure
+// is not one an old copy should cover.
 
 const MAX_MEMORY_ENTRIES = 400
 
@@ -53,7 +54,7 @@ export function createNomoraCache({ now = () => Date.now(), storage = null } = {
   return {
     // Returns the cached value while it is younger than ttlMs, otherwise loads
     // a new one. `fresh` skips the cached value but still stores the new one.
-    async get(key, { ttlMs, staleMs = 0, fresh = false, load }) {
+    async get(key, { ttlMs, staleMs = 0, staleIf = null, fresh = false, load }) {
       const entry = await lookup(key)
       if (!fresh && entry && now() - entry.at < ttlMs) return entry.value
       if (pending.has(key)) return pending.get(key)
@@ -65,7 +66,7 @@ export function createNomoraCache({ now = () => Date.now(), storage = null } = {
           if (storage) await storage.put(key, next, (ttlMs + staleMs) / 1000).catch(() => {})
           return value
         } catch (error) {
-          if (entry && staleMs > 0 && now() - entry.at < ttlMs + staleMs) {
+          if (entry && staleMs > 0 && now() - entry.at < ttlMs + staleMs && (!staleIf || staleIf(error))) {
             console.warn(JSON.stringify({ level: 'warn', message: 'nomora_stale_copy_served', key, reason: String(error?.message || error) }))
             return entry.value
           }

@@ -102,11 +102,78 @@ export function carsWithRemoteAvailability(cars = [], availability = null) {
   })
 }
 
-// One request id per distinct booking, kept across retries so a repeated send
-// reaches Nomora under the same Idempotency-Key and cannot book twice.
-export function bookingRequestId(saved, signature, generate) {
-  if (saved && saved.signature === signature && saved.id) return saved
-  return { signature, id: generate() }
+// What the vehicle step asks /api/availability. Before the customer has seen
+// the time pickers only the dates go out, and the Worker checks the narrowest
+// window on them; after that the times go too, so a change of either time
+// asks again.
+const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/
+export function availabilityQuery({ pickup, ret, pickupTime, returnTime, timesKnown = false } = {}) {
+  if (!pickup || !ret) return null
+  return timesKnown && clockTime.test(String(pickupTime || '')) && clockTime.test(String(returnTime || ''))
+    ? { pickup, ret, pickupTime, returnTime }
+    : { pickup, ret }
+}
+
+// The id of a booking request that has no definite answer yet. It is the
+// request's Idempotency-Key at Nomora, so it stays the same across retries and
+// reloads until a booking comes back: a repeated send returns the first
+// booking, and a changed one is refused instead of booking twice. Nomora frees
+// the key itself after any refusal that made no booking.
+export const PENDING_BOOKING_KEY = 'nga.nomoraPendingBooking'
+const requestIdPattern = /^[\x21-\x7e]{1,255}$/
+
+export function pendingBookingId(storage, generate) {
+  try {
+    const saved = storage?.getItem(PENDING_BOOKING_KEY)
+    if (saved && requestIdPattern.test(saved)) return saved
+  } catch {
+    // Storage can be blocked; the caller keeps the id in memory as well.
+  }
+  const id = generate()
+  try {
+    storage?.setItem(PENDING_BOOKING_KEY, id)
+  } catch {
+    // See above.
+  }
+  return id
+}
+
+export function clearPendingBookingId(storage) {
+  try {
+    storage?.removeItem(PENDING_BOOKING_KEY)
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+// The receipt of the last request sent, in its own storage entry: the list of
+// stored bookings the site loads does not hold Nomora bookings, so a reload of
+// the confirmation page reads the receipt from here.
+export const NOMORA_RECEIPT_KEY = 'nga.nomoraReceipt'
+
+export function saveNomoraReceipt(storage, booking) {
+  if (!booking?.id) return
+  try {
+    storage?.setItem(NOMORA_RECEIPT_KEY, JSON.stringify(booking))
+  } catch {
+    // Without storage the receipt still shows until the page is reloaded.
+  }
+}
+
+export function readNomoraReceipt(storage, id) {
+  if (!id) return null
+  try {
+    const booking = JSON.parse(storage?.getItem(NOMORA_RECEIPT_KEY) || 'null')
+    return booking && typeof booking === 'object' && booking.id === id ? booking : null
+  } catch {
+    return null
+  }
+}
+
+// Nomora takes a request for a class with no free unit as an inquiry: it holds
+// no car and Nomora sends no email for it.
+export function isInquiry(booking) {
+  return booking?.requestKind === 'inquiry'
 }
 
 // A line the customer reads under the total when a card fee is asked for but

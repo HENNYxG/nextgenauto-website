@@ -12,7 +12,7 @@ import AdminAvailability from './AdminAvailability.jsx'
 import GoogleReviewsStatus from './GoogleReviewsStatus.jsx'
 import { googleReviewPresentation } from './lib/googleReviewPresentation.js'
 import { normalizeReferralCode } from './lib/referrals.js'
-import { QUOTE_DEBOUNCE_MS, bookingRequestId, cardFeeNotice, carsWithRemoteAvailability, pendingRemoteQuote, remoteQuoteTrip, usesNomoraPricing } from './lib/nomoraPricing.js'
+import { QUOTE_DEBOUNCE_MS, availabilityQuery, cardFeeNotice, carsWithRemoteAvailability, clearPendingBookingId, isInquiry, pendingBookingId, pendingRemoteQuote, readNomoraReceipt, remoteQuoteTrip, saveNomoraReceipt, usesNomoraPricing } from './lib/nomoraPricing.js'
 import { isDeletedBooking, partitionBookings } from './lib/bookingDeletion.js'
 import { AIRPORT_SHUTTLE_PICKUP, FLIGHT_NOT_BOOKED_LABEL, FLIGHT_FOLLOWUP_MESSAGE, requiresAirportFlightDetails, airportFlightErrors } from './lib/airportFlight.js'
 import { bookingSteps, driverAgeValidationMessage } from './lib/bookingFlow.js'
@@ -673,6 +673,9 @@ function useRemoteQuote(trip) {
   const settled = Boolean(key) && state.key === key
   return {
     retry: () => setAttempt((count) => count + 1),
+    // Takes an answer that came another way: the Worker sends the new quote
+    // with its "the price has changed" refusal.
+    adopt: (answer) => { if (key && answer?.quote) setState({ key, answer, error: '' }) },
     answer: state.answer,
     error: settled ? state.error : '',
     current: settled && !state.error && Boolean(state.answer),
@@ -680,26 +683,44 @@ function useRemoteQuote(trip) {
   }
 }
 
-// Nomora mode: which cars are free for the dates, and each car's day rate.
-function useVehicleAvailability(enabled, pickup, ret) {
-  const key = enabled && pickup && ret && validateRentalDates(pickup, ret).valid ? `${pickup}|${ret}` : ''
-  const [state, setState] = useState({ key: '', answer: null })
+// Nomora mode: which cars are free, and each car's day rate. `query` holds the
+// dates, and the times once the customer has seen the time pickers. An error
+// means no car can be offered until a retry succeeds.
+function useVehicleAvailability(query) {
+  const key = query ? JSON.stringify(query) : ''
+  const [state, setState] = useState({ key: '', answer: null, error: '' })
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (!key) return undefined
     const controller = new AbortController()
+    setState((current) => current.key === key && current.error ? { ...current, key: '' } : current)
     const timer = window.setTimeout(() => {
-      const [start, end] = key.split('|')
-      fetchVehicleAvailability({ pickup: start, ret: end }, controller.signal)
-        .then((answer) => { if (!controller.signal.aborted) setState({ key, answer }) })
+      fetchVehicleAvailability(JSON.parse(key), controller.signal)
+        .then((answer) => { if (!controller.signal.aborted) setState({ key, answer, error: '' }) })
         .catch((error) => {
           if (controller.signal.aborted) return
           console.warn('Vehicle availability unavailable:', error)
-          setState({ key, answer: null })
+          setState({ key, answer: null, error: error.message || 'We could not check availability. Please try again.' })
         })
     }, 200)
     return () => { controller.abort(); window.clearTimeout(timer) }
-  }, [key])
-  return { answer: state.key === key ? state.answer : null, loading: Boolean(key) && state.key !== key }
+  }, [key, attempt])
+  const settled = Boolean(key) && state.key === key
+  return {
+    answer: settled ? state.answer : null,
+    error: settled ? state.error : '',
+    loading: Boolean(key) && !settled,
+    retry: () => setAttempt((count) => count + 1),
+  }
+}
+
+// The tab's session storage, or null where the browser blocks it.
+function browserSessionStorage() {
+  try {
+    return window.sessionStorage
+  } catch {
+    return null
+  }
 }
 
 function todayISO() {
@@ -3188,16 +3209,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const [maxStepReached, setMaxStepReached] = useState(initialStep)
   const [pickup, setPickup] = useState(initialDates.pickup)
   const [ret, setRet] = useState(initialDates.ret)
-  // Nomora mode: free units and day rates come from the rental system for the
-  // chosen dates. Otherwise the stored sold-out switches decide, as before.
   const nomoraPricing = usesNomoraPricing(data.pricingSource)
-  const vehicleAvailability = useVehicleAvailability(nomoraPricing, pickup, ret)
-  const activeCars = useMemo(() => {
-    const active = data.cars.filter(car => car.status === 'active')
-    return nomoraPricing
-      ? carsWithRemoteAvailability(active, vehicleAvailability.answer)
-      : active.map(car => ({ ...car, soldOut: isCarSoldOut(car, pickup, ret) }))
-  }, [data.cars, pickup, ret, nomoraPricing, vehicleAvailability.answer])
   const [pickupLocation, setPickupLocation] = useState(params.get('location') || pickupLocationOptions[0])
   const [carId, setCarId] = useState(params.get('car') || null)
   const [selectedAddons, setSelectedAddons] = useState([])
@@ -3257,8 +3269,32 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const noVehicleTrackedKeyRef = useRef('')
   const bookingRequestRef = useRef(null)
   const days = validateRentalDates(pickup, ret).rentalDays
+  // Nomora mode: free units and day rates come from the rental system.
+  // Otherwise the stored sold-out switches decide, as before. The vehicle step
+  // comes before the times, so until the customer has reached the trip step
+  // only the dates are sent; from then on the times go too.
+  const timesKnown = maxStepReached >= 3
+  const availabilityPickup = trip.pickupDate || pickup
+  const availabilityReturn = trip.returnDate || ret
+  const availabilityRequest = useMemo(() => (nomoraPricing && validateRentalDates(availabilityPickup, availabilityReturn).valid
+    ? availabilityQuery({ pickup: availabilityPickup, ret: availabilityReturn, pickupTime: trip.pickupTime, returnTime: trip.returnTime, timesKnown })
+    : null), [nomoraPricing, availabilityPickup, availabilityReturn, trip.pickupTime, trip.returnTime, timesKnown])
+  const vehicleAvailability = useVehicleAvailability(availabilityRequest)
+  // Nomora refused the availability read: no car can be offered. The same
+  // holds while the answer is still on its way.
+  const availabilityBlocked = nomoraPricing && Boolean(vehicleAvailability.error)
+  const availabilityPending = nomoraPricing && Boolean(availabilityRequest) && !vehicleAvailability.answer && !vehicleAvailability.error
+  const activeCars = useMemo(() => {
+    const active = data.cars.filter(car => car.status === 'active')
+    return nomoraPricing
+      ? carsWithRemoteAvailability(active, vehicleAvailability.answer)
+      : active.map(car => ({ ...car, soldOut: isCarSoldOut(car, pickup, ret) }))
+  }, [data.cars, pickup, ret, nomoraPricing, vehicleAvailability.answer])
   const selectedCar = activeCars.find((car) => car.id === carId)
-  useEffect(() => { if (selectedCar?.soldOut) setCarId(null) }, [selectedCar?.soldOut])
+  // A picked car with no free unit at the customer's own times stays picked:
+  // Nomora takes that request as an inquiry and the team follows up.
+  const keepsPickedCar = nomoraPricing && timesKnown
+  useEffect(() => { if (selectedCar?.soldOut && !keepsPickedCar) setCarId(null) }, [selectedCar?.soldOut, keepsPickedCar])
   const selectedAddonQuoteDetails = useMemo(() => buildBookingAddonDetails({
     addons: data.addons,
     selectedAddonIds: selectedAddons,
@@ -3665,6 +3701,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   // stands, so the customer never confirms a total that is still loading.
   function validateCurrentPrice() {
     if (!nomoraPricing) return true
+    if (availabilityBlocked) {
+      data.toast(vehicleAvailability.error, 'error')
+      return false
+    }
     if (remoteQuote.current) {
       if (quote.bookingRulesOutcome !== 'block') return true
       data.toast('These dates and times cannot be requested online. Please contact us and we will help you.', 'error')
@@ -3713,12 +3753,12 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     const addonDetails = quoteAddonDetails
     const carTotal = quote.vehicleRentalTotal
     const addonTotalPrice = quote.addonTotal
-    // Nomora mode: the id is the booking's Idempotency-Key. A retry of the
-    // same request reuses it, so a repeated send cannot book twice.
-    const requestSignature = JSON.stringify([remoteTrip, customer, trip])
-    if (nomoraPricing) bookingRequestRef.current = bookingRequestId(bookingRequestRef.current, requestSignature, () => crypto.randomUUID().slice(0, 12))
+    // Nomora mode: the id is the booking's Idempotency-Key. It is kept, in
+    // session storage too, until a booking comes back, so a retry or a reload
+    // sends the same id and cannot book twice.
+    if (nomoraPricing && !bookingRequestRef.current) bookingRequestRef.current = pendingBookingId(browserSessionStorage(), () => crypto.randomUUID().slice(0, 12))
     const booking = {
-      id: nomoraPricing ? bookingRequestRef.current.id : crypto.randomUUID().slice(0, 12),
+      id: nomoraPricing ? bookingRequestRef.current : crypto.randomUUID().slice(0, 12),
       carId: selectedCar.id,
       vehicleName: selectedCar.name,
       vehicleCategory: selectedCar.category,
@@ -3809,13 +3849,22 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         value: saved.totalPrice,
         currency: 'USD',
       }, { eventId: metaEventId, googleParams: { matches_car_selection: matchesSelection ? 'yes' : 'no' } })
-      bookingRequestRef.current = null
-      data.toast('Booking received. Final confirmation will be emailed within 24 hours.')
+      if (nomoraPricing) {
+        // A definite answer: the request id is done, and the receipt goes into
+        // its own storage entry so a reload of the confirmation still shows it.
+        bookingRequestRef.current = null
+        clearPendingBookingId(browserSessionStorage())
+        saveNomoraReceipt(browserSessionStorage(), saved)
+      }
+      data.toast(isInquiry(saved) ? 'Request received. Our team will contact you to confirm availability.' : 'Booking received. Final confirmation will be emailed within 24 hours.')
       navigate(`/booking/confirmed?id=${saved.id}`)
     } catch (error) {
-      // Nomora saw this id with other details: the next send needs a new one.
-      if (error.code === 'IDEMPOTENCY_KEY_REUSED') bookingRequestRef.current = null
-      if (nomoraPricing && ['PROMO_INVALID', 'DISCOUNT_CHANGED'].includes(error.code)) remoteQuote.retry()
+      // No definite answer, or a refusal: the request id stays, whatever the
+      // refusal was. If Nomora already holds a booking under it, a changed
+      // request is refused (IDEMPOTENCY_KEY_REUSED) and the customer is told
+      // to contact the office; no new id is started here.
+      if (nomoraPricing && error.code === 'PRICE_CHANGED') remoteQuote.adopt(error.body)
+      if (nomoraPricing && (String(error.code || '').startsWith('PROMO_') || error.code === 'DISCOUNT_CHANGED')) remoteQuote.retry()
       trackEvent('booking_submit_failed', {
         vehicle_id: selectedCar.id,
         vehicle_category: selectedCar.category,
@@ -3831,7 +3880,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   function continueFromCars() {
-    if (!selectedCar || selectedCar.soldOut || !validateDriverAge()) return
+    if (!selectedCar || (selectedCar.soldOut && !keepsPickedCar) || availabilityBlocked || availabilityPending || !validateDriverAge()) return
     trackEvent('booking_trip_step_reached', { vehicle_id: selectedCar.id, value: grandTotal, currency: 'USD' })
     trackStepCompleted(2, {
       vehicle_id: selectedCar?.id,
@@ -3857,15 +3906,18 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   const priceStatus = priceUpdating ? 'Updating price…' : priceError
-  const priceNotes = nomoraPricing && remoteQuote.current ? [
-    cardFeeNotice(quote),
-    ...(remoteQuote.answer?.notices || []).filter((notice) => notice.code === 'ADDON_UNAVAILABLE').map(() => 'One of the selected extras is not available for this vehicle and was left out of the total.').slice(0, 1),
-    quote.bookingRulesOutcome === 'block' ? 'These dates and times cannot be requested online. Please contact us and we will help you.' : '',
+  const priceNotes = nomoraPricing ? [
+    ...(remoteQuote.current ? [
+      cardFeeNotice(quote),
+      ...(remoteQuote.answer?.notices || []).filter((notice) => notice.code === 'ADDON_UNAVAILABLE').map(() => 'One of the selected extras is not available for this vehicle and was left out of the total.').slice(0, 1),
+      quote.bookingRulesOutcome === 'block' ? 'These dates and times cannot be requested online. Please contact us and we will help you.' : '',
+    ] : []),
+    selectedCar?.soldOut && keepsPickedCar ? 'This vehicle may not be free at your times. You can still send the request and our team will contact you.' : '',
   ].filter(Boolean) : []
 
   const stepNavigation = {
     1: { showBack: false, onNext: continueFromDates, nextDisabled: days < 1 },
-    2: { onBack: () => setStep(1), onNext: continueFromCars, nextDisabled: !carId },
+    2: { onBack: () => setStep(1), onNext: continueFromCars, nextDisabled: !carId || availabilityBlocked || availabilityPending },
     3: { onBack: () => setStep(2), onNext: continueFromTrip },
     4: { onBack: () => setStep(3), onNext: continueFromAddons },
     5: { onBack: () => setStep(4), onNext: reviewBooking, nextLabel: submitting ? 'Sending...' : 'Review request', nextDisabled: submitting, icon: Check },
@@ -3939,10 +3991,16 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       {step === 2 && (
         <section>
           <h2 className="text-2xl font-bold">Pick a car</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{translateText(`${available.length} of ${activeCars.length} cars available for your dates.`, localeFromPath(window.location.pathname))}</p>
+          {!availabilityBlocked && !availabilityPending && <p className="mt-1 text-sm text-muted-foreground">{translateText(`${available.length} of ${activeCars.length} cars available for your dates.`, localeFromPath(window.location.pathname))}</p>}
           {nomoraPricing && vehicleAvailability.loading && <p className="mt-1 text-sm font-medium text-muted-foreground" role="status" aria-live="polite">Updating prices…</p>}
+          {availabilityBlocked && (
+            <div className="mt-6 rounded-2xl border border-border bg-card p-6" role="alert">
+              <p className="font-semibold">{vehicleAvailability.error}</p>
+              <Button type="button" variant="outline" className="mt-4 rounded-full" onClick={vehicleAvailability.retry}>Try again</Button>
+            </div>
+          )}
           <div className="booking-car-grid mt-6 grid gap-3 sm:gap-4">
-            {selectionCars.map((car) => {
+            {(availabilityBlocked || availabilityPending ? [] : selectionCars).map((car) => {
               const Card = car.soldOut ? 'article' : 'button'
               const displayedDailyRate = nomoraPricing ? car.remoteDailyRate ?? car.pricePerDay : dailyRateForDate(car, pickup)
               return <Card key={car.id} disabled={car.soldOut ? undefined : false} aria-label={car.soldOut ? `${car.name} is unavailable for your dates` : `Select ${car.name}: ${car.similarModels}`} onClick={car.soldOut ? undefined : () => chooseCar(car, displayedDailyRate)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border', carSelectionPulse === car.id && 'is-just-selected', car.soldOut && 'is-unavailable')}>
@@ -3969,9 +4027,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                 </div>
               </Card>
             })}
-            {selectionCars.length === 0 && <p className="col-span-full py-12 text-center text-muted-foreground">No cars available for the selected dates.</p>}
+            {!availabilityBlocked && !availabilityPending && selectionCars.length === 0 && <p className="col-span-full py-12 text-center text-muted-foreground">No cars available for the selected dates.</p>}
           </div>
-          <BookingNav onBack={() => setStep(1)} onNext={continueFromCars} nextDisabled={!carId} />
+          <BookingNav onBack={() => setStep(1)} onNext={continueFromCars} nextDisabled={!carId || availabilityBlocked || availabilityPending} />
         </section>
       )}
       {step === 4 && (
@@ -4311,7 +4369,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                 </div>
                 {quote.minimumChargeApplied && (
                   <BookingMinimumNotice className="mt-4">
-                    This {quote.actualRentalDays}-day request is priced at our {formatCurrency(quote.minimumRentalCharge)} minimum vehicle charge.
+                    This {quote.actualRentalDays}-day request is priced at our {formatCurrency(quote.minimumChargeTotal ?? quote.minimumRentalCharge)} minimum vehicle charge.
                   </BookingMinimumNotice>
                 )}
                 {lastMinutePickup && <LastMinutePickupNotice className="mt-4" placement="booking_trip_last_minute" />}
@@ -4532,7 +4590,10 @@ function bookingCreditCardFee(booking = {}) {
 
 function BookingConfirmed({ location, data }) {
   const id = new URLSearchParams(location.search).get('id')
-  const booking = data.bookings.find((item) => item.id === id)
+  // A Nomora booking is not in the stored booking list, which replaces local
+  // state on load, so its receipt is read from its own storage entry.
+  const storedReceipt = useMemo(() => readNomoraReceipt(browserSessionStorage(), id), [id])
+  const booking = data.bookings.find((item) => item.id === id) || storedReceipt
   const car = booking ? data.cars.find((item) => item.id === booking.carId) : null
   useEffect(() => {
     if (!booking) return
@@ -4569,9 +4630,13 @@ function BookingConfirmed({ location, data }) {
         <p className="mt-6 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Reservation #{reservationNumber}</p>
         <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">BOOKING REQUEST RECEIVED</h1>
         <p className="mt-3 text-xl font-bold">THIS IS NOT A CONFIRMATION</p>
-        <p className="mt-4 text-muted-foreground sm:text-lg">
-          We sent a booking REQUEST confirmation to <span className="font-medium text-foreground">{booking.customerEmail}</span>.
-        </p>
+        {isInquiry(booking) ? (
+          <p className="mt-4 text-muted-foreground sm:text-lg">We received your request. Our team will contact you to confirm availability.</p>
+        ) : (
+          <p className="mt-4 text-muted-foreground sm:text-lg">
+            We sent a booking REQUEST confirmation to <span className="font-medium text-foreground">{booking.customerEmail}</span>.
+          </p>
+        )}
         <p className="mt-3 font-bold">THIS IS NOT A Booking CONFIRMATION, we will respond to the booking request within 24hrs.</p>
         <div className="mt-5 flex justify-center">
           <span className="inline-flex rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Pending confirmation</span>

@@ -137,3 +137,18 @@ test('the card fee id and the twin codes are read from vars', () => {
   assert.equal(broken.cardFeeId, '', 'a value that is not a fee id charges no card fee')
   assert.equal(broken.cardFeeIdInvalid, true)
 })
+
+test('a keyed request never follows a redirect: any 3xx is a failure', async () => {
+  const redirected = clientWith(() => new Response(null, { status: 302, headers: { Location: 'https://elsewhere.example/api/public/x/pricing-quote' } }))
+  await assert.rejects(redirected.client.pricingQuote({ vehicleClass: 'Compact' }), (error) => error instanceof NomoraError && error.network === true && error.status === 302)
+  await assert.rejects(redirected.client.createClassBooking({}, { idempotencyKey: 'k' }), (error) => error instanceof NomoraError && error.status === 302)
+  for (const call of redirected.calls) assert.equal(call.init.redirect, 'manual')
+  assert.equal(redirected.calls.length, 2, 'the Location is never requested')
+
+  const permanent = clientWith(() => new Response(JSON.stringify({ success: true }), { status: 308 }))
+  await assert.rejects(permanent.client.locations(), NomoraError)
+
+  // What a browser-style fetch hands back for a manual redirect.
+  const opaque = clientWith(() => ({ type: 'opaqueredirect', status: 0, ok: false, headers: new Headers(), json: async () => ({}) }))
+  await assert.rejects(opaque.client.bookingConfig('Compact'), (error) => error instanceof NomoraError && error.network === true)
+})

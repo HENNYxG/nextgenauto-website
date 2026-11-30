@@ -343,7 +343,10 @@ async function handleApi(request, env, ctx) {
     const message = status >= 500 && error.expose !== true ? 'Unexpected server error.' : (error.message || 'Request failed.')
     const code = error.expose === true && error.publicCode ? { code: String(error.publicCode) } : {}
     const retryAfter = error.expose === true && Number.isFinite(error.retryAfter) ? { 'Retry-After': String(Math.max(1, Math.ceil(error.retryAfter))) } : {}
-    return json(request, env, { error: message, ...code }, status, retryAfter)
+    // What a refusal carries besides its message, such as the new quote when
+    // the price changed between review and send.
+    const extra = error.expose === true && error.publicBody && typeof error.publicBody === 'object' ? error.publicBody : {}
+    return json(request, env, { ...extra, error: message, ...code }, status, retryAfter)
   }
 }
 
