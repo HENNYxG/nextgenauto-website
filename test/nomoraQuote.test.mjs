@@ -373,6 +373,11 @@ test('hours inside the grace period show as free, and hours Nomora made a day sh
   assert.equal(grace.quote.freeGraceHours, 2)
   assert.ok(lines(grace).some(([type, label]) => type === 'free_hours' && label === '2 hours → FREE'))
 
+  // A long gap Nomora did not bill (an answer by calendar dates) claims no free hours.
+  const unbilled = compose({ returnTime: '18:00' })
+  assert.equal(unbilled.quote.freeGraceHours, 0)
+  assert.equal(unbilled.quote.lineItems.some((line) => line.type === 'free_hours'), false)
+
   // Return 8 hours later: Nomora answers one more day, not hours.
   const fourDays = { ...threeDays, quote: { ...threeDays.quote, unitQuantity: 4, addonBillableDays: 4, vehicleBaseCharge: 220, perUnitBreakdown: [...threeDays.quote.perUnitBreakdown, { ...threeDays.quote.perUnitBreakdown[2], date: '2026-12-05' }] } }
   const rolled = composeNomoraQuote({ trip: { ...officeTrip, returnTime: '18:00', driverAge: '22' }, pricing: fourDays, equipment, settings })

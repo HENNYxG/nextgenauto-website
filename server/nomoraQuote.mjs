@@ -83,7 +83,12 @@ export function composeNomoraQuote({
   // Hours Nomora rolled into a further day are neither free nor hourly.
   const hoursBecameDay = hasDays && dailyRates.length > calendarDays
   const extraHours = !hasDays ? billableExtraHours : hoursBecameDay ? 0 : Math.max(hoursPastPickupTime, billableExtraHours)
-  const freeGraceHours = !hasDays ? 0 : Math.max(0, extraHours - billableExtraHours)
+  // With paid hours on the quote, the rest of the later hours were free. With
+  // none, only a return inside the usual grace period is shown as free hours;
+  // a longer gap that Nomora did not bill is left unexplained, not invented.
+  const usualGraceHours = Math.max(0, Number(car.gracePeriodHours ?? 2) || 0)
+  const unbilledHours = Math.max(0, extraHours - billableExtraHours)
+  const freeGraceHours = !hasDays ? 0 : billableExtraHours > 0 || unbilledHours <= usualGraceHours ? unbilledHours : 0
 
   // ── Add-ons sent to Nomora, each priced by Nomora's own line formula ──
   const nomoraAddons = new Map()
@@ -382,7 +387,7 @@ export function composeNomoraQuote({
     // The discount is given in full; the minimum charge tops the rental back up.
     referralDiscountLimitedByMinimum: vehicleDiscount > 0 && minimumQuantity > minimumQuantityFor(0),
     extraHours,
-    gracePeriodHours: freeGraceHours || Math.max(0, Number(car.gracePeriodHours ?? 2) || 0),
+    gracePeriodHours: freeGraceHours || usualGraceHours,
     freeGraceHours,
     billableExtraHours,
     hourlyRate,
