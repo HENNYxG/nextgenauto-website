@@ -2338,12 +2338,18 @@ function HomeSearch({ toast, featuredCount, onSearch }) {
   const settings = React.useContext(SiteSettingsContext)
   const [pickup, setPickup] = useState(defaultPickupDate())
   const [ret, setRet] = useState(defaultReturnDate(defaultPickupDate()))
-  const [location, setLocation] = useState(pickupLocationOptions[0])
+  const [location, setLocation] = useState('')
+  const [showLocationError, setShowLocationError] = useState(false)
   const [driverAge, setDriverAge] = useState('')
   const days = dayCount(pickup, ret)
   const lastMinutePickup = isShortLeadPickup(pickup) || isLastMinutePickup(pickup, '08:00', 16)
 
   function searchCars() {
+    if (!location) {
+      setShowLocationError(true)
+      document.getElementById('loc')?.focus()
+      return
+    }
     if (days < 1) {
       toast('Select a return date at least 1 day after pickup.', 'error')
       return
@@ -2372,8 +2378,9 @@ function HomeSearch({ toast, featuredCount, onSearch }) {
   return (
     <div className="mt-10 rounded-3xl border border-border bg-card/95 p-6 shadow-2xl shadow-primary/10 backdrop-blur-xl lg:p-8">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <Field label="Pick-up location" id="loc">
+        <Field label="Pick-up location" id="loc" error={showLocationError && !location && 'Select pickup location'}>
           <Select id="loc" icon={MapPin} value={location} onChange={(event) => setLocation(event.target.value)} className="h-12 w-full rounded-xl">
+            <option value="" disabled>Select pickup location</option>
             {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', settings, pickup)}</option>)}
           </Select>
         </Field>
@@ -3126,13 +3133,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const addonPosition = (addon) => addon.id === 'additional-driver' ? 6 : isLuggageTransferAddon(addon) ? 5 : addonOrder[addon.id] ?? 4
   const bookingAddons = data.addons.filter((addon) => !isAfterHoursAddon(addon))
     .sort((a, b) => addonPosition(a) - addonPosition(b))
-  const initialStep = startAtCars && !driverAgeValidationMessage(params.get('driverAge')) ? 2 : 1
+  const initialLocation = pickupLocationOptions.includes(params.get('location')) ? params.get('location') : ''
+  const initialStep = startAtCars && initialLocation && !driverAgeValidationMessage(params.get('driverAge')) ? 2 : 1
   const [step, setStep] = useState(initialStep)
   const [maxStepReached, setMaxStepReached] = useState(initialStep)
   const [pickup, setPickup] = useState(initialDates.pickup)
   const [ret, setRet] = useState(initialDates.ret)
   const activeCars = useMemo(() => data.cars.filter(car => car.status === 'active').map(car => ({ ...car, soldOut: isCarSoldOut(car, pickup, ret) })), [data.cars, pickup, ret])
-  const [pickupLocation, setPickupLocation] = useState(params.get('location') || pickupLocationOptions[0])
+  const [pickupLocation, setPickupLocation] = useState(initialLocation)
   const [carId, setCarId] = useState(params.get('car') || null)
   const [selectedAddons, setSelectedAddons] = useState([])
   const [addonQuantities, setAddonQuantities] = useState({})
@@ -3158,7 +3166,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     returnDate: initialDates.ret,
     returnTime: '08:00',
     afterHoursDropoff: false,
-    pickupLocation: params.get('location') || pickupLocationOptions[0],
+    pickupLocation: initialLocation,
     returnLocation: dropoffLocationOptions[0],
     flightArrivalDate: initialDates.pickup,
     flightArrivalTime: '',
@@ -3445,6 +3453,11 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   function continueFromDates() {
+    if (!pickupLocation) {
+      setTripErrors(current => ({ ...current, pickupLocation: 'Select pickup location' }))
+      focusFirstBookingError()
+      return
+    }
     if (!validateDriverAge()) return
     if (!validateRentalDates(pickup, ret).valid) {
       trackEvent('booking_validation_failed', bookingAnalyticsParams({
@@ -3796,8 +3809,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <h2 className="text-2xl font-bold">When and where?</h2>
             <p className="mt-1 text-sm text-muted-foreground">Tell us your dates so we can show you what's available.</p>
               <div className="booking-dates-grid mt-6">
-              <Field label="Pick-up location" className="booking-location-field">
-                <Select icon={MapPin} value={pickupLocation} onChange={(event) => { setPickupLocation(event.target.value); setTrip((current) => ({ ...current, pickupLocation: event.target.value })) }} className="h-11 w-full rounded-xl">
+              <Field label="Pick-up location" error={tripErrors.pickupLocation} className="booking-location-field">
+                <Select icon={MapPin} value={pickupLocation} onChange={(event) => { setPickupLocation(event.target.value); setTripField({ pickupLocation: event.target.value }) }} className="h-11 w-full rounded-xl">
+                  <option value="" disabled>Select pickup location</option>
                   {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', data.settings, pickup)}</option>)}
                 </Select>
               </Field>
@@ -4091,6 +4105,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   <div className="booking-trip-location-field">
                   <Field label="Pickup location *" error={tripErrors.pickupLocation}>
                     <Select icon={MapPin} aria-invalid={!!tripErrors.pickupLocation} style={fieldErrorStyle(tripErrors.pickupLocation)} value={trip.pickupLocation} onChange={(event) => { setTripField({ pickupLocation: event.target.value }); setPickupLocation(event.target.value) }} className="h-11 w-full rounded-xl">
+                      <option value="" disabled>Select pickup location</option>
                       {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', data.settings, trip.pickupDate)}</option>)}
                     </Select>
                   </Field>
