@@ -1456,9 +1456,9 @@ serviceTranslations.push(...[
     "Uw accommodatie bij het inleveren"
   ],
   [
-    "Same hotel/Airbnb as pickup",
-    "El mismo hotel/Airbnb que para la recogida",
-    "Hetzelfde hotel/Airbnb als bij het ophalen"
+    "Same address as pickup",
+    "La misma dirección que para la recogida",
+    "Hetzelfde adres als bij het ophalen"
   ],
   [
     "I have not decided my return accommodation yet",
