@@ -673,6 +673,16 @@ test('a fee that lists the tax part takes its percentage from the total with tax
   assert.equal(gross.amount, 18.73)
 })
 
+test('a discount bigger than the rent comes off a tax-inclusive fee base, and a part counts once', () => {
+  // Rent 100, add-ons 50, discount 120: the customer pays 30 + 7% tax.
+  const vat = applyVatOnTop(30, 7)
+  const amounts = quoteFeeBaseAmounts({ vehicleTotal: 100, discountAmount: 120, equipmentTotal: 50, taxTotal: vat.vatAmount })
+  const withTax = { ...cardFee, appliesTo: [...cardFee.appliesTo, 'tax', 'tax'] }
+  const [net, gross] = priceQuotableFees({ fees: [cardFee, withTax], amounts, days: 1 })
+  assert.equal(net.base, 50, 'a fee without the tax part is priced as before')
+  assert.equal(gross.base, vat.grossTotal)
+})
+
 test('a card booking prices a tax-inclusive card fee from the total with tax', () => {
   const withTax = { ...cardFee, appliesTo: [...cardFee.appliesTo, 'tax'] }
   const pricing = { ...threeDays, optionalFees: [withTax] }

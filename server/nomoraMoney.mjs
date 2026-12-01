@@ -24,6 +24,9 @@ export function applyVatOnTop(net, ratePercent) {
 }
 
 export function quoteFeeBaseAmounts({ vehicleTotal, discountAmount, equipmentTotal, insuranceTotal = 0, locationTotal = 0, taxTotal = 0 }) {
+  // The discount left over once the rent is at zero, up to what the rest of
+  // the rental comes to.
+  const discountBeyondRent = Math.max(0, Math.min(round2(discountAmount - vehicleTotal), round2(equipmentTotal + insuranceTotal + locationTotal)))
   return {
     rent: Math.max(0, round2(vehicleTotal - discountAmount)),
     addons: equipmentTotal,
@@ -33,12 +36,20 @@ export function quoteFeeBaseAmounts({ vehicleTotal, discountAmount, equipmentTot
     // The tax added on top of the booking. A fee that lists it takes its
     // percentage from the total with tax.
     tax: taxTotal,
+    ...(discountBeyondRent > 0 ? { discountBeyondRent } : {}),
   }
 }
 
+const RENTAL_PARTS = ['rent', 'addons', 'insurance', 'location']
+
 function feeBaseAmount(amounts, appliesTo) {
-  const cents = (Array.isArray(appliesTo) ? appliesTo : []).reduce((sum, part) => sum + Math.round((Number(amounts[part]) || 0) * 100), 0)
-  return Math.max(0, cents) / 100
+  // A part counts once however often the fee names it.
+  const parts = new Set(Array.isArray(appliesTo) ? appliesTo : [])
+  const cents = [...parts].reduce((sum, part) => sum + Math.round((Number(amounts[part]) || 0) * 100), 0)
+  // A fee on the whole rental and its tax comes from what the customer pays,
+  // so a discount bigger than the rent comes off its base too.
+  const beyondRentCents = parts.has('tax') && RENTAL_PARTS.every((part) => parts.has(part)) ? Math.round((Number(amounts.discountBeyondRent) || 0) * 100) : 0
+  return Math.max(0, cents - beyondRentCents) / 100
 }
 
 function computeFeeAmount({ calculation, rate, base, days }) {
