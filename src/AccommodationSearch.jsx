@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { localeFromPath, translateText } from './lib/i18n.js'
+import { localeFromPath } from './lib/i18n.js'
 
 const apiKey = import.meta.env.VITE_GOOGLE_PLACES_KEY
 let mapsReady
@@ -27,43 +27,85 @@ function loadPlaces(language) {
   return mapsReady
 }
 
-export default function AccommodationSearch({ onSelect }) {
-  const host = useRef(null)
-  const latest = useRef(onSelect)
-  latest.current = onSelect
-  const [failed, setFailed] = useState(false)
+export default function AccommodationSearch({ inputComponent: Input, value, onChange, onSelect, id, ...inputProps }) {
+  const [query, setQuery] = useState('')
+  const [places, setPlaces] = useState([])
+  const [highlight, setHighlight] = useState(-1)
+  const token = useRef(null)
+  const revision = useRef(0)
   const language = localeFromPath(window.location.pathname)
+  const listId = id + '-suggestions'
+
+  useEffect(() => () => { revision.current++ }, [])
   useEffect(() => {
-    if (!apiKey) return
-    let active = true
-    let widget
-    let selection = 0
-    loadPlaces(language).then(({ PlaceAutocompleteElement }) => {
-      if (!active) return
-      widget = new PlaceAutocompleteElement({ includedRegionCodes: ['aw'], requestedLanguage: language })
-      widget.placeholder = translateText('Search by hotel name or street address', language)
-      widget.style.width = '100%'
-      widget.addEventListener('gmp-error', () => { if (active) setFailed(true) })
-      widget.addEventListener('gmp-select', async ({ placePrediction }) => {
-        const request = ++selection
-        try {
-          const place = placePrediction.toPlace()
-          await place.fetchFields({ fields: ['formattedAddress'] })
-          if (active && request === selection && place.formattedAddress) {
-            latest.current(placePrediction.mainText?.text || '', place.formattedAddress)
-            setFailed(false)
-          }
-        } catch {
-          if (active && request === selection) setFailed(true)
-        }
-      })
-      host.current.append(widget)
-    }).catch(() => { if (active) setFailed(true) })
-    return () => { active = false; widget?.remove() }
-  }, [language])
-  if (!apiKey) return null
-  return <div className="sm:col-span-2 space-y-2">
-    <div ref={host} />
-    {failed && <p role="status" className="text-sm text-muted-foreground">Search is unavailable. Enter the name and address below.</p>}
+    if (!apiKey || query.length < 2) return
+    const version = revision.current
+    const timer = setTimeout(async () => {
+      try {
+        const { AutocompleteSuggestion, AutocompleteSessionToken } = await loadPlaces(language)
+        if (version !== revision.current) return
+        token.current ??= new AutocompleteSessionToken()
+        const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+          input: query, includedRegionCodes: ['aw'], language, sessionToken: token.current,
+        })
+        if (version === revision.current) setPlaces(suggestions.map(item => item.placePrediction).filter(Boolean))
+      } catch {
+        // Manual name and address entry stays available when Google is offline.
+      }
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [query, language])
+
+  function reset(nextQuery = '') {
+    revision.current++
+    setPlaces([])
+    setHighlight(-1)
+    setQuery(nextQuery)
+  }
+
+  async function choose(prediction) {
+    reset()
+    token.current = null
+    const version = revision.current
+    const name = prediction.mainText.text
+    onChange(name)
+    try {
+      const place = prediction.toPlace()
+      await place.fetchFields({ fields: ['formattedAddress'] })
+      if (version === revision.current && place.formattedAddress) onSelect(name, place.formattedAddress)
+    } catch {
+      // The selected name can still be used with a manually entered address.
+    }
+  }
+
+  function handleKey(event) {
+    if (!places.length) return
+    if (event.key === 'Escape') reset()
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const direction = event.key === 'ArrowDown' ? 1 : -1
+      setHighlight(index => (Math.max(index, direction < 0 ? 0 : -1) + direction + places.length) % places.length)
+    } else if (event.key === 'Enter' && highlight >= 0) {
+      event.preventDefault()
+      choose(places[highlight])
+    }
+  }
+
+  return <div className="relative">
+    <Input {...inputProps} id={id} required maxLength={180} autoComplete="off" className="h-11 rounded-xl"
+      role="combobox" aria-autocomplete="list" aria-expanded={places.length > 0}
+      aria-controls={places.length ? listId : undefined} aria-activedescendant={highlight >= 0 ? listId + highlight : undefined}
+      value={value} onChange={event => { onChange(event.target.value); reset(event.target.value.trim()) }}
+      onBlur={() => { if (query) reset(); token.current = null }} onKeyDown={handleKey} />
+    {places.length > 0 && <div className="absolute z-30 mt-1 w-full rounded-xl border bg-white shadow-lg">
+      <ul id={listId} role="listbox" aria-labelledby={id}>
+        {places.map((place, index) => <li role="option" id={listId + index} key={place.placeId}
+          aria-selected={index === highlight} className="cursor-pointer px-3 py-2 text-sm hover:bg-gray-100 aria-selected:bg-gray-100"
+          onMouseDown={event => event.preventDefault()} onClick={() => choose(place)}>
+          <strong>{place.mainText.text}</strong> {place.secondaryText?.text}
+        </li>)}
+      </ul>
+      <div translate="no" className="px-3 pb-2 text-xs text-[#5e5e5e]">Google Maps</div>
+    </div>}
   </div>
 }
