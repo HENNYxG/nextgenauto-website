@@ -1316,9 +1316,9 @@ serviceTranslations.push(...[
     "La tarjeta debe estar a nombre de la persona de la reserva.",
     "De kaart moet op dezelfde naam staan als de reservering."
   ],
-  ['Cancellation charge', 'Cargo por cancelación', 'Annuleringskosten'],
-  ['Cancellation charge after the deadline', 'Cargo por cancelación después del plazo', 'Annuleringskosten na de uiterste annuleringsdatum'],
-  ['If you book within 72 hours of pickup and then cancel, we charge one day’s rental.', 'Si reservas dentro de las 72 horas previas a la recogida y luego cancelas, cobramos un día de alquiler.', 'Als je binnen 72 uur voor het ophalen boekt en daarna annuleert, brengen we één huurdag in rekening.'],
+  ['If you cancel this booking, the fee is', 'Si cancela esta reserva, el cargo es de', 'Als u deze boeking annuleert, betaalt u'],
+  ['After that, the cancellation fee is', 'Después, el cargo por cancelación es de', 'Daarna bedragen de annuleringskosten'],
+  ['Contact us on WhatsApp', 'Contáctenos por WhatsApp', 'Neem contact met ons op via WhatsApp'],
   [
     "Cancellation for this request",
     "Cancelación de esta solicitud",
