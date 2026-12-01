@@ -1,4 +1,5 @@
 import React from 'react'
+import WhatsAppIcon from './WhatsAppIcon.jsx'
 import { MapPin, ArrowUpRight } from 'lucide-react'
 import { cancellationPolicySummary, cancellationTerms, customerPolicyText } from './lib/cancellationPolicy.js'
 import { localeFromPath, localizedPath, translateText } from './lib/i18n.js'
@@ -15,7 +16,7 @@ export function CancellationPolicyDetails() {
   </div>
 }
 
-export default function BookingInformation({ trip, settings, quote }) {
+export default function BookingInformation({ trip, settings, quote, reservationsEmail }) {
   const locale = localeFromPath(window.location.pathname)
   const t = value => translateText(value, locale)
   const terms = cancellationTerms({ pickupDate: trip.pickupDate, pickupTime: trip.pickupTime })
@@ -34,10 +35,15 @@ export default function BookingInformation({ trip, settings, quote }) {
       <summary className="cursor-pointer font-semibold">{t('Cancellation policy')}</summary>
       {deadline && <p className="mt-2 leading-6">{t('Free cancellation until')} <strong>{deadline}</strong> {t('(Aruba time)')}.</p>}
       {fee && <p className="mt-2 leading-6">{t(deadline ? 'After that, the cancellation fee is' : 'If you cancel this booking, the fee is')} <strong>{fee}</strong>.</p>}
+      <p className="mt-2 leading-6">{t('If you miss your pickup without canceling, the fee is one day’s rental.')}</p>
     </details>
     <details className="mt-3 text-sm">
       <summary className="cursor-pointer font-semibold">{t('How to cancel')}</summary>
-      <p className="mt-2 leading-6"><a className="font-semibold underline underline-offset-4" href={whatsapp} target="_blank" rel="noreferrer">{t('Contact us on WhatsApp')} ({phone})</a> {t('with your reservation number.')}</p>
+      <p className="mt-2 leading-6">{t('Contact us on WhatsApp with your reservation number.')}</p>
+      <a className="booking-availability-whatsapp" href={whatsapp} target="_blank" rel="noreferrer" title={phone}>
+        <WhatsAppIcon className="h-5 w-5" /> {t('Open WhatsApp')}
+      </a>
+      <p className="mt-3 leading-6">{t('Or email')} <a className="font-semibold underline underline-offset-4" href={`mailto:${reservationsEmail}`}>{reservationsEmail}</a>.</p>
     </details>
     {trip.pickupLocation === AIRPORT_SHUTTLE_PICKUP && <div className="mt-5 text-sm font-semibold">
       <AirportMeetingButton />

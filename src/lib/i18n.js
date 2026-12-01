@@ -1337,6 +1337,10 @@ serviceTranslations.push(...[
     "La tarjeta debe estar a nombre de la persona de la reserva.",
     "De kaart moet op dezelfde naam staan als de reservering."
   ],
+  ['If you miss your pickup without canceling, the fee is one day’s rental.', 'Si no cancela y no se presenta a recoger el vehículo, el cargo equivale a un día de alquiler.', 'Als u de auto niet ophaalt en niet hebt geannuleerd, betaalt u één dag huur.'],
+  ['Contact us on WhatsApp with your reservation number.', 'Contáctenos por WhatsApp con su número de reserva.', 'Neem via WhatsApp contact met ons op en vermeld uw reserveringsnummer.'],
+  ['Open WhatsApp', 'Abrir WhatsApp', 'Open WhatsApp'],
+  ['Or email', 'O envíenos un correo a', 'Of mail naar'],
   ['How to cancel', 'Cómo cancelar', 'Hoe kunt u annuleren?'],
   ['Have your reservation number ready when you contact us.', 'Tenga a mano su número de reserva cuando se comunique con nosotros.', 'Houd uw reserveringsnummer bij de hand als u contact met ons opneemt.'],
   ["Optional — we'll confirm your flight via WhatsApp", "Opcional — confirmaremos tu vuelo por WhatsApp", "Optioneel — we bevestigen uw vlucht via WhatsApp"],
