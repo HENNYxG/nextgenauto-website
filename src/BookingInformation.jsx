@@ -1,5 +1,4 @@
 import React from 'react'
-import WhatsAppIcon from './WhatsAppIcon.jsx'
 import { MapPin, ArrowUpRight } from 'lucide-react'
 import { cancellationPolicySummary, cancellationTerms, customerPolicyText } from './lib/cancellationPolicy.js'
 import { localeFromPath, localizedPath, translateText } from './lib/i18n.js'
@@ -16,14 +15,12 @@ export function CancellationPolicyDetails() {
   </div>
 }
 
-export default function BookingInformation({ trip, settings, quote, reservationsEmail }) {
+export default function BookingInformation({ trip, settings, quote }) {
   const locale = localeFromPath(window.location.pathname)
   const t = value => translateText(value, locale)
   const terms = cancellationTerms({ pickupDate: trip.pickupDate, pickupTime: trip.pickupTime })
   const deadline = terms?.freeCancellationUntil && new Intl.DateTimeFormat({ en: 'en-US', es: 'es-ES', nl: 'nl-NL' }[locale], { timeZone: 'America/Aruba', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(terms.freeCancellationUntil))
   const fee = quote.cancellationCharge && `US$${quote.cancellationCharge.total.toFixed(2)}`
-  const phone = settings.phone || '+297 7428545'
-  const whatsapp = `https://wa.me/${phone.replace(/\D/g, '')}`
   return <section className="rounded-3xl border border-border bg-card p-6 sm:p-8" aria-label={t('Before you send your request')}>
     <h3 className="text-xl font-bold">Before you send your request</h3>
     <p className="mt-3 text-sm leading-6"><strong>Your reservation is pending review.</strong> We’ll email you within 24 hours after checking availability and your trip details.</p>
@@ -37,14 +34,6 @@ export default function BookingInformation({ trip, settings, quote, reservations
       {fee && <p className="mt-2 leading-6">
         {t(deadline ? 'After that, the fee is' : 'If you cancel or miss pickup, the fee is')} <strong>{fee}</strong>{deadline ? t(', even if you miss pickup.') : '.'}
       </p>}
-    </details>
-    <details className="mt-3 text-sm">
-      <summary className="cursor-pointer font-semibold">{t('How to cancel')}</summary>
-      <p className="mt-2 leading-6">{t('Contact us on WhatsApp with your reservation number.')}</p>
-      <a className="booking-availability-whatsapp" href={whatsapp} target="_blank" rel="noreferrer" title={phone}>
-        <WhatsAppIcon className="h-5 w-5" /> {t('Open WhatsApp')}
-      </a>
-      <p className="mt-3 leading-6">{t('Or email')} <a className="font-semibold underline underline-offset-4" href={`mailto:${reservationsEmail}`}>{reservationsEmail}</a>.</p>
     </details>
     {trip.pickupLocation === AIRPORT_SHUTTLE_PICKUP && <div className="mt-5 text-sm font-semibold">
       <AirportMeetingButton />

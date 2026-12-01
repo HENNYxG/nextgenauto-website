@@ -1350,6 +1350,8 @@ serviceTranslations.push(...[
   ['Message us on WhatsApp', 'Escríbanos por WhatsApp', 'Stuur ons een WhatsApp-bericht'],
   ['Hi Next Gen! I’d like help changing or cancelling my reservation. My reservation number is _____.', '¡Hola, Next Gen! Necesito ayuda para modificar o cancelar mi reserva. Mi número de reserva es _____.', 'Hallo Next Gen! Ik wil graag hulp bij het wijzigen of annuleren van mijn reservering. Mijn reserveringsnummer is _____.'],
   ['Call us', 'Llámenos', 'Bel ons'],
+  ['Change or cancel this request', 'Cambiar o cancelar esta solicitud', 'Dit verzoek wijzigen of annuleren'],
+  ['Different country? Tap the flag.', '¿Otro país? Toca la bandera.', 'Ander land? Tik op de vlag.'],
   ['Cancel for free up to 48 hours before pickup. After that, the fee is one day’s rental.', 'Puede cancelar gratis hasta 48 horas antes de la recogida. Después, el cargo equivale a un día de alquiler.', 'U kunt tot 48 uur vóór het ophalen gratis annuleren. Daarna betaalt u één dag huur.'],
   ['If you cancel or miss pickup, the fee is', 'Si cancela o no se presenta a recoger el vehículo, el cargo es de', 'Als u annuleert of de auto niet ophaalt, betaalt u'],
   ['After that, the fee is', 'Después, el cargo es de', 'Daarna betaalt u'],
