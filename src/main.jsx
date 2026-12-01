@@ -1356,6 +1356,7 @@ function CountryCodePicker({ value, onChange, disabled, error, options = country
       <button
         type="button"
         aria-label={label}
+        aria-expanded={open}
         disabled={disabled}
         onClick={() => {
           if (!disabled) {
@@ -3147,10 +3148,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     firstName: '',
     lastName: '',
     email: '',
-    whatsappCountry: '',
+    whatsappCountry: 'US',
     whatsappPhone: '',
     noWhatsapp: false,
-    phoneCountry: '',
+    phoneCountry: 'US',
     phone: '',
     driverAge: params.get('driverAge') || '',
   })
@@ -3994,7 +3995,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   <Input type="email" value={customer.email} onChange={(event) => setCustomerField({ email: event.target.value })} maxLength="255" style={fieldErrorStyle(customerErrors.email)} />
                 </Field>
 
-                <Field label="WhatsApp phone *" full error={customerErrors.whatsappPhone} hint={whatsappCountry ? `${countryNameFor(whatsappCountry)} example: ${whatsappExample || `${whatsappDigits} digit number`}` : undefined}>
+                <Field label="WhatsApp phone *" full error={customerErrors.whatsappPhone} hint={customer.noWhatsapp ? undefined : 'Different country? Tap the flag.'}>
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <CountryCodePicker
                       options={bookingCountryOptions}
@@ -4030,7 +4031,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     I don't have WhatsApp
                   </label>
                 </div>
-                <Field label={customer.noWhatsapp ? 'Phone number *' : 'Phone number'} full error={customerErrors.phone} hint={customer.noWhatsapp && !phoneCountry ? undefined : customer.noWhatsapp ? `${countryNameFor(phoneCountry)} example: ${phoneExample || `${phoneDigits} digit number`}` : 'Only required if you do not have WhatsApp.'}>
+                <Field label={customer.noWhatsapp ? 'Phone number *' : 'Phone number'} full error={customerErrors.phone} hint={customer.noWhatsapp ? 'Different country? Tap the flag.' : 'Only required if you do not have WhatsApp.'}>
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <CountryCodePicker
                       options={bookingCountryOptions}
@@ -4057,7 +4058,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                 </Field>
               </div>
             </div>
-            <BookingInformation trip={trip} settings={data.settings} quote={quote} reservationsEmail={reservationsEmail} />
+            <BookingInformation trip={trip} settings={data.settings} quote={quote} />
           </div>
           </div>
           <BookingNav onBack={() => setStep(4)} onNext={continueFromCustomer} nextLabel="Review request" />
@@ -4439,6 +4440,7 @@ function BookingConfirmed({ location, data }) {
     ? booking.totalPrice
     : Math.round((totalWithTax(subtotal) + creditCardFee) * 100) / 100
   const reservationNumber = booking.id.toUpperCase()
+  const t = value => translateText(value, localeFromPath(window.location.pathname))
   const contactNumber = booking.customerWhatsapp || booking.customerPhone || '-'
   return (
     <div className="booking-confirmed-page mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
@@ -4454,6 +4456,14 @@ function BookingConfirmed({ location, data }) {
         <div className="mt-5 flex justify-center">
           <span className="inline-flex rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Pending confirmation</span>
         </div>
+        <details className="mx-auto mt-5 max-w-md rounded-2xl border border-border bg-card p-4 text-left text-sm">
+          <summary className="cursor-pointer font-semibold">{t('Change or cancel this request')}</summary>
+          <p className="mt-2 leading-6">{t('Contact us on WhatsApp with your reservation number.')}</p>
+          <a className="booking-availability-whatsapp" href={whatsappHrefFor(data.settings)} target="_blank" rel="noreferrer" title={sitePhone(data.settings)}>
+            <WhatsAppIcon className="h-5 w-5" /> {t('Open WhatsApp')}
+          </a>
+          <p className="mt-3 leading-6">{t('Or email')} <a className="font-semibold underline underline-offset-4" href={`mailto:${reservationsEmail}`}>{reservationsEmail}</a>.</p>
+        </details>
       </div>
 
       <div className="booking-confirmed-grid mt-10 grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(340px,2fr)] lg:items-stretch">
