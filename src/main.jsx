@@ -5,7 +5,7 @@ import { accommodationDetails, returnAccommodationErrors } from './lib/accommoda
 import { cancellationPolicySummary } from './lib/cancellationPolicy.js'
 import AccommodationSearch from './AccommodationSearch.jsx'
 import { tripUsesPassengerShuttle, OFFICE_RETURN, CRUISE_TERMINAL, pickupLocationOptions, dropoffLocationOptions, hasCruiseTerminal } from './lib/bookingLocations.js'
-import { hasLuggageCount, luggageCountRequired, luggageCountError } from './lib/luggageRequirements.js'
+import { hasLuggageCount, luggageCountError } from './lib/luggageRequirements.js'
 import { cancellationCategories, cancellationTemplateKey, cancellationMessage, defaultCancellationTemplates } from './lib/cancellationTemplates.js'
 import { renderBookingCancelledEmail } from './lib/cancellationEmail.js'
 import AdminReferrals from './AdminReferrals.jsx'
@@ -3237,6 +3237,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const airportPickup = trip.pickupLocation === AIRPORT_SHUTTLE_PICKUP
   const flightDetailsRequired = requiresAirportFlightDetails(trip)
   const needsPassengerCount = tripUsesPassengerShuttle(trip)
+  const needsLuggageCount = needsPassengerCount || trip.luggageTransferPickup || trip.luggageTransferReturn
   const needsPickupAccommodation = /hotel\/airbnb/i.test(trip.pickupLocation)
   const needsReturnAccommodation = /hotel\/airbnb/i.test(trip.returnLocation)
   const whatsappCountry = customer.whatsappCountry || 'US'
@@ -3559,7 +3560,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     if (needsPassengerCount && (!Number.isInteger(Number(trip.passengerCount)) || Number(trip.passengerCount) < 1)) {
       errors.passengerCount = 'Number of passengers is required.'
     }
-    const luggageError = luggageCountError(trip)
+    const luggageError = needsLuggageCount ? luggageCountError(trip) : ''
     if (luggageError) errors.luggageCount = luggageError
     setTripErrors(errors)
     if (Object.keys(errors).length > 0) {
@@ -3668,7 +3669,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       airline: airportPickup && trip.flightNotBooked ? undefined : trip.airline.trim() || undefined,
       cruiseShipName: hasCruiseTerminal(trip) ? trip.cruiseShipName.trim() || undefined : undefined,
       passengerCount: needsPassengerCount ? Number(trip.passengerCount) : undefined,
-      luggageCount: hasLuggageCount(trip.luggageCount) ? Number(trip.luggageCount) : undefined,
+      luggageCount: needsLuggageCount && hasLuggageCount(trip.luggageCount) ? Number(trip.luggageCount) : undefined,
       paymentMethod: trip.paymentMethod,
       preferredLanguage: trip.preferredLanguage,
       notes: trip.notes.trim() || undefined,
@@ -3755,7 +3756,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   function continueFromAddons() {
-    const luggageError = luggageCountError(trip)
+    const luggageError = needsLuggageCount ? luggageCountError(trip) : ''
     if (luggageError) { setTripErrors(current => ({ ...current, luggageCount: luggageError })); data.toast(luggageError, 'error'); return }
     trackStepCompleted(4, {
       selected_addons_count: selectedAddons.length,
@@ -4187,7 +4188,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   )}
                   {hasCruiseTerminal(trip) && <Field label="Cruise ship name (optional)"><Input value={trip.cruiseShipName} maxLength="120" onChange={event => setTripField({ cruiseShipName: event.target.value })} className="h-11 rounded-xl" /></Field>}
                   {needsPassengerCount && <Field label="Number of passengers *" error={tripErrors.passengerCount}><Input type="number" min="1" max={selectedCar.seats || 20} value={trip.passengerCount} onChange={(event) => setTripField({ passengerCount: event.target.value })} aria-invalid={!!tripErrors.passengerCount} style={fieldErrorStyle(tripErrors.passengerCount)} className="h-11 rounded-xl" /></Field>}
-                  <Field label={luggageCountRequired(trip) ? "Number of luggage items *" : "Number of luggage items (optional)"} error={tripErrors.luggageCount}><Input type="number" min="0" max="30" value={trip.luggageCount} onChange={(event) => setTripField({ luggageCount: event.target.value })} aria-invalid={!!tripErrors.luggageCount} style={fieldErrorStyle(tripErrors.luggageCount)} className="h-11 rounded-xl" /></Field>
+                  {needsLuggageCount && <Field label="Number of luggage items *" error={tripErrors.luggageCount}><Input type="number" min="0" max="30" value={trip.luggageCount} onChange={(event) => setTripField({ luggageCount: event.target.value })} aria-invalid={!!tripErrors.luggageCount} style={fieldErrorStyle(tripErrors.luggageCount)} className="h-11 rounded-xl" /></Field>}
                   <Field label="Payment method">
                     <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip({ ...trip, paymentMethod })} />
                   </Field>
