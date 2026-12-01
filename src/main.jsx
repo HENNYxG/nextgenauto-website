@@ -623,6 +623,11 @@ const countryCallingOptions = getCountries()
     }
     return a.name.localeCompare(b.name)
   })
+const bookingCountryOrder = ['US', 'CA', 'AR', 'BR', 'CO']
+const bookingCountryOptions = [
+  ...bookingCountryOrder.map(country => countryOption(country)),
+  ...countryCallingOptions.filter(option => !bookingCountryOrder.includes(option.country)),
+]
 const rentalTimeOptions = buildTimeOptions(8, 17, 30)
 const allDayTimeOptions = buildTimeOptions(0, 23, 30, true)
 // Display daytime choices first; retain chronological eligibility for date fallback.
@@ -1325,19 +1330,19 @@ function Select({ className = '', children, icon: Icon, style, value, onChange, 
   )
 }
 
-function CountryCodePicker({ value, onChange, disabled, error, label = 'Country code' }) {
+function CountryCodePicker({ value, onChange, disabled, error, options = countryCallingOptions, label = 'Country code' }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const selected = countryOption(value)
+  const selected = value ? countryOption(value) : null
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase()
-    if (!term) return countryCallingOptions
-    return countryCallingOptions.filter((option) => (
+    if (!term) return options
+    return options.filter((option) => (
       option.name.toLowerCase().includes(term) ||
       option.country.toLowerCase().includes(term) ||
       option.callingCode.includes(term.replace(/\s/g, ''))
     ))
-  }, [query])
+  }, [query, options])
 
   return (
     <div
@@ -1361,8 +1366,8 @@ function CountryCodePicker({ value, onChange, disabled, error, label = 'Country 
         style={error ? { borderColor: '#ef4444' } : undefined}
       >
         <span className="flex min-w-0 items-center gap-2">
-          <span style={{ fontSize: 18 }}>{countryFlag(selected.country)}</span>
-          <span className="truncate font-medium">{selected.callingCode}</span>
+          {selected && <span style={{ fontSize: 18 }}>{countryFlag(selected.country)}</span>}
+          <span className="truncate font-medium">{selected?.callingCode || 'Select country'}</span>
         </span>
         <span className="text-muted-foreground">⌄</span>
       </button>
@@ -1393,7 +1398,7 @@ function CountryCodePicker({ value, onChange, disabled, error, label = 'Country 
                 }}
                 className={classNames(
                   'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm hover:bg-accent',
-                  selected.country === option.country && 'bg-accent',
+                  selected?.country === option.country && 'bg-accent',
                 )}
               >
                 <span style={{ fontSize: 18 }}>{countryFlag(option.country)}</span>
@@ -3149,10 +3154,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     firstName: '',
     lastName: '',
     email: '',
-    whatsappCountry: 'US',
+    whatsappCountry: '',
     whatsappPhone: '',
     noWhatsapp: false,
-    phoneCountry: 'US',
+    phoneCountry: '',
     phone: '',
     driverAge: params.get('driverAge') || '',
   })
@@ -3240,8 +3245,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const needsLuggageCount = needsPassengerCount || trip.luggageTransferPickup || trip.luggageTransferReturn
   const needsPickupAccommodation = /hotel\/airbnb/i.test(trip.pickupLocation)
   const needsReturnAccommodation = /hotel\/airbnb/i.test(trip.returnLocation)
-  const whatsappCountry = customer.whatsappCountry || 'US'
-  const phoneCountry = customer.phoneCountry || 'US'
+  const whatsappCountry = customer.whatsappCountry
+  const phoneCountry = customer.phoneCountry
   const whatsappDigits = phoneDigitsFor(whatsappCountry)
   const phoneDigits = phoneDigitsFor(phoneCountry)
   const whatsappExample = phoneExampleFor(whatsappCountry)
@@ -3506,6 +3511,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     if (!customer.noWhatsapp) {
       if (!onlyDigits(customer.whatsappPhone)) {
         errors.whatsappPhone = 'WhatsApp phone is required.'
+      } else if (!whatsappCountry) {
+        errors.whatsappPhone = 'Choose the country for this phone number.'
       } else if (customer.whatsappPhone.startsWith('+') || !isValidNationalPhone(customer.whatsappPhone, whatsappCountry)) {
         errors.whatsappPhone = `Enter a valid WhatsApp number for ${countryNameFor(whatsappCountry)}${whatsappExample ? `, for example ${whatsappExample}` : ''}.`
       }
@@ -3513,6 +3520,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     if (customer.noWhatsapp) {
       if (!onlyDigits(customer.phone)) {
         errors.phone = 'Phone number is required when WhatsApp is not available.'
+      } else if (!phoneCountry) {
+        errors.phone = 'Choose the country for this phone number.'
       } else if (customer.phone.startsWith('+') || !isValidNationalPhone(customer.phone, phoneCountry)) {
         errors.phone = `Enter a valid phone number for ${countryNameFor(phoneCountry)}${phoneExample ? `, for example ${phoneExample}` : ''}.`
       }
@@ -3992,9 +4001,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   <Input type="email" value={customer.email} onChange={(event) => setCustomerField({ email: event.target.value })} maxLength="255" style={fieldErrorStyle(customerErrors.email)} />
                 </Field>
 
-                <Field label="WhatsApp phone *" full error={customerErrors.whatsappPhone} hint={`${countryNameFor(whatsappCountry)} example: ${whatsappExample || `${whatsappDigits} digit number`}`}>
+                <Field label="WhatsApp phone *" full error={customerErrors.whatsappPhone} hint={whatsappCountry ? `${countryNameFor(whatsappCountry)} example: ${whatsappExample || `${whatsappDigits} digit number`}` : undefined}>
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <CountryCodePicker
+                      options={bookingCountryOptions}
                       value={whatsappCountry}
                       disabled={customer.noWhatsapp}
                       error={customerErrors.whatsappPhone}
@@ -4008,10 +4018,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       aria-label="WhatsApp phone number"
                       inputMode="tel"
                       disabled={customer.noWhatsapp}
-                      value={customer.whatsappPhone.startsWith('+') ? customer.whatsappPhone : formatNationalPhone(whatsappCountry, customer.whatsappPhone)}
+                      value={!whatsappCountry || customer.whatsappPhone.startsWith('+') ? customer.whatsappPhone : formatNationalPhone(whatsappCountry, customer.whatsappPhone)}
                       onChange={(event) => setBookingPhone('whatsappPhone', 'whatsappCountry', event.target.value)}
                       className="h-11 rounded-xl"
-                      placeholder={whatsappExample ? `Example: ${whatsappExample}` : `${whatsappDigits} digit number`}
+                      placeholder={!whatsappCountry ? 'Phone number' : whatsappExample ? `Example: ${whatsappExample}` : `${whatsappDigits} digit number`}
                       style={fieldErrorStyle(customerErrors.whatsappPhone)}
                     />
                   </div>
@@ -4027,9 +4037,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     I don't have WhatsApp
                   </label>
                 </div>
-                <Field label={customer.noWhatsapp ? 'Phone number *' : 'Phone number'} full error={customerErrors.phone} hint={customer.noWhatsapp ? `${countryNameFor(phoneCountry)} example: ${phoneExample || `${phoneDigits} digit number`}` : 'Only required if you do not have WhatsApp.'}>
+                <Field label={customer.noWhatsapp ? 'Phone number *' : 'Phone number'} full error={customerErrors.phone} hint={customer.noWhatsapp && !phoneCountry ? undefined : customer.noWhatsapp ? `${countryNameFor(phoneCountry)} example: ${phoneExample || `${phoneDigits} digit number`}` : 'Only required if you do not have WhatsApp.'}>
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <CountryCodePicker
+                      options={bookingCountryOptions}
                       value={phoneCountry}
                       disabled={!customer.noWhatsapp}
                       error={customerErrors.phone}
@@ -4043,10 +4054,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       aria-label="Phone number"
                       inputMode="tel"
                       disabled={!customer.noWhatsapp}
-                      value={customer.phone.startsWith('+') ? customer.phone : formatNationalPhone(phoneCountry, customer.phone)}
+                      value={!phoneCountry || customer.phone.startsWith('+') ? customer.phone : formatNationalPhone(phoneCountry, customer.phone)}
                       onChange={(event) => setBookingPhone('phone', 'phoneCountry', event.target.value)}
                       className="h-11 rounded-xl"
-                      placeholder={phoneExample ? `Example: ${phoneExample}` : `${phoneDigits} digit number`}
+                      placeholder={!phoneCountry ? 'Phone number' : phoneExample ? `Example: ${phoneExample}` : `${phoneDigits} digit number`}
                       style={fieldErrorStyle(customerErrors.phone)}
                     />
                   </div>
