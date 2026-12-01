@@ -1,7 +1,7 @@
 import { isCarSoldOut } from '../src/lib/availability.js'
 import { accommodationDetails, returnAccommodationErrors } from '../src/lib/accommodationDetails.js'
 import { cancellationTerms } from '../src/lib/cancellationPolicy.js'
-import { CRUISE_TERMINAL, hasCruiseTerminal } from '../src/lib/bookingLocations.js'
+import { tripUsesPassengerShuttle, CRUISE_TERMINAL, hasCruiseTerminal } from '../src/lib/bookingLocations.js'
 import { hasLuggageCount, luggageCountError } from '../src/lib/luggageRequirements.js'
 import { renderBookingCancelledEmail } from './cancellationEmail.mjs'
 import { normalizeReferralCode, publicReferral, resolveReferralPartner, createReferralSnapshot } from '../src/lib/referrals.js'
@@ -124,14 +124,14 @@ export function createBookingService({ store, emailer, analytics, onCreated, set
     let input = payload?.booking || payload
     const metaTracking = normalizeMetaTracking(payload?.tracking)
     if (!input || typeof input !== 'object') throw Object.assign(new Error('Booking payload is required.'), { statusCode: 400 })
-    const missing = ['carId', 'pickupDate', 'pickupTime', 'returnDate', 'customerName', 'customerEmail', 'passengerCount', 'paymentMethod', 'preferredLanguage'].filter((key) => !required(input[key]))
+    const missing = ['carId', 'pickupDate', 'pickupTime', 'returnDate', 'customerName', 'customerEmail', 'paymentMethod', 'preferredLanguage'].filter((key) => !required(input[key]))
     if (missing.length > 0) throw Object.assign(new Error(`Missing required booking fields: ${missing.join(', ')}`), { statusCode: 400 })
     const dateValidation = validateRentalDates(input.pickupDate, input.returnDate)
     if (!dateValidation.valid) throw Object.assign(new Error('Rental duration must be at least 1 day.'), { statusCode: 400 })
     if (!hasMinimumPickupLeadTime(input.pickupDate, input.pickupTime, now())) {
       throw Object.assign(new Error('Pickup time must be at or after the current time rounded up to the next half-hour.'), { statusCode: 400 })
     }
-    if (!Number.isInteger(Number(input.passengerCount)) || Number(input.passengerCount) < 1) {
+    if ((tripUsesPassengerShuttle(input) || input.passengerCount !== undefined) && (!Number.isInteger(Number(input.passengerCount)) || Number(input.passengerCount) < 1)) {
       throw Object.assign(new Error('Passenger count must be at least 1.'), { statusCode: 400 })
     }
     const luggageError = luggageCountError(input)
