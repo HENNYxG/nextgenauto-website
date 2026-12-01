@@ -5925,3 +5925,14 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
 /* Selected booking filters use the brand yellow; unselected filters retain their original appearance. */
 .admin-status-filter[aria-pressed="true"] { background: #ffefad; color: #101419; }
 .admin-status-filter[aria-pressed="true"] > span { background: #ffe59a; color: #101419; }
+
+.accommodation-suggestions {
+  z-index: 30;
+  background-color: #fff;
+  overflow: hidden;
+}
+
+.accommodation-suggestions [role="option"]:hover,
+.accommodation-suggestions [role="option"][aria-selected="true"] {
+  background-color: #f3f4f6;
+}
