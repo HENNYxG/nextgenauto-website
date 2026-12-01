@@ -18,8 +18,8 @@ export function returnAccommodationErrors(trip = {}) {
   const details = accommodationDetails(trip)
   if (details.returnAccommodationNotKnown) return {}
   const errors = {}
-  if (!details.returnAccommodationName) errors.returnAccommodationName = 'Return Hotel/Airbnb name is required, or select that it is not decided yet.'
-  if (!details.returnAccommodationAddress) errors.returnAccommodationAddress = 'Return Hotel/Airbnb address is required, or select that it is not decided yet.'
+  if (!details.returnAccommodationName) errors.returnAccommodationName = 'Return Hotel/Airbnb name is required.'
+  if (!details.returnAccommodationAddress) errors.returnAccommodationAddress = 'Return Hotel/Airbnb address is required.'
   if ((details.returnAccommodationName || '').length > 180) errors.returnAccommodationName = 'Return Hotel/Airbnb name must be 180 characters or fewer.'
   if ((details.returnAccommodationAddress || '').length > 240) errors.returnAccommodationAddress = 'Return Hotel/Airbnb address must be 240 characters or fewer.'
   return errors

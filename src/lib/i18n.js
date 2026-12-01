@@ -1493,14 +1493,14 @@ serviceTranslations.push(...[
     "Adres hotel/Airbnb bij inleveren *"
   ],
   [
-    "Return Hotel/Airbnb name is required, or select that it is not decided yet.",
-    "Introduzca el nombre del hotel/Airbnb de devolución o indique que aún no lo ha decidido.",
-    "Vul de naam van uw hotel/Airbnb bij inleveren in of geef aan dat u het nog niet weet."
+    "Return Hotel/Airbnb name is required.",
+    "Introduzca el nombre del hotel/Airbnb de devolución.",
+    "Vul de naam van uw hotel/Airbnb bij inleveren in."
   ],
   [
-    "Return Hotel/Airbnb address is required, or select that it is not decided yet.",
-    "Introduzca la dirección del hotel/Airbnb de devolución o indique que aún no lo ha decidido.",
-    "Vul het adres van uw hotel/Airbnb bij inleveren in of geef aan dat u het nog niet weet."
+    "Return Hotel/Airbnb address is required.",
+    "Introduzca la dirección del hotel/Airbnb de devolución.",
+    "Vul het adres van uw hotel/Airbnb bij inleveren in."
   ],
   [
     "Airport pickup WhatsApp:",
