@@ -32,10 +32,11 @@ export default function BookingInformation({ trip, settings, quote }) {
       <div className="rounded-2xl border border-border p-4"><h4 className="font-semibold">Security deposit</h4><p className="mt-2 text-sm leading-6"><strong className="rounded bg-primary/20 px-1">US$350</strong> <span>security deposit, always on a</span> <strong>credit card</strong>.</p><p className="mt-2 text-sm text-muted-foreground">The card must match the name on the reservation.</p></div>
     </div>
     <div className="mt-4 rounded-2xl border border-border p-4">
-      <h4 className="font-semibold">Cancellation for this request</h4>
-      {deadline ? <><p className="mt-2 text-sm"><strong>Free cancellation until</strong></p><p className="mt-1 text-base font-bold"><mark className="rounded bg-primary/25 px-1">{deadline}</mark> <span className="text-sm">(Aruba time)</span></p><p className="mt-2 text-sm"><span>At least</span> <strong>{terms.cutoffHours} <span>hours before pickup.</span></strong></p></> : <p className="mt-2 text-sm"><strong>Requests made within 72 hours of pickup have a cancellation charge of one day’s rental plus tax.</strong></p>}
-      {deadline && <p className="mt-3 text-sm leading-6">{t('After this deadline, the cancellation charge is one day’s rental plus tax.')}</p>}
-      {quote?.cancellationCharge && <p className="mt-3 text-sm"><strong>Cancellation charge if applicable:</strong> <strong>{`US$${quote.cancellationCharge.total.toFixed(2)}`}</strong> <span>including applicable tax.</span></p>}
+      <h4 className="font-semibold">{t(deadline ? 'Cancellation charge after the deadline' : 'Cancellation charge')}</h4>
+      {quote?.cancellationCharge && <p className="mt-1 text-3xl font-bold">{`US$${quote.cancellationCharge.total.toFixed(2)}`}</p>}
+      {deadline
+        ? <p className="mt-2 text-sm leading-6"><span>Free cancellation until</span> <strong>{deadline}</strong> <span>(Aruba time)</span>.</p>
+        : terms && <p className="mt-2 text-sm leading-6">{t('If you book within 72 hours of pickup and then cancel, we charge one day’s rental.')}</p>}
       <p className="mt-3 text-sm"><span>To cancel or change your request, contact us on WhatsApp at</span> <a className="font-semibold underline underline-offset-4" href={whatsapp} target="_blank" rel="noreferrer">{phone}</a> <span>with your reservation number.</span></p>
     </div>
     {trip.pickupLocation === AIRPORT_SHUTTLE_PICKUP && <div className="mt-5 text-sm font-semibold">
