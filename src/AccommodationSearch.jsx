@@ -97,12 +97,13 @@ export default function AccommodationSearch({ inputComponent: Input, value, onCh
       aria-controls={places.length ? listId : undefined} aria-activedescendant={highlight >= 0 ? listId + highlight : undefined}
       value={value} onChange={event => { onChange(event.target.value); reset(event.target.value.trim()) }}
       onBlur={() => { if (query) reset(); token.current = null }} onKeyDown={handleKey} />
-    {places.length > 0 && <div className="absolute z-30 mt-1 w-full rounded-xl border bg-white shadow-lg">
+    {places.length > 0 && <div className="accommodation-suggestions absolute mt-1 w-full rounded-xl border shadow-lg">
       <ul id={listId} role="listbox" aria-labelledby={id}>
         {places.map((place, index) => <li role="option" id={listId + index} key={place.placeId}
-          aria-selected={index === highlight} className="cursor-pointer px-3 py-2 text-sm hover:bg-gray-100 aria-selected:bg-gray-100"
+          aria-selected={index === highlight} className="cursor-pointer px-3 py-2 text-sm"
           onMouseDown={event => event.preventDefault()} onClick={() => choose(place)}>
-          <strong>{place.mainText.text}</strong> {place.secondaryText?.text}
+          <strong>{place.mainText.text}</strong>
+          <span className="block text-muted-foreground">{place.secondaryText?.text}</span>
         </li>)}
       </ul>
       <div translate="no" className="px-3 pb-2 text-xs text-[#5e5e5e]">Google Maps</div>
