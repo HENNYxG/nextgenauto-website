@@ -1,6 +1,6 @@
 import React from 'react'
 import { MapPin, ArrowUpRight } from 'lucide-react'
-import { cancellationPolicySummary, cancellationTerms } from './lib/cancellationPolicy.js'
+import { cancellationPolicySummary, cancellationTerms, customerPolicyText } from './lib/cancellationPolicy.js'
 import { localeFromPath, localizedPath, translateText } from './lib/i18n.js'
 import { AIRPORT_SHUTTLE_PICKUP } from './lib/airportFlight.js'
 
@@ -11,9 +11,7 @@ export function AirportMeetingButton() {
 
 export function CancellationPolicyDetails() {
   return <div className="space-y-4 text-sm leading-6">
-    <p><strong>Booked more than 7 days before pickup:</strong> free cancellation at least <strong>72 hours</strong> before pickup.</p>
-    <p><strong>Booked more than 72 hours and up to 7 days before pickup:</strong> free cancellation at least <strong>48 hours</strong> before pickup.</p>
-    <p><strong>Booked within 72 hours of pickup, or canceling after your deadline:</strong> the charge is <strong>one day’s rental plus tax</strong>.</p>
+    <p>{translateText(cancellationPolicySummary, localeFromPath(window.location.pathname))}</p>
   </div>
 }
 
@@ -36,11 +34,14 @@ export default function BookingInformation({ trip, settings, quote }) {
       <summary className="cursor-pointer font-semibold">{t('Cancellation policy')}</summary>
       {deadline && <p className="mt-2 leading-6">{t('Free cancellation until')} <strong>{deadline}</strong> {t('(Aruba time)')}.</p>}
       {fee && <p className="mt-2 leading-6">{t(deadline ? 'After that, the cancellation fee is' : 'If you cancel this booking, the fee is')} <strong>{fee}</strong>.</p>}
+    </details>
+    <details className="mt-3 text-sm">
+      <summary className="cursor-pointer font-semibold">{t('How to cancel')}</summary>
       <p className="mt-2 leading-6"><a className="font-semibold underline underline-offset-4" href={whatsapp} target="_blank" rel="noreferrer">{t('Contact us on WhatsApp')} ({phone})</a> {t('with your reservation number.')}</p>
     </details>
     {trip.pickupLocation === AIRPORT_SHUTTLE_PICKUP && <div className="mt-5 text-sm font-semibold">
       <AirportMeetingButton />
     </div>}
-    <details className="mt-5 border-t border-border pt-4 text-sm"><summary className="cursor-pointer font-semibold">More rental information</summary><p className="mt-3 text-sm"><strong>{`US$${settings.minimumRentalCharge ?? 185}`}</strong> <span>minimum vehicle rental before tax.</span></p><p className="mt-3 whitespace-pre-line leading-6 text-muted-foreground">{String(settings.policies || '').replace(/ *If already paid, the remaining amount is refunded\./g, '').replace(/Free cancellation up to 48 hours before pickup\./g, cancellationPolicySummary).replace(cancellationPolicySummary, t(cancellationPolicySummary))}</p></details>
+    <details className="mt-5 border-t border-border pt-4 text-sm"><summary className="cursor-pointer font-semibold">More rental information</summary><p className="mt-3 text-sm"><strong>{`US$${settings.minimumRentalCharge ?? 185}`}</strong> <span>minimum vehicle rental before tax.</span></p><p className="mt-3 whitespace-pre-line leading-6 text-muted-foreground">{customerPolicyText(settings.policies, t(cancellationPolicySummary))}</p></details>
   </section>
 }

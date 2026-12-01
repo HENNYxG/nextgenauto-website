@@ -1,3 +1,4 @@
+import { customerPolicyText } from '../src/lib/cancellationPolicy.js'
 import { validateSoldOutCarsPatch } from '../src/lib/availability.js'
 import { normalizePartners, validatePartnersPatch } from '../src/lib/referrals.js'
 import { normalizeServiceSettings, validateServiceSettingsPatch } from '../src/lib/servicePricing.js'
@@ -31,6 +32,7 @@ export function normalizeSiteData(input = {}) {
   data.partners = normalizePartners(input.partners)
   if (input.settings && typeof input.settings === 'object') {
     data.settings = { ...data.settings, ...input.settings }
+    data.settings.policies = customerPolicyText(data.settings.policies)
     // Keep the existing pickup number when upgrading settings saved before
     // pickup and reservations had separate contact fields.
     data.settings.pickupPhone = String(input.settings.pickupPhone || '').trim() || String(data.settings.phone).trim()
