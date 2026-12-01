@@ -2540,7 +2540,7 @@ function Field({ label, id, children, full, error, hint, className = '' }) {
     'aria-describedby': error || hint ? messageId : undefined,
   }) : children
   return (
-    <div className={classNames('space-y-2', full && 'sm:col-span-2', className)}>
+    <div data-field-error={error ? "true" : undefined} className={classNames('space-y-2', full && 'sm:col-span-2', className)}>
       <Label htmlFor={fieldId} className="text-xs font-semibold uppercase tracking-wider text-muted-foreground" style={error ? { color: '#dc2626' } : undefined}>{label}</Label>
       {boundChildren}
       {error && <p id={messageId} className="text-sm" style={{ color: '#dc2626' }}>{error}</p>}
@@ -3170,6 +3170,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     luggageCount: '',
     paymentMethod: 'Cash',
     preferredLanguage: ({ es: 'Spanish', nl: 'Dutch' })[localeFromPath(window.location.pathname)] || 'English',
+    returnAccommodationSameAsPickup: true,
     pickupAccommodationName: '',
     pickupAccommodationAddress: '',
     returnAccommodationName: '',
@@ -3344,6 +3345,31 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     })
   }
 
+  function focusFirstBookingError() {
+    requestAnimationFrame(() => {
+      const field = bookingShellRef.current?.querySelector('[data-field-error="true"]')
+      const control = field?.querySelector('input:not([disabled]), select:not([disabled]), textarea:not([disabled])') ?? field?.querySelector('button:not([disabled])')
+      if (!control) return
+      control.focus({ preventScroll: true })
+      field.scrollIntoView({ block: 'center', behavior: 'instant' })
+    })
+  }
+
+  function setBookingPhone(field, countryField, value) {
+    if (value.trimStart().startsWith('+')) {
+      const parser = new AsYouType()
+      parser.input(value)
+      const parsed = parser.getNumber()
+      if (parsed?.country && parsed.isPossible()) {
+        setCustomerField({ [countryField]: parsed.country, [field]: parsed.nationalNumber })
+        return
+      }
+      setCustomerField({ [field]: value.trimStart() })
+      return
+    }
+    setCustomerField({ [field]: onlyDigits(value) })
+  }
+
   function setCustomerField(patch, clearKeys = Object.keys(patch)) {
     setCustomer((current) => ({ ...current, ...patch }))
     setCustomerErrors((current) => {
@@ -3464,14 +3490,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     if (!customer.noWhatsapp) {
       if (!onlyDigits(customer.whatsappPhone)) {
         errors.whatsappPhone = 'WhatsApp phone is required.'
-      } else if (!isValidNationalPhone(customer.whatsappPhone, whatsappCountry)) {
+      } else if (customer.whatsappPhone.startsWith('+') || !isValidNationalPhone(customer.whatsappPhone, whatsappCountry)) {
         errors.whatsappPhone = `Enter a valid WhatsApp number for ${countryNameFor(whatsappCountry)}${whatsappExample ? `, for example ${whatsappExample}` : ''}.`
       }
     }
     if (customer.noWhatsapp) {
       if (!onlyDigits(customer.phone)) {
         errors.phone = 'Phone number is required when WhatsApp is not available.'
-      } else if (!isValidNationalPhone(customer.phone, phoneCountry)) {
+      } else if (customer.phone.startsWith('+') || !isValidNationalPhone(customer.phone, phoneCountry)) {
         errors.phone = `Enter a valid phone number for ${countryNameFor(phoneCountry)}${phoneExample ? `, for example ${phoneExample}` : ''}.`
       }
     }
@@ -3484,6 +3510,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         field_count: Object.keys(errors).length,
         fields: Object.keys(errors).join(','),
       }))
+      focusFirstBookingError()
       data.toast('Please fix the highlighted fields.', 'error')
       return false
     }
@@ -3529,6 +3556,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         fields: Object.keys(errors).join(','),
       }))
       setStep(3)
+      focusFirstBookingError()
       data.toast('Please fix the highlighted fields.', 'error')
       return false
     }
@@ -3954,15 +3982,15 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       label="WhatsApp country code"
                       onChange={(country) => setCustomerField({
                         whatsappCountry: country,
-                        whatsappPhone: onlyDigits(customer.whatsappPhone).slice(0, phoneDigitsFor(country)),
+                        whatsappPhone: customer.whatsappPhone,
                       }, ['whatsappPhone'])}
                     />
                     <Input
                       aria-label="WhatsApp phone number"
                       inputMode="tel"
                       disabled={customer.noWhatsapp}
-                      value={formatNationalPhone(whatsappCountry, customer.whatsappPhone)}
-                      onChange={(event) => setCustomerField({ whatsappPhone: onlyDigits(event.target.value).slice(0, whatsappDigits) })}
+                      value={customer.whatsappPhone.startsWith('+') ? customer.whatsappPhone : formatNationalPhone(whatsappCountry, customer.whatsappPhone)}
+                      onChange={(event) => setBookingPhone('whatsappPhone', 'whatsappCountry', event.target.value)}
                       className="h-11 rounded-xl"
                       placeholder={whatsappExample ? `Example: ${whatsappExample}` : `${whatsappDigits} digit number`}
                       style={fieldErrorStyle(customerErrors.whatsappPhone)}
@@ -3989,15 +4017,15 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       label="Phone country code"
                       onChange={(country) => setCustomerField({
                         phoneCountry: country,
-                        phone: onlyDigits(customer.phone).slice(0, phoneDigitsFor(country)),
+                        phone: customer.phone,
                       }, ['phone'])}
                     />
                     <Input
                       aria-label="Phone number"
                       inputMode="tel"
                       disabled={!customer.noWhatsapp}
-                      value={formatNationalPhone(phoneCountry, customer.phone)}
-                      onChange={(event) => setCustomerField({ phone: onlyDigits(event.target.value).slice(0, phoneDigits) })}
+                      value={customer.phone.startsWith('+') ? customer.phone : formatNationalPhone(phoneCountry, customer.phone)}
+                      onChange={(event) => setBookingPhone('phone', 'phoneCountry', event.target.value)}
                       className="h-11 rounded-xl"
                       placeholder={phoneExample ? `Example: ${phoneExample}` : `${phoneDigits} digit number`}
                       style={fieldErrorStyle(customerErrors.phone)}
@@ -4109,9 +4137,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     <>
                       <div className="sm:col-span-2 space-y-3 rounded-2xl border border-border p-4">
                         <p className="font-semibold">Your return accommodation</p>
-                        {needsPickupAccommodation && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-primary" checked={trip.returnAccommodationSameAsPickup === true} onChange={event => setTripField({ returnAccommodationSameAsPickup: event.target.checked, returnAccommodationNotKnown: false }, ['returnAccommodationName', 'returnAccommodationAddress'])} /><span>Same hotel/Airbnb as pickup</span></label>}
+                        {needsPickupAccommodation && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-primary" checked={trip.returnAccommodationSameAsPickup === true} onChange={event => setTripField({ returnAccommodationSameAsPickup: event.target.checked, returnAccommodationNotKnown: false }, ['returnAccommodationName', 'returnAccommodationAddress'])} /><span>Same address as pickup</span></label>}
                         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-primary" checked={trip.returnAccommodationNotKnown === true} onChange={event => setTripField({ returnAccommodationNotKnown: event.target.checked, returnAccommodationSameAsPickup: false }, ['returnAccommodationName', 'returnAccommodationAddress'])} /><span>I have not decided my return accommodation yet</span></label>
-                        {accommodationDetails(trip).returnAccommodationSameAsPickup && <p className="text-sm text-muted-foreground" role="status">{trip.pickupAccommodationName} · {trip.pickupAccommodationAddress}</p>}
+                        {accommodationDetails(trip).returnAccommodationSameAsPickup && <p className="text-sm text-muted-foreground" role="status">{[trip.pickupAccommodationName, trip.pickupAccommodationAddress].filter(Boolean).join(' · ')}</p>}
                         {trip.returnAccommodationNotKnown && <p className="text-sm leading-6 text-muted-foreground" role="status"><span>Once you know, send your return hotel/Airbnb name and address on WhatsApp at</span> <a className="font-semibold underline" href={whatsappHrefFor(data.settings)} target="_blank" rel="noreferrer">{data.settings.phone}</a>.</p>}
                       </div>
                       {!accommodationDetails(trip).returnAccommodationSameAsPickup && !trip.returnAccommodationNotKnown && <>
