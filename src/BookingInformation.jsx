@@ -22,6 +22,7 @@ export default function BookingInformation({ trip, settings, quote }) {
   const t = value => translateText(value, locale)
   const terms = cancellationTerms({ pickupDate: trip.pickupDate, pickupTime: trip.pickupTime })
   const deadline = terms?.freeCancellationUntil && new Intl.DateTimeFormat({ en: 'en-US', es: 'es-ES', nl: 'nl-NL' }[locale], { timeZone: 'America/Aruba', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(terms.freeCancellationUntil))
+  const fee = quote.cancellationCharge && `US$${quote.cancellationCharge.total.toFixed(2)}`
   const phone = settings.phone || '+297 7428545'
   const whatsapp = `https://wa.me/${phone.replace(/\D/g, '')}`
   return <section className="rounded-3xl border border-border bg-card p-6 sm:p-8" aria-label={t('Before you send your request')}>
@@ -31,13 +32,12 @@ export default function BookingInformation({ trip, settings, quote }) {
       <div className="rounded-2xl border border-border p-4"><h4 className="font-semibold">Your total</h4><p className="mt-2 text-sm leading-6">Your total includes the services and extras selected above.</p><p className="mt-3 text-2xl font-bold">{`US$${Number(quote.total).toFixed(2)}`}</p></div>
       <div className="rounded-2xl border border-border p-4"><h4 className="font-semibold">Security deposit</h4><p className="mt-2 text-sm leading-6"><strong className="rounded bg-primary/20 px-1">US$350</strong> <span>security deposit, always on a</span> <strong>credit card</strong>.</p><p className="mt-2 text-sm text-muted-foreground">The card must match the name on the reservation.</p></div>
     </div>
-    <div className="mt-4 rounded-2xl border border-border p-4">
-      <h4 className="font-semibold">Cancellation for this request</h4>
-      {deadline ? <><p className="mt-2 text-sm"><strong>Free cancellation until</strong></p><p className="mt-1 text-base font-bold"><mark className="rounded bg-primary/25 px-1">{deadline}</mark> <span className="text-sm">(Aruba time)</span></p><p className="mt-2 text-sm"><span>At least</span> <strong>{terms.cutoffHours} <span>hours before pickup.</span></strong></p></> : <p className="mt-2 text-sm"><strong>Requests made within 72 hours of pickup have a cancellation charge of one day’s rental plus tax.</strong></p>}
-      {deadline && <p className="mt-3 text-sm leading-6">{t('After this deadline, the cancellation charge is one day’s rental plus tax.')}</p>}
-      {quote?.cancellationCharge && <p className="mt-3 text-sm"><strong>Cancellation charge if applicable:</strong> <strong>{`US$${quote.cancellationCharge.total.toFixed(2)}`}</strong> <span>including applicable tax.</span></p>}
-      <p className="mt-3 text-sm"><span>To cancel or change your request, contact us on WhatsApp at</span> <a className="font-semibold underline underline-offset-4" href={whatsapp} target="_blank" rel="noreferrer">{phone}</a> <span>with your reservation number.</span></p>
-    </div>
+    <details className="mt-4 border-t border-border pt-4 text-sm">
+      <summary className="cursor-pointer font-semibold">{t('Cancellation policy')}</summary>
+      {deadline && <p className="mt-2 leading-6">{t('Free cancellation until')} <strong>{deadline}</strong> {t('(Aruba time)')}.</p>}
+      {fee && <p className="mt-2 leading-6">{t(deadline ? 'After that, the cancellation fee is' : 'If you cancel this booking, the fee is')} <strong>{fee}</strong>.</p>}
+      <p className="mt-2 leading-6"><a className="font-semibold underline underline-offset-4" href={whatsapp} target="_blank" rel="noreferrer">{t('Contact us on WhatsApp')} ({phone})</a> {t('with your reservation number.')}</p>
+    </details>
     {trip.pickupLocation === AIRPORT_SHUTTLE_PICKUP && <div className="mt-5 text-sm font-semibold">
       <AirportMeetingButton />
     </div>}
