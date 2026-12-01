@@ -1,4 +1,5 @@
-import { localeFromPath, localizedPath, stripLocalePath } from './lib/i18n.js'
+import { cancellationPolicySummary } from './lib/cancellationPolicy.js'
+import { localeFromPath, localizedPath, stripLocalePath, translateText } from './lib/i18n.js'
 
 const canonicalOrigin = 'https://carsnextgen.com'
 const brandName = 'Next Gen Auto'
@@ -843,7 +844,7 @@ function staticRouteContent(basePath, meta, locale) {
         paragraphs: [
           `Rentals are offered by ${legalBusinessName}. The primary driver must be at least 21, hold a valid driver’s license, and present matching identification at pickup. Additional drivers must be named on the signed rental agreement.`,
           'Vehicles may be used only on public, paved roads in Aruba. The fuel policy is full-to-full, smoking is not permitted, and the renter remains responsible for tickets, missing items, unusual cleaning, and damage that is not covered by the selected protection.',
-          'Basic Third-Party Liability is included. Optional coverage may be available at pickup. Cancellation deadlines depend on when the booking was made. See the cancellation policy for the applicable deadline and one-day vehicle charge plus tax.',
+          `Basic Third-Party Liability is included. Optional coverage may be available at pickup. ${cancellationPolicySummary}`,
         ],
       },
       es: {
@@ -851,7 +852,7 @@ function staticRouteContent(basePath, meta, locale) {
         paragraphs: [
           `Los alquileres son ofrecidos por ${legalBusinessName}. El conductor principal debe tener al menos 21 años, presentar una licencia de conducir válida y una identificación correspondiente. Los conductores adicionales deben figurar en el contrato firmado.`,
           'Los vehículos solo pueden circular por vías públicas y pavimentadas de Aruba. La política de combustible es lleno a lleno, no se permite fumar y el arrendatario responde por multas, artículos faltantes, limpieza extraordinaria y daños no cubiertos por la protección elegida.',
-          'La Responsabilidad Civil Básica está incluida. Puede haber coberturas opcionales al recoger el vehículo. La cancelación es gratuita hasta 48 horas antes de la recogida y el contrato firmado establece las condiciones finales.',
+          `La Responsabilidad Civil Básica está incluida. Puede haber coberturas opcionales al recoger el vehículo. ${translateText(cancellationPolicySummary, locale)} El contrato firmado establece las condiciones finales.`,
         ],
       },
       nl: {
@@ -859,7 +860,7 @@ function staticRouteContent(basePath, meta, locale) {
         paragraphs: [
           `De huurauto’s worden aangeboden door ${legalBusinessName}. De hoofdbestuurder moet minimaal 21 jaar zijn, een geldig rijbewijs en bijpassend identiteitsbewijs tonen. Extra bestuurders moeten in de ondertekende huurovereenkomst staan.`,
           'Voertuigen mogen alleen op openbare, verharde wegen op Aruba worden gebruikt. Het brandstofbeleid is vol-vol, roken is verboden en de huurder blijft verantwoordelijk voor boetes, ontbrekende zaken, bijzondere schoonmaak en niet-gedekte schade.',
-          'Een basis WA-verzekering is inbegrepen. Aanvullende dekking kan bij het ophalen beschikbaar zijn. Annuleren is gratis tot 48 uur voor het ophalen; lees alle voorwaarden zorgvuldig, want de ondertekende huurovereenkomst bepaalt de definitieve afspraken voor elke reservering.',
+          `Een basis WA-verzekering is inbegrepen. Aanvullende dekking kan bij het ophalen beschikbaar zijn. ${translateText(cancellationPolicySummary, locale)} De ondertekende huurovereenkomst bepaalt de definitieve afspraken voor elke reservering.`,
         ],
       },
     })
