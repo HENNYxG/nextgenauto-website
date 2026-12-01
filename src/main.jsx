@@ -1,7 +1,7 @@
 import BookingAlerts from './BookingAlerts.jsx'
 import { availabilityWhatsappMessage } from './lib/availabilityContact.js'
 import BookingInformation, { AirportMeetingButton, CancellationPolicyDetails } from './BookingInformation.jsx'
-import { accommodationDetails, returnAccommodationErrors } from './lib/accommodationDetails.js'
+import { accommodationDetails, typedStreetAddress, returnAccommodationErrors } from './lib/accommodationDetails.js'
 import { cancellationPolicySummary } from './lib/cancellationPolicy.js'
 import AccommodationSearch from './AccommodationSearch.jsx'
 import { tripUsesPassengerShuttle, OFFICE_RETURN, CRUISE_TERMINAL, pickupLocationOptions, dropoffLocationOptions, hasCruiseTerminal } from './lib/bookingLocations.js'
@@ -3551,11 +3551,13 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     if (trip.pickupDate && trip.returnDate && !validateRentalDates(trip.pickupDate, trip.returnDate).valid) {
       errors.returnDate = 'Return date must be at least 1 day after pickup.'
     }
-    if (needsPickupAccommodation && !trip.pickupAccommodationName.trim()) {
-      errors.pickupAccommodationName = 'Pickup Hotel/Airbnb name is required.'
-    }
+    const addressPrompt = 'Select the hotel from the suggestions or enter its street address.'
     if (needsPickupAccommodation && !trip.pickupAccommodationAddress.trim()) {
-      errors.pickupAccommodationAddress = 'Pickup Hotel/Airbnb address is required.'
+      errors.pickupAccommodationName = addressPrompt
+    }
+    if (errors.returnAccommodationAddress) {
+      if (!accommodationDetails(trip).returnAccommodationSameAsPickup) errors.returnAccommodationName = addressPrompt
+      delete errors.returnAccommodationAddress
     }
     if (needsPassengerCount && (!Number.isInteger(Number(trip.passengerCount)) || Number(trip.passengerCount) < 1)) {
       errors.passengerCount = 'Number of passengers is required.'
@@ -4121,43 +4123,31 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     </Select>
                   </Field>
                   {needsPickupAccommodation && (
-                    <>
-                      <Field label="Pickup Hotel/Airbnb name *" error={tripErrors.pickupAccommodationName}>
+                      <Field full label="Pickup hotel name or Airbnb address *" error={tripErrors.pickupAccommodationName}
+                        hint={trip.pickupAccommodationAddress && trip.pickupAccommodationAddress !== trip.pickupAccommodationName.trim() ? trip.pickupAccommodationAddress : undefined}>
                         <AccommodationSearch inputComponent={Input} value={trip.pickupAccommodationName}
-                          onChange={name => setTripField({ pickupAccommodationName: name })}
+                          placeholder="Enter a hotel name or street address"
+                          onChange={text => setTripField({ pickupAccommodationName: text, pickupAccommodationAddress: typedStreetAddress(text) })}
                           onSelect={(name, address) => setTripField({ pickupAccommodationName: name, pickupAccommodationAddress: address })}
                           style={fieldErrorStyle(tripErrors.pickupAccommodationName)} />
                       </Field>
-                      <Field label="Pickup Hotel/Airbnb address *" error={tripErrors.pickupAccommodationAddress}>
-                        <Input
-                          value={trip.pickupAccommodationAddress}
-                          onChange={(event) => {
-                            setTrip({ ...trip, pickupAccommodationAddress: event.target.value })
-                            setTripErrors((current) => ({ ...current, pickupAccommodationAddress: undefined }))
-                          }}
-                          maxLength="240"
-                          className="h-11 rounded-xl"
-                          required
-                          aria-invalid={!!tripErrors.pickupAccommodationAddress}
-                          style={fieldErrorStyle(tripErrors.pickupAccommodationAddress)}
-                        />
-                      </Field>
-                    </>
                   )}
                   {needsReturnAccommodation && (
                     <>
                       <div className="sm:col-span-2 space-y-3 rounded-2xl border border-border p-4">
                         <p className="font-semibold">Your return accommodation</p>
                         {needsPickupAccommodation && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-primary" checked={trip.returnAccommodationSameAsPickup === true} onChange={event => setTripField({ returnAccommodationSameAsPickup: event.target.checked }, ['returnAccommodationName', 'returnAccommodationAddress'])} /><span>Same address as pickup</span></label>}
-                        {accommodationDetails(trip).returnAccommodationSameAsPickup && <p className="text-sm text-muted-foreground" role="status">{[trip.pickupAccommodationName, trip.pickupAccommodationAddress].filter(Boolean).join(' · ')}</p>}
+                        {accommodationDetails(trip).returnAccommodationSameAsPickup && <p className="text-sm text-muted-foreground" role="status">{[...new Set([trip.pickupAccommodationName.trim(), trip.pickupAccommodationAddress].filter(Boolean))].join(' · ')}</p>}
                       </div>
                       {!accommodationDetails(trip).returnAccommodationSameAsPickup && <>
-                        <Field label="Return Hotel/Airbnb name *" error={tripErrors.returnAccommodationName}>
-                          <AccommodationSearch inputComponent={Input} value={trip.returnAccommodationName}
-                            onChange={name => setTripField({ returnAccommodationName: name })}
-                            onSelect={(name, address) => setTripField({ returnAccommodationName: name, returnAccommodationAddress: address })} />
-                        </Field>
-                        <Field label="Return Hotel/Airbnb address *" error={tripErrors.returnAccommodationAddress}><Input required value={trip.returnAccommodationAddress} onChange={event => setTripField({ returnAccommodationAddress: event.target.value })} maxLength="240" aria-invalid={!!tripErrors.returnAccommodationAddress} className="h-11 rounded-xl" /></Field>
+                      <Field full label="Return hotel name or Airbnb address *" error={tripErrors.returnAccommodationName}
+                        hint={trip.returnAccommodationAddress && trip.returnAccommodationAddress !== trip.returnAccommodationName.trim() ? trip.returnAccommodationAddress : undefined}>
+                        <AccommodationSearch inputComponent={Input} value={trip.returnAccommodationName}
+                          placeholder="Enter a hotel name or street address"
+                          onChange={text => setTripField({ returnAccommodationName: text, returnAccommodationAddress: typedStreetAddress(text) })}
+                          onSelect={(name, address) => setTripField({ returnAccommodationName: name, returnAccommodationAddress: address })}
+                          style={fieldErrorStyle(tripErrors.returnAccommodationName)} />
+                      </Field>
                       </>}
                     </>
                   )}

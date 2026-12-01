@@ -1,5 +1,14 @@
 const isHotel = (value) => /hotel\/airbnb/i.test(String(value || ''))
 
+// Aruba addresses can be a neighborhood plus house number (e.g. Palm Beach 12).
+export function typedStreetAddress(value) {
+  const text = value.trim()
+  if (!/\p{L}{2}/u.test(text)) return ''
+  const houseNumber = /(?:^|[\s,])\d+[a-z]?(?=$|[\s,/-])/i
+  const namedStreet = /\b(?:road|avenue|boulevard|blvd|straat|laan|weg)\b|\p{L}{2,}(?:straat|laan|weg)\b/iu
+  return houseNumber.test(text) || (text.split(/\s+/).length > 1 && namedStreet.test(text)) ? text : ''
+}
+
 export function accommodationDetails(trip = {}) {
   const pickupHotel = isHotel(trip.pickupLocation)
   const returnHotel = isHotel(trip.returnLocation)
