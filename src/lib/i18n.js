@@ -1337,7 +1337,6 @@ serviceTranslations.push(...[
     "La tarjeta debe estar a nombre de la persona de la reserva.",
     "De kaart moet op dezelfde naam staan als de reservering."
   ],
-  ['If you miss your pickup without canceling, the fee is one day’s rental.', 'Si no cancela y no se presenta a recoger el vehículo, el cargo equivale a un día de alquiler.', 'Als u de auto niet ophaalt en niet hebt geannuleerd, betaalt u één dag huur.'],
   ['Contact us on WhatsApp with your reservation number.', 'Contáctenos por WhatsApp con su número de reserva.', 'Neem via WhatsApp contact met ons op en vermeld uw reserveringsnummer.'],
   ['Open WhatsApp', 'Abrir WhatsApp', 'Open WhatsApp'],
   ['Or email', 'O envíenos un correo a', 'Of mail naar'],
@@ -1352,8 +1351,9 @@ serviceTranslations.push(...[
   ['Hi Next Gen! I’d like help changing or cancelling my reservation. My reservation number is _____.', '¡Hola, Next Gen! Necesito ayuda para modificar o cancelar mi reserva. Mi número de reserva es _____.', 'Hallo Next Gen! Ik wil graag hulp bij het wijzigen of annuleren van mijn reservering. Mijn reserveringsnummer is _____.'],
   ['Call us', 'Llámenos', 'Bel ons'],
   ['Cancel for free up to 48 hours before pickup. After that, the fee is one day’s rental.', 'Puede cancelar gratis hasta 48 horas antes de la recogida. Después, el cargo equivale a un día de alquiler.', 'U kunt tot 48 uur vóór het ophalen gratis annuleren. Daarna betaalt u één dag huur.'],
-  ['If you cancel this booking, the fee is', 'Si cancela esta reserva, el cargo es de', 'Als u deze boeking annuleert, betaalt u'],
-  ['After that, the cancellation fee is', 'Después, el cargo por cancelación es de', 'Daarna bedragen de annuleringskosten'],
+  ['If you cancel or miss pickup, the fee is', 'Si cancela o no se presenta a recoger el vehículo, el cargo es de', 'Als u annuleert of de auto niet ophaalt, betaalt u'],
+  ['After that, the fee is', 'Después, el cargo es de', 'Daarna betaalt u'],
+  [', even if you miss pickup.', ', incluso si no se presenta a recoger el vehículo.', ', ook als u de auto niet ophaalt.'],
   ['Contact us on WhatsApp', 'Contáctenos por WhatsApp', 'Neem contact met ons op via WhatsApp'],
   [
     "Cancellation for this request",
@@ -1361,7 +1361,7 @@ serviceTranslations.push(...[
     "Annulering van deze aanvraag"
   ],
   [
-    "Free cancellation until",
+    "Cancel for free until",
     "Cancelación gratuita hasta",
     "Gratis annuleren tot"
   ],

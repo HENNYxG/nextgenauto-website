@@ -33,9 +33,10 @@ export default function BookingInformation({ trip, settings, quote, reservations
     </div>
     <details className="mt-4 border-t border-border pt-4 text-sm">
       <summary className="cursor-pointer font-semibold">{t('Cancellation policy')}</summary>
-      {deadline && <p className="mt-2 leading-6">{t('Free cancellation until')} <strong>{deadline}</strong> {t('(Aruba time)')}.</p>}
-      {fee && <p className="mt-2 leading-6">{t(deadline ? 'After that, the cancellation fee is' : 'If you cancel this booking, the fee is')} <strong>{fee}</strong>.</p>}
-      <p className="mt-2 leading-6">{t('If you miss your pickup without canceling, the fee is one day’s rental.')}</p>
+      {deadline && <p className="mt-2 leading-6">{t('Cancel for free until')} <strong>{deadline}</strong> {t('(Aruba time)')}.</p>}
+      {fee && <p className="mt-2 leading-6">
+        {t(deadline ? 'After that, the fee is' : 'If you cancel or miss pickup, the fee is')} <strong>{fee}</strong>{deadline ? t(', even if you miss pickup.') : '.'}
+      </p>}
     </details>
     <details className="mt-3 text-sm">
       <summary className="cursor-pointer font-semibold">{t('How to cancel')}</summary>
