@@ -3168,7 +3168,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     returnTime: '08:00',
     afterHoursDropoff: false,
     pickupLocation: initialLocation,
-    returnLocation: dropoffLocationOptions[0],
+    returnLocation: '',
     flightArrivalDate: initialDates.pickup,
     flightArrivalTime: '',
     flightNumber: '',
@@ -3479,7 +3479,6 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         : eligiblePickupTimeOptions(pickup, current.afterHoursPickup)[0]?.value || '',
       returnDate: ret,
       pickupLocation,
-      returnLocation: current.returnLocation || dropoffLocationOptions[0],
       flightArrivalDate: current.flightArrivalDate || pickup,
     }))
     trackEvent('booking_dates_selected', {
@@ -4116,6 +4115,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   </div>
                   <Field label="Return location *" error={tripErrors.returnLocation} className="booking-trip-location-field">
                     <Select icon={MapPin} aria-invalid={!!tripErrors.returnLocation} style={fieldErrorStyle(tripErrors.returnLocation)} value={trip.returnLocation} onChange={(event) => setTripField({ returnLocation: event.target.value })} className="h-11 w-full rounded-xl">
+                      <option value="" disabled>Select return location</option>
                       {dropoffLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'return', data.settings, trip.returnDate)}</option>)}
                     </Select>
                   </Field>
