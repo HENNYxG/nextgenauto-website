@@ -6,9 +6,9 @@ import { isAfterHoursTime, afterHoursSelectionCount, calculateRentalQuote } from
 import { createBookingService } from '../server/bookingService.mjs'
 import { prepareHostedEmail, renderPickupInstructionsEmail, renderBookingReceivedCustomerEmail } from '../server/emailTemplates.mjs'
 
-test('cancellation windows use exact Aruba instants and distinguish 72 hours and 7 days', () => {
+test('cancellation windows use exact Aruba instants with one inclusive 48-hour cutoff', () => {
   const trip = { pickupDate: '2026-12-10', pickupTime: '08:00' }
-  for (const [hours, cutoff] of [[169,72],[168,48],[73,48],[72,null],[12,null]]) {
+  for (const [hours, cutoff] of [[169,48],[168,48],[72,48],[48.001,48],[48,48],[47.999,null],[12,null]]) {
     const bookedAt = new Date(Date.parse('2026-12-10T12:00:00Z') - hours * 3600000)
     const result = cancellationTerms({ ...trip, bookedAt })
     assert.equal(result.cutoffHours, cutoff)
@@ -44,7 +44,7 @@ test('server enforces time-derived fees and lodging choices and snapshots the ne
   assert.deepEqual(saved.cancellationCharge,{vehicleRate:50,tax:3.5,total:53.5})
   assert.equal(saved.afterHoursPickup,true);assert.equal(saved.afterHoursDropoff,true)
   assert.equal(saved.addonDetails.find(x=>x.id==='after-hours').total,50)
-  assert.equal(saved.returnAccommodationAddress,'Address');assert.equal(saved.cancellationPolicy.cutoffHours,72)
+  assert.equal(saved.returnAccommodationAddress,'Address');assert.equal(saved.cancellationPolicy.cutoffHours,48)
   const standard=await service.createBookingRequest({...base,pickupTime:'08:00',returnTime:'17:00',afterHoursPickup:true,afterHoursDropoff:true})
   assert.equal(standard.addonDetails.some(x=>x.id==='after-hours'),false)
   await assert.rejects(service.createBookingRequest({...base,returnAccommodationSameAsPickup:false}),/Return Hotel\/Airbnb/)
