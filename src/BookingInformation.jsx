@@ -14,7 +14,6 @@ export function CancellationPolicyDetails() {
     <p><strong>Booked more than 7 days before pickup:</strong> free cancellation at least <strong>72 hours</strong> before pickup.</p>
     <p><strong>Booked more than 72 hours and up to 7 days before pickup:</strong> free cancellation at least <strong>48 hours</strong> before pickup.</p>
     <p><strong>Booked within 72 hours of pickup, or canceling after your deadline:</strong> the charge is <strong>one day’s rental plus tax</strong>.</p>
-    <p>If already paid, the remaining amount is refunded.</p>
   </div>
 }
 
@@ -35,13 +34,13 @@ export default function BookingInformation({ trip, settings, quote }) {
     <div className="mt-4 rounded-2xl border border-border p-4">
       <h4 className="font-semibold">Cancellation for this request</h4>
       {deadline ? <><p className="mt-2 text-sm"><strong>Free cancellation until</strong></p><p className="mt-1 text-base font-bold"><mark className="rounded bg-primary/25 px-1">{deadline}</mark> <span className="text-sm">(Aruba time)</span></p><p className="mt-2 text-sm"><span>At least</span> <strong>{terms.cutoffHours} <span>hours before pickup.</span></strong></p></> : <p className="mt-2 text-sm"><strong>Requests made within 72 hours of pickup have a cancellation charge of one day’s rental plus tax.</strong></p>}
-      <p className="mt-3 text-sm leading-6">{deadline ? t('After this deadline, the cancellation charge is one day’s rental plus tax.') : t('If already paid, the remaining amount is refunded.')}</p>
+      {deadline && <p className="mt-3 text-sm leading-6">{t('After this deadline, the cancellation charge is one day’s rental plus tax.')}</p>}
       {quote?.cancellationCharge && <p className="mt-3 text-sm"><strong>Cancellation charge if applicable:</strong> <strong>{`US$${quote.cancellationCharge.total.toFixed(2)}`}</strong> <span>including applicable tax.</span></p>}
       <p className="mt-3 text-sm"><span>To cancel or change your request, contact us on WhatsApp at</span> <a className="font-semibold underline underline-offset-4" href={whatsapp} target="_blank" rel="noreferrer">{phone}</a> <span>with your reservation number.</span></p>
     </div>
     {trip.pickupLocation === AIRPORT_SHUTTLE_PICKUP && <div className="mt-5 text-sm font-semibold">
       <AirportMeetingButton />
     </div>}
-    <details className="mt-5 border-t border-border pt-4 text-sm"><summary className="cursor-pointer font-semibold">More rental information</summary><p className="mt-3 text-sm"><strong>{`US$${settings.minimumRentalCharge ?? 185}`}</strong> <span>minimum vehicle rental before tax.</span></p><p className="mt-3 whitespace-pre-line leading-6 text-muted-foreground">{String(settings.policies || '').replace(/Free cancellation up to 48 hours before pickup\./g, cancellationPolicySummary).replace(cancellationPolicySummary, t(cancellationPolicySummary))}</p></details>
+    <details className="mt-5 border-t border-border pt-4 text-sm"><summary className="cursor-pointer font-semibold">More rental information</summary><p className="mt-3 text-sm"><strong>{`US$${settings.minimumRentalCharge ?? 185}`}</strong> <span>minimum vehicle rental before tax.</span></p><p className="mt-3 whitespace-pre-line leading-6 text-muted-foreground">{String(settings.policies || '').replace(/ *If already paid, the remaining amount is refunded\./g, '').replace(/Free cancellation up to 48 hours before pickup\./g, cancellationPolicySummary).replace(cancellationPolicySummary, t(cancellationPolicySummary))}</p></details>
   </section>
 }
