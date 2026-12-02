@@ -560,6 +560,17 @@ const spanishPatterns = [
   [/^Reservation #(.+)$/, (_, id) => `Solicitud n.º ${id}`],
   [/^We sent a booking REQUEST confirmation to (.+)\.$/, (_, email) => `Enviamos un comprobante de la SOLICITUD de reserva a ${email}.`],
   [/^This (\d+)-day request is priced at our \$(.+) minimum vehicle charge\.$/, (_, days, amount) => `Esta solicitud de ${days} días se calcula con nuestro cargo mínimo de $${amount} por vehículo.`],
+  // Rows of a quote priced by Nomora (server/nomoraQuote.mjs). Their wording
+  // is that mode's alone: none of these matches a row the site prints when it
+  // prices from its own stored data, so that site reads as it always did.
+  [/^Extra hours \((\d+) × \$(.+)\)$/, (_, hours, price) => `Horas adicionales (${hours} × $${price})`],
+  [/^After-hours pickup\/return \((\d+) × \$(.+)\)$/, (_, count, price) => `Recogida/devolución fuera de horario (${count} × $${price})`],
+  [/^(.+?)(?: × (\d+))? \((\d+) days? × \$(.+)\)$/, (_, name, quantity, days, price) => `${nomoraRowName(name, spanishText, 'es')}${quantity ? ` × ${quantity}` : ''} (${days} ${days === '1' ? 'día' : 'días'} × $${price})`],
+  [/^(.+?)(?: × (\d+))? \(one-time \$(.+)\)$/, (_, name, quantity, price) => `${nomoraRowName(name, spanishText, 'es')}${quantity ? ` × ${quantity}` : ''} (cargo único $${price})`],
+  // The card fee at a rate other than the site's own 3.5%, which has its entry.
+  [/^Credit card processing fee \((?!3\.5%\)$)(.+)%\)$/, (_, rate) => `Cargo por procesamiento de tarjeta de crédito (${rate.replace('.', ',')} %)`],
+  // The tax row at a rate other than 7%, which has its entry.
+  [/^Taxes \((?!7%\)$)(.+)%\)$/, (_, rate) => `Impuestos (${rate}%)`],
 ]
 
 const dutchText = new Map([
@@ -931,6 +942,13 @@ const dutchPatterns = [
   [/^Reservation #(.+)$/, (_, id) => `Aanvraagnummer ${id}`],
   [/^We sent a booking REQUEST confirmation to (.+)\.$/, (_, email) => `We hebben een bevestiging van de BOEKINGSAANVRAAG naar ${email} gestuurd.`],
   [/^This (\d+)-day request is priced at our \$(.+) minimum vehicle charge\.$/, (_, days, amount) => `Deze aanvraag van ${days} dagen wordt berekend tegen ons minimumtarief van $${amount} voor het voertuig.`],
+  // Rows of a quote priced by Nomora: see the note in the Spanish patterns.
+  [/^Extra hours \((\d+) × \$(.+)\)$/, (_, hours, price) => `Extra uren (${hours} × $${price})`],
+  [/^After-hours pickup\/return \((\d+) × \$(.+)\)$/, (_, count, price) => `Ophalen/inleveren buiten openingstijden (${count} × $${price})`],
+  [/^(.+?)(?: × (\d+))? \((\d+) days? × \$(.+)\)$/, (_, name, quantity, days, price) => `${nomoraRowName(name, dutchText, 'nl')}${quantity ? ` × ${quantity}` : ''} (${days} ${days === '1' ? 'dag' : 'dagen'} × $${price})`],
+  [/^(.+?)(?: × (\d+))? \(one-time \$(.+)\)$/, (_, name, quantity, price) => `${nomoraRowName(name, dutchText, 'nl')}${quantity ? ` × ${quantity}` : ''} (eenmalig $${price})`],
+  [/^Credit card processing fee \((?!3\.5%\)$)(.+)%\)$/, (_, rate) => `Creditcardverwerkingskosten (${rate.replace('.', ',')}%)`],
+  [/^Taxes \((?!7%\)$)(.+)%\)$/, (_, rate) => `Belastingen (${rate}%)`],
 ]
 
 const dutchAdditionalText = [
@@ -1547,10 +1565,71 @@ serviceTranslations.push(...[
 ])
 serviceTranslations.push(["Bookings made more than 7 days before pickup: free cancellation at least 72 hours before pickup. Bookings made more than 72 hours and up to 7 days before pickup: free cancellation at least 48 hours before pickup. Bookings made within 72 hours of pickup, and cancellations after the applicable deadline: one day’s rental plus tax.", "Reservas realizadas más de 7 días antes de la recogida: cancelación gratuita con al menos 72 horas de antelación. Reservas realizadas más de 72 horas y hasta 7 días antes de la recogida: cancelación gratuita con al menos 48 horas de antelación. Reservas realizadas dentro de las 72 horas anteriores a la recogida y cancelaciones después del plazo correspondiente: se cobra un día de alquiler más impuestos.", "Boekingen meer dan 7 dagen vóór ophalen: gratis annuleren tot uiterlijk 72 uur vóór ophalen. Boekingen meer dan 72 uur en tot 7 dagen vóór ophalen: gratis annuleren tot uiterlijk 48 uur vóór ophalen. Boekingen binnen 72 uur vóór ophalen en annuleringen na de toepasselijke deadline: één dag huur plus belasting."])
 serviceTranslations.push(...[["Taxes (7%)", "Impuestos (7%)", "Belastingen (7%)"], ["Your total updates when you change your trip services or extras.", "Su total se actualiza cuando cambia los servicios o extras de su viaje.", "Uw totaal wordt bijgewerkt wanneer u uw reisdiensten of extra’s wijzigt."]])
+// Strings of the mode where the rental system Nomora prices and stores bookings.
+serviceTranslations.push(...[
+  ["Updating price…", "Actualizando precio…", "Prijs wordt bijgewerkt…"],
+  ["Updating prices…", "Actualizando precios…", "Prijzen worden bijgewerkt…"],
+  ["We could not load the price. Please try again.", "No pudimos cargar el precio. Inténtalo de nuevo.", "We konden de prijs niet laden. Probeer het opnieuw."],
+  ["The price is still updating. Please try again in a moment.", "El precio aún se está actualizando. Inténtalo de nuevo en un momento.", "De prijs wordt nog bijgewerkt. Probeer het zo meteen opnieuw."],
+  ["These dates and times cannot be requested online. Please contact us and we will help you.", "Estas fechas y horas no se pueden solicitar en línea. Contáctanos y te ayudaremos.", "Deze datums en tijden kunnen niet online worden aangevraagd. Neem contact met ons op, dan helpen we u verder."],
+  ["The card processing fee is not included in this total. It is added when you pay by card.", "El cargo por pago con tarjeta no está incluido en este total. Se añade cuando pagas con tarjeta.", "De toeslag voor kaartbetaling is niet in dit totaal inbegrepen. Deze wordt toegevoegd wanneer u met een kaart betaalt."],
+  ["One of the selected extras is not available for this vehicle and was left out of the total.", "Uno de los extras seleccionados no está disponible para este vehículo y no se incluyó en el total.", "Een van de gekozen extra’s is niet beschikbaar voor dit voertuig en is niet in het totaal opgenomen."],
+  ["We could not reach our reservation system. Please try again in a moment.", "No pudimos conectar con nuestro sistema de reservas. Inténtalo de nuevo en un momento.", "We konden ons reserveringssysteem niet bereiken. Probeer het zo meteen opnieuw."],
+  ["We could not confirm your booking request, so it was not sent. Please try again.", "No pudimos confirmar tu solicitud de reserva, por lo que no se envió. Inténtalo de nuevo.", "We konden uw boekingsaanvraag niet bevestigen, dus deze is niet verzonden. Probeer het opnieuw."],
+  ["Online booking is temporarily unavailable. Please contact us to reserve.", "La reserva en línea no está disponible temporalmente. Contáctanos para reservar.", "Online boeken is tijdelijk niet beschikbaar. Neem contact met ons op om te reserveren."],
+  ["We could not add the card processing fee to this request. Please contact us to reserve.", "No pudimos añadir el cargo por pago con tarjeta a esta solicitud. Contáctanos para reservar.", "We konden de toeslag voor kaartbetaling niet aan deze aanvraag toevoegen. Neem contact met ons op om te reserveren."],
+  ["Your booking request is still being processed. Please wait a moment and try again.", "Tu solicitud de reserva aún se está procesando. Espera un momento e inténtalo de nuevo.", "Uw boekingsaanvraag wordt nog verwerkt. Wacht even en probeer het opnieuw."],
+  ["We are receiving too many booking requests right now. Please try again in a few minutes.", "Estamos recibiendo demasiadas solicitudes de reserva en este momento. Inténtalo de nuevo en unos minutos.", "We ontvangen op dit moment te veel boekingsaanvragen. Probeer het over een paar minuten opnieuw."],
+  ["Your earlier request may already have reached us. Please contact our office before sending it again.", "Es posible que tu solicitud anterior ya nos haya llegado. Contacta con nuestra oficina antes de enviarla de nuevo.", "Uw eerdere aanvraag is mogelijk al bij ons binnengekomen. Neem contact op met ons kantoor voordat u deze opnieuw verstuurt."],
+  ["The price has changed. Please review the updated total.", "El precio ha cambiado. Revisa el total actualizado.", "De prijs is gewijzigd. Controleer het bijgewerkte totaal."],
+  ["This code cannot be used with the selected vehicle.", "Este código no se puede usar con el vehículo seleccionado.", "Deze code kan niet worden gebruikt voor het gekozen voertuig."],
+  ["This code cannot be used on the selected dates.", "Este código no se puede usar en las fechas seleccionadas.", "Deze code kan niet worden gebruikt op de gekozen datums."],
+  ["One of the selected extras is no longer available. Please remove it and try again.", "Uno de los extras seleccionados ya no está disponible. Quítalo e inténtalo de nuevo.", "Een van de gekozen extra’s is niet meer beschikbaar. Verwijder deze en probeer het opnieuw."],
+  ["One of the selected extras is not available on these dates. Please remove it or contact us.", "Uno de los extras seleccionados no está disponible en estas fechas. Quítalo o contáctanos.", "Een van de gekozen extra’s is op deze datums niet beschikbaar. Verwijder deze of neem contact met ons op."],
+  ["We could not send this request online. Please contact us and we will help you.", "No pudimos enviar esta solicitud en línea. Contáctanos y te ayudaremos.", "We konden deze aanvraag niet online versturen. Neem contact met ons op, dan helpen we u verder."],
+  ["We could not check availability. Please try again.", "No pudimos comprobar la disponibilidad. Inténtalo de nuevo.", "We konden de beschikbaarheid niet controleren. Probeer het opnieuw."],
+  ["Check again", "Comprobar de nuevo", "Opnieuw controleren"],
+  ["This vehicle may not be free at your times. You can still send the request and our team will contact you.", "Es posible que este vehículo no esté libre en tus horarios. Puedes enviar la solicitud igualmente y nuestro equipo te contactará.", "Dit voertuig is mogelijk niet vrij op uw tijden. U kunt de aanvraag toch versturen; ons team neemt contact met u op."],
+  ["We received your request. Our team will contact you to confirm availability.", "Recibimos tu solicitud. Nuestro equipo te contactará para confirmar la disponibilidad.", "We hebben uw aanvraag ontvangen. Ons team neemt contact met u op om de beschikbaarheid te bevestigen."],
+  ["Request received. Our team will contact you to confirm availability.", "Solicitud recibida. Nuestro equipo te contactará para confirmar la disponibilidad.", "Aanvraag ontvangen. Ons team neemt contact met u op om de beschikbaarheid te bevestigen."],
+  ["Price adjustment", "Ajuste de precio", "Prijscorrectie"],
+  ["Priced by our team", "Precio confirmado por nuestro equipo", "Prijs volgt van ons team"],
+  ["Price in the next step", "Precio en el siguiente paso", "Prijs in de volgende stap"],
+  ["Minimum rental charge top-up", "Complemento hasta el cargo mínimo de alquiler", "Aanvulling tot het minimale huurbedrag"],
+  ["This code cannot be combined with the minimum rental charge online. Please contact our office.", "Este código no se puede combinar en línea con el cargo mínimo de alquiler. Contacta con nuestra oficina.", "Deze code kan online niet worden gecombineerd met het minimale huurbedrag. Neem contact op met ons kantoor."],
+  ["The under-25 fee is not included in this total. Our team will confirm its price.", "El cargo para menores de 25 años no está incluido en este total. Nuestro equipo confirmará su precio.", "De toeslag voor bestuurders jonger dan 25 is niet in dit totaal inbegrepen. Ons team bevestigt de prijs."],
+  ["The after-hours fee is not included in this total. Our team will confirm its price.", "El cargo fuera de horario no está incluido en este total. Nuestro equipo confirmará su precio.", "De toeslag buiten openingstijden is niet in dit totaal inbegrepen. Ons team bevestigt de prijs."],
+  ["Hotel delivery is not included in this total. Our team will confirm its price.", "La entrega en el hotel no está incluida en este total. Nuestro equipo confirmará su precio.", "Bezorging bij het hotel is niet in dit totaal inbegrepen. Ons team bevestigt de prijs."],
+  ["Hotel collection is not included in this total. Our team will confirm its price.", "La recogida en el hotel no está incluida en este total. Nuestro equipo confirmará su precio.", "Ophalen bij het hotel is niet in dit totaal inbegrepen. Ons team bevestigt de prijs."],
+  ["Luggage transfer is not included in this total. Our team will confirm its price.", "El traslado de equipaje no está incluido en este total. Nuestro equipo confirmará su precio.", "Bagagevervoer is niet in dit totaal inbegrepen. Ons team bevestigt de prijs."],
+  ["The minimum rental charge is not included in this total. Our team will confirm its price.", "El cargo mínimo de alquiler no está incluido en este total. Nuestro equipo confirmará su precio.", "Het minimale huurbedrag is niet in dit totaal inbegrepen. Ons team bevestigt de prijs."],
+  ["This vehicle cannot be requested online right now. Please choose another one.", "Este vehículo no se puede solicitar en línea en este momento. Elige otro.", "Dit voertuig kan nu niet online worden aangevraagd. Kies een ander voertuig."],
+  ["A WhatsApp or phone number is required.", "Se requiere un número de WhatsApp o de teléfono.", "Een WhatsApp- of telefoonnummer is verplicht."],
+  ["Choose your dates and vehicle before applying a code.", "Elige tus fechas y tu vehículo antes de aplicar un código.", "Kies uw datums en voertuig voordat u een code toepast."],
+  ["Choose a vehicle first.", "Elige primero un vehículo.", "Kies eerst een voertuig."],
+  ["Choose valid pickup and return times.", "Elige horas de recogida y devolución válidas.", "Kies geldige ophaal- en inlevertijden."],
+  ["First name and last name are required.", "El nombre y el apellido son obligatorios.", "Voornaam en achternaam zijn verplicht."],
+  ["Promo code", "Código promocional", "Kortingscode"],
+  ["Location fee", "Cargo por ubicación", "Locatietoeslag"],
+])
 serviceTranslations.forEach(([english, spanish, dutch]) => { spanishText.set(english, spanish); dutchText.set(english, dutch) })
 
 const localizedText = { es: spanishText, nl: dutchText }
 const localizedPatterns = { es: spanishPatterns, nl: dutchPatterns }
+
+// The add-on name inside a row of a Nomora-priced quote. Nomora's names can
+// carry an operator's note in brackets, which the name's own entry lacks.
+const nomoraRowNotes = {
+  es: new Map([['subject to availability', 'sujeto a disponibilidad']]),
+  nl: new Map([['subject to availability', 'onder voorbehoud van beschikbaarheid']]),
+}
+function nomoraRowName(name, dictionary, locale) {
+  const direct = dictionary.get(name)
+  if (direct) return direct
+  const noted = name.match(/^(.+) \((.+)\)$/)
+  if (noted && dictionary.get(noted[1])) return `${dictionary.get(noted[1])} (${nomoraRowNotes[locale].get(noted[2].toLowerCase()) || noted[2]})`
+  return name
+}
 
 export function localeFromPath(pathname = '/') {
   const path = String(pathname || '/').split('?')[0].split('#')[0]

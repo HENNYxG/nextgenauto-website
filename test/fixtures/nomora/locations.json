@@ -1,0 +1,72 @@
+{
+  "success": true,
+  "data": [
+    {
+      "id": "aeromall-entrance-at-hyatt-place-aruba-airport-hotel",
+      "label": "Aruba Airport (Shuttle)",
+      "surcharge": 0,
+      "requiresAddress": false
+    },
+    {
+      "id": "hotel-airbnb-pick-up",
+      "label": "Hotel/Airbnb (Pick-up -> Office)",
+      "surcharge": 0,
+      "requiresAddress": false
+    },
+    {
+      "id": "hotel-airbnb-drop-off",
+      "label": "Hotel/Airbnb Drop-Off",
+      "surcharge": 0,
+      "requiresAddress": false
+    },
+    {
+      "id": "next-gen-office-pick-up",
+      "label": "Next Gen Office Self Pick-up",
+      "surcharge": 0,
+      "requiresAddress": false
+    },
+    {
+      "id": "office-airport-shuttle",
+      "label": "Office -> Airport Shuttle",
+      "surcharge": 0,
+      "requiresAddress": false
+    },
+    {
+      "id": "office-hotel-airbnb-shuttle",
+      "label": "Office -> Hotel/Airbnb Shuttle",
+      "surcharge": 0,
+      "requiresAddress": false
+    },
+    {
+      "id": "next-gen-office-self-drop-off",
+      "label": "Next Gen Office Self Drop-off",
+      "surcharge": 0,
+      "requiresAddress": false
+    },
+    {
+      "id": "long-term-pick-up",
+      "label": "Long Term Pick-up",
+      "surcharge": 0,
+      "requiresAddress": false
+    },
+    {
+      "id": "long-term-drop-off",
+      "label": "Long Term Drop-Off",
+      "surcharge": 0,
+      "requiresAddress": false
+    },
+    {
+      "id": "hotel-airbnb-pick-up-2",
+      "label": "Hotel/Airbnb Pick-up",
+      "surcharge": 0,
+      "requiresAddress": false
+    },
+    {
+      "id": "cruise-ship-terminal",
+      "label": "Cruise ship terminal",
+      "surcharge": 0,
+      "requiresAddress": false
+    }
+  ],
+  "defaultLocationId": "aeromall-entrance-at-hyatt-place-aruba-airport-hotel"
+}

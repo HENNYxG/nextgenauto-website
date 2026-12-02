@@ -1,0 +1,375 @@
+{
+  "success": true,
+  "data": {
+    "organization": {
+      "name": "Next Gen",
+      "logo": null
+    },
+    "equipment": [
+      {
+        "id": "46be2853-d76b-4db5-bdaf-53f92aa7ffba",
+        "name": "Child Seat (Subject To Availability)",
+        "description": "Forward-facing child seat for young passengers. Please contact us to confirm availability before pickup.",
+        "pricePerDay": "5.00",
+        "pricingType": "per_day",
+        "sortOrder": 0,
+        "isRequired": false,
+        "allowQuantity": true,
+        "maxQuantity": null,
+        "quantityFromPassengers": false,
+        "grantsUnlimitedDistance": false
+      },
+      {
+        "id": "63df2046-b468-4ad4-a91a-7038e0df82e7",
+        "name": "After Hours Pickup/Dropoff",
+        "description": "Unlock pickup or return times outside the standard 8:00 AM to 5:00 PM window.",
+        "pricePerDay": "25.00",
+        "pricingType": "one_time",
+        "sortOrder": 1,
+        "isRequired": false,
+        "allowQuantity": true,
+        "maxQuantity": null,
+        "quantityFromPassengers": false,
+        "grantsUnlimitedDistance": false
+      },
+      {
+        "id": "ce1d324f-3639-41d7-a29c-097da58b2b67",
+        "name": "Additional Driver",
+        "description": "Add a second authorized driver at no charge.",
+        "pricePerDay": "0.00",
+        "pricingType": "one_time",
+        "sortOrder": 2,
+        "isRequired": false,
+        "allowQuantity": false,
+        "maxQuantity": null,
+        "quantityFromPassengers": false,
+        "grantsUnlimitedDistance": false
+      },
+      {
+        "id": "ed154e35-5356-4880-ba6a-e69a5a1fcec2",
+        "name": "Beach Cooler",
+        "description": "Insulated cooler for beach days.",
+        "pricePerDay": "5.00",
+        "pricingType": "per_day",
+        "sortOrder": 3,
+        "isRequired": false,
+        "allowQuantity": true,
+        "maxQuantity": null,
+        "quantityFromPassengers": false,
+        "grantsUnlimitedDistance": false
+      },
+      {
+        "id": "3db4454c-909a-49b0-adf5-e1da67d5fb3a",
+        "name": "Beach Chairs",
+        "description": "Add beach chairs to your rental.",
+        "pricePerDay": "5.00",
+        "pricingType": "per_day",
+        "sortOrder": 4,
+        "isRequired": false,
+        "allowQuantity": true,
+        "maxQuantity": null,
+        "quantityFromPassengers": false,
+        "grantsUnlimitedDistance": false
+      },
+      {
+        "id": "9b59981c-3d84-449e-aacb-2621b9ca81a1",
+        "name": "Beach Package",
+        "description": "2x Beach Chairs & 1x cooler, delivered with your rental!",
+        "pricePerDay": "10.00",
+        "pricingType": "per_day",
+        "sortOrder": 5,
+        "isRequired": false,
+        "allowQuantity": false,
+        "maxQuantity": null,
+        "quantityFromPassengers": false,
+        "grantsUnlimitedDistance": false
+      },
+      {
+        "id": "431daed1-3691-4aeb-9f0b-b21567ce61ac",
+        "name": "Pick-up/Drop-off",
+        "description": null,
+        "pricePerDay": "20.00",
+        "pricingType": "one_time",
+        "sortOrder": 7,
+        "isRequired": false,
+        "allowQuantity": true,
+        "maxQuantity": null,
+        "quantityFromPassengers": false,
+        "grantsUnlimitedDistance": false
+      },
+      {
+        "id": "b7cdfc03-275b-4592-99fc-ad046afb75cc",
+        "name": "Delivery",
+        "description": null,
+        "pricePerDay": "20.00",
+        "pricingType": "one_time",
+        "sortOrder": 8,
+        "isRequired": false,
+        "allowQuantity": true,
+        "maxQuantity": null,
+        "quantityFromPassengers": false,
+        "grantsUnlimitedDistance": false
+      },
+      {
+        "id": "5c3082bb-54aa-4403-84b4-36c80ef16b67",
+        "name": "Fuel / Gas",
+        "description": null,
+        "pricePerDay": "20.00",
+        "pricingType": "one_time",
+        "sortOrder": 9,
+        "isRequired": false,
+        "allowQuantity": false,
+        "maxQuantity": null,
+        "quantityFromPassengers": false,
+        "grantsUnlimitedDistance": false
+      },
+      {
+        "id": "b52e4574-5d37-4515-8ea5-03633ac054b2",
+        "name": "Late Fee",
+        "description": "Per hour late after the 2-hour grace period, up to one day's rental.",
+        "pricePerDay": "10.00",
+        "pricingType": "one_time",
+        "sortOrder": 10,
+        "isRequired": false,
+        "allowQuantity": true,
+        "maxQuantity": null,
+        "quantityFromPassengers": false,
+        "grantsUnlimitedDistance": false
+      },
+      {
+        "id": "33b00bc4-c976-41ca-83b4-8fa8ffa550e6",
+        "name": "Under 25 Fee",
+        "description": null,
+        "pricePerDay": "18.00",
+        "pricingType": "per_day",
+        "sortOrder": 11,
+        "isRequired": false,
+        "allowQuantity": false,
+        "maxQuantity": null,
+        "quantityFromPassengers": false,
+        "grantsUnlimitedDistance": false
+      },
+      {
+        "id": "b7473c6d-5fa1-4988-add2-e3554f7f0169",
+        "name": "NO SHOW",
+        "description": null,
+        "pricePerDay": "50.00",
+        "pricingType": "one_time",
+        "sortOrder": 12,
+        "isRequired": false,
+        "allowQuantity": false,
+        "maxQuantity": null,
+        "quantityFromPassengers": false,
+        "grantsUnlimitedDistance": false
+      },
+      {
+        "id": "deddbe58-9d1a-4be9-93d0-e8821933a044",
+        "name": "Extra Day(s)",
+        "description": null,
+        "pricePerDay": "50.00",
+        "pricingType": "one_time",
+        "sortOrder": 13,
+        "isRequired": false,
+        "allowQuantity": true,
+        "maxQuantity": null,
+        "quantityFromPassengers": false,
+        "grantsUnlimitedDistance": false
+      },
+      {
+        "id": "86b560c9-e531-46c4-9891-6a4902ee3556",
+        "name": "Luggage Transfer (one way)",
+        "description": "Luggage that won't fit in the car, transferred separately at pickup or at return.",
+        "pricePerDay": "20.00",
+        "pricingType": "one_time",
+        "sortOrder": 14,
+        "isRequired": false,
+        "allowQuantity": false,
+        "maxQuantity": null,
+        "quantityFromPassengers": false,
+        "grantsUnlimitedDistance": false
+      },
+      {
+        "id": "47e9e614-ae92-4ac1-b1ee-cd1a17a4e04c",
+        "name": "Luggage Transfer (round trip)",
+        "description": "Luggage that won't fit in the car, transferred separately at pickup and at return.",
+        "pricePerDay": "35.00",
+        "pricingType": "one_time",
+        "sortOrder": 15,
+        "isRequired": false,
+        "allowQuantity": false,
+        "maxQuantity": null,
+        "quantityFromPassengers": false,
+        "grantsUnlimitedDistance": false
+      },
+      {
+        "id": "5507b32c-30b8-430c-be12-52ce6ec7127a",
+        "name": "Hotel Delivery (Dec 10 – Jan 10)",
+        "description": "Hotel or Airbnb delivery from Dec 10 to Jan 10. Outside these dates delivery is included.",
+        "pricePerDay": "25.00",
+        "pricingType": "one_time",
+        "sortOrder": 16,
+        "isRequired": false,
+        "allowQuantity": false,
+        "maxQuantity": null,
+        "quantityFromPassengers": false,
+        "grantsUnlimitedDistance": false
+      },
+      {
+        "id": "799440d9-2c23-4919-8b9a-a2fd500a875d",
+        "name": "Hotel Collection (Dec 10 – Jan 10)",
+        "description": "Hotel or Airbnb collection from Dec 10 to Jan 10. Outside these dates it's the regular Pick-up/Drop-off fee.",
+        "pricePerDay": "25.00",
+        "pricingType": "one_time",
+        "sortOrder": 17,
+        "isRequired": false,
+        "allowQuantity": false,
+        "maxQuantity": null,
+        "quantityFromPassengers": false,
+        "grantsUnlimitedDistance": false
+      },
+      {
+        "id": "50d414f4-1477-4ef0-b1d9-84313f5e6f36",
+        "name": "Minimum rental charge",
+        "description": "Tops the car rental up to the US$185 minimum. Quantity = dollars missing.",
+        "pricePerDay": "1.00",
+        "pricingType": "one_time",
+        "sortOrder": 18,
+        "isRequired": false,
+        "allowQuantity": true,
+        "maxQuantity": null,
+        "quantityFromPassengers": false,
+        "grantsUnlimitedDistance": false
+      }
+    ],
+    "insuranceTiers": [
+      {
+        "id": "b2b3e4ab-d31c-47c8-864b-5aed7aee06b9",
+        "name": "Collision Damage Waiver (CDW)",
+        "description": "Optional. Limits your liability for damage to or theft of the vehicle to a US$1,000 deductible, subject to the rental agreement terms.",
+        "pricePerDay": "25.00",
+        "pricingType": "per_day",
+        "grantsUnlimitedDistance": false,
+        "tierLevel": 1
+      }
+    ],
+    "insuranceRequired": false,
+    "terms": {
+      "content": "<p>Trimmed for the test fixture.</p>",
+      "contentHash": "trimmed"
+    },
+    "paymentConfig": {
+      "advanceType": "none",
+      "advancePercentage": 30,
+      "advanceFixedAmount": "0.00",
+      "fullPaymentThresholdDays": 14,
+      "remainingPaymentDueDays": 14,
+      "defaultDepositAmount": "350.00",
+      "depositByInsurance": null,
+      "organizationDepositByInsurance": [],
+      "depositInfoText": null,
+      "collectDepositUpfront": false,
+      "allowCashPayment": false,
+      "cashPaymentNote": null
+    },
+    "paymentEnabled": false,
+    "onlinePaymentAvailable": true,
+    "paymentMode": "inquiry_only",
+    "portalPaymentMode": "inquiry_only",
+    "pricingConfig": {
+      "hourlyPricingEnabled": true,
+      "baseHourlyRate": "10.00",
+      "hourlyToDailyThresholdHours": 8,
+      "minRentalDays": 1,
+      "minRentalHours": null
+    },
+    "distanceUnit": "km",
+    "currency": "USD",
+    "askSecondSurname": false,
+    "fieldConfig": {
+      "phone": "required",
+      "address": "hidden",
+      "postalCode": "hidden",
+      "personalCode": "hidden",
+      "dateOfBirth": "hidden",
+      "idCardNumber": "hidden",
+      "idCardExpiryDate": "hidden",
+      "licenseNumber": "required",
+      "licenseIssueDate": "optional",
+      "licenseExpiryDate": "required",
+      "licenseFrontImageUrl": "optional",
+      "licenseBackImageUrl": "optional",
+      "vehicleLicenseNumber": "hidden",
+      "numberOfPassengers": "required"
+    },
+    "customerFields": [],
+    "asksFlight": true,
+    "bookingRules": {
+      "timeZone": "America/Aruba",
+      "rules": {
+        "notice": {
+          "enabled": false,
+          "days": 1,
+          "weekdayDays": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "cutoffHour": null,
+          "outcome": "request"
+        },
+        "openingHours": {
+          "enabled": true,
+          "days": [
+            {
+              "open": "08:00",
+              "close": "17:00"
+            },
+            {
+              "open": "08:00",
+              "close": "17:00"
+            },
+            {
+              "open": "08:00",
+              "close": "17:00"
+            },
+            {
+              "open": "08:00",
+              "close": "17:00"
+            },
+            {
+              "open": "08:00",
+              "close": "17:00"
+            },
+            {
+              "open": "08:00",
+              "close": "17:00"
+            },
+            {
+              "open": "08:00",
+              "close": "17:00"
+            }
+          ],
+          "outcome": "request"
+        },
+        "closedDates": {
+          "enabled": false,
+          "ranges": [],
+          "outcome": "request"
+        },
+        "returnsOutsideHoursAllowed": true,
+        "requestPaymentDeadline": {
+          "enabled": false,
+          "hours": 24
+        }
+      }
+    },
+    "vatOnTop": {
+      "enabled": true,
+      "ratePercent": 7
+    }
+  }
+}

@@ -1,7 +1,8 @@
 async function parseResponse(response) {
   const body = await response.json().catch(() => ({}))
   if (!response.ok) {
-    throw new Error(body.error || 'Request failed.')
+    // `code`, `status` and `body` let the booking form tell refusals apart.
+    throw Object.assign(new Error(body.error || 'Request failed.'), { status: response.status, code: body.code || '', body })
   }
   return body
 }
@@ -183,11 +184,30 @@ export async function fetchAdminMessages() {
 }
 
 
-export async function validateReferralCode(code) {
+// `trip` is sent only when Nomora prices the booking: its promo codes are
+// checked against the dates and the vehicle.
+export async function validateReferralCode(code, trip = null) {
   const response = await fetch('/api/referrals/validate', {
-    method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }),
+    method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(trip ? { code, trip } : { code }),
   })
   return (await parseResponse(response)).referral
+}
+
+// Nomora mode: the price of the trip the booking form holds.
+export async function fetchRentalQuote(trip, signal) {
+  const response = await fetch('/api/quote', {
+    method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trip }), signal,
+  })
+  return parseResponse(response)
+}
+
+// Nomora mode: free units and the day rate of every car for the chosen dates.
+export async function fetchVehicleAvailability({ pickup, ret, pickupTime, returnTime } = {}, signal) {
+  const query = new URLSearchParams({ pickup, return: ret })
+  if (pickupTime) query.set('pickupTime', pickupTime)
+  if (returnTime) query.set('returnTime', returnTime)
+  const response = await fetch(`/api/availability?${query}`, { credentials: 'include', signal })
+  return parseResponse(response)
 }
 
 export async function updateReferralPayout(id, payoutStatus) {

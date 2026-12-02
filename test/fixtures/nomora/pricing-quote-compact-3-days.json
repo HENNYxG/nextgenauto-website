@@ -1,0 +1,102 @@
+{
+  "success": true,
+  "quote": {
+    "billingUnit": "daily",
+    "unitQuantity": 3,
+    "perUnitBreakdown": [
+      {
+        "date": "2026-12-02",
+        "baseRate": 50,
+        "demandMultiplier": 1,
+        "seasonMultiplier": 1.1,
+        "dayOfWeekMultiplier": 1,
+        "effectiveRate": 55,
+        "wasClamped": false,
+        "activeSeasons": [
+          "Dec 1 – Dec 2, 2026"
+        ]
+      },
+      {
+        "date": "2026-12-03",
+        "baseRate": 50,
+        "demandMultiplier": 1,
+        "seasonMultiplier": 1.1,
+        "dayOfWeekMultiplier": 1,
+        "effectiveRate": 55,
+        "wasClamped": false,
+        "activeSeasons": [
+          "Dec 3 – Dec 9, 2026"
+        ]
+      },
+      {
+        "date": "2026-12-04",
+        "baseRate": 50,
+        "demandMultiplier": 1,
+        "seasonMultiplier": 1.1,
+        "dayOfWeekMultiplier": 1,
+        "effectiveRate": 55,
+        "wasClamped": false,
+        "activeSeasons": [
+          "Dec 3 – Dec 9, 2026"
+        ]
+      }
+    ],
+    "vehicleBaseCharge": 165,
+    "addonLines": [],
+    "equipmentTotal": 0,
+    "insuranceTotal": 0,
+    "addonBillableDays": 3,
+    "minRentalDays": 1,
+    "pickupSurcharge": 0,
+    "returnSurcharge": 0,
+    "discountAmount": 0,
+    "subtotal": 165,
+    "totalPrice": 165,
+    "avgDemandMultiplier": 1,
+    "avgSeasonMultiplier": 1.1,
+    "avgDayOfWeekMultiplier": 1,
+    "activeSeasonNames": [
+      "Dec 1 – Dec 2, 2026",
+      "Dec 3 – Dec 9, 2026"
+    ],
+    "wasClamped": false,
+    "inputs": {
+      "vehicleClass": "Compact",
+      "startDate": "2026-12-02T10:00:00.000Z",
+      "endDate": "2026-12-05T10:00:00.000Z",
+      "baseRateSource": "class_config"
+    }
+  },
+  "addonRates": {
+    "46be2853-d76b-4db5-bdaf-53f92aa7ffba": 5,
+    "63df2046-b468-4ad4-a91a-7038e0df82e7": 25,
+    "ce1d324f-3639-41d7-a29c-097da58b2b67": 0,
+    "ed154e35-5356-4880-ba6a-e69a5a1fcec2": 5,
+    "3db4454c-909a-49b0-adf5-e1da67d5fb3a": 5,
+    "9b59981c-3d84-449e-aacb-2621b9ca81a1": 10,
+    "431daed1-3691-4aeb-9f0b-b21567ce61ac": 20,
+    "b7cdfc03-275b-4592-99fc-ad046afb75cc": 20,
+    "5c3082bb-54aa-4403-84b4-36c80ef16b67": 20,
+    "b52e4574-5d37-4515-8ea5-03633ac054b2": 10,
+    "33b00bc4-c976-41ca-83b4-8fa8ffa550e6": 18,
+    "b7473c6d-5fa1-4988-add2-e3554f7f0169": 50,
+    "deddbe58-9d1a-4be9-93d0-e8821933a044": 50,
+    "86b560c9-e531-46c4-9891-6a4902ee3556": 20,
+    "47e9e614-ae92-4ac1-b1ee-cd1a17a4e04c": 35,
+    "5507b32c-30b8-430c-be12-52ce6ec7127a": 25,
+    "799440d9-2c23-4919-8b9a-a2fd500a875d": 25,
+    "50d414f4-1477-4ef0-b1d9-84313f5e6f36": 1,
+    "b2b3e4ab-d31c-47c8-864b-5aed7aee06b9": 25
+  },
+  "fees": [],
+  "totalWithFees": 176.55,
+  "bookingRules": {
+    "outcome": "ok",
+    "reasons": []
+  },
+  "vatOnTop": {
+    "ratePercent": 7,
+    "vatAmount": 11.55,
+    "grossTotal": 176.55
+  }
+}
