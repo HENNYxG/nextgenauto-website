@@ -61,9 +61,9 @@
     "NOMORA_API_URL": "https://app.nomora.io",
     "NOMORA_OPERATOR_SLUG": "next-gen-1793294730505784028",
     // The id of the card fee in Nomora (Settings, Fees). Empty: no card fee online.
-    "NOMORA_CARD_FEE_ID": "",
+    "NOMORA_CARD_FEE_ID": "33b7e086-c5cf-4199-9f1b-8c0629537016",
     // Partner code -> zero-discount twin code, as JSON, for blackout pickup dates.
-    "NOMORA_PROMO_TWIN_CODES": "{}"
+    "NOMORA_PROMO_TWIN_CODES": "{\"JSTUR1\":\"JSTUR1ZERO\"}"
   },
   "d1_databases": [
     {
