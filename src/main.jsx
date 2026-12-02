@@ -5207,14 +5207,12 @@ function FaqPage() {
                   {item.id === 'change-or-cancel' ? (
                     <div className="mt-3 text-sm leading-6 text-muted-foreground">
                       <CancellationPolicyDetails />
-                      <p className="mt-3">Include your reservation number when you message or email us.</p>
-                      <div className="flex flex-wrap items-center gap-x-3">
-                        <a href={whatsappHref} target="_blank" rel="noreferrer" className="booking-availability-whatsapp" onClick={() => trackContactIntent('whatsapp', 'faq_cancellation')}>
-                          <WhatsAppIcon className="h-5 w-5" /> <span>Open WhatsApp</span>
-                        </a>
-                        <a className="mt-3 whitespace-nowrap" href={whatsappHref} target="_blank" rel="noreferrer">{reservationsPhone}</a>
-                      </div>
-                      <p className="mt-3"><span>Or email</span> <a href={`mailto:${reservationsEmail}`} className="faq-reservations-email font-semibold text-foreground" onClick={() => trackContactIntent('email', 'faq_cancellation')}>{reservationsEmail}</a>.</p>
+                      <p className="mt-3">Have your reservation number ready when you contact us.</p>
+                      <a href={whatsappHref} target="_blank" rel="noreferrer" className="booking-availability-whatsapp" onClick={() => trackContactIntent('whatsapp', 'faq_cancellation')}>
+                        <WhatsAppIcon className="h-5 w-5" /> <span>Message us on WhatsApp</span>
+                      </a>
+                      <p className="mt-3"><span>Email</span> <a href={`mailto:${reservationsEmail}`} className="faq-reservations-link font-semibold text-foreground" onClick={() => trackContactIntent('email', 'faq_cancellation')}>{reservationsEmail}</a></p>
+                      <p className="mt-1"><span>Call us</span> <a href={`tel:+${onlyDigits(reservationsPhone)}`} className="faq-reservations-link font-semibold text-foreground" onClick={() => trackContactIntent('phone', 'faq_cancellation')}>{reservationsPhone}</a></p>
                     </div>
                   ) : <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.answer}</p>}
                 </article>
