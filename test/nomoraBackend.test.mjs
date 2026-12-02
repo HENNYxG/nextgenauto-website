@@ -780,7 +780,9 @@ test('booking: Dutch sends no language; long addresses are cut to 200; an undeci
   assert.equal(body.pickupAddress, `${'A'.repeat(150)}, ${'B'.repeat(48)}`)
   assert.equal(body.pickupAddress.length, 200)
   assert.ok(body.customer.notes.includes(`Pickup accommodation: ${'A'.repeat(150)}, ${'B'.repeat(150)}`))
-  assert.equal('returnAddress' in body, false)
+  // Nomora requires an address at a hotel location, so an undecided return
+  // hotel goes out as this text instead of no address.
+  assert.equal(body.returnAddress, 'Not decided yet')
   assert.match(body.customer.notes, /Return accommodation: not decided yet/)
   assert.match(body.customer.notes, /Preferred language: Dutch/)
 })

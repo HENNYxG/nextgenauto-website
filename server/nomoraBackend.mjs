@@ -96,6 +96,9 @@ function cleanLine(value, max = 300) {
   return String(value ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
 }
 
+// What Nomora's return address holds while the customer has no return hotel.
+export const RETURN_HOTEL_NOT_DECIDED = 'Not decided yet'
+
 // A hotel's name and address as one line. Nomora's location field holds 200
 // characters; when the line is longer, `sent` is the cut value and `full` goes
 // into the booking notes.
@@ -635,7 +638,12 @@ export function createNomoraBackend({
     const hotelPickup = /hotel\/airbnb/i.test(input.pickupLocation || '')
     const hotelReturn = /hotel\/airbnb/i.test(input.returnLocation || '')
     const pickupAddress = hotelPickup ? joinedAddress(input.pickupAccommodationName, input.pickupAccommodationAddress) : null
-    const returnAddress = hotelReturn && input.returnAccommodationNotKnown !== true ? joinedAddress(input.returnAccommodationName, input.returnAccommodationAddress) : null
+    // Nomora asks for an address at every hotel location. A customer who has
+    // not picked the return hotel yet sends this text in its place, and staff
+    // replace it once the customer says where.
+    const returnAddress = !hotelReturn ? null
+      : input.returnAccommodationNotKnown === true ? joinedAddress(RETURN_HOTEL_NOT_DECIDED, '')
+        : joinedAddress(input.returnAccommodationName, input.returnAccommodationAddress)
     const language = { English: 'en', Spanish: 'es' }[input.preferredLanguage]
     const cruisePickup = input.pickupLocation === CRUISE_TERMINAL
     const flightNumber = flightNotBooked || cruisePickup ? '' : cleanLine(input.flightNumber, 100)
