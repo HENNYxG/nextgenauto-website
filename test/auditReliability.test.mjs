@@ -4,7 +4,7 @@ import { createBookingService } from '../server/bookingService.mjs'
 import { renderBookingReceivedCustomerEmail, renderBookingReceivedTeamEmail, renderBookingConfirmedEmail, renderBookingRejectedEmail, renderPickupInstructionsEmail, prepareHostedEmail } from '../server/emailTemplates.mjs'
 import { OFFICE_RETURN, dropoffLocationOptions } from '../src/lib/bookingLocations.js'
 import { calculateRentalQuote } from '../src/lib/rentalPricing.js'
-import { luggageCountRequired } from '../src/lib/luggageRequirements.js'
+import { luggageCountError } from '../src/lib/luggageRequirements.js'
 import { translateText } from '../src/lib/i18n.js'
 
 const base = { id:'ref-days', status:'confirmed', customerFirstName:'Airline',customerLastName:'Traveler', customerName:'Airline Traveler',customerEmail:'airline@example.test',airline:'American Airlines',flightNumber:'AA123',pickupDate:'2026-12-10',pickupTime:'08:00',returnDate:'2026-12-15',returnTime:'08:00',pickupLocation:'Aruba Airport (AUA) (Shuttle)',returnLocation:OFFICE_RETURN, notes:'Email Airline & <Flight> days',pickupAccommodationName:'Airline Hotel',pickupAccommodationAddress:'123 Airline Road',preferredLanguage:'English',events:[] }
@@ -63,7 +63,7 @@ test('office return is included, distinct from airport shuttle and needs no shut
  const quote=calculateRentalQuote({car:{pricePerDay:50},pickupDate:base.pickupDate,returnDate:base.returnDate,pickupTime:'08:00',returnTime:'08:00',pickupLocation:'NextGen Rental Office Walk-In',returnLocation:OFFICE_RETURN,serviceSettings:{hotelCollectionFee:99}})
  assert.equal(quote.hotelPickupFee,0)
  assert.equal(quote.lineItems.some(row=>row.type==='hotel_pickup'),false)
- assert.equal(luggageCountRequired({pickupLocation:'NextGen Rental Office Walk-In',returnLocation:OFFICE_RETURN}),false)
+ assert.equal(luggageCountError({pickupLocation:'NextGen Rental Office Walk-In',returnLocation:OFFICE_RETURN}),'')
  assert.notEqual(translateText(OFFICE_RETURN,'es'),OFFICE_RETURN);assert.notEqual(translateText(OFFICE_RETURN,'nl'),OFFICE_RETURN)
 })
 

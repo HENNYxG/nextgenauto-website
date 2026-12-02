@@ -1,12 +1,12 @@
 import { isCarSoldOut } from '../src/lib/availability.js'
 import { accommodationDetails, returnAccommodationErrors } from '../src/lib/accommodationDetails.js'
 import { cancellationTerms } from '../src/lib/cancellationPolicy.js'
-import { tripUsesPassengerShuttle, CRUISE_TERMINAL, hasCruiseTerminal } from '../src/lib/bookingLocations.js'
+import { CRUISE_TERMINAL, hasCruiseTerminal } from '../src/lib/bookingLocations.js'
 import { hasLuggageCount, luggageCountError } from '../src/lib/luggageRequirements.js'
 import { renderBookingCancelledEmail } from './cancellationEmail.mjs'
 import { normalizeReferralCode, publicReferral, resolveReferralPartner, createReferralSnapshot } from '../src/lib/referrals.js'
 import { isDeletedBooking } from '../src/lib/bookingDeletion.js'
-import { AIRPORT_SHUTTLE_PICKUP, airportFlightErrors } from '../src/lib/airportFlight.js'
+import { AIRPORT_SHUTTLE_PICKUP } from '../src/lib/airportFlight.js'
 import {
   renderBookingConfirmedEmail,
   renderBookingReceivedCustomerEmail,
@@ -116,7 +116,8 @@ export function validateBookingRequestInput(payload, at = new Date()) {
   if (!hasMinimumPickupLeadTime(input.pickupDate, input.pickupTime, at)) {
     throw Object.assign(new Error('Pickup time must be at or after the current time rounded up to the next half-hour.'), { statusCode: 400 })
   }
-  if ((tripUsesPassengerShuttle(input) || input.passengerCount !== undefined) && (!Number.isInteger(Number(input.passengerCount)) || Number(input.passengerCount) < 1)) {
+  const hasPassengers = input.passengerCount != null && String(input.passengerCount).trim() !== ''
+  if (hasPassengers && (!['number', 'string'].includes(typeof input.passengerCount) || !Number.isInteger(Number(input.passengerCount)) || Number(input.passengerCount) < 1)) {
     throw Object.assign(new Error('Passenger count must be at least 1.'), { statusCode: 400 })
   }
   const luggageError = luggageCountError(input)
@@ -150,10 +151,8 @@ export function validateBookingRequestInput(payload, at = new Date()) {
   if (input.flightNotBooked !== undefined && typeof input.flightNotBooked !== 'boolean') {
     throw Object.assign(new Error('Flight not booked must be true or false.'), { statusCode: 400 })
   }
-  const flightError = Object.values(airportFlightErrors(input, at)).join(' ')
-  if (flightError) throw Object.assign(new Error(flightError), { statusCode: 400 })
   const flightNotBooked = input.pickupLocation === AIRPORT_SHUTTLE_PICKUP && input.flightNotBooked === true
-  return { input, flightNotBooked, dateValidation }
+  return { input: { ...input, passengerCount: hasPassengers ? Number(input.passengerCount) : undefined }, flightNotBooked, dateValidation }
 }
 
 export function createBookingService({ store, emailer, analytics, onCreated, settings = {}, getSiteData, now = () => new Date(), uuid = () => crypto.randomUUID() }) {
