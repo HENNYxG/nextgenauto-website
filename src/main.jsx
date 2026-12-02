@@ -4946,6 +4946,14 @@ function ContactPage({ data }) {
         <span className="text-xs font-semibold uppercase tracking-wider bg-primary inline-block rounded-full px-3 py-1">Contact</span>
         <h1 className="mt-6 text-5xl font-bold tracking-tight">Get in touch</h1>
         <p className="mt-4 text-lg text-muted-foreground">Questions about a booking, special requests, or just want to chat about your trip? We're here.</p>
+        <div className="contact-reservation-actions">
+          <a className="booking-availability-whatsapp" href={whatsappHref} target="_blank" rel="noreferrer" onClick={() => trackContactIntent('whatsapp', 'contact_page')}>
+            <WhatsAppIcon aria-hidden="true" className="h-5 w-5" /> <span>Message us on WhatsApp</span>
+          </a>
+          <a className="contact-reservation-call" href={`tel:+${onlyDigits(publicPhone)}`} onClick={() => trackContactIntent('phone', 'contact_page')}>
+            <Phone aria-hidden="true" className="h-5 w-5" /> <span>Call reservations</span>
+          </a>
+        </div>
       </div>
       <div className="mt-12 grid items-start gap-10 lg:grid-cols-2">
         <div className="contact-form-shell rounded-3xl border border-border bg-card">
