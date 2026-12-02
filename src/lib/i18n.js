@@ -1318,6 +1318,7 @@ serviceTranslations.push(...[
   ],
   ['Contact us on WhatsApp with your reservation number.', 'Contáctenos por WhatsApp con su número de reserva.', 'Neem via WhatsApp contact met ons op en vermeld uw reserveringsnummer.'],
   ['Open WhatsApp', 'Abrir WhatsApp', 'Open WhatsApp'],
+  ['Include your reservation number when you message or email us.', 'Incluya su número de reserva al escribirnos por WhatsApp o correo electrónico.', 'Vermeld uw reserveringsnummer als u ons een WhatsApp-bericht of e-mail stuurt.'],
   ['Or email', 'O envíenos un correo a', 'Of mail naar'],
   ['Change or cancel this request', 'Cambiar o cancelar esta solicitud', 'Dit verzoek wijzigen of annuleren'],
   ['Different country? Tap the flag.', '¿Otro país? Toca la bandera.', 'Ander land? Tik op de vlag.'],
