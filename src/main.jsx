@@ -316,8 +316,8 @@ const faqItems = [
     answer: 'The vehicle must stay on public, paved roads and be used according to Aruban traffic laws. Beach driving, sand dunes, off-road driving, racing, towing, and restricted areas are not allowed.',
   },
   {
+    id: 'change-or-cancel',
     question: 'Can I change or cancel my reservation?',
-    answer: cancellationPolicySummary + ' To cancel or change a reservation, contact us on WhatsApp with your reservation number.',
   },
 ]
 
@@ -5096,6 +5096,11 @@ function FaqPage() {
       ? `Zodra u de luchthaven verlaat, belt of WhatsAppt u ons op ${phone}.`
       : `Once you exit the airport, call or message us on WhatsApp at ${phone}.`
   const activeSection = useActivePageSection('pickup-instructions', 'frequently-asked-questions', 'faq-contact')
+  useEffect(() => {
+    if (window.location.hash === '#change-or-cancel') {
+      document.getElementById('change-or-cancel')?.scrollIntoView({ block: 'center', behavior: 'instant' })
+    }
+  }, [])
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
@@ -5194,9 +5199,19 @@ function FaqPage() {
             </div>
             <div className="mt-6 grid gap-4 lg:grid-cols-2">
               {faqItems.map((item) => (
-                <article key={item.question} className="rounded-3xl border border-border bg-card p-6">
+                <article id={item.id} key={item.question} className="scroll-mt-24 rounded-3xl border border-border bg-card p-6">
                   <h3 className="text-lg font-bold">{item.question}</h3>
-                  {item.question === 'Can I change or cancel my reservation?' ? <div className="mt-3 text-sm leading-6 text-muted-foreground"><CancellationPolicyDetails /><p className="mt-3"><span>To cancel or change your request, contact us on WhatsApp at</span> <a className="font-semibold underline" href={whatsappHref} target="_blank" rel="noreferrer">{reservationsPhone}</a> <span>with your reservation number.</span></p></div> : <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.answer}</p>}
+                  {item.id === 'change-or-cancel' ? (
+                    <div className="mt-3 text-sm leading-6 text-muted-foreground">
+                      <CancellationPolicyDetails />
+                      <p className="mt-3">Have your reservation number ready when you contact us.</p>
+                      <a href={whatsappHref} target="_blank" rel="noreferrer" className="booking-availability-whatsapp" onClick={() => trackContactIntent('whatsapp', 'faq_cancellation')}>
+                        <WhatsAppIcon className="h-5 w-5" /> <span>Message us on WhatsApp</span>
+                      </a>
+                      <p className="mt-3"><span>Email</span> <a href={`mailto:${reservationsEmail}`} className="faq-reservations-link font-semibold text-foreground" onClick={() => trackContactIntent('email', 'faq_cancellation')}>{reservationsEmail}</a></p>
+                      <p className="mt-1"><span>Call us</span> <a href={`tel:+${onlyDigits(reservationsPhone)}`} className="faq-reservations-link font-semibold text-foreground" onClick={() => trackContactIntent('phone', 'faq_cancellation')}>{reservationsPhone}</a></p>
+                    </div>
+                  ) : <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.answer}</p>}
                 </article>
               ))}
             </div>
