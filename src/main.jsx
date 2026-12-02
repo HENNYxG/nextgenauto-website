@@ -13,7 +13,7 @@ import AdminAvailability from './AdminAvailability.jsx'
 import GoogleReviewsStatus from './GoogleReviewsStatus.jsx'
 import { googleReviewPresentation } from './lib/googleReviewPresentation.js'
 import { normalizeReferralCode } from './lib/referrals.js'
-import { QUOTE_DEBOUNCE_MS, availabilityQuery, cardFeeNotice, carsWithRemoteAvailability, clearNomoraReceipt, clearPendingBooking, isNomoraBooking, pendingBooking, pendingRemoteQuote, promisesRequestEmail, readNomoraReceipt, remoteQuoteTrip, saveNomoraReceipt, taxLabel, usesNomoraPricing } from './lib/nomoraPricing.js'
+import { QUOTE_DEBOUNCE_MS, availabilityQuery, cardFeeNotice, carsWithRemoteAvailability, NOMORA_RECORD_STATUS, clearNomoraReceipt, clearPendingBooking, isNomoraBooking, isNomoraRecord, pendingBooking, pendingRemoteQuote, promisesRequestEmail, readNomoraReceipt, remoteQuoteTrip, saveNomoraReceipt, taxLabel, usesNomoraPricing } from './lib/nomoraPricing.js'
 import { isDeletedBooking, partitionBookings } from './lib/bookingDeletion.js'
 import { AIRPORT_SHUTTLE_PICKUP, FLIGHT_FOLLOWUP_MESSAGE, FLIGHT_NOT_BOOKED_LABEL } from './lib/airportFlight.js'
 import { bookingSteps, driverAgeValidationMessage } from './lib/bookingFlow.js'
@@ -502,10 +502,12 @@ const addonsDataVersion = 'nextgen-addons-2026-07-04-v4'
 const contactDataVersion = 'nextgen-contact-2026-06-29-v1'
 const siteContentDataVersion = 'nextgen-site-content-2026-06-29-v1'
 const taxRate = 0.07
-const statuses = ['all', 'pending', 'confirmed', 'active', 'completed', 'rejected', 'cancelled', 'deleted', 'not_in_rc', 'in_rc']
+const statuses = ['all', 'pending', NOMORA_RECORD_STATUS, 'confirmed', 'active', 'completed', 'rejected', 'cancelled', 'deleted', 'not_in_rc', 'in_rc']
 const statusLabels = {
   all: 'All',
   pending: 'Requests',
+  // A booking Nomora holds. It is accepted, changed and cancelled there.
+  [NOMORA_RECORD_STATUS]: 'In Nomora',
   confirmed: 'Confirmed',
   active: 'Active',
   completed: 'Completed',
@@ -1048,6 +1050,7 @@ function bookingLifecycleEvents(booking) {
 function lifecycleLabel(type) {
   const labels = {
     request_received: 'Request came in',
+    sent_to_nomora: 'Sent to Nomora',
     request_received_emails_queued: 'Received emails queued',
     status_confirmed: 'Accepted',
     status_rejected: 'Rejected',
@@ -5986,7 +5989,7 @@ function AdminDashboard({ data }) {
   const adminBookings = data.bookings.filter((booking) => booking?.id)
   const selected = adminBookings.find((booking) => booking.id === selectedId)
   const pending = adminBookings.filter((booking) => booking.status === 'pending').length
-  const upcoming = adminBookings.filter((booking) => ['pending', 'confirmed'].includes(booking.status) && booking.pickupDate >= todayISO()).length
+  const upcoming = adminBookings.filter((booking) => ['pending', 'confirmed', NOMORA_RECORD_STATUS].includes(booking.status) && booking.pickupDate >= todayISO()).length
   const pickups = adminBookings.filter((booking) => booking.pickupDate === todayISO() && booking.status !== 'cancelled').length
   const answered = adminBookings.filter((booking) => ['confirmed', 'rejected', 'cancelled'].includes(booking.status)).length
   const recent = [...adminBookings].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5)
@@ -6470,7 +6473,17 @@ function MessageMobileCard({ message, onOpen, activeTab }) {
 }
 
 function AdminBookings({ data }) {
-  const [filter, setFilter] = useState('pending')
+  // New bookings arrive under "In Nomora" once Nomora takes them. The list
+  // opens there unless a request from before the switch still waits here, or
+  // the admin has already picked a tab while the data was loading.
+  const opensOnNomora = () => usesNomoraPricing(data.pricingSource) && !data.bookings.some((booking) => booking.status === 'pending')
+  const [filter, setFilter] = useState(() => (opensOnNomora() ? NOMORA_RECORD_STATUS : 'pending'))
+  const filterSettled = useRef(false)
+  useEffect(() => {
+    if (filterSettled.current || !data.siteDataLoaded || !data.bookingsLoaded) return
+    filterSettled.current = true
+    if (opensOnNomora()) setFilter(NOMORA_RECORD_STATUS)
+  }, [data.siteDataLoaded, data.bookingsLoaded])
   const [searchTerm, setSearchTerm] = useState('')
   const [carFilter, setCarFilter] = useState('all')
   const [dateFrom, setDateFrom] = useState('')
@@ -6564,6 +6577,7 @@ function AdminBookings({ data }) {
             type="button"
             aria-pressed={filter === status}
             onClick={() => {
+              filterSettled.current = true
               setFilter(status)
               setSortConfig((current) => status === 'deleted' ? { key: 'deletedAt', direction: 'desc' } : current.key === 'deletedAt' ? { key: 'createdAt', direction: 'desc' } : current)
             }}
@@ -7056,8 +7070,19 @@ function AdminBookingActionModal({ selected, data, onClose }) {
           <div className="grid gap-3 text-sm sm:grid-cols-3">
             <Info label="Requested at" value={formatDateTime(selected.createdAt)} />
             <Info label="Last updated" value={formatDateTime(selected.updatedAt)} />
-            <Info label="Answered at" value={answeredAt(selected) ? formatDateTime(answeredAt(selected)) : 'Not answered yet'} />
+            <Info label="Answered at" value={isNomoraRecord(selected) ? 'In Nomora' : answeredAt(selected) ? formatDateTime(answeredAt(selected)) : 'Not answered yet'} />
           </div>
+          {!selectedDeleted && isNomoraRecord(selected) && (
+            <div className="admin-nomora-notice rounded-2xl p-4 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-bold">This booking is in Nomora</div>
+                  <div className="mt-1">Accept, change or cancel it there. Nomora sends the customer's emails. This copy is for your records and does not follow later changes.</div>
+                </div>
+                {selected.nomoraUrl && <a className="admin-nomora-link inline-flex items-center gap-2 rounded-full px-4 py-2 font-semibold" href={selected.nomoraUrl} target="_blank" rel="noreferrer">Open in Nomora <ArrowRight className="h-4 w-4" /></a>}
+              </div>
+            </div>
+          )}
           {!selectedDeleted && selected.status === 'pending' && (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -7342,7 +7367,7 @@ function AdminCalendar({ data }) {
     return result
   }, [year, month])
   const calendarBookings = data.bookings
-    .filter((booking) => ['pending', 'confirmed', 'active', 'completed', 'rejected', 'cancelled'].includes(booking.status))
+    .filter((booking) => ['pending', NOMORA_RECORD_STATUS, 'confirmed', 'active', 'completed', 'rejected', 'cancelled'].includes(booking.status))
     .filter((booking) => matchesBookingFilter(booking, statusFilter))
     .filter((booking) => carId === 'all' || booking.carId === carId)
     .filter((booking) => overlaps(dateValue(monthStart), dateValue(monthEndExclusive), booking.pickupDate, addDays(booking.returnDate, 1)))
@@ -7419,6 +7444,7 @@ function AdminCalendar({ data }) {
         </div>
         <div className="admin-calendar-legend flex flex-wrap gap-3 border-t border-border px-3 py-2.5 text-xs text-muted-foreground">
           <Legend color="admin-calendar-dot--pending" label="Requested" />
+          <Legend color="admin-calendar-dot--nomora" label="In Nomora" />
           <Legend color="admin-calendar-dot--confirmed" label="Confirmed" />
           <Legend color="admin-calendar-dot--confirmed-in-rc" label="Confirmed · In RC" />
           <Legend color="admin-calendar-dot--active" label="Picked up" />

@@ -95,6 +95,16 @@ function nomoraBackend(env, ctx) {
   })
 }
 
+// The "New booking request" alert on the team's phones, sent without holding
+// up the customer's answer.
+function alertBookingDevices(env, ctx) {
+  return (booking) => {
+    const task = alertDevices(env, booking).catch(() => console.error('booking_push_dispatch_failed', { bookingId: booking.id }))
+    if (ctx) ctx.waitUntil(task)
+    else return task
+  }
+}
+
 function adminAuthStore(env) {
   return createD1AdminAuthStore(env.DB)
 }
@@ -295,18 +305,23 @@ async function handleApi(request, env, ctx) {
             clientUserAgent: request.headers.get('User-Agent') || '',
           }
         }
-        // Nomora stores the booking and sends its own emails; nothing is
-        // written to D1 and no Resend email or dashboard alert goes out.
+        // Nomora stores the booking and sends its own emails, so no Resend
+        // email goes out here. A copy goes into D1 so the dashboard still
+        // lists the booking and alerts the team's phones; nobody accepts it
+        // there. The customer's answer never fails on that copy.
         const nomora = nomoraBackend(env, ctx)
         if (nomora) {
           const booking = await nomora.createBooking(payload, { clientIp: request.headers.get('CF-Connecting-IP') || '' })
+          try {
+            await service(env, { onCreated: alertBookingDevices(env, ctx) }).recordNomoraBooking(booking, {
+              nomoraUrl: booking.nomoraBookingId ? `${nomoraConfigFromEnv(env).apiUrl}/bookings/${encodeURIComponent(booking.nomoraBookingId)}` : undefined,
+            })
+          } catch (error) {
+            console.error(JSON.stringify({ level: 'error', message: 'nomora_booking_copy_failed', bookingId: booking.id, reason: String(error?.message || error).slice(0, 200) }))
+          }
           return json(request, env, { booking: toCustomerBooking(booking) }, 201)
         }
-        return json(request, env, { booking: toCustomerBooking(await service(env, { onCreated(booking) {
-          const task = alertDevices(env, booking).catch(() => console.error('booking_push_dispatch_failed', { bookingId: booking.id }))
-          if (ctx) ctx.waitUntil(task)
-          else return task
-        } }).createBookingRequest(payload)) }, 201)
+        return json(request, env, { booking: toCustomerBooking(await service(env, { onCreated: alertBookingDevices(env, ctx) }).createBookingRequest(payload)) }, 201)
       }
     }
 

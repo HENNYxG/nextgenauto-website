@@ -222,6 +222,15 @@ export function isNomoraBooking(booking) {
   return usesNomoraPricing(booking?.pricingSource)
 }
 
+// The status of a Nomora booking's copy in this site's own booking list. The
+// real booking is in Nomora: it is accepted, changed and cancelled there, and
+// Nomora sends every email. The copy is a record and takes no status change.
+export const NOMORA_RECORD_STATUS = 'nomora'
+
+export function isNomoraRecord(booking) {
+  return booking?.status === NOMORA_RECORD_STATUS
+}
+
 // Whether the confirmation may say a request email was sent. Nomora sends one
 // for a `request` only; an inquiry (no free unit at the customer's times) and
 // a plain booking get none. A booking the site stored itself has no kind and

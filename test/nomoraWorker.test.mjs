@@ -223,7 +223,7 @@ test('switch on: a price that moved since review books nothing and answers 409 w
   })
 })
 
-test('switch on: a booking goes to Nomora only: no D1 row, no Resend email, no push alert', async () => {
+test('switch on: a booking goes to Nomora and a copy is stored in D1 as "nomora": no Resend email', async () => {
   await withFetch(nomoraRoutes, async ({ calls, nomoraCalls }) => {
     const env = nomoraEnv({ RESEND_API_KEY: 're_test', RESEND_DRY_RUN: 'false' })
     const waiting = []
@@ -243,9 +243,54 @@ test('switch on: a booking goes to Nomora only: no D1 row, no Resend email, no p
     assert.equal(sent.headers['X-Nomora-Client-IP'], '190.112.5.9')
     assert.equal(JSON.parse(sent.body).vehicleClassSlug, 'Compact')
 
-    assert.equal(env.writes.length, 0, 'nothing is written to D1')
+    // The dashboard's copy: one row, under the Nomora status, which no accept
+    // or email action touches. The customer's own answer still says pending.
+    assert.equal(env.writes.length, 1)
+    const [copy] = env.writes
+    assert.match(copy.sql, /INSERT INTO bookings/i)
+    assert.equal(copy.args[0], 'KQ7M2XPA')
+    assert.equal(copy.args[19], 'nomora')
+    const stored = JSON.parse(copy.args[23])
+    assert.equal(stored.status, 'nomora')
+    assert.equal(stored.customerEmail, 'jane@example.com')
+    assert.equal(stored.totalPrice, 197.95)
+    assert.equal(stored.nomoraUrl, 'https://app.nomora.io/bookings/b0000000-0000-4000-8000-000000000001')
+    assert.deepEqual(stored.events.map((event) => event.type), ['sent_to_nomora'])
     assert.equal(calls.some((call) => /resend/i.test(call.host)), false, 'no Resend email')
-    assert.equal(calls.some((call) => /push|fcm|apple|mozilla/i.test(call.host)), false, 'no dashboard push alert')
+  })
+})
+
+test('switch on: the customer still gets the booking when the D1 copy fails', async () => {
+  await withFetch(nomoraRoutes, async () => {
+    const env = nomoraEnv()
+    const prepare = env.DB.prepare
+    env.DB.prepare = (sql) => {
+      if (/INSERT INTO bookings/i.test(sql)) throw new Error('D1 is down')
+      return prepare(sql)
+    }
+    const errors = []
+    const original = console.error
+    console.error = (line) => errors.push(String(line))
+    try {
+      const response = await worker.fetch(post('/api/bookings', bookingPayload), env)
+      assert.equal(response.status, 201)
+      assert.equal((await response.json()).booking.id, 'KQ7M2XPA')
+    } finally {
+      console.error = original
+    }
+    assert.ok(errors.some((line) => line.includes('nomora_booking_copy_failed')), 'the failure is logged')
+  })
+})
+
+test('switch on: the public booking list leaves the Nomora copies out', async () => {
+  await withFetch(nomoraRoutes, async () => {
+    const env = nomoraEnv()
+    const prepare = env.DB.prepare
+    env.DB.prepare = (sql) => (/FROM bookings/i.test(sql)
+      ? { all: async () => ({ results: [{ id: 'KQ7M2XPA', status: 'nomora', car_id: 'c1', pickup_date: '2031-03-10', return_date: '2031-03-13', customer_name: 'Jane Traveler', customer_email: 'jane@example.com', raw_payload: '{}', created_at: '2031-01-01T00:00:00.000Z' }] }) }
+      : prepare(sql))
+    const response = await worker.fetch(new Request('https://carsnextgen.com/api/bookings'), env)
+    assert.deepEqual((await response.json()).bookings, [])
   })
 })
 

@@ -17,6 +17,7 @@ import {
 import { hasMinimumPickupLeadTime, pickupInstructionsSendAt } from '../src/lib/bookingDates.js'
 import { AFTER_HOURS_ADDON_ID, buildBookingAddonDetails, isLuggageTransferAddon } from '../src/lib/addonPricing.js'
 import { afterHoursSelectionCount, isAfterHoursTime, calculateRentalQuote, validateRentalDates } from '../src/lib/rentalPricing.js'
+import { NOMORA_RECORD_STATUS, isNomoraRecord } from '../src/lib/nomoraPricing.js'
 
 const allowedStatuses = new Set(['pending', 'confirmed', 'active', 'completed', 'cancelled', 'rejected'])
 
@@ -32,6 +33,12 @@ const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/
 const autoCompletableStatuses = new Set(['confirmed', 'active'])
 const airportPickupLocation = 'Aruba Airport (AUA) (Shuttle)'
 const resendScheduleWindowMs = 30 * 24 * 60 * 60 * 1000
+
+// A Nomora booking's copy is a record. A status change here would send this
+// site's own emails for a booking Nomora already emails about.
+function refuseNomoraRecord(booking) {
+  if (isNomoraRecord(booking)) throw Object.assign(new Error('This booking is in Nomora. Accept, change or cancel it there.'), { statusCode: 409 })
+}
 
 // Aruba does not observe DST, but formatting through the zone keeps the
 // "has the return date passed?" check correct regardless of where this runs.
@@ -322,6 +329,32 @@ export function createBookingService({ store, emailer, analytics, onCreated, set
     return saved
   }
 
+  // Nomora took this booking and holds it. The copy stored here lets the
+  // dashboard list it; no email goes out and nobody accepts it here. A replay
+  // of the same booking finds its copy and stores nothing.
+  async function recordNomoraBooking(booking, { nomoraUrl } = {}) {
+    if (!booking?.id || await store.get(booking.id)) return null
+    const at = booking.createdAt || now().toISOString()
+    const record = {
+      ...booking,
+      status: NOMORA_RECORD_STATUS,
+      ...(nomoraUrl ? { nomoraUrl } : {}),
+      deletedAt: null,
+      deletedBy: null,
+      updatedAt: at,
+      events: [{ type: 'sent_to_nomora', at }],
+    }
+    try {
+      await store.create(record)
+    } catch (error) {
+      // Two requests for one booking at once: the other one stored it.
+      if (error?.statusCode === 409) return null
+      throw error
+    }
+    await onCreated?.(record)
+    return record
+  }
+
   // A rental is finished once its return date has passed, so the team no longer
   // marks that by hand. Confirmed bookings are swept alongside active ones —
   // otherwise one that nobody remembered to mark as picked up lingers forever
@@ -367,6 +400,7 @@ export function createBookingService({ store, emailer, analytics, onCreated, set
     const current = await store.get(id)
     if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
     if (isDeletedBooking(current)) throw Object.assign(new Error('Restore this deleted booking before making changes.'), { statusCode: 409 })
+    refuseNomoraRecord(current)
     const addedToRc = payload.addedToRc !== false
     const at = now().toISOString()
     const actor = payload.actor || 'admin'
@@ -388,6 +422,7 @@ export function createBookingService({ store, emailer, analytics, onCreated, set
     const current = await store.get(id)
     if (!current) throw Object.assign(new Error('Booking not found.'), { statusCode: 404 })
     if (isDeletedBooking(current)) throw Object.assign(new Error('Restore this deleted booking before making changes.'), { statusCode: 409 })
+    refuseNomoraRecord(current)
     if (nextStatus === 'cancelled') {
       if (payload.sendCancellationEmail !== undefined && typeof payload.sendCancellationEmail !== 'boolean') throw Object.assign(new Error('Choose whether to send a cancellation email.'), { statusCode: 400 })
       if (String(payload.cancelledReason || '').length > 2000) throw Object.assign(new Error('Cancellation reason must be 2000 characters or fewer.'), { statusCode: 400 })
@@ -810,5 +845,5 @@ export function createBookingService({ store, emailer, analytics, onCreated, set
     })
   }
 
-  return { createBookingRequest, listBookings, updateBookingStatus, updateBookingInternalNote, updateBookingDetails, updateBookingRcState, schedulePickupInstructions, sendPickupInstructionsNow, cancelPickupInstructions, processPickupInstructionsQueue, deleteBooking, restoreBooking, updateReferralPayout, retryCancellationEmail }
+  return { createBookingRequest, recordNomoraBooking, listBookings, updateBookingStatus, updateBookingInternalNote, updateBookingDetails, updateBookingRcState, schedulePickupInstructions, sendPickupInstructionsNow, cancelPickupInstructions, processPickupInstructionsQueue, deleteBooking, restoreBooking, updateReferralPayout, retryCancellationEmail }
 }
