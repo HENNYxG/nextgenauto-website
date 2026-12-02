@@ -5095,6 +5095,7 @@ function FaqPage() {
     : locale === 'nl'
       ? `Zodra u de luchthaven verlaat, belt of WhatsAppt u ons op ${phone}.`
       : `Once you exit the airport, call or message us on WhatsApp at ${phone}.`
+  const cancellationWhatsappHref = whatsappHrefFor(settings, translateText('Hi Next Gen! I’d like help changing or cancelling my reservation. My reservation number is _____.', locale))
   const activeSection = useActivePageSection('pickup-instructions', 'frequently-asked-questions', 'faq-contact')
   useEffect(() => {
     if (window.location.hash === '#change-or-cancel') {
@@ -5205,7 +5206,7 @@ function FaqPage() {
                     <div className="mt-3 text-sm leading-6 text-muted-foreground">
                       <CancellationPolicyDetails />
                       <p className="mt-3">Have your reservation number ready when you contact us.</p>
-                      <a href={whatsappHref} target="_blank" rel="noreferrer" className="booking-availability-whatsapp" onClick={() => trackContactIntent('whatsapp', 'faq_cancellation')}>
+                      <a href={cancellationWhatsappHref} target="_blank" rel="noreferrer" className="booking-availability-whatsapp" onClick={() => trackContactIntent('whatsapp', 'faq_cancellation')}>
                         <WhatsAppIcon className="h-5 w-5" /> <span>Message us on WhatsApp</span>
                       </a>
                       <p className="mt-3"><span>Email</span> <a href={`mailto:${reservationsEmail}`} className="faq-reservations-link font-semibold text-foreground" onClick={() => trackContactIntent('email', 'faq_cancellation')}>{reservationsEmail}</a></p>
