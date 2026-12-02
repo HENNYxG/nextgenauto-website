@@ -15,3 +15,11 @@ export const dropoffLocationOptions = [
   CRUISE_TERMINAL,
 ]
 export const hasCruiseTerminal = (trip = {}) => trip.pickupLocation === CRUISE_TERMINAL || trip.returnLocation === CRUISE_TERMINAL
+
+export function tripUsesPassengerShuttle(trip) {
+  return trip.pickupLocation === 'Aruba Airport (AUA) (Shuttle)'
+    || trip.pickupLocation === 'Hotel/Airbnb (Pick-Up → Office)'
+    || trip.returnLocation === 'Office to Airport Shuttle'
+    || trip.returnLocation === 'Office → Airport Shuttle'
+    || trip.returnLocation === 'Office → Hotel/Airbnb Shuttle'
+}

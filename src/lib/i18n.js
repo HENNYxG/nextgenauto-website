@@ -46,6 +46,12 @@ const spanishText = new Map([
   ['your way.', 'a tu manera.'],
   ["Aruba's modern car rental", 'Alquiler de autos moderno en Aruba'],
   ['Search cars', 'Buscar autos'],
+  ['Select country', 'Seleccione el país'],
+  ['Choose the country for this phone number.', 'Elija el país de este número de teléfono.'],
+  ['Select return location', 'Seleccione el lugar de devolución'],
+  ['Select pickup location', 'Seleccione el lugar de recogida'],
+  ['Search by hotel name or street address', 'Buscar por nombre del hotel o dirección'],
+  ['Search is unavailable. Enter the name and address below.', 'La búsqueda no está disponible. Introduzca el nombre y la dirección abajo.'],
   ['Pick-up location', 'Lugar de recogida'],
   ['Pick-up date', 'Fecha de recogida'],
   ['Return date', 'Fecha de devolución'],
@@ -451,6 +457,10 @@ const spanishText = new Map([
   ['After Hours Drop Off', 'Devolución fuera de horario'],
   ['Pickup location *', 'Lugar de recogida *'],
   ['Return location *', 'Lugar de devolución *'],
+  ['Pickup hotel name or Airbnb address *', 'Nombre del hotel o dirección del Airbnb de recogida *'],
+  ['Return hotel name or Airbnb address *', 'Nombre del hotel o dirección del Airbnb de devolución *'],
+  ['Enter a hotel name or street address', 'Escriba el nombre del hotel o la dirección'],
+  ['Select the hotel from the suggestions or enter its street address.', 'Seleccione el hotel de la lista o escriba su dirección.'],
   ['Pickup Hotel/Airbnb name *', 'Nombre del hotel/Airbnb de recogida *'],
   ['Pickup Hotel/Airbnb address *', 'Dirección del hotel/Airbnb de recogida *'],
   ['Pickup Hotel/Airbnb name and address are required.', 'El nombre y la dirección del hotel/Airbnb de recogida son obligatorios.'],
@@ -614,6 +624,12 @@ const dutchText = new Map([
   ['your way.', 'op uw manier.'],
   ["Aruba's modern car rental", 'Moderne autoverhuur op Aruba'],
   ['Search cars', 'Auto’s zoeken'],
+  ['Select country', 'Kies een land'],
+  ['Choose the country for this phone number.', 'Kies het land voor dit telefoonnummer.'],
+  ['Select return location', 'Kies een inleverlocatie'],
+  ['Select pickup location', 'Kies een ophaallocatie'],
+  ['Search by hotel name or street address', 'Zoek op hotelnaam of straatadres'],
+  ['Search is unavailable. Enter the name and address below.', 'Zoeken is niet beschikbaar. Vul hieronder de naam en het adres in.'],
   ['Pick-up location', 'Ophaallocatie'],
   ['Pick-up date', 'Ophaaldatum'],
   ['Return date', 'Inleverdatum'],
@@ -1076,6 +1092,10 @@ const dutchAdditionalText = [
   ['After Hours Drop Off', 'Inleveren buiten openingstijden'],
   ['Pickup location *', 'Ophaallocatie *'],
   ['Return location *', 'Inleverlocatie *'],
+  ['Pickup hotel name or Airbnb address *', 'Hotelnaam of Airbnb-adres voor ophalen *'],
+  ['Return hotel name or Airbnb address *', 'Hotelnaam of Airbnb-adres voor inleveren *'],
+  ['Enter a hotel name or street address', 'Vul een hotelnaam of straatadres in'],
+  ['Select the hotel from the suggestions or enter its street address.', 'Kies het hotel uit de suggesties of vul het straatadres in.'],
   ['Pickup Hotel/Airbnb name *', 'Naam van hotel/Airbnb voor ophalen *'],
   ['Pickup Hotel/Airbnb address *', 'Adres van hotel/Airbnb voor ophalen *'],
   ['Pickup Hotel/Airbnb name and address are required.', 'Naam en adres van het hotel/de Airbnb voor ophalen zijn verplicht.'],
@@ -1314,6 +1334,15 @@ serviceTranslations.push(...[
     "La tarjeta debe estar a nombre de la persona de la reserva.",
     "De kaart moet op dezelfde naam staan als de reservering."
   ],
+  ['How to cancel', 'Cómo cancelar', 'Hoe kunt u annuleren?'],
+  ['Have your reservation number ready when you contact us.', 'Tenga a mano su número de reserva cuando se comunique con nosotros.', 'Houd uw reserveringsnummer bij de hand als u contact met ons opneemt.'],
+  ['Message us on WhatsApp', 'Escríbanos por WhatsApp', 'Stuur ons een WhatsApp-bericht'],
+  ['Hi Next Gen! I’d like help changing or cancelling my reservation. My reservation number is _____.', '¡Hola, Next Gen! Necesito ayuda para modificar o cancelar mi reserva. Mi número de reserva es _____.', 'Hallo Next Gen! Ik wil graag hulp bij het wijzigen of annuleren van mijn reservering. Mijn reserveringsnummer is _____.'],
+  ['Call us', 'Llámenos', 'Bel ons'],
+  ['Cancel for free up to 48 hours before pickup. After that, the fee is one day’s rental.', 'Puede cancelar gratis hasta 48 horas antes de la recogida. Después, el cargo equivale a un día de alquiler.', 'U kunt tot 48 uur vóór het ophalen gratis annuleren. Daarna betaalt u één dag huur.'],
+  ['If you cancel this booking, the fee is', 'Si cancela esta reserva, el cargo es de', 'Als u deze boeking annuleert, betaalt u'],
+  ['After that, the cancellation fee is', 'Después, el cargo por cancelación es de', 'Daarna bedragen de annuleringskosten'],
+  ['Contact us on WhatsApp', 'Contáctenos por WhatsApp', 'Neem contact met ons op via WhatsApp'],
   [
     "Cancellation for this request",
     "Cancelación de esta solicitud",
@@ -1348,11 +1377,6 @@ serviceTranslations.push(...[
     "Requests made within 72 hours of pickup have a cancellation charge of one day’s rental plus tax.",
     "Las solicitudes realizadas dentro de las 72 horas previas a la recogida tienen un cargo de cancelación equivalente a un día de alquiler más impuestos.",
     "Voor aanvragen binnen 72 uur vóór het ophalen gelden annuleringskosten van één dag huur plus belasting."
-  ],
-  [
-    "If already paid, the remaining amount is refunded.",
-    "Si ya ha pagado, se reembolsa el importe restante.",
-    "Als u al betaald heeft, wordt het resterende bedrag terugbetaald."
   ],
   [
     "To cancel or change your request, contact us on WhatsApp at",
@@ -1474,9 +1498,9 @@ serviceTranslations.push(...[
     "Uw accommodatie bij het inleveren"
   ],
   [
-    "Same hotel/Airbnb as pickup",
-    "El mismo hotel/Airbnb que para la recogida",
-    "Hetzelfde hotel/Airbnb als bij het ophalen"
+    "Same address as pickup",
+    "La misma dirección que para la recogida",
+    "Hetzelfde adres als bij het ophalen"
   ],
   [
     "I have not decided my return accommodation yet",
@@ -1499,14 +1523,14 @@ serviceTranslations.push(...[
     "Adres hotel/Airbnb bij inleveren *"
   ],
   [
-    "Return Hotel/Airbnb name is required, or select that it is not decided yet.",
-    "Introduzca el nombre del hotel/Airbnb de devolución o indique que aún no lo ha decidido.",
-    "Vul de naam van uw hotel/Airbnb bij inleveren in of geef aan dat u het nog niet weet."
+    "Return Hotel/Airbnb name is required.",
+    "Introduzca el nombre del hotel/Airbnb de devolución.",
+    "Vul de naam van uw hotel/Airbnb bij inleveren in."
   ],
   [
-    "Return Hotel/Airbnb address is required, or select that it is not decided yet.",
-    "Introduzca la dirección del hotel/Airbnb de devolución o indique que aún no lo ha decidido.",
-    "Vul het adres van uw hotel/Airbnb bij inleveren in of geef aan dat u het nog niet weet."
+    "Return Hotel/Airbnb address is required.",
+    "Introduzca la dirección del hotel/Airbnb de devolución.",
+    "Vul het adres van uw hotel/Airbnb bij inleveren in."
   ],
   [
     "Airport pickup WhatsApp:",
@@ -1539,7 +1563,7 @@ serviceTranslations.push(...[
     "Aanvullende verzekering of CDW dekt geen eenzijdige ongevallen, rijden onder invloed, te hard rijden, botsingen met stenen, parkeerschade, offroad rijden, strand- of zandschade of schade aan derden boven polislimieten. Zonder aanvullende dekking is de huurder verantwoordelijk voor het volledige verlies."
   ]
 ])
-serviceTranslations.push(["Bookings made more than 7 days before pickup: free cancellation at least 72 hours before pickup. Bookings made more than 72 hours and up to 7 days before pickup: free cancellation at least 48 hours before pickup. Bookings made within 72 hours of pickup, and cancellations after the applicable deadline: one day’s rental plus tax. If already paid, the remaining amount is refunded.", "Reservas realizadas más de 7 días antes de la recogida: cancelación gratuita con al menos 72 horas de antelación. Reservas realizadas más de 72 horas y hasta 7 días antes de la recogida: cancelación gratuita con al menos 48 horas de antelación. Reservas realizadas dentro de las 72 horas anteriores a la recogida y cancelaciones después del plazo correspondiente: se cobra un día de alquiler más impuestos. Si ya pagó, se reembolsa el importe restante.", "Boekingen meer dan 7 dagen vóór ophalen: gratis annuleren tot uiterlijk 72 uur vóór ophalen. Boekingen meer dan 72 uur en tot 7 dagen vóór ophalen: gratis annuleren tot uiterlijk 48 uur vóór ophalen. Boekingen binnen 72 uur vóór ophalen en annuleringen na de toepasselijke deadline: één dag huur plus belasting. Als u al betaald heeft, wordt het resterende bedrag terugbetaald."])
+serviceTranslations.push(["Bookings made more than 7 days before pickup: free cancellation at least 72 hours before pickup. Bookings made more than 72 hours and up to 7 days before pickup: free cancellation at least 48 hours before pickup. Bookings made within 72 hours of pickup, and cancellations after the applicable deadline: one day’s rental plus tax.", "Reservas realizadas más de 7 días antes de la recogida: cancelación gratuita con al menos 72 horas de antelación. Reservas realizadas más de 72 horas y hasta 7 días antes de la recogida: cancelación gratuita con al menos 48 horas de antelación. Reservas realizadas dentro de las 72 horas anteriores a la recogida y cancelaciones después del plazo correspondiente: se cobra un día de alquiler más impuestos.", "Boekingen meer dan 7 dagen vóór ophalen: gratis annuleren tot uiterlijk 72 uur vóór ophalen. Boekingen meer dan 72 uur en tot 7 dagen vóór ophalen: gratis annuleren tot uiterlijk 48 uur vóór ophalen. Boekingen binnen 72 uur vóór ophalen en annuleringen na de toepasselijke deadline: één dag huur plus belasting."])
 serviceTranslations.push(...[["Taxes (7%)", "Impuestos (7%)", "Belastingen (7%)"], ["Your total updates when you change your trip services or extras.", "Su total se actualiza cuando cambia los servicios o extras de su viaje.", "Uw totaal wordt bijgewerkt wanneer u uw reisdiensten of extra’s wijzigt."]])
 // Strings of the mode where the rental system Nomora prices and stores bookings.
 serviceTranslations.push(...[
