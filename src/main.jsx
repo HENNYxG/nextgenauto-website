@@ -3154,10 +3154,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     firstName: '',
     lastName: '',
     email: '',
-    whatsappCountry: '',
+    whatsappCountry: 'US',
     whatsappPhone: '',
     noWhatsapp: false,
-    phoneCountry: '',
+    phoneCountry: 'US',
     phone: '',
     driverAge: params.get('driverAge') || '',
   })
