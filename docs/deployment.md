@@ -30,7 +30,7 @@ After a release, check the workflow result, public home and booking pages, `/sit
 
 ## Nomora backend
 
-The rental system Nomora can be the backend for prices, the add-on catalogue, promo codes, availability and bookings. One Worker var switches it: `NOMORA_BACKEND` in [Wrangler configuration](../wrangler.jsonc). It ships as `"off"`, and the site then prices and stores bookings in D1 as before.
+The rental system Nomora can be the backend for prices, the add-on catalogue, promo codes, availability and bookings. One Worker var switches it: `NOMORA_BACKEND` in [Wrangler configuration](../wrangler.jsonc). It is `"on"` for Next Gen since 2 December 2026. Set to `"off"`, the site prices and stores bookings in D1 as before.
 
 To switch it on:
 

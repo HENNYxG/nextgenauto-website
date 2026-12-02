@@ -57,7 +57,7 @@
     // Nomora as the backend for prices, add-ons, promo codes, availability and
     // bookings. "on" needs the NOMORA_API_KEY secret; anything else keeps the
     // site on its own D1 prices and bookings.
-    "NOMORA_BACKEND": "off",
+    "NOMORA_BACKEND": "on",
     "NOMORA_API_URL": "https://app.nomora.io",
     "NOMORA_OPERATOR_SLUG": "next-gen-1793294730505784028",
     // The id of the card fee in Nomora (Settings, Fees). Empty: no card fee online.
