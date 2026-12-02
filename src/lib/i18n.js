@@ -1320,6 +1320,7 @@ serviceTranslations.push(...[
   ['Open WhatsApp', 'Abrir WhatsApp', 'Open WhatsApp'],
   ['Have your reservation number ready when you contact us.', 'Tenga a mano su número de reserva cuando se comunique con nosotros.', 'Houd uw reserveringsnummer bij de hand als u contact met ons opneemt.'],
   ['Message us on WhatsApp', 'Escríbanos por WhatsApp', 'Stuur ons een WhatsApp-bericht'],
+  ['Hi Next Gen! I’d like help changing or cancelling my reservation. My reservation number is _____.', '¡Hola, Next Gen! Necesito ayuda para modificar o cancelar mi reserva. Mi número de reserva es _____.', 'Hallo Next Gen! Ik wil graag hulp bij het wijzigen of annuleren van mijn reservering. Mijn reserveringsnummer is _____.'],
   ['Call us', 'Llámenos', 'Bel ons'],
   ['Or email', 'O envíenos un correo a', 'Of mail naar'],
   ['Change or cancel this request', 'Cambiar o cancelar esta solicitud', 'Dit verzoek wijzigen of annuleren'],
