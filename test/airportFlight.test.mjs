@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { AIRPORT_SHUTTLE_PICKUP, FLIGHT_FOLLOWUP_MESSAGE, FLIGHT_NOT_BOOKED_LABEL, requiresAirportFlightDetails, airportFlightErrors } from '../src/lib/airportFlight.js'
+import { AIRPORT_SHUTTLE_PICKUP, FLIGHT_FOLLOWUP_MESSAGE, FLIGHT_NOT_BOOKED_LABEL, FLIGHT_NUMBER_REQUIRED_MESSAGE, deferredFlightNotice, requiresAirportFlightDetails, airportFlightErrors } from '../src/lib/airportFlight.js'
 import { createBookingService } from '../server/bookingService.mjs'
 import { bookingToRow, rowToBooking } from '../server/bookingRows.mjs'
 import { renderBookingReceivedCustomerEmail, renderBookingReceivedTeamEmail } from '../server/emailTemplates.mjs'
@@ -22,11 +22,12 @@ function setup() {
   return { service, records, sent }
 }
 
-test('airport flight details are required for 0–9 calendar days and optional at 10 or more', () => {
+test('airport pickups in 0–9 days need a flight number or an explicit deferral; airline is optional', () => {
   for (const pickupDate of ['2026-11-14', '2026-11-15', '2026-11-23']) {
     assert.equal(requiresAirportFlightDetails({ ...base, pickupDate }, now), true)
     assert.match(airportFlightErrors({ ...base, pickupDate, flightNumber: ' ' }, now).flightNumber, /flight number/)
-    assert.match(airportFlightErrors({ ...base, pickupDate, airline: ' ' }, now).airline, /airline/)
+    assert.deepEqual(airportFlightErrors({ ...base, pickupDate, flightNumber: 'AA1234' }, now), {})
+    assert.deepEqual(airportFlightErrors({ ...base, pickupDate, flightDetailsLater: true }, now), {})
   }
   for (const pickupDate of ['2026-11-24', '2026-11-25', '2027-01-01']) assert.equal(requiresAirportFlightDetails({ ...base, pickupDate }, now), false)
   assert.equal(requiresAirportFlightDetails({ ...base, flightNotBooked: true }, now), false)
@@ -49,10 +50,10 @@ test('hotel, office walk-in and return-only airport locations do not trigger the
   }
 })
 
-test('server requires both airline and flight number before saving or emailing short-lead airport requests', async () => {
+test('server accepts a short-lead airport request with a flight number and no airline', async () => {
   const { service, records, sent } = setup()
   for (const flightNumber of [undefined, '', '   ']) await assert.rejects(service.createBookingRequest({ ...base, flightNumber, airline: 'American Airlines' }), /flight number/)
-  for (const airline of [undefined, '', '   ']) await assert.rejects(service.createBookingRequest({ ...base, flightNumber: 'AA123', airline }), /airline/)
+  await assert.rejects(service.createBookingRequest({ ...base, flightDetailsLater: 'true' }), /true or false/)
   await assert.rejects(service.createBookingRequest({ ...base, flightNotBooked: 'true' }), /true or false/)
   assert.equal(records.size, 0)
   assert.equal(sent.length, 0)
@@ -62,6 +63,9 @@ test('server requires both airline and flight number before saving or emailing s
   assert.equal(rowToBooking(bookingToRow(saved)).airline, 'American Airlines')
   assert.equal(saved.flightNotBooked, false)
   assert.equal(sent.length, 1)
+  const noAirline = await service.createBookingRequest({ ...base, id: 'no-airline', flightNumber: 'AA1234' })
+  assert.equal(noAirline.airline, undefined)
+  assert.equal(noAirline.flightNumber, 'AA1234')
 })
 
 test('unbooked-flight exception persists, ignores stale airline and flight number, and appears in customer and team emails', async () => {
@@ -82,22 +86,42 @@ test('unbooked-flight exception persists, ignores stale airline and flight numbe
   }
 })
 
+test('send-later choice survives storage and gives staff and renters the right follow-up', async () => {
+  const { service, sent } = setup()
+  const booking = await service.createBookingRequest({ ...base, flightDetailsLater: true, flightNumber: 'STALE123', airline: 'Stale Airways' })
+  const saved = rowToBooking(bookingToRow(booking))
+  assert.equal(saved.flightDetailsLater, true)
+  assert.equal(saved.flightNotBooked, false)
+  assert.equal(saved.flightNumber, undefined)
+  assert.equal(saved.airline, undefined)
+  assert.equal((await service.listBookings())[0].flightDetailsLater, true)
+  for (const email of [sent[0].teamEmail, renderBookingReceivedCustomerEmail(saved)]) {
+    assert.ok(email.text.includes(deferredFlightNotice.label))
+    assert.ok(email.text.includes(deferredFlightNotice.message))
+    assert.doesNotMatch(email.text, /STALE123|Stale Airways|Flight not booked/)
+  }
+})
+
 test('long-lead and non-airport requests can still submit without flight details', async () => {
   const { service } = setup()
   const longLead = await service.createBookingRequest({ ...base, id: 'ten-days', pickupDate: '2026-11-24', returnDate: '2026-11-27' })
   assert.equal(longLead.flightNumber, undefined)
   assert.equal(longLead.airline, undefined)
-  const office = await service.createBookingRequest({ ...base, id: 'office', pickupLocation: 'NextGen Rental Office Walk-In', flightNotBooked: true })
+  const office = await service.createBookingRequest({ ...base, id: 'office', pickupLocation: 'NextGen Rental Office Walk-In', flightNotBooked: true, flightDetailsLater: true })
   assert.equal(office.flightNotBooked, false)
+  assert.equal(office.flightDetailsLater, false)
   assert.equal(office.airline, undefined)
 })
 
 test('flight-pending notice is localized in the UI and customer emails', () => {
   for (const [locale, language] of [['es', 'Spanish'], ['nl', 'Dutch']]) {
-    for (const text of [FLIGHT_NOT_BOOKED_LABEL, FLIGHT_FOLLOWUP_MESSAGE, "I haven't booked my flight yet", 'Flight number *', 'Airline *', "Enter your airline or select I haven't booked my flight yet."]) assert.notEqual(translateText(text, locale), text)
+    for (const text of [FLIGHT_NOT_BOOKED_LABEL, FLIGHT_FOLLOWUP_MESSAGE, FLIGHT_NUMBER_REQUIRED_MESSAGE, deferredFlightNotice.label, deferredFlightNotice.message, 'I’ll send my flight details later', 'Flight number *', 'Airline (optional)']) assert.notEqual(translateText(text, locale), text)
     const email = renderBookingReceivedCustomerEmail({ ...base, flightNotBooked: true, preferredLanguage: language })
     assert.ok(!email.text.includes(FLIGHT_NOT_BOOKED_LABEL))
     assert.ok(!email.html.includes(FLIGHT_FOLLOWUP_MESSAGE))
     assert.ok(!email.text.includes(FLIGHT_FOLLOWUP_MESSAGE))
+    const deferred = renderBookingReceivedCustomerEmail({ ...base, flightDetailsLater: true, preferredLanguage: language })
+    assert.ok(deferred.text.includes(translateText(deferredFlightNotice.label, locale)))
+    assert.ok(deferred.text.includes(translateText(deferredFlightNotice.message, locale)))
   }
 })

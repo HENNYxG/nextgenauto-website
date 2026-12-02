@@ -15,7 +15,7 @@ import GoogleReviewsStatus from './GoogleReviewsStatus.jsx'
 import { googleReviewPresentation } from './lib/googleReviewPresentation.js'
 import { normalizeReferralCode } from './lib/referrals.js'
 import { isDeletedBooking, partitionBookings } from './lib/bookingDeletion.js'
-import { AIRPORT_SHUTTLE_PICKUP, FLIGHT_NOT_BOOKED_LABEL, FLIGHT_FOLLOWUP_MESSAGE, requiresAirportFlightDetails, airportFlightErrors } from './lib/airportFlight.js'
+import { AIRPORT_SHUTTLE_PICKUP, deferredFlightNotice, flightDetailsNotice, requiresAirportFlightDetails, airportFlightErrors } from './lib/airportFlight.js'
 import { bookingSteps, driverAgeValidationMessage } from './lib/bookingFlow.js'
 import { defaultServiceSettings, hotelServiceCharge, normalizeServiceSettings, validateServiceSettingsPatch } from './lib/servicePricing.js'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -3171,7 +3171,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     flightArrivalDate: initialDates.pickup,
     flightArrivalTime: '',
     flightNumber: '',
-    flightNotBooked: false,
+    flightDetailsLater: false,
     airline: '',
     cruiseShipName: '',
     passengerCount: '',
@@ -3234,7 +3234,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const selectionCars = activeCars.filter((car) => car.soldOut || isCarAvailable(car.id, pickup, ret, data.bookings, data.blocks))
   const needsFlightDetails = /airport|office walk-in|rental office/i.test(trip.pickupLocation)
   const airportPickup = trip.pickupLocation === AIRPORT_SHUTTLE_PICKUP
-  const flightDetailsRequired = requiresAirportFlightDetails(trip)
+  const flightNumberRequired = requiresAirportFlightDetails(trip)
   const needsPassengerCount = tripUsesPassengerShuttle(trip)
   const needsLuggageCount = needsPassengerCount || trip.luggageTransferPickup || trip.luggageTransferReturn
   const needsPickupAccommodation = /hotel\/airbnb/i.test(trip.pickupLocation)
@@ -3669,9 +3669,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       driverAge: customer.driverAge || undefined,
       flightArrivalDate: trip.flightArrivalDate || undefined,
       flightArrivalTime: trip.flightArrivalTime || undefined,
-      flightNumber: airportPickup && trip.flightNotBooked ? undefined : trip.flightNumber.trim() || undefined,
-      flightNotBooked: airportPickup && trip.flightNotBooked,
-      airline: airportPickup && trip.flightNotBooked ? undefined : trip.airline.trim() || undefined,
+      flightNumber: airportPickup && trip.flightDetailsLater ? undefined : trip.flightNumber.trim() || undefined,
+      flightDetailsLater: airportPickup && trip.flightDetailsLater,
+      airline: airportPickup && trip.flightDetailsLater ? undefined : trip.airline.trim() || undefined,
       cruiseShipName: hasCruiseTerminal(trip) ? trip.cruiseShipName.trim() || undefined : undefined,
       passengerCount: needsPassengerCount ? Number(trip.passengerCount) : undefined,
       luggageCount: needsLuggageCount && hasLuggageCount(trip.luggageCount) ? Number(trip.luggageCount) : undefined,
@@ -4165,19 +4165,23 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                           {flightTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                         </Select>
                       </Field>
-                      <Field label={flightDetailsRequired ? 'Flight number *' : 'Flight number'} error={tripErrors.flightNumber} hint={flightDetailsRequired ? 'Required for airport pickups less than 10 days away, unless your flight is not booked yet.' : undefined}>
-                        <Input aria-label={flightDetailsRequired ? 'Flight number *' : 'Flight number'} value={trip.flightNumber} onChange={(event) => setTripField({ flightNumber: event.target.value.toUpperCase() })} required={flightDetailsRequired} disabled={airportPickup && trip.flightNotBooked} aria-invalid={!!tripErrors.flightNumber} style={fieldErrorStyle(tripErrors.flightNumber)} maxLength="20" className="h-11 rounded-xl" />
-                      </Field>
-                      <Field label={flightDetailsRequired ? 'Airline *' : 'Airline'} error={tripErrors.airline} hint={flightDetailsRequired ? 'Required for airport pickups less than 10 days away, unless your flight is not booked yet.' : undefined}>
-                        <Input aria-label={flightDetailsRequired ? 'Airline *' : 'Airline'} value={trip.airline} onChange={(event) => setTripField({ airline: event.target.value })} required={flightDetailsRequired} disabled={airportPickup && trip.flightNotBooked} aria-invalid={!!tripErrors.airline} style={fieldErrorStyle(tripErrors.airline)} maxLength="80" className="h-11 rounded-xl" />
-                      </Field>
-                      {airportPickup && <div className="sm:col-span-2">
-                        <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                          <input type="checkbox" checked={trip.flightNotBooked} onChange={(event) => setTripField({ flightNotBooked: event.target.checked }, ['flightNotBooked', 'flightNumber', 'airline'])} className="h-4 w-4 accent-primary" />
-                          <span>I haven't booked my flight yet</span>
-                        </label>
-                        {trip.flightNotBooked && <p className="mt-3 text-sm leading-6 text-muted-foreground" role="status">{FLIGHT_FOLLOWUP_MESSAGE} <span>Airport pickup WhatsApp:</span> <a className="font-semibold underline" href={`https://wa.me/${String(data.settings.pickupPhone || data.settings.phone).replace(/\D/g, '')}`} target="_blank" rel="noreferrer">{data.settings.pickupPhone || data.settings.phone}</a></p>}
-                      </div>}
+                      <div role="group" aria-label="Flight details" className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
+                        {airportPickup && <div className="sm:col-span-2">
+                          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+                            <input type="checkbox" checked={trip.flightDetailsLater} onChange={(event) => setTripField({ flightDetailsLater: event.target.checked }, ['flightNumber'])} className="h-4 w-4 accent-primary" />
+                            <span>I’ll send my flight details later</span>
+                          </label>
+                          {trip.flightDetailsLater && <p className="mt-3 text-sm leading-6 text-muted-foreground" role="status">{deferredFlightNotice.message} <span>Airport pickup WhatsApp:</span> <a className="font-semibold underline" href={`https://wa.me/${String(data.settings.pickupPhone || data.settings.phone).replace(/\D/g, '')}`} target="_blank" rel="noreferrer">{data.settings.pickupPhone || data.settings.phone}</a></p>}
+                        </div>}
+                        {!(airportPickup && trip.flightDetailsLater) && <>
+                          <Field label={flightNumberRequired ? 'Flight number *' : 'Flight number'} error={tripErrors.flightNumber}>
+                            <Input aria-label={flightNumberRequired ? 'Flight number *' : 'Flight number'} placeholder="AA1234" value={trip.flightNumber} onChange={(event) => setTripField({ flightNumber: event.target.value.toUpperCase() })} required={flightNumberRequired} aria-invalid={!!tripErrors.flightNumber} style={fieldErrorStyle(tripErrors.flightNumber)} maxLength="20" className="h-11 rounded-xl" />
+                          </Field>
+                          <Field label="Airline (optional)">
+                            <Input aria-label="Airline (optional)" value={trip.airline} onChange={(event) => setTripField({ airline: event.target.value })} maxLength="80" className="h-11 rounded-xl" />
+                          </Field>
+                        </>}
+                      </div>
 
                     </>
                   )}
@@ -4412,6 +4416,7 @@ function bookingCreditCardFee(booking = {}) {
 function BookingConfirmed({ location, data }) {
   const id = new URLSearchParams(location.search).get('id')
   const booking = data.bookings.find((item) => item.id === id)
+  const flightNotice = flightDetailsNotice(booking)
   const car = booking ? data.cars.find((item) => item.id === booking.carId) : null
   useEffect(() => {
     if (!booking) return
@@ -4508,16 +4513,16 @@ function BookingConfirmed({ location, data }) {
                 </dl>
               </div>
             </div>
-            {(booking.flightNotBooked || booking.flightArrivalDate || booking.flightArrivalTime || booking.flightNumber || booking.airline) && <div className="mt-9 border-t border-border pt-8">
+            {(flightNotice || booking.flightArrivalDate || booking.flightArrivalTime || booking.flightNumber || booking.airline) && <div className="mt-9 border-t border-border pt-8">
               <h3 className="text-lg font-bold">Flight details</h3>
               <dl className="mt-5 grid gap-x-6 gap-y-5 text-sm sm:grid-cols-2">
-                {booking.flightNotBooked && <Detail label="Flight status" value={FLIGHT_NOT_BOOKED_LABEL} />}
+                {flightNotice && <Detail label="Flight status" value={flightNotice.label} />}
                 {booking.flightArrivalDate && <Detail label="Arrival date" value={formatDate(booking.flightArrivalDate)} />}
                 {booking.flightArrivalTime && <Detail label="Arrival time" value={formatTime(booking.flightArrivalTime)} />}
                 {booking.flightNumber && <Detail label="Flight number" value={booking.flightNumber} />}
                 {booking.airline && <Detail label="Airline" value={booking.airline} />}
               </dl>
-              {booking.flightNotBooked && <p className="mt-3 text-sm leading-6">{FLIGHT_FOLLOWUP_MESSAGE} <span>Airport pickup WhatsApp:</span> <a className="font-semibold underline" href={`https://wa.me/${String(data.settings.pickupPhone || data.settings.phone).replace(/\D/g, '')}`} target="_blank" rel="noreferrer">{data.settings.pickupPhone || data.settings.phone}</a></p>}
+              {flightNotice && <p className="mt-3 text-sm leading-6">{flightNotice.message} <span>Airport pickup WhatsApp:</span> <a className="font-semibold underline" href={`https://wa.me/${String(data.settings.pickupPhone || data.settings.phone).replace(/\D/g, '')}`} target="_blank" rel="noreferrer">{data.settings.pickupPhone || data.settings.phone}</a></p>}
             </div>}
             {(booking.pickupAccommodationName || booking.pickupAccommodationAddress || booking.returnAccommodationName || booking.returnAccommodationAddress || booking.returnAccommodationNotKnown) && (
               <div className="mt-9 border-t border-border pt-8">
@@ -6362,6 +6367,7 @@ function AdminBookings({ data }) {
 }
 
 function AdminBookingCard({ booking, car, onOpen }) {
+  const flightNotice = flightDetailsNotice(booking)
   const [expanded, setExpanded] = useState(false)
   const pickup = `${formatCompactDate(booking.pickupDate)}${booking.pickupTime ? `, ${formatCompactTime(booking.pickupTime)}` : ''}`
   const ret = `${formatCompactDate(booking.returnDate)}${booking.returnTime ? `, ${formatCompactTime(booking.returnTime)}` : ''}`
@@ -6445,7 +6451,7 @@ function AdminBookingCard({ booking, car, onOpen }) {
             <Info label="Estimated total" value={formatCurrency(booking.totalPrice)} />
             <Info label="Customer email" value={booking.customerEmail || '-'} />
             <Info label="Phone / WhatsApp" value={booking.customerWhatsapp || booking.customerPhone || '-'} />
-            {booking.flightNotBooked && <Info label="Flight status" value={FLIGHT_NOT_BOOKED_LABEL} />}
+            {flightNotice && <Info label="Flight status" value={flightNotice.label} />}
             {booking.flightNumber && <Info label="Flight number" value={booking.flightNumber} />}
             {booking.airline && <Info label="Airline" value={booking.airline} />}
             {booking.internalNote && <Info label="Internal note" value={booking.internalNote} full />}
@@ -6498,6 +6504,7 @@ function Info({ label, value, full, className = '' }) {
 }
 
 function AdminBookingActionModal({ selected, data, onClose }) {
+  const flightNotice = flightDetailsNotice(selected)
   const [reason, setReason] = useState('')
   const [rejectionCategory, setRejectionCategory] = useState(rejectionCategories[0])
   const [preferredLanguage, setPreferredLanguage] = useState('English')
@@ -6838,7 +6845,7 @@ function AdminBookingActionModal({ selected, data, onClose }) {
                 <Info label="Return" value={`${formatDate(selected.returnDate)}${selected.returnTime ? ` · ${formatTime(selected.returnTime)}` : ''}${selected.returnLocation ? ` · ${selected.returnLocation}` : ''}`} full />
                 <Info label="Duration" value={`${selectedDays} day${selectedDays === 1 ? '' : 's'}`} />
                 {selected.flightArrivalDate && <Info label="Flight arrival" value={`${formatDate(selected.flightArrivalDate)}${selected.flightArrivalTime ? ` · ${formatTime(selected.flightArrivalTime)}` : ''}`} />}
-                {selected.flightNotBooked && <Info label="Flight status" value={FLIGHT_NOT_BOOKED_LABEL} />}
+                {flightNotice && <Info label="Flight status" value={flightNotice.label} />}
                 {selected.flightNumber && <Info label="Flight number" value={selected.flightNumber} />}
                 {selected.airline && <Info label="Airline" value={selected.airline} />}
                 {selected.cruiseShipName && <Info label="Cruise ship" value={selected.cruiseShipName} />}

@@ -165,9 +165,15 @@ export function createBookingService({ store, emailer, analytics, onCreated, set
     if (input.flightNotBooked !== undefined && typeof input.flightNotBooked !== 'boolean') {
       throw Object.assign(new Error('Flight not booked must be true or false.'), { statusCode: 400 })
     }
+    if (input.flightDetailsLater !== undefined && typeof input.flightDetailsLater !== 'boolean') {
+      throw Object.assign(new Error('Flight details later must be true or false.'), { statusCode: 400 })
+    }
     const flightError = Object.values(airportFlightErrors(input, now())).join(' ')
     if (flightError) throw Object.assign(new Error(flightError), { statusCode: 400 })
-    const flightNotBooked = input.pickupLocation === AIRPORT_SHUTTLE_PICKUP && input.flightNotBooked === true
+    const airportPickup = input.pickupLocation === AIRPORT_SHUTTLE_PICKUP
+    const flightNotBooked = airportPickup && input.flightNotBooked === true
+    const flightDetailsLater = airportPickup && !flightNotBooked && input.flightDetailsLater === true
+    const omitFlightIdentifiers = flightDetailsLater || flightNotBooked || input.pickupLocation === CRUISE_TERMINAL
     emailer.assertReady?.()
 
     const id = normalizeId(input.id) || uuid().replaceAll('-', '').slice(0, 12)
@@ -277,10 +283,11 @@ export function createBookingService({ store, emailer, analytics, onCreated, set
       deletedAt: null,
       deletedBy: null,
       flightNotBooked,
+      flightDetailsLater,
       flightArrivalDate: input.pickupLocation === CRUISE_TERMINAL ? undefined : input.flightArrivalDate,
       flightArrivalTime: input.pickupLocation === CRUISE_TERMINAL ? undefined : input.flightArrivalTime,
-      flightNumber: flightNotBooked || input.pickupLocation === CRUISE_TERMINAL ? undefined : String(input.flightNumber || '').trim() || undefined,
-      airline: flightNotBooked || input.pickupLocation === CRUISE_TERMINAL ? undefined : String(input.airline || '').trim() || undefined,
+      flightNumber: omitFlightIdentifiers ? undefined : String(input.flightNumber || '').trim() || undefined,
+      airline: omitFlightIdentifiers ? undefined : String(input.airline || '').trim() || undefined,
       notes: String(input.notes || '').trim() || undefined,
       id,
       status: 'pending',

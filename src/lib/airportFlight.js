@@ -3,11 +3,20 @@ import { arubaTodayIso } from './bookingDates.js'
 export const AIRPORT_SHUTTLE_PICKUP = 'Aruba Airport (AUA) (Shuttle)'
 export const FLIGHT_NOT_BOOKED_LABEL = 'Flight not booked — details pending'
 export const FLIGHT_FOLLOWUP_MESSAGE = "Please send us your airline and flight number by WhatsApp or email once you have booked, so we can coordinate your airport pickup."
-export const FLIGHT_NUMBER_REQUIRED_MESSAGE = "Enter your flight number or select I haven't booked my flight yet."
-export const AIRLINE_REQUIRED_MESSAGE = "Enter your airline or select I haven't booked my flight yet."
+export const FLIGHT_NUMBER_REQUIRED_MESSAGE = 'Enter your flight number or choose to send your flight details later.'
+export const deferredFlightNotice = {
+  label: 'Flight details pending',
+  message: 'Please send us your flight number by WhatsApp or email before pickup so we can coordinate your shuttle.',
+}
+const unbookedFlightNotice = { label: FLIGHT_NOT_BOOKED_LABEL, message: FLIGHT_FOLLOWUP_MESSAGE }
+
+export function flightDetailsNotice(booking) {
+  if (booking?.flightDetailsLater) return deferredFlightNotice
+  return booking?.flightNotBooked ? unbookedFlightNotice : null
+}
 
 export function requiresAirportFlightDetails(trip = {}, now = new Date()) {
-  if (trip.pickupLocation !== AIRPORT_SHUTTLE_PICKUP || trip.flightNotBooked === true) return false
+  if (trip.pickupLocation !== AIRPORT_SHUTTLE_PICKUP || trip.flightNotBooked === true || trip.flightDetailsLater === true) return false
   const date = String(trip.pickupDate || '')
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false
   const pickup = Date.parse(`${date}T00:00:00Z`)
@@ -18,9 +27,8 @@ export function requiresAirportFlightDetails(trip = {}, now = new Date()) {
 }
 
 export function airportFlightErrors(trip = {}, now = new Date()) {
-  const errors = {}
-  if (!requiresAirportFlightDetails(trip, now)) return errors
-  if (!String(trip.flightNumber || '').trim()) errors.flightNumber = FLIGHT_NUMBER_REQUIRED_MESSAGE
-  if (!String(trip.airline || '').trim()) errors.airline = AIRLINE_REQUIRED_MESSAGE
-  return errors
+  if (requiresAirportFlightDetails(trip, now) && !String(trip.flightNumber || '').trim()) {
+    return { flightNumber: FLIGHT_NUMBER_REQUIRED_MESSAGE }
+  }
+  return {}
 }

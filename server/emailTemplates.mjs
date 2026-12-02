@@ -1,5 +1,5 @@
 import { CRUISE_TERMINAL } from '../src/lib/bookingLocations.js'
-import { FLIGHT_NOT_BOOKED_LABEL, FLIGHT_FOLLOWUP_MESSAGE } from '../src/lib/airportFlight.js'
+import { deferredFlightNotice, flightDetailsNotice } from '../src/lib/airportFlight.js'
 const defaultSettings = {
   companyName: 'Next Gen Car Rental Aruba',
   email: 'office@carsnextgen.com',
@@ -164,11 +164,6 @@ function requestDate(booking) {
   return formatRequestDate(booking.createdAt || booking.updatedAt)
 }
 
-function flightNumberValue(booking) {
-  if (booking.flightNotBooked) return FLIGHT_NOT_BOOKED_LABEL
-  return cleanText(booking.flightNumber, { max: 40 }) || 'Not provided'
-}
-
 function airlineValue(booking) {
   return cleanText(booking.airline, { max: 80 }) || 'Not provided'
 }
@@ -182,6 +177,7 @@ function flightArrivalTimeValue(booking) {
 }
 
 function customerInfoRows(booking) {
+  const flightNotice = flightDetailsNotice(booking)
   const rows = [
     ['First name', firstName(booking) || 'Not provided'],
     ['Last name', lastName(booking) || 'Not provided'],
@@ -189,13 +185,13 @@ function customerInfoRows(booking) {
     ['Phone', cleanText(booking.customerPhone || booking.customerWhatsapp, { max: 80 }) || 'Not provided'],
     ['Driver age', cleanText(booking.driverAge, { max: 20 }) || 'Not provided'],
     ...(booking.pickupLocation === CRUISE_TERMINAL ? [] : [
-    ['Flight number', flightNumberValue(booking)],
+    ['Flight number', flightNotice?.label || cleanText(booking.flightNumber, { max: 40 }) || 'Not provided'],
     ['Airline', airlineValue(booking)],
     ['Arrival date', flightArrivalDateValue(booking)],
     ['Arrival time', flightArrivalTimeValue(booking)],
     ]),
   ]
-  if (booking.flightNotBooked) rows.push(['Flight details follow-up', FLIGHT_FOLLOWUP_MESSAGE])
+  if (flightNotice) rows.push(['Flight details follow-up', flightNotice.message])
   if (booking.cruiseShipName) rows.push(['Cruise ship', cleanText(booking.cruiseShipName, { max: 120 })])
   if (booking.passengerCount !== undefined) rows.push(['Passengers', cleanText(booking.passengerCount, { max: 20 })])
   if (booking.luggageCount !== undefined) rows.push(['Luggage', cleanText(booking.luggageCount, { max: 20 })])
@@ -631,6 +627,8 @@ function translateSpanish(value) {
     ['Cruise ship', 'Crucero'],
     ['Referral discount', 'Descuento por código'],
     ["Flight not booked — details pending", "Vuelo sin reservar — datos pendientes"],
+    [deferredFlightNotice.label, 'Datos del vuelo pendientes'],
+    [deferredFlightNotice.message, 'Envíenos su número de vuelo por WhatsApp o correo electrónico antes de la recogida para que podamos coordinar su traslado.'],
     ["Flight details follow-up", "Envío de datos del vuelo"],
     ["Please send us your airline and flight number by WhatsApp or email once you have booked, so we can coordinate your airport pickup.", "Envíanos la aerolínea y el número de vuelo por WhatsApp o correo electrónico cuando hayas reservado para coordinar tu recogida en el aeropuerto."],
     ["Included", "Incluido"],
@@ -703,6 +701,8 @@ function translateDutch(value) {
     ['Cruise ship', 'Cruiseschip'],
     ['Referral discount', 'Korting via code'],
     ["Flight not booked — details pending", "Vlucht nog niet geboekt — gegevens volgen"],
+    [deferredFlightNotice.label, 'Vluchtgegevens volgen'],
+    [deferredFlightNotice.message, 'Stuur ons vóór het ophalen uw vluchtnummer via WhatsApp of e-mail, zodat we uw shuttle kunnen regelen.'],
     ["Flight details follow-up", "Vluchtgegevens doorgeven"],
     ["Please send us your airline and flight number by WhatsApp or email once you have booked, so we can coordinate your airport pickup.", "Stuur ons uw luchtvaartmaatschappij en vluchtnummer via WhatsApp of e-mail zodra u geboekt heeft, zodat we uw ophaalservice op de luchthaven kunnen afstemmen."],
     ["Included", "Inbegrepen"],
