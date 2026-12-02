@@ -1051,6 +1051,7 @@ function lifecycleLabel(type) {
   const labels = {
     request_received: 'Request came in',
     sent_to_nomora: 'Sent to Nomora',
+    copied_from_nomora: 'Copied here from Nomora',
     request_received_emails_queued: 'Received emails queued',
     status_confirmed: 'Accepted',
     status_rejected: 'Rejected',

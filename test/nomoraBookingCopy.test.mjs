@@ -115,3 +115,66 @@ test('a past Nomora record is not auto-completed and can still be noted and dele
   const deleted = await service.deleteBooking('KQ7M2XPA', { actor: 'admin@example.com' })
   assert.equal(deleted.deletedBy, 'admin@example.com')
 })
+
+test('an import stores the missing Nomora bookings as records, quietly, and skips the ones already here', async () => {
+  const store = memoryStore()
+  const alerted = []
+  const service = serviceWith(store, { onCreated: (booking) => { alerted.push(booking.id) } })
+  await service.recordNomoraBooking(nomoraBooking)
+  const missing = {
+    ...nomoraBooking,
+    id: 'RHNUX8QL',
+    nomoraBookingId: 'b0000000-0000-4000-8000-000000000002',
+    createdAt: '2026-12-02T17:06:05.281Z',
+    customerEmail: 'sam@example.com',
+    // Fields of this dashboard's own workflow never come in with an import.
+    status: 'confirmed',
+    events: [{ type: 'status_confirmed', at: '2026-12-02T18:00:00.000Z' }],
+    emailState: { confirmation: 'sent' },
+    addedToRc: true,
+    nomoraUrl: 'https://elsewhere.example/booking',
+    pricingSource: 'site',
+  }
+
+  const result = await service.importNomoraBookings([{ ...nomoraBooking, customerEmail: 'changed@example.com' }, missing], {
+    nomoraUrlFor: (bookingId) => `https://app.nomora.io/bookings/${bookingId}`,
+  })
+
+  assert.deepEqual(result, { stored: ['RHNUX8QL'], skipped: ['KQ7M2XPA'] })
+  assert.deepEqual(alerted, ['KQ7M2XPA'], 'only the booking that came in live alerted a phone')
+  assert.equal((await store.get('KQ7M2XPA')).customerEmail, 'jane@example.com', 'a booking already here is left as it is')
+  const record = await store.get('RHNUX8QL')
+  assert.equal(record.status, NOMORA_RECORD_STATUS)
+  assert.equal(record.pricingSource, 'nomora')
+  assert.equal(record.nomoraUrl, 'https://app.nomora.io/bookings/b0000000-0000-4000-8000-000000000002')
+  assert.equal(record.createdAt, '2026-12-02T17:06:05.281Z')
+  assert.deepEqual(record.events, [
+    { type: 'sent_to_nomora', at: '2026-12-02T17:06:05.281Z' },
+    { type: 'copied_from_nomora', at: '2026-12-02T20:00:05.000Z' },
+  ])
+  assert.equal(record.emailState, undefined)
+  assert.equal(record.addedToRc, undefined)
+})
+
+test('an import with one bad entry stores nothing', async () => {
+  const store = memoryStore()
+  const service = serviceWith(store)
+  const good = { ...nomoraBooking, id: 'RHNUX8QL' }
+
+  for (const [bad, reason] of [
+    [{ ...good, id: 'not a reference' }, /Booking 2: id/],
+    [{ ...good, nomoraBookingId: '42' }, /Booking 2: nomoraBookingId/],
+    [{ ...good, customerEmail: '' }, /Booking 2: customerEmail/],
+    [{ ...good, carId: undefined }, /Booking 2: carId/],
+    [{ ...good, pickupDate: '20 Dec 2026' }, /Booking 2: pickupDate/],
+    [{ ...good, returnDate: '2026-12-01' }, /Booking 2: returnDate is before/],
+    [{ ...good, createdAt: 'yesterday' }, /Booking 2: createdAt/],
+    [null, /Booking 2: send an object/],
+  ]) {
+    await assert.rejects(() => service.importNomoraBookings([nomoraBooking, bad]), (error) => error.statusCode === 400 && reason.test(error.message), String(reason))
+  }
+  for (const list of [undefined, [], 'KQ7M2XPA', Array.from({ length: 51 }, () => good)]) {
+    await assert.rejects(() => service.importNomoraBookings(list), (error) => error.statusCode === 400)
+  }
+  assert.equal((await store.list()).length, 0)
+})

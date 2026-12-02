@@ -294,6 +294,47 @@ test('switch on: the public booking list leaves the Nomora copies out', async ()
   })
 })
 
+test('the import of Nomora bookings is for a signed-in admin on the dashboard host only', async () => {
+  await withFetch(nomoraRoutes, async ({ nomoraCalls }) => {
+    const body = { bookings: [{ id: 'RHNUX8QL', nomoraBookingId: 'b0000000-0000-4000-8000-000000000002', carId: 'c1', pickupDate: '2031-03-10', returnDate: '2031-03-13', pickupLocation: 'NextGen Rental Office Walk-In', customerName: 'Sam Traveler', customerEmail: 'sam@example.com', createdAt: '2026-12-02T17:06:05.281Z' }] }
+    for (const host of ['carsnextgen.com', 'admin.carsnextgen.com']) {
+      const env = nomoraEnv()
+      const response = await worker.fetch(new Request(`https://${host}/api/admin/nomora-bookings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), env)
+      assert.ok([401, 403, 404].includes(response.status), `${host} answered ${response.status}`)
+      assert.equal(env.writes.filter((write) => /INSERT INTO bookings/i.test(write.sql)).length, 0)
+    }
+    assert.equal(nomoraCalls().length, 0)
+  })
+})
+
+test('switch on: a signed-in admin\'s import stores the copy in D1 and sends nothing anywhere', async () => {
+  await withFetch(nomoraRoutes, async ({ calls }) => {
+    const admin = { ADMIN_EMAIL: 'office@carsnextgen.com', ADMIN_API_TOKEN: 'admin-token', RESEND_API_KEY: 're_test', RESEND_DRY_RUN: 'false' }
+    const body = { bookings: [{ id: 'RHNUX8QL', nomoraBookingId: 'b0000000-0000-4000-8000-000000000002', carId: 'c1', pickupDate: '2031-03-10', returnDate: '2031-03-13', pickupLocation: 'NextGen Rental Office Walk-In', customerName: 'Sam Traveler', customerEmail: 'sam@example.com', createdAt: '2026-12-02T17:06:05.281Z', totalPrice: 913.78 }] }
+    const send = (env) => worker.fetch(new Request('https://admin.carsnextgen.com/api/admin/nomora-bookings', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer admin-token' }, body: JSON.stringify(body) }), env, { waitUntil: () => { throw new Error('An import alerts no phone.') } })
+
+    const env = nomoraEnv(admin)
+    const response = await send(env)
+    assert.equal(response.status, 200)
+    assert.deepEqual(await response.json(), { stored: ['RHNUX8QL'], skipped: [] })
+    assert.equal(env.writes.length, 1)
+    const [copy] = env.writes
+    assert.match(copy.sql, /INSERT INTO bookings/i)
+    assert.equal(copy.args[0], 'RHNUX8QL')
+    assert.equal(copy.args[19], 'nomora')
+    const stored = JSON.parse(copy.args[23])
+    assert.equal(stored.nomoraUrl, 'https://app.nomora.io/bookings/b0000000-0000-4000-8000-000000000002')
+    assert.equal(stored.createdAt, '2026-12-02T17:06:05.281Z')
+    assert.deepEqual(stored.events.map((event) => event.type), ['sent_to_nomora', 'copied_from_nomora'])
+    assert.equal(calls.length, 0, 'no call to Nomora, Resend or anything else')
+
+    // Off: bookings live in D1 alone, so there is nothing to import.
+    const off = nomoraEnv({ ...admin, NOMORA_BACKEND: 'off' })
+    assert.equal((await send(off)).status, 409)
+    assert.equal(off.writes.length, 0)
+  })
+})
+
 test('switch on: a booking Nomora did not confirm is an error with a clear message', async () => {
   const cases = [
     [() => ({ status: 500, body: { error: 'Failed to create booking' } }), 502, NOMORA_MESSAGES.notSent, 'NOMORA_UNAVAILABLE'],

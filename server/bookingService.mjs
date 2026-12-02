@@ -40,6 +40,32 @@ function refuseNomoraRecord(booking) {
   if (isNomoraRecord(booking)) throw Object.assign(new Error('This booking is in Nomora. Accept, change or cancel it there.'), { statusCode: 409 })
 }
 
+const nomoraReferencePattern = /^[A-Z0-9]{6,12}$/
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// One entry of an admin's import of Nomora bookings, checked and stripped of
+// anything that belongs to this dashboard's own workflow.
+function nomoraImportEntry(booking, index) {
+  const refuse = (reason) => Object.assign(new Error(`Booking ${index + 1}: ${reason}`), { statusCode: 400 })
+  if (!booking || typeof booking !== 'object' || Array.isArray(booking)) throw refuse('send an object.')
+  if (!nomoraReferencePattern.test(String(booking.id || ''))) throw refuse('id must be the Nomora booking reference.')
+  if (!uuidPattern.test(String(booking.nomoraBookingId || ''))) throw refuse('nomoraBookingId must be the Nomora booking id.')
+  for (const key of ['carId', 'pickupLocation', 'customerName', 'customerEmail']) {
+    if (typeof booking[key] !== 'string' || !booking[key].trim()) throw refuse(`${key} is required.`)
+  }
+  for (const key of ['pickupDate', 'returnDate']) {
+    if (!isoDatePattern.test(String(booking[key] || ''))) throw refuse(`${key} must be YYYY-MM-DD.`)
+  }
+  if (booking.returnDate < booking.pickupDate) throw refuse('returnDate is before pickupDate.')
+  const createdAt = new Date(booking.createdAt)
+  if (typeof booking.createdAt !== 'string' || Number.isNaN(createdAt.getTime())) throw refuse('createdAt must be a date and time.')
+  const {
+    status: _status, events: _events, emailState: _emailState, deletedAt: _deletedAt, deletedBy: _deletedBy, nomoraUrl: _nomoraUrl,
+    addedToRc: _addedToRc, addedToRcAt: _addedToRcAt, addedToRcBy: _addedToRcBy, rejectionReason: _rejectionReason, rejectionCategory: _rejectionCategory, ...entered
+  } = booking
+  return { ...entered, createdAt: createdAt.toISOString(), pricingSource: 'nomora', source: 'website' }
+}
+
 // Aruba does not observe DST, but formatting through the zone keeps the
 // "has the return date passed?" check correct regardless of where this runs.
 const arubaDateFormatter = new Intl.DateTimeFormat('en-CA', {
@@ -332,7 +358,7 @@ export function createBookingService({ store, emailer, analytics, onCreated, set
   // Nomora took this booking and holds it. The copy stored here lets the
   // dashboard list it; no email goes out and nobody accepts it here. A replay
   // of the same booking finds its copy and stores nothing.
-  async function recordNomoraBooking(booking, { nomoraUrl } = {}) {
+  async function recordNomoraBooking(booking, { nomoraUrl, copiedAt } = {}) {
     if (!booking?.id || await store.get(booking.id)) return null
     const at = booking.createdAt || now().toISOString()
     const record = {
@@ -342,7 +368,8 @@ export function createBookingService({ store, emailer, analytics, onCreated, set
       deletedAt: null,
       deletedBy: null,
       updatedAt: at,
-      events: [{ type: 'sent_to_nomora', at }],
+      // `copiedAt` marks a copy an admin added later, from Nomora's record.
+      events: [{ type: 'sent_to_nomora', at }, ...(copiedAt ? [{ type: 'copied_from_nomora', at: copiedAt }] : [])],
     }
     try {
       await store.create(record)
@@ -351,8 +378,28 @@ export function createBookingService({ store, emailer, analytics, onCreated, set
       if (error?.statusCode === 409) return null
       throw error
     }
-    await onCreated?.(record)
+    // A copy added later is hours old by then: no phone is alerted for it.
+    if (!copiedAt) await onCreated?.(record)
     return record
+  }
+
+  // Bookings Nomora holds that have no copy here: taken before the copies
+  // existed, or while one could not be written. An admin sends them in from
+  // Nomora's own records. Every entry is checked before anything is stored,
+  // a booking already listed here is left as it is, and no phone is alerted.
+  async function importNomoraBookings(bookings, { nomoraUrlFor } = {}) {
+    if (!Array.isArray(bookings) || bookings.length < 1 || bookings.length > 50) {
+      throw Object.assign(new Error('Send between 1 and 50 bookings.'), { statusCode: 400 })
+    }
+    const entries = bookings.map((booking, index) => nomoraImportEntry(booking, index))
+    const copiedAt = now().toISOString()
+    const stored = []
+    const skipped = []
+    for (const entry of entries) {
+      const record = await recordNomoraBooking(entry, { nomoraUrl: nomoraUrlFor?.(entry.nomoraBookingId), copiedAt })
+      ;(record ? stored : skipped).push(entry.id)
+    }
+    return { stored, skipped }
   }
 
   // A rental is finished once its return date has passed, so the team no longer
@@ -845,5 +892,5 @@ export function createBookingService({ store, emailer, analytics, onCreated, set
     })
   }
 
-  return { createBookingRequest, recordNomoraBooking, listBookings, updateBookingStatus, updateBookingInternalNote, updateBookingDetails, updateBookingRcState, schedulePickupInstructions, sendPickupInstructionsNow, cancelPickupInstructions, processPickupInstructionsQueue, deleteBooking, restoreBooking, updateReferralPayout, retryCancellationEmail }
+  return { createBookingRequest, recordNomoraBooking, importNomoraBookings, listBookings, updateBookingStatus, updateBookingInternalNote, updateBookingDetails, updateBookingRcState, schedulePickupInstructions, sendPickupInstructionsNow, cancelPickupInstructions, processPickupInstructionsQueue, deleteBooking, restoreBooking, updateReferralPayout, retryCancellationEmail }
 }

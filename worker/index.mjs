@@ -325,6 +325,20 @@ async function handleApi(request, env, ctx) {
       }
     }
 
+    // Bookings Nomora holds that have no copy in D1 yet, sent in by an admin
+    // from Nomora's own records. Nothing is sent to Nomora or the customer.
+    if (url.pathname === '/api/admin/nomora-bookings' && request.method === 'POST') {
+      requireAdminHost()
+      await requireAdminSession(request, env, authStore)
+      if (!nomoraBackend(env, ctx)) return json(request, env, { error: 'Bookings do not go to Nomora on this site.' }, 409)
+      const payload = await readJson(request)
+      const { apiUrl } = nomoraConfigFromEnv(env)
+      const result = await service(env).importNomoraBookings(payload?.bookings, {
+        nomoraUrlFor: (bookingId) => `${apiUrl}/bookings/${encodeURIComponent(bookingId)}`,
+      })
+      return json(request, env, result)
+    }
+
     if (bookingMatch) {
       const id = decodeURIComponent(bookingMatch[1])
       if (request.method === 'PATCH') {
