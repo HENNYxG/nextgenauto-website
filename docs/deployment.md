@@ -42,7 +42,7 @@ To switch it on:
 
 `NOMORA_BACKEND` set to anything else, or a missing key, puts every route back on D1 without a new build: `GET /api/site-data` tells the browser which mode is live.
 
-Change these vars in `wrangler.jsonc`, not only in the Cloudflare dashboard. Every push to `main` deploys with the values in that file, so a value set in the dashboard lasts until the next push. The `NOMORA_API_KEY` secret is not in the file and stays across deploys. To switch back in a hurry, set `NOMORA_BACKEND` to `off` in the dashboard, then commit the same value before anyone pushes.
+Change these vars in `wrangler.jsonc`, not only in the Cloudflare dashboard. Every push to `main` deploys with the values in that file, so a value set in the dashboard lasts until the next push. The `NOMORA_API_KEY` secret is not in the file. The deploy workflow uploads it from the repository's Actions secret of the same name on every deploy, so replace a key there. To switch back in a hurry, set `NOMORA_BACKEND` to `off` in the dashboard, then commit the same value before anyone pushes.
 
 [`server/nomoraConfig.mjs`](../server/nomoraConfig.mjs) holds the tables that tie the site to the Nomora organization: site car id to vehicle class, pickup and return option to Nomora location, and the Nomora add-on that carries each site charge (under-25 fee, after hours, hotel delivery and collection, luggage transfer, minimum rental charge). Prices are read from Nomora, never from that file. A car added in the dashboard maps to the Nomora class with the same name.
 

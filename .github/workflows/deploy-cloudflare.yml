@@ -60,7 +60,9 @@ jobs:
             RESEND_API_KEY
             ADMIN_PASSWORD
             ADMIN_SESSION_SECRET
+            NOMORA_API_KEY
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           ADMIN_SESSION_SECRET: ${{ secrets.ADMIN_SESSION_SECRET }}
+          NOMORA_API_KEY: ${{ secrets.NOMORA_API_KEY }}
