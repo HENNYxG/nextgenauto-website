@@ -5960,3 +5960,15 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
 @media (max-width: 480px) {
   .contact-reservation-actions > a { width: 100%; }
 }
+
+.booking-trip-count { display:flex; align-items:stretch; width:100%; max-width:200px; overflow:hidden; border:1px solid var(--border); border-radius:12px; }
+.booking-trip-count button { width:46px; min-height:44px; flex-shrink:0; font-size:20px; font-weight:600; background:var(--muted); }
+.booking-trip-count button:disabled { opacity:.45; }
+.booking-trip-count input { min-width:0; height:44px; padding:0 4px; border:0; border-radius:0; box-shadow:none; text-align:center; appearance:textfield; }
+.booking-trip-count input::-webkit-inner-spin-button { appearance:none; }
+.booking-trip-count :focus-visible { outline:2px solid currentColor; outline-offset:-3px; }
+.booking-flight-field { position:relative; }
+.booking-flight-field input::placeholder { color:transparent; }
+.booking-flight-field span { display:none; position:absolute; inset:0 12px; align-items:center; color:#697078; font-size:12px; line-height:1.25; pointer-events:none; }
+.booking-flight-field input:placeholder-shown + span { display:flex; }
+@media (forced-colors: active) { .booking-flight-field span { color:GrayText; } }
