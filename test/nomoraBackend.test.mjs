@@ -1075,6 +1075,13 @@ test('booking: a retry whose fieldless booking was saved replays it; an edited s
   const other = backendWith({ nomora: edited })
   await assert.rejects(other.backend.createBooking({ booking: bookingInput }), (error) => error.publicCode === 'IDEMPOTENCY_KEY_REUSED')
   assert.equal(edited.count('class-booking'), 2)
+
+  // The replay itself fails: the customer still gets the reused-key answer.
+  const down = fakeNomora({ 'class-booking': (call) => 'customFields' in call.body
+    ? { status: 422, body: { error: 'This Idempotency-Key was already used with a different request', code: 'IDEMPOTENCY_KEY_REUSED' } }
+    : { status: 503, body: { error: 'Service unavailable' } } })
+  const third = backendWith({ nomora: down })
+  await assert.rejects(third.backend.createBooking({ booking: bookingInput }), (error) => error.publicCode === 'IDEMPOTENCY_KEY_REUSED')
 })
 
 test('booking: a driver age that is not a whole number stays in the notes', async () => {

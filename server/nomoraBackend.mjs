@@ -762,20 +762,30 @@ export function createNomoraBackend({
     let replayed = false
     try {
       const headers = { idempotencyKey, clientIp: cleanLine(clientIp, 80) }
-      ;({ answer, replayed } = await sendBooking(body, headers).catch((error) => {
+      ;({ answer, replayed } = await sendBooking(body, headers).catch(async (error) => {
         if (!('customFields' in body) || !(error instanceof NomoraError)) throw error
+        const fieldless = () => sendBooking(classBookingBody({ input, flightNotBooked, priced, asFields: false }), headers)
         // Nomora refused a booking field answer, say an option renamed there.
         // It booked nothing and freed the key: book again without the
         // fields, their values back in the notes, rather than lose the booking.
-        const fieldRefused = error.status === 400 && Boolean(error.body?.definitionId)
+        if (error.status === 400 && error.body?.definitionId) {
+          logError('nomora_booking_field_refused', { code: error.code, definitionId: error.body.definitionId, requestId: idempotencyKey })
+          return fieldless()
+        }
         // The key is bound to another body: an earlier try of this same
-        // submission was booked without the fields and its answer was lost.
-        // Sending that body again replays the booking; an edited submission
-        // is refused again exactly as before.
-        const keyBoundElsewhere = error.code === 'IDEMPOTENCY_KEY_REUSED'
-        if (!fieldRefused && !keyBoundElsewhere) throw error
-        logError('nomora_booking_fields_dropped', { status: error.status, code: error.code, definitionId: error.body?.definitionId, requestId: idempotencyKey })
-        return sendBooking(classBookingBody({ input, flightNotBooked, priced, asFields: false }), headers)
+        // submission may have been booked without the fields, its answer
+        // lost. Sending that body again replays the booking. If that fails
+        // too (an edited submission, Nomora down), the customer gets the
+        // reused-key answer, which is what Nomora said first.
+        if (error.code === 'IDEMPOTENCY_KEY_REUSED') {
+          try {
+            return await fieldless()
+          } catch (replayError) {
+            logError('nomora_booking_fieldless_replay_failed', { status: replayError.status, code: replayError.code, requestId: idempotencyKey })
+            throw error
+          }
+        }
+        throw error
       }))
     } catch (error) {
       logError('nomora_booking_refused', { status: error.status, code: error.code, reason: error.message, requestId: idempotencyKey })
