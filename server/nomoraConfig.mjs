@@ -58,7 +58,6 @@ export const NOMORA_RULE_ITEMS = {
   hotelDeliverySeason: 'Hotel Delivery',
   luggageOneWay: 'Luggage Transfer (one way)',
   luggageRoundTrip: 'Luggage Transfer (round trip)',
-  minimumCharge: 'Minimum rental charge',
 }
 
 // Partner code -> its zero-discount twin, sent on a blackout pickup date so

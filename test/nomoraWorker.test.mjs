@@ -8,6 +8,12 @@ import worker from '../worker/index.mjs'
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/nomora/${name}.json`, import.meta.url), 'utf8'))
 const bookingConfig = fixture('booking-config-compact')
 const threeDays = fixture('pricing-quote-compact-3-days')
+// The same answer once the Compact class has Nomora's $185 minimum: 165 of day
+// charges, a 20 top-up inside the vehicle charge.
+const threeDaysWithMinimum = {
+  ...threeDays,
+  quote: { ...threeDays.quote, minimumRentalCharge: 185, minimumChargeTopUp: 20, vehicleBaseCharge: 185, subtotal: 185, totalPrice: 185 },
+}
 
 const storedCars = [
   { id: 'c1', name: 'Compact', category: 'Compact', image: '/assets/fleet-compact.webp', transmission: 'Automatic', seats: 5, doors: 5, similarModels: 'Kia Picanto or similar', pricePerDay: 39, description: 'Stored description.', status: 'active', featured: true },
@@ -59,7 +65,7 @@ async function withFetch(nomoraRoutes, run) {
 const nomoraRoutes = {
   'vehicle-classes': () => ({ success: true, data: [{ slug: 'Compact', name: 'Compact', description: 'From Nomora.', image: '', seatRange: '5', minPricePerDay: 50, availableCount: 2, totalCount: 2, isAvailable: true }] }),
   'booking-config': () => bookingConfig,
-  'pricing-quote': () => threeDays,
+  'pricing-quote': () => threeDaysWithMinimum,
   'class-booking': () => ({ status: 201, body: { success: true, bookingId: 'b0000000-0000-4000-8000-000000000001', bookingReference: 'KQ7M2XPA', kind: 'request', isInquiry: true, totalPrice: 197.95, fees: [] } }),
 }
 
@@ -364,7 +370,12 @@ test('switch on: a booking Nomora did not confirm is an error with a clear messa
 
 test('switch on: Nomora\'s STALE_PRICING refusal reaches the form as 409 PRICE_CHANGED with the new quote', async () => {
   let rate = 55
-  const pricing = () => ({ ...threeDays, quote: { ...threeDays.quote, vehicleBaseCharge: rate * 3, subtotal: rate * 3, totalPrice: rate * 3, perUnitBreakdown: threeDays.quote.perUnitBreakdown.map((entry) => ({ ...entry, effectiveRate: rate })) } })
+  // Nomora's $185 minimum tops up the 165 at 55 a day; 210 at 70 needs none.
+  const pricing = () => {
+    const topUp = Math.max(0, 185 - rate * 3)
+    const charge = rate * 3 + topUp
+    return { ...threeDays, quote: { ...threeDays.quote, minimumRentalCharge: 185, ...(topUp > 0 ? { minimumChargeTopUp: topUp } : {}), vehicleBaseCharge: charge, subtotal: charge, totalPrice: charge, perUnitBreakdown: threeDays.quote.perUnitBreakdown.map((entry) => ({ ...entry, effectiveRate: rate })) } }
+  }
   const routes = {
     ...nomoraRoutes,
     'pricing-quote': () => pricing(),
