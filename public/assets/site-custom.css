@@ -5956,9 +5956,9 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
 .car-select-action:not(.is-selected) .car-select-action-done,.car-select-action.is-selected .car-select-action-idle{visibility:hidden}
 .car-select-card:hover .car-select-action:not(.is-selected){filter:brightness(.96)}
 .car-select-action.is-selected{background:transparent;border-color:var(--primary-foreground)}
-@container (max-width:150px){.car-select-action{padding:7px 4px}}
+@container (max-width:150px){.car-select-action{padding:7px 4px}.booking-car-grid .car-select-card .booking-availability-whatsapp{gap:4px;padding:8px 6px;font-size:14px}.booking-car-grid .car-select-card .booking-availability-whatsapp svg{width:16px;height:16px}}
 @container (max-width:140px){.car-select-action{padding:7px 2px;font-size:13px}.car-select-action-label{gap:3px}.car-select-action-done svg{width:12px;height:12px}}
-@container (max-width:120px){.car-select-action-done svg{display:none}}
+@container (max-width:120px){.booking-car-grid:not([data-locale="en"]) .car-select-action-done svg{display:none}.booking-car-grid .car-select-card .booking-availability-whatsapp{gap:3px;padding:8px 2px;font-size:13px}.booking-car-grid .car-select-card .booking-availability-whatsapp svg{width:14px;height:14px}}
 @container (min-width:230px){.booking-car-grid:not(.has-rate-fallback) .car-select-price-row{flex-wrap:nowrap;min-height:46px}.booking-car-grid:not(.has-rate-fallback) .car-select-price-row>:first-child{flex:0 1 auto}.booking-car-grid:not(.has-rate-fallback) .car-select-action{flex:none;margin-left:auto;padding:7px 12px;white-space:nowrap}}
 .car-select-card .booking-availability-whatsapp{gap:6px;min-height:44px;margin-top:8px;padding:8px 14px;border-radius:12px;font-size:15px;line-height:1.25}
 .booking-car-grid .car-select-card .car-select-price-row~.mt-3{margin-top:6px}

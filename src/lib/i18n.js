@@ -549,7 +549,6 @@ const spanishPatterns = [
   [/^(\d+) hours? → FREE$/, (_, count) => `${count} ${count === '1' ? 'hora' : 'horas'} → GRATIS`],
   [/^(\d+) of (\d+) cars available for your dates\.$/, (_, count, total) => `${count} de ${total} autos disponibles para tus fechas.`],
   [/^From \$(.+) per day$/, (_, price) => `Desde $${price} por día`],
-  [/^Select vehicle: (.+?)(?: \((.+)\))?$/, (_, car, model) => `Elegir vehículo: ${spanishText.get(car) ?? car}${model ? ` (${model.replace(' or similar', ' o similar')})` : ''}`],
   [/^Select (.+): (.+)$/, (_, car, model) => `Seleccionar ${car}: ${model.replace(' or similar', ' o similar')}`],
   [/^View (.+)$/, (_, car) => `Ver ${car}`],
   [/^(.+) is sold out$/, (_, car) => `${car} está agotado`],
@@ -934,7 +933,6 @@ const dutchPatterns = [
   [/^(\d+) hours? → FREE$/, (_, count) => `${count} uur → GRATIS`],
   [/^(\d+) of (\d+) cars available for your dates\.$/, (_, count, total) => `${count} van ${total} auto’s beschikbaar voor uw datums.`],
   [/^From \$(.+) per day$/, (_, price) => `Vanaf $${price} per dag`],
-  [/^Select vehicle: (.+?)(?: \((.+)\))?$/, (_, car, model) => `Kies voertuig: ${dutchText.get(car) ?? car}${model ? ` (${model.replace(' or similar', ' of vergelijkbaar')})` : ''}`],
   [/^Select (.+): (.+)$/, (_, car, model) => `Selecteer ${car}: ${model.replace(' or similar', ' of vergelijkbaar')}`],
   [/^View (.+)$/, (_, car) => `${car} bekijken`],
   [/^(.+) is sold out$/, (_, car) => `${car} is uitverkocht`],
@@ -1703,6 +1701,14 @@ export function translateText(value, locale = 'en') {
     if (pattern.test(core)) return `${leading}${core.replace(pattern, replacement)}${trailing}`
   }
   return text
+}
+
+// Accessible name of a car card in the booking car picker. It starts with the
+// visible action wording, and each part is translated on its own so a car
+// name with brackets cannot be mistaken for the models.
+export function carSelectionLabel(name, similarModels, locale = 'en') {
+  const models = similarModels ? ` (${translateText(similarModels, locale)})` : ''
+  return `${translateText('Select vehicle', locale)}: ${translateText(name, locale)}${models}`
 }
 
 export function translatePublicDom(root, locale = 'en') {

@@ -31,7 +31,7 @@ import {
   isConsentRequiredCountry,
 } from './lib/consent.js'
 import { createMetaEventId, getMetaTrackingSnapshot } from './lib/metaPixel.js'
-import { getLocaleSuggestion, localeFromPath, localizedPath, shouldShowLocaleSuggestion, stripLocalePath, translatePublicDom, translatePublicMutations, translateText } from './lib/i18n.js'
+import { carSelectionLabel, getLocaleSuggestion, localeFromPath, localizedPath, shouldShowLocaleSuggestion, stripLocalePath, translatePublicDom, translatePublicMutations, translateText } from './lib/i18n.js'
 import { isCarAvailable, isCarSoldOut, validateSoldOutRanges } from './lib/availability.js'
 import { getAdminBookingStatusPresentation } from './lib/adminBookingPresentation.js'
 import { defaultPickupDate, defaultReturnDate, earliestPickupDate, flightArrivalTimeOptions, hasMinimumPickupLeadTime, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates, pickupInstructionsSendAt } from './lib/bookingDates.js'
@@ -4114,13 +4114,13 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               <Button type="button" variant="outline" className="mt-4 rounded-full" onClick={vehicleAvailability.retry}>Check again</Button>
             </div>
           )}
-          <div className={classNames('booking-car-grid mt-6 grid gap-3 sm:gap-4', nomoraPricing && selectionCars.some((car) => !car.soldOut && car.remoteDailyRate === null) && 'has-rate-fallback')}>
+          <div data-locale={localeFromPath(window.location.pathname)} className={classNames('booking-car-grid mt-6 grid gap-3 sm:gap-4', nomoraPricing && selectionCars.some((car) => !car.soldOut && car.remoteDailyRate === null) && 'has-rate-fallback')}>
             {(availabilityBlocked || availabilityPending ? [] : selectionCars).map((car) => {
               const Card = car.soldOut ? 'article' : 'button'
               // Nomora mode: only Nomora's own rate for these dates is shown. When
               // that read failed the card carries no rate; the price comes with the quote.
               const displayedDailyRate = nomoraPricing ? car.remoteDailyRate : dailyRateForDate(car, pickup)
-              return <Card key={car.id} disabled={car.soldOut ? undefined : false} aria-pressed={car.soldOut ? undefined : carId === car.id} aria-label={translateText(car.soldOut ? `${car.name} is unavailable for your dates` : `Select vehicle: ${car.name}${car.similarModels ? ` (${car.similarModels})` : ''}`, localeFromPath(window.location.pathname))} onClick={car.soldOut ? undefined : () => chooseCar(car, displayedDailyRate ?? undefined)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border', carSelectionPulse === car.id && 'is-just-selected', car.soldOut && 'is-unavailable')}>
+              return <Card key={car.id} disabled={car.soldOut ? undefined : false} aria-pressed={car.soldOut ? undefined : carId === car.id} aria-label={car.soldOut ? translateText(`${car.name} is unavailable for your dates`, localeFromPath(window.location.pathname)) : carSelectionLabel(car.name, car.similarModels, localeFromPath(window.location.pathname))} onClick={car.soldOut ? undefined : () => chooseCar(car, displayedDailyRate ?? undefined)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border', carSelectionPulse === car.id && 'is-just-selected', car.soldOut && 'is-unavailable')}>
                 <div className="car-select-image w-full overflow-hidden rounded-2xl bg-secondary p-2">
                   <img src={car.image} alt={car.name} decoding="async" className="h-full w-full object-contain" />
                 </div>
