@@ -4126,7 +4126,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               return <Card key={car.id} disabled={car.soldOut ? undefined : false} aria-pressed={car.soldOut ? undefined : carId === car.id} aria-label={car.soldOut ? translateText(`${car.name} is unavailable for your dates`, localeFromPath(window.location.pathname)) : carSelectionLabel(car.name, car.similarModels, localeFromPath(window.location.pathname))} onClick={car.soldOut ? undefined : () => chooseCar(car, displayedDailyRate ?? undefined)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border', carSelectionPulse === car.id && 'is-just-selected', car.soldOut && 'is-unavailable')}>
                 <div className="car-select-image w-full overflow-hidden rounded-2xl bg-secondary p-2">
                   <img src={car.image} alt={car.name} decoding="async" className="h-full w-full object-contain" />
-                  {car.soldOut && <span className="car-select-unavailable-badge">Unavailable for your dates</span>}
+                  {car.soldOut && <span className="car-select-unavailable-badge"><span className="car-select-badge-long">Unavailable for your dates</span><span className="car-select-badge-short">Unavailable</span></span>}
                 </div>
                 <div className="flex-1">
                   <div className="text-lg font-bold">{car.name}</div>
@@ -4143,8 +4143,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       ? <div className="text-sm font-semibold text-muted-foreground">Price in the next step</div>
                       : <div className="text-xl font-bold">${displayedDailyRate}<span className="text-xs font-normal text-muted-foreground">/day</span></div>}
                     {car.soldOut ? (
-                      <a href={whatsappHrefFor(data.settings, availabilityWhatsappMessage(car, pickup, ret, localeFromPath(window.location.pathname)))} target="_blank" rel="noreferrer" className="car-select-action is-contact" onClick={() => trackContactIntent('whatsapp', 'sold_out_booking_card')}>
-                        <span className="car-select-action-label"><WhatsAppIcon className="h-4 w-4 shrink-0" />Contact us</span>
+                      <a href={whatsappHrefFor(data.settings, availabilityWhatsappMessage(car, pickup, ret, localeFromPath(window.location.pathname)))} target="_blank" rel="noreferrer" className="car-select-action is-contact" aria-label={translateText('Contact us on WhatsApp', localeFromPath(window.location.pathname))} onClick={() => trackContactIntent('whatsapp', 'sold_out_booking_card')}>
+                        <span className="car-select-action-label"><WhatsAppIcon className="h-4 w-4 shrink-0" />WhatsApp</span>
                       </a>
                     ) : (
                       <span className={classNames('car-select-action', carId === car.id && 'is-selected')} aria-hidden="true">

@@ -5950,7 +5950,8 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
 .car-select-card.is-unavailable .car-select-image img{opacity:.7}
 .booking-car-grid .car-select-image{position:relative;container-type:inline-size}
 .car-select-unavailable-badge{position:absolute;top:8px;left:8px;max-width:calc(100% - 16px);border:1px solid rgba(146,64,14,.2);border-radius:8px;background:#fff4c7;color:#713f12;box-shadow:0 4px 12px rgba(15,23,42,.08);padding:5px 8px;font-size:12px;font-weight:700;line-height:1.25;text-wrap:balance}
-@container (max-width:180px){.car-select-unavailable-badge{top:auto;right:6px;bottom:6px;left:6px;max-width:none;border-radius:6px;padding:3px 5px;font-size:11px;line-height:1.2;text-align:center}}
+.car-select-badge-short{display:none}
+@container (max-width:180px){.car-select-badge-long{display:none}.car-select-badge-short{display:inline}.car-select-unavailable-badge{top:auto;right:6px;bottom:6px;left:6px;max-width:none;border-radius:6px;padding:3px 5px;font-size:11px;line-height:1.2;text-align:center}}
 @container (max-width:130px){.car-select-unavailable-badge{right:4px;bottom:4px;left:4px;padding:2px 3px;font-size:10px;line-height:1.15}}
 .booking-car-grid .car-select-card>.flex-1{display:flex;flex-direction:column;align-self:stretch;container-type:inline-size}
 .car-select-price-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-top:8px}
@@ -5966,10 +5967,10 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
 .car-select-action.is-contact::after{content:"";position:absolute;inset:-5px -2px}
 .car-select-action.is-contact:hover{border-color:#066a55;background:#066a55}
 .car-select-action.is-contact:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
-@container (max-width:150px){.car-select-action{padding:7px 4px}.booking-car-grid[data-locale="nl"] .car-select-action.is-contact svg{display:none}}
-@container (max-width:140px){.car-select-action{padding:7px 2px;font-size:13px}.car-select-action-label{gap:3px}.car-select-action-done svg,.car-select-action.is-contact svg{width:12px;height:12px}.car-select-action.is-contact .car-select-action-label{gap:3px}.booking-car-grid[data-locale="nl"] .car-select-action.is-contact{font-size:12px}}
-@container (max-width:120px){.booking-car-grid:not([data-locale="en"]) .car-select-action-done svg,.booking-car-grid:not([data-locale="en"]) .car-select-action.is-contact svg{display:none}}
-@container (min-width:230px){.booking-car-grid:not(.has-rate-fallback) .car-select-price-row{flex-wrap:nowrap;min-height:46px}.booking-car-grid:not(.has-rate-fallback) .car-select-price-row>:first-child{flex:0 1 auto}.booking-car-grid:not(.has-rate-fallback) .car-select-action{flex:none;margin-left:auto;padding:7px 12px;white-space:nowrap}}
+@container (max-width:150px){.car-select-action{padding:7px 4px}}
+@container (max-width:140px){.car-select-action{padding:7px 2px;font-size:13px}.car-select-action-label{gap:3px}.car-select-action-done svg,.car-select-action.is-contact svg{width:12px;height:12px}.car-select-action.is-contact .car-select-action-label{gap:3px}}
+@container (max-width:120px){.booking-car-grid:not([data-locale="en"]) .car-select-action-done svg{display:none}}
+@container (min-width:230px){.booking-car-grid:not(.has-rate-fallback) .car-select-price-row{min-height:46px}.booking-car-grid:not(.has-rate-fallback) .car-select-price-row>:first-child{flex:none}.booking-car-grid:not(.has-rate-fallback) .car-select-action{flex:none;margin-left:auto;padding:7px 12px;white-space:nowrap}}
 .booking-availability-whatsapp{display:flex;align-items:center;justify-content:center;gap:8px;width:max-content;max-width:100%;margin-top:12px;padding:10px 18px;min-height:48px;border-radius:14px;background:#07836b;color:#fff;font-size:16px;font-weight:600;line-height:1.45;white-space:normal;text-align:center;text-decoration:none}
 .faq-reservations-link{text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 .booking-availability-whatsapp:hover{background:#066a55}.booking-availability-whatsapp:focus-visible{outline:3px solid var(--ring);outline-offset:3px}

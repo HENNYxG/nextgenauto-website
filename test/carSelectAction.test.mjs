@@ -9,6 +9,13 @@ test('car card select action translates', () => {
   assert.equal(translateText('Selected', 'nl'), 'Geselecteerd')
 })
 
+test('unavailable car card copy translates', () => {
+  assert.equal(translateText('Unavailable', 'es'), 'No disponible')
+  assert.equal(translateText('Unavailable', 'nl'), 'Niet beschikbaar')
+  assert.equal(translateText('Contact us on WhatsApp', 'es'), 'Contáctenos por WhatsApp')
+  assert.equal(translateText('Contact us on WhatsApp', 'nl'), 'Neem contact met ons op via WhatsApp')
+})
+
 test('car card accessible name starts with the visible action in the page language', () => {
   assert.equal(carSelectionLabel('Compact', 'Kia Picanto, Nissan March or similar'), 'Select vehicle: Compact (Kia Picanto, Nissan March or similar)')
   assert.equal(carSelectionLabel('Compact', 'Kia Picanto, Nissan March or similar', 'es'), 'Elegir vehículo: Compacto (Kia Picanto, Nissan March o similar)')
