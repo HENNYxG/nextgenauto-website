@@ -12,6 +12,7 @@ import { isAfterHoursTime, validateRentalDates } from '../src/lib/rentalPricing.
 import { normalizeMetaTracking, validateBookingRequestInput } from './bookingService.mjs'
 import { NomoraError } from './nomoraClient.mjs'
 import {
+  NOMORA_BOOKING_FIELDS,
   NOMORA_CUSTOMER_ADDONS,
   NOMORA_PICKUP_LOCATION_SLUGS,
   NOMORA_RETURN_LOCATION_SLUGS,
@@ -602,7 +603,22 @@ export function createNomoraBackend({
   }
 
   // ── Booking ────────────────────────────────────────────────────────────
-  function bookingNotes({ input, flightNotBooked, composed, pickupSlug, returnSlug, pickupAddress, returnAddress }) {
+  // The answers Next Gen keeps as booking fields in Nomora. A driver age that
+  // is not a whole number is left out and written in the notes instead, so
+  // Nomora never refuses a booking over it.
+  function bookingFieldValues(input) {
+    const age = Number(cleanLine(input.driverAge))
+    return {
+      passengers: boundedInteger(input.passengerCount, 1, 99),
+      luggage: hasLuggageCount(input.luggageCount) ? boundedInteger(input.luggageCount, 0, 99) : undefined,
+      driverAge: Number.isInteger(age) && age >= 16 && age <= 120 ? age : undefined,
+      paymentMethod: ['Cash', 'Credit'].includes(input.paymentMethod) ? input.paymentMethod : undefined,
+    }
+  }
+
+  // `fields` is what goes to the booking fields; null when they are not used
+  // (see createBooking), and then every value is a line here as before.
+  function bookingNotes({ input, flightNotBooked, composed, pickupSlug, returnSlug, pickupAddress, returnAddress, fields }) {
     const lines = []
     const add = (label, value) => { const text = cleanLine(value); if (text) lines.push(`${label}: ${text}`) }
     const cruisePickup = input.pickupLocation === CRUISE_TERMINAL
@@ -614,9 +630,13 @@ export function createNomoraBackend({
     }
     if (flightNotBooked) lines.push('Flight: not booked yet, details pending')
     if (hasCruiseTerminal(input)) add('Cruise ship', input.cruiseShipName)
-    add('Driver age', input.driverAge)
-    const cardFee = composed.quote.cardFee
-    add('Payment method', input.paymentMethod === 'Credit' && !cardFee.applied ? 'Credit (card fee not added online)' : input.paymentMethod)
+    if (fields?.driverAge === undefined) add('Driver age', input.driverAge)
+    const cardFeeMissing = input.paymentMethod === 'Credit' && !composed.quote.cardFee.applied
+    if (fields?.paymentMethod === undefined) {
+      add('Payment method', cardFeeMissing ? 'Credit (card fee not added online)' : input.paymentMethod)
+    } else if (cardFeeMissing) {
+      lines.push('Card fee not added online')
+    }
     if (input.returnAccommodationNotKnown === true) lines.push('Return accommodation: not decided yet')
     // Nomora's location field holds 200 characters. A longer name and address
     // is cut there and written here in full.
@@ -635,13 +655,13 @@ export function createNomoraBackend({
     }
     const note = customerNote(input.notes)
     if (note) lines.push(`Customer note: ${note}`)
-    const lastTouch = input.attribution?.last_touch || {}
-    add('Source', [lastTouch.source, lastTouch.medium].map((value) => cleanLine(value, 80)).filter(Boolean).join(' / '))
-    add('Campaign', cleanLine(lastTouch.campaign, 100))
     return lines.join('\n')
   }
 
-  function classBookingBody({ input, flightNotBooked, priced }) {
+  // `asFields` false books without the booking fields: Nomora writes the
+  // passenger and luggage counts into the notes itself, and the rest are
+  // note lines.
+  function classBookingBody({ input, flightNotBooked, priced, asFields = true }) {
     const { composed, vehicleClass, pickupSlug, returnSlug, trip } = priced
     const firstName = cleanLine(input.customerFirstName, 120) || cleanLine(input.customerName, 240).split(' ')[0] || ''
     const lastName = cleanLine(input.customerLastName, 120) || cleanLine(input.customerName, 240).split(' ').slice(1).join(' ')
@@ -660,9 +680,12 @@ export function createNomoraBackend({
     const language = { English: 'en', Spanish: 'es' }[input.preferredLanguage]
     const cruisePickup = input.pickupLocation === CRUISE_TERMINAL
     const flightNumber = flightNotBooked || cruisePickup ? '' : cleanLine(input.flightNumber, 100)
-    const passengers = boundedInteger(input.passengerCount, 1, 99)
-    const luggage = hasLuggageCount(input.luggageCount) ? boundedInteger(input.luggageCount, 0, 99) : undefined
-    const notes = bookingNotes({ input, flightNotBooked, composed, pickupSlug, returnSlug, pickupAddress, returnAddress })
+    const fields = bookingFieldValues(input)
+    const { passengers, luggage } = fields
+    const notes = bookingNotes({ input, flightNotBooked, composed, pickupSlug, returnSlug, pickupAddress, returnAddress, fields: asFields ? fields : null })
+    const customFields = asFields
+      ? Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined).map(([key, value]) => [NOMORA_BOOKING_FIELDS[key], value]))
+      : {}
     return {
       vehicleClassSlug: vehicleClass,
       startDate: trip.pickupDate,
@@ -685,8 +708,9 @@ export function createNomoraBackend({
       ...(returnAddress?.sent ? { returnAddress: returnAddress.sent } : {}),
       ...(language ? { language } : {}),
       ...(flightNumber ? { flightNumber } : {}),
-      ...(passengers !== undefined ? { numberOfPassengers: passengers } : {}),
-      ...(luggage !== undefined ? { luggageCount: luggage } : {}),
+      ...(Object.keys(customFields).length ? { customFields } : {}),
+      ...(!asFields && passengers !== undefined ? { numberOfPassengers: passengers } : {}),
+      ...(!asFields && luggage !== undefined ? { luggageCount: luggage } : {}),
       // The total the customer approved. Nomora books nothing at another
       // amount and answers 409 STALE_PRICING instead.
       expectedTotal: composed.quote.total,
@@ -737,7 +761,32 @@ export function createNomoraBackend({
     let answer
     let replayed = false
     try {
-      ({ answer, replayed } = await sendBooking(body, { idempotencyKey, clientIp: cleanLine(clientIp, 80) }))
+      const headers = { idempotencyKey, clientIp: cleanLine(clientIp, 80) }
+      ;({ answer, replayed } = await sendBooking(body, headers).catch(async (error) => {
+        if (!('customFields' in body) || !(error instanceof NomoraError)) throw error
+        const fieldless = () => sendBooking(classBookingBody({ input, flightNotBooked, priced, asFields: false }), headers)
+        // Nomora refused a booking field answer, say an option renamed there.
+        // It booked nothing and freed the key: book again without the
+        // fields, their values back in the notes, rather than lose the booking.
+        if (error.status === 400 && error.body?.definitionId) {
+          logError('nomora_booking_field_refused', { code: error.code, definitionId: error.body.definitionId, requestId: idempotencyKey })
+          return fieldless()
+        }
+        // The key is bound to another body: an earlier try of this same
+        // submission may have been booked without the fields, its answer
+        // lost. Sending that body again replays the booking. If that fails
+        // too (an edited submission, Nomora down), the customer gets the
+        // reused-key answer, which is what Nomora said first.
+        if (error.code === 'IDEMPOTENCY_KEY_REUSED') {
+          try {
+            return await fieldless()
+          } catch (replayError) {
+            logError('nomora_booking_fieldless_replay_failed', { status: replayError.status, code: replayError.code, requestId: idempotencyKey })
+            throw error
+          }
+        }
+        throw error
+      }))
     } catch (error) {
       logError('nomora_booking_refused', { status: error.status, code: error.code, reason: error.message, requestId: idempotencyKey })
       if (error instanceof NomoraError && error.status === 409 && error.code === 'STALE_PRICING') {

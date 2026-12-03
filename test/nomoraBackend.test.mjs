@@ -4,7 +4,7 @@ import test from 'node:test'
 import { NOMORA_MESSAGES, createNomoraBackend } from '../server/nomoraBackend.mjs'
 import { createNomoraCache } from '../server/nomoraCache.mjs'
 import { createNomoraClient } from '../server/nomoraClient.mjs'
-import { findNomoraItem, nomoraConfigFromEnv } from '../server/nomoraConfig.mjs'
+import { NOMORA_BOOKING_FIELDS, findNomoraItem, nomoraConfigFromEnv } from '../server/nomoraConfig.mjs'
 import { normalizeSiteData, sanitizeSiteData } from '../server/siteDataCore.mjs'
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/nomora/${name}.json`, import.meta.url), 'utf8'))
@@ -645,19 +645,23 @@ test('booking: the request goes to class-booking with the mapped body and both h
       notes: [
         'Airline: American Airlines',
         'Flight arrival: 2026-12-02 09:15',
-        'Driver age: 34',
-        'Payment method: Cash',
         'Customer note: We travel with a toddler.',
-        'Source: google / cpc',
-        'Campaign: winter-2026',
       ].join('\n'),
     },
     pickupLocationId: 'aeromall-entrance-at-hyatt-place-aruba-airport-hotel',
     returnLocationId: 'office-airport-shuttle',
     language: 'en',
     flightNumber: 'AA 1021',
-    numberOfPassengers: 2,
-    luggageCount: 3,
+    // Passengers, luggage, driver age and payment method are booking fields
+    // in Nomora; the source and campaign go nowhere.
+    // The ids of the fields made in Next Gen's Nomora organization,
+    // written out so a mix-up in the config fails here.
+    customFields: {
+      'b9066357-ca1b-4aa0-902e-a7f11b9736b0': 2, // Passengers
+      'd2f2bf3e-b79c-4f17-a196-cc4ebd8ffcb9': 3, // Luggage
+      '1f3ec28b-db05-4617-858b-2de45bcaa2da': 34, // Driver age
+      'e5875a6a-b1e6-47a7-b4e3-c829ed75a725': 'Cash', // Payment method
+    },
     // The total the customer approved: Nomora books at this amount or not at all.
     expectedTotal: 197.95,
   })
@@ -738,11 +742,9 @@ test('booking: site rules, add-ons, promo, card fee, hotel addresses and Spanish
   assert.equal(body.language, 'es')
   assert.equal(body.customer.phone, '+297 555 0000')
   assert.equal('flightNumber' in body, false)
-  assert.equal(body.customer.notes, [
-    'Driver age: 22',
-    'Payment method: Credit',
-    'Contact: phone, no WhatsApp',
-  ].join('\n'))
+  assert.equal(body.customer.notes, 'Contact: phone, no WhatsApp')
+  assert.equal(body.customFields[NOMORA_BOOKING_FIELDS.driverAge], 22)
+  assert.equal(body.customFields[NOMORA_BOOKING_FIELDS.paymentMethod], 'Credit')
 
   // 165 - 16.50 + 37 min + 54 under-25 + 50 after hours + 20 collection + 15 seat + 30 chairs + 35 luggage = 389.50,
   // tax 27.27, card fee 3.5% of 389.50 = 13.63.
@@ -822,6 +824,7 @@ test('booking: flight not booked and a cruise ship are written into the notes', 
   assert.equal(cruiseBody.pickupLocationId, 'cruise-ship-terminal')
   assert.equal('flightNumber' in cruiseBody, false)
   assert.equal('luggageCount' in cruiseBody, false)
+  assert.equal(NOMORA_BOOKING_FIELDS.luggage in cruiseBody.customFields, false)
   assert.doesNotMatch(cruiseBody.customer.notes, /Flight arrival/)
 })
 
@@ -1037,6 +1040,58 @@ test('booking: Nomora\'s kind reaches the receipt, so an inquiry is not promised
   assert.equal(await kindFor({}), 'request')
 })
 
+test('booking: a booking field Nomora refuses books again without the fields, the values back in the notes', async () => {
+  const nomora = fakeNomora({
+    'class-booking': (call, count) => count === 1
+      ? { status: 400, body: { error: '"Payment method" must be one of its options', code: 'invalid-option', definitionId: NOMORA_BOOKING_FIELDS.paymentMethod } }
+      : { status: 201, body: { success: true, bookingId: 'b0000000-0000-4000-8000-000000000001', bookingReference: 'KQ7M2XPA', kind: 'request', isInquiry: true } },
+  })
+  const { backend } = backendWith({ nomora })
+  const booking = await backend.createBooking({ booking: bookingInput })
+
+  assert.equal(booking.id, 'KQ7M2XPA')
+  const [first, second] = nomora.calls.filter((entry) => entry.path === 'class-booking')
+  assert.equal(second.headers['Idempotency-Key'], first.headers['Idempotency-Key'])
+  assert.ok(first.body.customFields)
+  assert.equal('customFields' in second.body, false)
+  assert.equal(second.body.numberOfPassengers, 2)
+  assert.equal(second.body.luggageCount, 3)
+  assert.match(second.body.customer.notes, /\nDriver age: 34\nPayment method: Cash\n/)
+})
+
+test('booking: a retry whose fieldless booking was saved replays it; an edited submission is still refused', async () => {
+  // Nomora as it stands after an earlier try was booked without the fields
+  // and its answer lost: the key replays that body and refuses any other.
+  const bound = (call) => 'customFields' in call.body
+    ? { status: 422, body: { error: 'This Idempotency-Key was already used with a different request', code: 'IDEMPOTENCY_KEY_REUSED' } }
+    : { status: 201, body: { success: true, bookingId: 'b0000000-0000-4000-8000-000000000001', bookingReference: 'KQ7M2XPA', kind: 'request', isInquiry: true }, headers: { 'Idempotent-Replayed': 'true' } }
+  const nomora = fakeNomora({ 'class-booking': bound })
+  const { backend } = backendWith({ nomora })
+  const booking = await backend.createBooking({ booking: bookingInput })
+  assert.equal(booking.id, 'KQ7M2XPA')
+  assert.equal(nomora.count('class-booking'), 2)
+
+  const edited = fakeNomora({ 'class-booking': () => ({ status: 422, body: { error: 'This Idempotency-Key was already used with a different request', code: 'IDEMPOTENCY_KEY_REUSED' } }) })
+  const other = backendWith({ nomora: edited })
+  await assert.rejects(other.backend.createBooking({ booking: bookingInput }), (error) => error.publicCode === 'IDEMPOTENCY_KEY_REUSED')
+  assert.equal(edited.count('class-booking'), 2)
+
+  // The replay itself fails: the customer still gets the reused-key answer.
+  const down = fakeNomora({ 'class-booking': (call) => 'customFields' in call.body
+    ? { status: 422, body: { error: 'This Idempotency-Key was already used with a different request', code: 'IDEMPOTENCY_KEY_REUSED' } }
+    : { status: 503, body: { error: 'Service unavailable' } } })
+  const third = backendWith({ nomora: down })
+  await assert.rejects(third.backend.createBooking({ booking: bookingInput }), (error) => error.publicCode === 'IDEMPOTENCY_KEY_REUSED')
+})
+
+test('booking: a driver age that is not a whole number stays in the notes', async () => {
+  const { backend, nomora } = backendWith()
+  await backend.createBooking({ booking: { ...bookingInput, driverAge: '30s' } })
+  const body = nomora.calls.find((entry) => entry.path === 'class-booking').body
+  assert.equal(NOMORA_BOOKING_FIELDS.driverAge in body.customFields, false)
+  assert.match(body.customer.notes, /\nDriver age: 30s\n/)
+})
+
 test('booking: the customer note is kept whole, up to 1,000 characters, with its line breaks', async () => {
   const note = `Line one about the toddler seat.\r\nLine two: we land late.\n\nLine four after a blank line.\n${'x'.repeat(905)}`
   const { backend, nomora } = backendWith()
@@ -1048,7 +1103,7 @@ test('booking: the customer note is kept whole, up to 1,000 characters, with its
   assert.ok(expected.length > 990)
   // The labelled lines around it are still there.
   assert.match(sent, /^Airline: American Airlines\n/)
-  assert.match(sent, /\nSource: google \/ cpc\nCampaign: winter-2026$/)
+  assert.doesNotMatch(sent, /Source:|Campaign:/)
 
   // Control characters are dropped; the text is not otherwise rewritten.
   const odd = backendWith()
@@ -1196,7 +1251,12 @@ test('refusals: 429 passes on with its Retry-After; a reused key sends the custo
   const reused = await refusal(() => ({ status: 422, body: { error: 'This Idempotency-Key was already used with a different request', code: 'IDEMPOTENCY_KEY_REUSED' } }))
   assert.deepEqual([reused.error.statusCode, reused.error.publicCode, reused.error.message], [409, 'IDEMPOTENCY_KEY_REUSED', NOMORA_MESSAGES.earlierRequest])
   assert.match(reused.error.message, /earlier request may already have reached us/)
-  assert.equal(reused.nomora.count('class-booking'), 1, 'no second attempt under another id')
+  // One more try under the same key, without the booking fields, in case an
+  // earlier try was booked that way; never a try under another id.
+  const tries = reused.nomora.calls.filter((entry) => entry.path === 'class-booking')
+  assert.equal(tries.length, 2)
+  assert.equal(new Set(tries.map((entry) => entry.headers['Idempotency-Key'])).size, 1)
+  assert.equal('customFields' in tries[1].body, false)
 })
 
 test('refusals: a 5xx, a network failure and a bad key all fail the submission clearly', async () => {
