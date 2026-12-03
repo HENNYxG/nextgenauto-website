@@ -5957,8 +5957,10 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
 .car-select-card:hover .car-select-action:not(.is-selected){filter:brightness(.96)}
 .car-select-action.is-selected{background:transparent;border-color:var(--primary-foreground)}
 @container (max-width:150px){.car-select-action{padding:7px 4px}}
-@container (max-width:140px){.car-select-action{font-size:13px}.car-select-action-done svg{display:none}}
-@container (min-width:230px){.car-select-price-row{flex-wrap:nowrap}.car-select-price-row>:first-child{flex:0 1 auto}.car-select-action{flex:none;margin-left:auto;padding:7px 12px;white-space:nowrap}}
+@container (max-width:140px){.car-select-action{padding:7px 2px;font-size:13px}.car-select-action-label{gap:3px}.car-select-action-done svg{width:12px;height:12px}}
+@container (max-width:120px){.car-select-action-done svg{display:none}}
+@container (min-width:230px){.booking-car-grid:not(.has-rate-fallback) .car-select-price-row{flex-wrap:nowrap;min-height:46px}.booking-car-grid:not(.has-rate-fallback) .car-select-price-row>:first-child{flex:0 1 auto}.booking-car-grid:not(.has-rate-fallback) .car-select-action{flex:none;margin-left:auto;padding:7px 12px;white-space:nowrap}}
+.car-select-card .booking-availability-whatsapp{gap:6px;min-height:44px;padding:8px 14px;border-radius:12px;font-size:15px;line-height:1.25}
 .booking-availability-whatsapp{display:flex;align-items:center;justify-content:center;gap:8px;width:max-content;max-width:100%;margin-top:12px;padding:10px 18px;min-height:48px;border-radius:14px;background:#07836b;color:#fff;font-size:16px;font-weight:600;line-height:1.45;white-space:normal;text-align:center;text-decoration:none}
 .faq-reservations-link{text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 .booking-availability-whatsapp:hover{background:#066a55}.booking-availability-whatsapp:focus-visible{outline:3px solid var(--ring);outline-offset:3px}

@@ -16,4 +16,12 @@ test('car card select action and its accessible name translate', () => {
     translateText('Select vehicle: Mini-Van (Kia Carnival or similar)', 'nl'),
     'Kies voertuig: Minivan (Kia Carnival of vergelijkbaar)',
   )
+  // A car saved without similar models has no parentheses in its name.
+  assert.equal(translateText('Select vehicle: Compact', 'es'), 'Elegir vehículo: Compacto')
+  assert.equal(translateText('Select vehicle: Compact', 'nl'), 'Kies voertuig: Compact')
+  // Rendering already translates the name; the DOM pass must leave it alone.
+  for (const locale of ['es', 'nl']) {
+    const once = translateText('Select vehicle: Compact (Kia Picanto or similar)', locale)
+    assert.equal(translateText(once, locale), once)
+  }
 })
