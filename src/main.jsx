@@ -4117,7 +4117,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               <Button type="button" variant="outline" className="mt-4 rounded-full" onClick={vehicleAvailability.retry}>Check again</Button>
             </div>
           )}
-          <div data-locale={localeFromPath(window.location.pathname)} className={classNames('booking-car-grid mt-6 grid gap-3 sm:gap-4', nomoraPricing && selectionCars.some((car) => !car.soldOut && car.remoteDailyRate === null) && 'has-rate-fallback')}>
+          <div data-locale={localeFromPath(window.location.pathname)} className={classNames('booking-car-grid mt-6 grid gap-3 sm:gap-4', nomoraPricing && selectionCars.some((car) => car.remoteDailyRate === null) && 'has-rate-fallback')}>
             {(availabilityBlocked || availabilityPending ? [] : selectionCars).map((car) => {
               const Card = car.soldOut ? 'article' : 'button'
               // Nomora mode: only Nomora's own rate for these dates is shown. When
