@@ -449,17 +449,28 @@ export function createNomoraBackend({
     return trip
   }
 
-  async function resolvePromo({ trip, vehicleClass, start, end, vehicleCharge, fullTotal, partners, fresh = false }) {
+  // `maxDiscount` is the quote's cap under a minimum rental charge Nomora
+  // applies itself (null under the site's own minimum): promo/validate stops
+  // the discount there, as class-booking will.
+  async function resolvePromo({ trip, vehicleClass, start, end, vehicleCharge, fullTotal, maxDiscount = null, partners, fresh = false }) {
     const typed = trip.referralCode
     const partner = normalizePartners(partners).find((item) => item.code === typed) || null
     // A partner's high season: the discount is off, the referral still counts.
     const blackout = Boolean(partner) && partner.discountBlackouts.some((range) => trip.pickupDate >= range.startDate && trip.pickupDate <= range.endDate)
     const twin = blackout ? config.twinCodes[typed] || '' : ''
     const sentCode = twin || typed
-    const answer = await cache.get(`${scope}|promo|${sentCode}|${vehicleClass}|${start}|${end}|${vehicleCharge}`, {
+    const answer = await cache.get(`${scope}|promo|${sentCode}|${vehicleClass}|${start}|${end}|${vehicleCharge}|${maxDiscount ?? ''}`, {
       ttlMs: PROMO_TTL_MS,
       fresh,
-      load: () => client.validatePromo({ code: sentCode, classSlug: vehicleClass, subtotal: fullTotal, rentalSubtotal: vehicleCharge, bookingStart: start, bookingEnd: end }),
+      load: () => client.validatePromo({
+        code: sentCode,
+        classSlug: vehicleClass,
+        subtotal: fullTotal,
+        rentalSubtotal: vehicleCharge,
+        bookingStart: start,
+        bookingEnd: end,
+        ...(maxDiscount !== null ? { maxDiscount } : {}),
+      }),
     })
     if (!answer?.valid) return { error: promoRefusalMessage(answer?.error) }
     const discountValue = Number(answer.discountValue) || 0
@@ -525,6 +536,7 @@ export function createNomoraBackend({
           trip, vehicleClass, start, end,
           vehicleCharge: round2(pricing.quote.vehicleBaseCharge),
           fullTotal: composed.nomora.quoteTotal,
+          maxDiscount: composed.nomora.maxDiscount,
           partners: siteData?.partners,
           fresh,
         })
@@ -535,9 +547,10 @@ export function createNomoraBackend({
       if (resolved.error) referralError = resolved.error
       else {
         const discounted = composeNomoraQuote({ ...base, promo: resolved.promo })
-        // A code that leaves the minimum rental charge out of reach is not
-        // usable here: the trip keeps its price without it, and the customer
-        // is told to contact the office.
+        // Under the site's own minimum, a code that leaves the minimum rental
+        // charge out of reach is not usable here: the trip keeps its price
+        // without it, and the customer is told to contact the office. Under
+        // Nomora's minimum the code just takes off less, or nothing.
         if (discounted.promoUnusable) referralError = NOMORA_MESSAGES.promoMinimum
         else {
           composed = discounted
