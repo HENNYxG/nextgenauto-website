@@ -1038,3 +1038,22 @@ test('without minimumRentalCharge on the quote the site\'s add-on top-up is unch
     assert.equal(result.nomora.maxDiscount, null, 'no cap is sent to promo/validate')
   }
 })
+
+test('Nomora minimum: a mixed quote without dailyBaseCharge reads the day rows as its day charges', () => {
+  const pricing = withNomoraMinimum(threeDaysLate)
+  delete pricing.quote.dailyBaseCharge
+  const result = composeNomoraQuote({ trip: { ...officeTrip, returnTime: '15:00' }, pricing, equipment, settings })
+  // Day charges 165 + top-up 20 − minimum 185: nothing left to discount,
+  // although the hours (33) sit inside the vehicle charge.
+  assert.equal(result.nomora.maxDiscount, 0)
+})
+
+test('Nomora minimum: a rental billed by the hour alone keeps a positive rental after discount', () => {
+  const hourly = withNomoraMinimum({
+    ...oneDay,
+    quote: { ...oneDay.quote, billingUnit: 'hourly', unitQuantity: 6, quotedHourlyRate: 35, vehicleBaseCharge: 210, totalPrice: 210, perUnitBreakdown: Array.from({ length: 6 }, () => ({ date: 'hourly', effectiveRate: 35 })) },
+  })
+  const result = composeNomoraQuote({ trip: { ...officeTrip, pickupTime: '23:00', returnDate: '2026-12-03', returnTime: '05:00' }, pricing: hourly, equipment, settings })
+  assert.equal(result.quote.vehicleRentalTotal, 210)
+  assert.ok(result.quote.vehicleRentalAfterDiscount >= 185)
+})

@@ -297,8 +297,11 @@ export function composeNomoraQuote({
   // has none, so its whole vehicle charge counts. Nomora's own minimum reads
   // them as minimum-rental-charge.ts does (dayChargesOf).
   const minimumBase = !nomoraAppliesMinimum ? (hasDays ? vehicleDaysTotal : vehicleBaseCharge)
-    : nomoraQuote.billingUnit === 'mixed' && typeof nomoraQuote.dailyBaseCharge === 'number' && Number.isFinite(nomoraQuote.dailyBaseCharge)
-      ? round2(nomoraQuote.dailyBaseCharge)
+    : nomoraQuote.billingUnit === 'mixed'
+      ? (typeof nomoraQuote.dailyBaseCharge === 'number' && Number.isFinite(nomoraQuote.dailyBaseCharge)
+          ? round2(nomoraQuote.dailyBaseCharge)
+          // Without the split, the day rows are the day charges.
+          : vehicleDaysTotal)
       : vehicleCharge
   // With Nomora's minimum no add-on tops up: the minimum item stays off the
   // quote and the booking, or the customer would pay the minimum twice.
@@ -517,6 +520,10 @@ export function composeNomoraQuote({
 
   const addonTotal = round2(addonDetails.reduce((sum, addon) => sum + addon.total, 0))
   const firstDayRate = dailyRates[0]?.rate ?? 0
+  // The rental a discount and a commission are read against: the day rows,
+  // or, for a rental Nomora bills by the hour alone under its minimum, the
+  // hours, which then count toward the minimum.
+  const rentalBase = nomoraAppliesMinimum && !hasDays ? vehicleCharge : vehicleDaysTotal
   const cancellationTax = vat ? round2(firstDayRate * vatRate / 100) : 0
   const discountEligible = Boolean(promo) && promo.twinApplied !== true
   const quote = {
@@ -531,8 +538,8 @@ export function composeNomoraQuote({
     dailyRates,
     cancellationCharge: { vehicleRate: firstDayRate, tax: cancellationTax, total: round2(firstDayRate + cancellationTax) },
     vehicleDaysTotal,
-    vehicleRentalTotal: round2(vehicleDaysTotal + minimumChargeAdjustment),
-    vehicleRentalAfterDiscount: round2(vehicleDaysTotal + minimumChargeAdjustment - vehicleDiscount),
+    vehicleRentalTotal: round2(rentalBase + minimumChargeAdjustment),
+    vehicleRentalAfterDiscount: round2(rentalBase + minimumChargeAdjustment - vehicleDiscount),
     vehicleDiscount,
     referralDiscountEligible: discountEligible,
     // The site's minimum gives the discount in full and tops the rental back
