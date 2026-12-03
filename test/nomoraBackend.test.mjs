@@ -654,11 +654,13 @@ test('booking: the request goes to class-booking with the mapped body and both h
     flightNumber: 'AA 1021',
     // Passengers, luggage, driver age and payment method are booking fields
     // in Nomora; the source and campaign go nowhere.
+    // The ids of the fields made in Next Gen's Nomora organization,
+    // written out so a mix-up in the config fails here.
     customFields: {
-      [NOMORA_BOOKING_FIELDS.passengers]: 2,
-      [NOMORA_BOOKING_FIELDS.luggage]: 3,
-      [NOMORA_BOOKING_FIELDS.driverAge]: 34,
-      [NOMORA_BOOKING_FIELDS.paymentMethod]: 'Cash',
+      'b9066357-ca1b-4aa0-902e-a7f11b9736b0': 2, // Passengers
+      'd2f2bf3e-b79c-4f17-a196-cc4ebd8ffcb9': 3, // Luggage
+      '1f3ec28b-db05-4617-858b-2de45bcaa2da': 34, // Driver age
+      'e5875a6a-b1e6-47a7-b4e3-c829ed75a725': 'Cash', // Payment method
     },
     // The total the customer approved: Nomora books at this amount or not at all.
     expectedTotal: 197.95,
@@ -822,6 +824,7 @@ test('booking: flight not booked and a cruise ship are written into the notes', 
   assert.equal(cruiseBody.pickupLocationId, 'cruise-ship-terminal')
   assert.equal('flightNumber' in cruiseBody, false)
   assert.equal('luggageCount' in cruiseBody, false)
+  assert.equal(NOMORA_BOOKING_FIELDS.luggage in cruiseBody.customFields, false)
   assert.doesNotMatch(cruiseBody.customer.notes, /Flight arrival/)
 })
 
@@ -1056,6 +1059,24 @@ test('booking: a booking field Nomora refuses books again without the fields, th
   assert.match(second.body.customer.notes, /\nDriver age: 34\nPayment method: Cash\n/)
 })
 
+test('booking: a retry whose fieldless booking was saved replays it; an edited submission is still refused', async () => {
+  // Nomora as it stands after an earlier try was booked without the fields
+  // and its answer lost: the key replays that body and refuses any other.
+  const bound = (call) => 'customFields' in call.body
+    ? { status: 422, body: { error: 'This Idempotency-Key was already used with a different request', code: 'IDEMPOTENCY_KEY_REUSED' } }
+    : { status: 201, body: { success: true, bookingId: 'b0000000-0000-4000-8000-000000000001', bookingReference: 'KQ7M2XPA', kind: 'request', isInquiry: true }, headers: { 'Idempotent-Replayed': 'true' } }
+  const nomora = fakeNomora({ 'class-booking': bound })
+  const { backend } = backendWith({ nomora })
+  const booking = await backend.createBooking({ booking: bookingInput })
+  assert.equal(booking.id, 'KQ7M2XPA')
+  assert.equal(nomora.count('class-booking'), 2)
+
+  const edited = fakeNomora({ 'class-booking': () => ({ status: 422, body: { error: 'This Idempotency-Key was already used with a different request', code: 'IDEMPOTENCY_KEY_REUSED' } }) })
+  const other = backendWith({ nomora: edited })
+  await assert.rejects(other.backend.createBooking({ booking: bookingInput }), (error) => error.publicCode === 'IDEMPOTENCY_KEY_REUSED')
+  assert.equal(edited.count('class-booking'), 2)
+})
+
 test('booking: a driver age that is not a whole number stays in the notes', async () => {
   const { backend, nomora } = backendWith()
   await backend.createBooking({ booking: { ...bookingInput, driverAge: '30s' } })
@@ -1223,7 +1244,12 @@ test('refusals: 429 passes on with its Retry-After; a reused key sends the custo
   const reused = await refusal(() => ({ status: 422, body: { error: 'This Idempotency-Key was already used with a different request', code: 'IDEMPOTENCY_KEY_REUSED' } }))
   assert.deepEqual([reused.error.statusCode, reused.error.publicCode, reused.error.message], [409, 'IDEMPOTENCY_KEY_REUSED', NOMORA_MESSAGES.earlierRequest])
   assert.match(reused.error.message, /earlier request may already have reached us/)
-  assert.equal(reused.nomora.count('class-booking'), 1, 'no second attempt under another id')
+  // One more try under the same key, without the booking fields, in case an
+  // earlier try was booked that way; never a try under another id.
+  const tries = reused.nomora.calls.filter((entry) => entry.path === 'class-booking')
+  assert.equal(tries.length, 2)
+  assert.equal(new Set(tries.map((entry) => entry.headers['Idempotency-Key'])).size, 1)
+  assert.equal('customFields' in tries[1].body, false)
 })
 
 test('refusals: a 5xx, a network failure and a bad key all fail the submission clearly', async () => {

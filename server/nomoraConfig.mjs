@@ -23,7 +23,9 @@ export const NOMORA_CLASS_BY_CAR_ID = {
 // Next Gen's booking custom fields in Nomora, by definition id. The site
 // answers them so the values show as fields on the booking instead of lines
 // in its notes. Nomora ignores an id it does not know, so another
-// organization (a test one) books without them.
+// organization (a test one) books without them. Nomora also ignores a field
+// set to Hidden (its public API fills only fields the customer is asked), so
+// these must stay Optional or Required there, or the values are lost.
 export const NOMORA_BOOKING_FIELDS = {
   passengers: 'b9066357-ca1b-4aa0-902e-a7f11b9736b0',
   luggage: 'd2f2bf3e-b79c-4f17-a196-cc4ebd8ffcb9',
