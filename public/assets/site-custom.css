@@ -6020,3 +6020,8 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
 .booking-flight-field span { display:none; position:absolute; inset:0 12px; align-items:center; color:#697078; font-size:12px; line-height:1.25; pointer-events:none; }
 .booking-flight-field input:placeholder-shown + span { display:flex; }
 @media (forced-colors: active) { .booking-flight-field span { color:GrayText; } }
+
+/* Home search: an empty label above the button keeps it level with the inputs
+   in the one-row desktop layout, even when a field shows a hint or error. */
+.home-search-button-spacer { display:none; }
+@media (min-width: 64rem) { .home-search-button-spacer { display:inline; visibility:hidden; } }

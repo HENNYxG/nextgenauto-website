@@ -2493,7 +2493,10 @@ function HomeSearch({ toast, featuredCount, onSearch }) {
         <Field label="Driver age *" hint="Primary driver must be at least 21.">
           <Input aria-label="Driver age" type="number" min="21" max="99" value={driverAge} onChange={(event) => setDriverAge(event.target.value)} className="h-12 rounded-xl" />
         </Field>
-        <div className="flex items-end">
+        {/* An invisible label keeps the button level with the inputs when a
+            field below a label also shows a hint or error. */}
+        <div className="space-y-2">
+          <Label aria-hidden="true" className="home-search-button-spacer text-xs font-semibold uppercase tracking-wider">&nbsp;</Label>
           <Button size="lg" className="h-12 w-full rounded-xl text-base font-semibold" onClick={searchCars}>
             Search cars <ArrowRight className="ml-1 h-4 w-4" />
           </Button>
