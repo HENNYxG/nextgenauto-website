@@ -549,6 +549,7 @@ const spanishPatterns = [
   [/^(\d+) hours? → FREE$/, (_, count) => `${count} ${count === '1' ? 'hora' : 'horas'} → GRATIS`],
   [/^(\d+) of (\d+) cars available for your dates\.$/, (_, count, total) => `${count} de ${total} autos disponibles para tus fechas.`],
   [/^From \$(.+) per day$/, (_, price) => `Desde $${price} por día`],
+  [/^Select vehicle: (.+) \((.+)\)$/, (_, car, model) => `Elegir vehículo: ${spanishText.get(car) ?? car} (${model.replace(' or similar', ' o similar')})`],
   [/^Select (.+): (.+)$/, (_, car, model) => `Seleccionar ${car}: ${model.replace(' or similar', ' o similar')}`],
   [/^View (.+)$/, (_, car) => `Ver ${car}`],
   [/^(.+) is sold out$/, (_, car) => `${car} está agotado`],
@@ -933,6 +934,7 @@ const dutchPatterns = [
   [/^(\d+) hours? → FREE$/, (_, count) => `${count} uur → GRATIS`],
   [/^(\d+) of (\d+) cars available for your dates\.$/, (_, count, total) => `${count} van ${total} auto’s beschikbaar voor uw datums.`],
   [/^From \$(.+) per day$/, (_, price) => `Vanaf $${price} per dag`],
+  [/^Select vehicle: (.+) \((.+)\)$/, (_, car, model) => `Kies voertuig: ${dutchText.get(car) ?? car} (${model.replace(' or similar', ' of vergelijkbaar')})`],
   [/^Select (.+): (.+)$/, (_, car, model) => `Selecteer ${car}: ${model.replace(' or similar', ' of vergelijkbaar')}`],
   [/^View (.+)$/, (_, car) => `${car} bekijken`],
   [/^(.+) is sold out$/, (_, car) => `${car} is uitverkocht`],
@@ -1251,7 +1253,7 @@ const serviceTranslations = [
   ]
 ]
 serviceTranslations.push(['For luggage that will not fit comfortably in your rental car. Select transfer at pickup, at return, or both.', 'Para el equipaje que no quepa cómodamente en el vehículo de alquiler. Selecciona el traslado al recoger, al devolver o en ambos trayectos.', 'Voor bagage die niet goed in uw huurauto past. Kies vervoer bij ophalen, bij inleveren of beide.'])
-serviceTranslations.push(['Select vehicle', 'Elegir vehículo', 'Kies dit voertuig'], ['Selected', 'Seleccionado', 'Geselecteerd'])
+serviceTranslations.push(['Select vehicle', 'Elegir vehículo', 'Kies voertuig'], ['Selected', 'Seleccionado', 'Geselecteerd'])
 serviceTranslations.push(['Both ways', 'Ambos trayectos', 'Heen en terug'], ['Save', 'Ahorra', 'Bespaar'], ['Round trip', 'Ida y vuelta', 'Heen en terug'])
 serviceTranslations.push(['View breakdown', 'Ver desglose', 'Prijsopbouw bekijken'], ['Price breakdown', 'Desglose del precio', 'Prijsopbouw'], ['Review request', 'Revisar solicitud', 'Aanvraag controleren'], ['Estimate updates as you choose trip services and extras.', 'El presupuesto se actualiza al elegir servicios y extras.', 'De prijsindicatie wordt bijgewerkt wanneer u diensten en extra’s kiest.'])
 serviceTranslations.push(...[["Flight number *", "Número de vuelo *", "Vluchtnummer *"], ["I haven't booked my flight yet", "Todavía no he reservado mi vuelo", "Ik heb mijn vlucht nog niet geboekt"], ["Required for airport pickups less than 10 days away, unless your flight is not booked yet.", "Obligatorio para recogidas en el aeropuerto en menos de 10 días, salvo que aún no hayas reservado el vuelo.", "Verplicht bij ophalen op de luchthaven binnen 10 dagen, tenzij uw vlucht nog niet geboekt is."], ["Enter your flight number or select I haven't booked my flight yet.", "Introduce tu número de vuelo o selecciona Todavía no he reservado mi vuelo.", "Vul uw vluchtnummer in of kies Ik heb mijn vlucht nog niet geboekt."], ["Please send us your airline and flight number by WhatsApp or email once you have booked, so we can coordinate your airport pickup.", "Envíanos la aerolínea y el número de vuelo por WhatsApp o correo electrónico cuando hayas reservado para coordinar tu recogida en el aeropuerto.", "Stuur ons uw luchtvaartmaatschappij en vluchtnummer via WhatsApp of e-mail zodra u geboekt heeft, zodat we uw ophaalservice op de luchthaven kunnen afstemmen."], ["Flight status", "Estado del vuelo", "Vluchtstatus"], ["Flight not booked — details pending", "Vuelo sin reservar — datos pendientes", "Vlucht nog niet geboekt — gegevens volgen"]])
