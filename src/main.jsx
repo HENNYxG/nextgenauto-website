@@ -4120,7 +4120,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               // Nomora mode: only Nomora's own rate for these dates is shown. When
               // that read failed the card carries no rate; the price comes with the quote.
               const displayedDailyRate = nomoraPricing ? car.remoteDailyRate : dailyRateForDate(car, pickup)
-              return <Card key={car.id} disabled={car.soldOut ? undefined : false} aria-label={car.soldOut ? `${car.name} is unavailable for your dates` : `Select ${car.name}: ${car.similarModels}`} onClick={car.soldOut ? undefined : () => chooseCar(car, displayedDailyRate ?? undefined)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border', carSelectionPulse === car.id && 'is-just-selected', car.soldOut && 'is-unavailable')}>
+              return <Card key={car.id} disabled={car.soldOut ? undefined : false} aria-pressed={car.soldOut ? undefined : carId === car.id} aria-label={car.soldOut ? `${car.name} is unavailable for your dates` : `Select ${car.name}: ${car.similarModels}`} onClick={car.soldOut ? undefined : () => chooseCar(car, displayedDailyRate ?? undefined)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border', carSelectionPulse === car.id && 'is-just-selected', car.soldOut && 'is-unavailable')}>
                 <div className="car-select-image w-full overflow-hidden rounded-2xl bg-secondary p-2">
                   <img src={car.image} alt={car.name} decoding="async" className="h-full w-full object-contain" />
                 </div>
@@ -4134,9 +4134,17 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     <span className="flex items-center gap-1"><Users className="h-3 w-3" />{car.seats}</span>
                     <span className="flex items-center gap-1"><Cog className="h-3 w-3" />{car.transmission}</span>
                   </div>
-                  {displayedDailyRate === null
-                    ? <div className="mt-2 text-sm font-semibold text-muted-foreground">Price in the next step</div>
-                    : <div className="mt-2 text-xl font-bold">${displayedDailyRate}<span className="text-xs font-normal text-muted-foreground">/day</span></div>}
+                  <div className="car-select-price-row">
+                    {displayedDailyRate === null
+                      ? <div className="text-sm font-semibold text-muted-foreground">Price in the next step</div>
+                      : <div className="text-xl font-bold">${displayedDailyRate}<span className="text-xs font-normal text-muted-foreground">/day</span></div>}
+                    {!car.soldOut && (
+                      <span className={classNames('car-select-action', carId === car.id && 'is-selected')} aria-hidden="true">
+                        <span className="car-select-action-label car-select-action-idle">Select vehicle</span>
+                        <span className="car-select-action-label car-select-action-done"><Check className="h-4 w-4 shrink-0" />Selected</span>
+                      </span>
+                    )}
+                  </div>
                   {car.soldOut && (
                     <div className="mt-3">
                       <div className="font-bold text-red-700">Unavailable for your dates</div>

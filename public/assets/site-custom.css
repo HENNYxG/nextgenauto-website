@@ -5948,6 +5948,14 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
 .availability-bulk-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:12px;z-index:5;box-shadow:0 3px 12px rgba(15,23,42,.05)}@media(max-width:480px){.availability-bulk-bar{top:4px}.availability-bulk-bar>div{width:100%}.availability-bulk-bar button{padding-left:10px;padding-right:10px}}
 
 .car-select-card.is-unavailable .car-select-image{opacity:.7}
+.booking-car-grid .car-select-card>.flex-1{display:flex;flex-direction:column;align-self:stretch;container-type:inline-size}
+.car-select-price-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 10px;margin-top:auto;padding-top:8px}
+.car-select-action{display:grid;flex-basis:100%;padding:7px 12px;min-height:38px;border-radius:12px;border:2px solid var(--primary);background:var(--primary);color:var(--primary-foreground);font-size:14px;font-weight:600;line-height:1.2;white-space:nowrap;transition:background-color .15s ease,border-color .15s ease}
+.car-select-action-label{grid-area:1/1;display:flex;align-items:center;justify-content:center;gap:5px}
+.car-select-action:not(.is-selected) .car-select-action-done,.car-select-action.is-selected .car-select-action-idle{visibility:hidden}
+.car-select-card:hover .car-select-action:not(.is-selected){filter:brightness(.96)}
+.car-select-action.is-selected{background:transparent;border-color:var(--primary-foreground)}
+@container (min-width:230px){.car-select-action{flex-basis:auto;margin-left:auto;padding:7px 14px}}
 .booking-availability-whatsapp{display:flex;align-items:center;justify-content:center;gap:8px;width:max-content;max-width:100%;margin-top:12px;padding:10px 18px;min-height:48px;border-radius:14px;background:#07836b;color:#fff;font-size:16px;font-weight:600;line-height:1.45;white-space:normal;text-align:center;text-decoration:none}
 .faq-reservations-link{text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 .booking-availability-whatsapp:hover{background:#066a55}.booking-availability-whatsapp:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
