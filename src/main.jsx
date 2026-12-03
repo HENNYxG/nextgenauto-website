@@ -4144,7 +4144,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       : <div className="text-xl font-bold">${displayedDailyRate}<span className="text-xs font-normal text-muted-foreground">/day</span></div>}
                     {car.soldOut ? (
                       <a href={whatsappHrefFor(data.settings, availabilityWhatsappMessage(car, pickup, ret, localeFromPath(window.location.pathname)))} target="_blank" rel="noreferrer" className="car-select-action is-contact" aria-label={translateText('Contact us on WhatsApp', localeFromPath(window.location.pathname))} onClick={() => trackContactIntent('whatsapp', 'sold_out_booking_card')}>
-                        <span className="car-select-action-label"><WhatsAppIcon className="h-4 w-4 shrink-0" />WhatsApp</span>
+                        <span className="car-select-action-label"><WhatsAppIcon className="h-4 w-4 shrink-0" /><span className="car-select-contact-long">Contact us</span><span className="car-select-contact-short">Contact</span></span>
                       </a>
                     ) : (
                       <span className={classNames('car-select-action', carId === car.id && 'is-selected')} aria-hidden="true">

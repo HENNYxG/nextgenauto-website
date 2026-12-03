@@ -5970,6 +5970,9 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
 .car-select-action.is-contact::after{content:"";position:absolute;inset:-5px -2px}
 .car-select-action.is-contact:hover{border-color:#066a55;background:#066a55}
 .car-select-action.is-contact:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+.car-select-contact-short{display:none}
+@container (max-width:169px) or ((min-width:230px) and (max-width:300px)){.booking-car-grid[data-locale="nl"] .car-select-contact-long{display:none}.booking-car-grid[data-locale="nl"] .car-select-contact-short{display:inline}}
+@container (max-width:120px){.booking-car-grid[data-locale="es"] .car-select-contact-long{display:none}.booking-car-grid[data-locale="es"] .car-select-contact-short{display:inline}}
 @container (max-width:150px){.car-select-action{padding:7px 4px}}
 @container (max-width:140px){.car-select-action{padding:7px 2px;font-size:13px}.car-select-action-label{gap:3px}.car-select-action-done svg{width:12px;height:12px}.car-select-action.is-contact .car-select-action-label{gap:3px}}
 @container (max-width:120px){.booking-car-grid:not([data-locale="en"]) .car-select-action-done svg{display:none}}
