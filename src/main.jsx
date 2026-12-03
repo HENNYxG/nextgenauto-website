@@ -4117,7 +4117,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               <Button type="button" variant="outline" className="mt-4 rounded-full" onClick={vehicleAvailability.retry}>Check again</Button>
             </div>
           )}
-          <div data-locale={localeFromPath(window.location.pathname)} className={classNames('booking-car-grid mt-6 grid gap-3 sm:gap-4', nomoraPricing && selectionCars.some((car) => !car.soldOut && car.remoteDailyRate === null) && 'has-rate-fallback')}>
+          <div data-locale={localeFromPath(window.location.pathname)} className={classNames('booking-car-grid mt-6 grid gap-3 sm:gap-4', nomoraPricing && selectionCars.some((car) => car.remoteDailyRate === null) && 'has-rate-fallback')}>
             {(availabilityBlocked || availabilityPending ? [] : selectionCars).map((car) => {
               const Card = car.soldOut ? 'article' : 'button'
               // Nomora mode: only Nomora's own rate for these dates is shown. When
@@ -4126,6 +4126,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               return <Card key={car.id} disabled={car.soldOut ? undefined : false} aria-pressed={car.soldOut ? undefined : carId === car.id} aria-label={car.soldOut ? translateText(`${car.name} is unavailable for your dates`, localeFromPath(window.location.pathname)) : carSelectionLabel(car.name, car.similarModels, localeFromPath(window.location.pathname))} onClick={car.soldOut ? undefined : () => chooseCar(car, displayedDailyRate ?? undefined)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border', carSelectionPulse === car.id && 'is-just-selected', car.soldOut && 'is-unavailable')}>
                 <div className="car-select-image w-full overflow-hidden rounded-2xl bg-secondary p-2">
                   <img src={car.image} alt={car.name} decoding="async" className="h-full w-full object-contain" />
+                  {car.soldOut && <span className="car-select-unavailable-badge"><span className="car-select-badge-long">Unavailable for your dates</span><span className="car-select-badge-short">Unavailable</span></span>}
                 </div>
                 <div className="flex-1">
                   <div className="text-lg font-bold">{car.name}</div>
@@ -4141,20 +4142,18 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     {displayedDailyRate === null
                       ? <div className="text-sm font-semibold text-muted-foreground">Price in the next step</div>
                       : <div className="text-xl font-bold">${displayedDailyRate}<span className="text-xs font-normal text-muted-foreground">/day</span></div>}
-                    {!car.soldOut && (
+                    {car.soldOut ? (
+                      <a href={whatsappHrefFor(data.settings, availabilityWhatsappMessage(car, pickup, ret, localeFromPath(window.location.pathname)))} target="_blank" rel="noreferrer" className="car-select-action is-contact" aria-label={translateText('Contact us on WhatsApp', localeFromPath(window.location.pathname))} onClick={() => trackContactIntent('whatsapp', 'sold_out_booking_card')}>
+                        <span className="car-select-action-label"><WhatsAppIcon className="h-4 w-4 shrink-0" />WhatsApp</span>
+                      </a>
+                    ) : (
                       <span className={classNames('car-select-action', carId === car.id && 'is-selected')} aria-hidden="true">
                         <span className="car-select-action-label car-select-action-idle">Select vehicle</span>
                         <span className="car-select-action-label car-select-action-done"><Check className="h-4 w-4 shrink-0" />Selected</span>
                       </span>
                     )}
                   </div>
-                  {car.soldOut && (
-                    <div className="mt-3">
-                      {carId === car.id && <span className="sr-only">Selected</span>}
-                      <div className="font-bold text-red-700">Unavailable for your dates</div>
-                      <a href={whatsappHrefFor(data.settings, availabilityWhatsappMessage(car, pickup, ret, localeFromPath(window.location.pathname)))} target="_blank" rel="noreferrer" className="booking-availability-whatsapp" onClick={() => trackContactIntent('whatsapp', 'sold_out_booking_card')}><WhatsAppIcon className="h-5 w-5 shrink-0" /><span>Contact us</span></a>
-                    </div>
-                  )}
+                  {car.soldOut && carId === car.id && <span className="sr-only">Selected</span>}
                 </div>
               </Card>
             })}
