@@ -7,6 +7,13 @@
 // order class-booking computes them (see nomoraMoney.mjs). The site's own
 // rules decide only which Nomora add-ons go on the booking.
 //
+// The minimum rental charge comes one of two ways. Once the vehicle class has
+// a minimum in Nomora, the quote carries it (`minimumRentalCharge`), Nomora
+// adds the top-up to the vehicle charge itself and stops promo codes at the
+// minimum; the site only prints it. Until then the site's own minimum
+// (settings.minimumRentalCharge) is topped up with the "Minimum rental
+// charge" add-on, as before.
+//
 // Row labels: a row that the site's own formula also prints (vehicle days,
 // free hours, the minimum line, hotel delivery and collection, luggage) keeps
 // that wording. Paid hours, the after-hours row and the add-on rows have a
@@ -88,6 +95,13 @@ export function composeNomoraQuote({
   const dayEntries = breakdown.filter((entry) => entry?.date !== 'hourly')
   const hourEntries = breakdown.filter((entry) => entry?.date === 'hourly')
   const vehicleBaseCharge = round2(nomoraQuote.vehicleBaseCharge)
+  // The class minimum Nomora applies itself. Its top-up is inside
+  // vehicleBaseCharge, not in the day and hour lines: the days and hours are
+  // read from the charge without it.
+  const nomoraMinimum = round2(nomoraQuote.minimumRentalCharge)
+  const nomoraAppliesMinimum = nomoraMinimum > 0
+  const nomoraTopUp = nomoraAppliesMinimum ? Math.max(0, round2(nomoraQuote.minimumChargeTopUp)) : 0
+  const vehicleCharge = round2(vehicleBaseCharge - nomoraTopUp)
   const addonDays = Math.max(1, Number(nomoraQuote.addonBillableDays ?? nomoraQuote.unitQuantity) || 1)
   const calendarDays = validateRentalDates(trip.pickupDate, trip.returnDate).rentalDays
 
@@ -97,8 +111,8 @@ export function composeNomoraQuote({
   const vehicleDaysTotal = !hasDays ? 0
     : nomoraQuote.billingUnit === 'mixed' && Number.isFinite(Number(nomoraQuote.dailyBaseCharge))
       ? round2(nomoraQuote.dailyBaseCharge)
-      : hourEntries.length > 0 ? round2(dailyRates.reduce((sum, entry) => sum + entry.rate, 0)) : vehicleBaseCharge
-  const hourlyTotal = round2(vehicleBaseCharge - vehicleDaysTotal)
+      : hourEntries.length > 0 ? round2(dailyRates.reduce((sum, entry) => sum + entry.rate, 0)) : vehicleCharge
+  const hourlyTotal = round2(vehicleCharge - vehicleDaysTotal)
   const billableExtraHours = hourEntries.length
   const hourlyRate = round2(nomoraQuote.quotedHourlyRate ?? hourEntries[0]?.effectiveRate ?? 0)
   const actualRentalDays = hasDays ? dailyRates.length : addonDays
@@ -278,11 +292,20 @@ export function composeNomoraQuote({
   // ── Promo discount and the minimum rental charge ──
   const locationTotal = round2((Number(nomoraQuote.pickupSurcharge) || 0) + (Number(nomoraQuote.returnSurcharge) || 0))
   const insuranceTotal = round2(nomoraQuote.insuranceTotal)
-  const minimumRentalCharge = Math.max(0, Number(settings.minimumRentalCharge ?? 185) || 0)
+  const minimumRentalCharge = nomoraAppliesMinimum ? nomoraMinimum : Math.max(0, Number(settings.minimumRentalCharge ?? 185) || 0)
   // The minimum looks at the day charges; a rental billed by the hour alone
-  // has none, so its whole vehicle charge counts.
-  const minimumBase = hasDays ? vehicleDaysTotal : vehicleBaseCharge
-  const minimumItem = minimumRentalCharge > 0 ? findNomoraItem(equipment, NOMORA_RULE_ITEMS.minimumCharge) : null
+  // has none, so its whole vehicle charge counts. Nomora's own minimum reads
+  // them as minimum-rental-charge.ts does (dayChargesOf).
+  const minimumBase = !nomoraAppliesMinimum ? (hasDays ? vehicleDaysTotal : vehicleBaseCharge)
+    : nomoraQuote.billingUnit === 'mixed'
+      ? (typeof nomoraQuote.dailyBaseCharge === 'number' && Number.isFinite(nomoraQuote.dailyBaseCharge)
+          ? round2(nomoraQuote.dailyBaseCharge)
+          // Without the split, the day rows are the day charges.
+          : vehicleDaysTotal)
+      : vehicleCharge
+  // With Nomora's minimum no add-on tops up: the minimum item stays off the
+  // quote and the booking, or the customer would pay the minimum twice.
+  const minimumItem = !nomoraAppliesMinimum && minimumRentalCharge > 0 ? findNomoraItem(equipment, NOMORA_RULE_ITEMS.minimumCharge) : null
   const minimumUnit = minimumItem ? exactRate(minimumItem) : 0
   const minimumLimit = Number(minimumItem?.maxQuantity) > 0 ? Number(minimumItem.maxQuantity) : MAX_MINIMUM_QUANTITY
 
@@ -297,57 +320,65 @@ export function composeNomoraQuote({
     // alone; any other code discounts the whole quote total.
     base: wholeBooking(code) ? quoteTotalWith(quantity) : vehicleBaseCharge,
   })
-  // The day charges after Nomora's discount, the discount counted against
-  // them in full, with `quantity` of the top-up item added.
-  const dayChargesWith = (quantity, code = promo) => round2(minimumBase + minimumUnit * quantity - discountWith(quantity, code))
-  // The smallest whole quantity of the top-up item that brings the day
-  // charges to the minimum, worked out directly, or null when no quantity
-  // can: a whole-booking code of 100% discounts every top-up away, and the
-  // item may cap its quantity below what is needed.
-  const minimumQuantityFor = (code = promo) => {
-    if (dayChargesWith(0, code) >= minimumRentalCharge) return 0
-    if (!minimumItem || !(minimumUnit > 0)) return null
-    const value = Number(code?.discountValue) || 0
-    let estimate
-    if (!wholeBooking(code)) {
-      // The discount does not move with the top-up.
-      estimate = (minimumRentalCharge - dayChargesWith(0, code)) / minimumUnit
-    } else if (code.discountType === 'fixed') {
-      // Once the quote total passes the amount, the discount is that amount.
-      estimate = (minimumRentalCharge - minimumBase + value) / minimumUnit
-    } else {
-      const kept = 1 - value / 100
-      if (!(kept > 0)) return null
-      estimate = (minimumRentalCharge - minimumBase + (value / 100) * quoteTotalWith(0)) / (minimumUnit * kept)
-    }
-    if (!Number.isFinite(estimate) || estimate > minimumLimit) return null
-    // Cent rounding can move the answer by a unit: settle it within a few
-    // steps of the estimate, never by searching.
-    let quantity = Math.max(0, Math.ceil(estimate) - 2)
-    for (let step = 0; step < 5 && dayChargesWith(quantity, code) < minimumRentalCharge; step += 1) quantity += 1
-    return dayChargesWith(quantity, code) >= minimumRentalCharge && quantity <= minimumLimit ? quantity : null
-  }
-  const neededWithCode = minimumQuantityFor()
-  const neededWithoutCode = minimumQuantityFor(null)
-  // A code that leaves the minimum out of reach cannot be used on this
-  // booking online. The caller prices the trip again without it.
-  if (promo && neededWithCode === null && minimumItem && minimumUnit > 0 && neededWithoutCode !== null) {
-    return { promoUnusable: 'minimum' }
-  }
+  // Nomora's minimum: a code takes off at most what the day charges, top-up
+  // included, come to above the minimum (minimumChargeDiscountCap), so 0
+  // whenever a top-up applies. The site's own minimum caps nothing.
+  const discountCap = nomoraAppliesMinimum ? Math.max(0, round2(minimumBase + nomoraTopUp - minimumRentalCharge)) : null
   let minimum = null
-  if (neededWithCode === null) {
-    // No item to top up with: the minimum is left for the team to price.
-    missingItems.push(NOMORA_RULE_ITEMS.minimumCharge)
-    unpriced.add('minimumCharge')
-    notices.push({ code: 'RULE_UNPRICED', rule: 'minimumCharge', message: UNPRICED_RULE_NOTICES.minimumCharge })
-  } else if (neededWithCode > 0) {
-    minimum = charge(minimumItem, neededWithCode)
+  let neededWithCode = 0
+  let neededWithoutCode = 0
+  if (!nomoraAppliesMinimum) {
+    // The day charges after Nomora's discount, the discount counted against
+    // them in full, with `quantity` of the top-up item added.
+    const dayChargesWith = (quantity, code = promo) => round2(minimumBase + minimumUnit * quantity - discountWith(quantity, code))
+    // The smallest whole quantity of the top-up item that brings the day
+    // charges to the minimum, worked out directly, or null when no quantity
+    // can: a whole-booking code of 100% discounts every top-up away, and the
+    // item may cap its quantity below what is needed.
+    const minimumQuantityFor = (code = promo) => {
+      if (dayChargesWith(0, code) >= minimumRentalCharge) return 0
+      if (!minimumItem || !(minimumUnit > 0)) return null
+      const value = Number(code?.discountValue) || 0
+      let estimate
+      if (!wholeBooking(code)) {
+        // The discount does not move with the top-up.
+        estimate = (minimumRentalCharge - dayChargesWith(0, code)) / minimumUnit
+      } else if (code.discountType === 'fixed') {
+        // Once the quote total passes the amount, the discount is that amount.
+        estimate = (minimumRentalCharge - minimumBase + value) / minimumUnit
+      } else {
+        const kept = 1 - value / 100
+        if (!(kept > 0)) return null
+        estimate = (minimumRentalCharge - minimumBase + (value / 100) * quoteTotalWith(0)) / (minimumUnit * kept)
+      }
+      if (!Number.isFinite(estimate) || estimate > minimumLimit) return null
+      // Cent rounding can move the answer by a unit: settle it within a few
+      // steps of the estimate, never by searching.
+      let quantity = Math.max(0, Math.ceil(estimate) - 2)
+      for (let step = 0; step < 5 && dayChargesWith(quantity, code) < minimumRentalCharge; step += 1) quantity += 1
+      return dayChargesWith(quantity, code) >= minimumRentalCharge && quantity <= minimumLimit ? quantity : null
+    }
+    neededWithCode = minimumQuantityFor()
+    neededWithoutCode = minimumQuantityFor(null)
+    // A code that leaves the minimum out of reach cannot be used on this
+    // booking online. The caller prices the trip again without it.
+    if (promo && neededWithCode === null && minimumItem && minimumUnit > 0 && neededWithoutCode !== null) {
+      return { promoUnusable: 'minimum' }
+    }
+    if (neededWithCode === null) {
+      // No item to top up with: the minimum is left for the team to price.
+      missingItems.push(NOMORA_RULE_ITEMS.minimumCharge)
+      unpriced.add('minimumCharge')
+      notices.push({ code: 'RULE_UNPRICED', rule: 'minimumCharge', message: UNPRICED_RULE_NOTICES.minimumCharge })
+    } else if (neededWithCode > 0) {
+      minimum = charge(minimumItem, neededWithCode)
+    }
   }
 
   // ── Totals, in class-booking's order ──
   const equipmentTotal = round2(exactEquipmentTotal())
   const quoteTotal = round2(vehicleBaseCharge + equipmentTotal + insuranceTotal + locationTotal)
-  const vehicleDiscount = Math.min(discountWith(0), quoteTotal)
+  const vehicleDiscount = Math.min(discountWith(0), discountCap ?? Infinity, quoteTotal)
   const subtotal = round2(Math.max(0, quoteTotal - vehicleDiscount))
   const vatRate = Number(pricing.vatOnTop?.ratePercent)
   const vat = Number.isFinite(vatRate) && vatRate > 0 ? applyVatOnTop(subtotal, vatRate) : null
@@ -362,14 +393,15 @@ export function composeNomoraQuote({
   const roundingGap = round2(equipmentTotal - shownRows.reduce((sum, entry) => sum + entry.shown, 0))
   const lastPriced = shownRows.findLast((entry) => entry.shown > 0)
   if (roundingGap !== 0 && lastPriced) lastPriced.shown = round2(lastPriced.shown + roundingGap)
-  const minimumChargeAdjustment = minimum ? minimum.shown : 0
+  const minimumChargeAdjustment = nomoraAppliesMinimum ? nomoraTopUp : minimum ? minimum.shown : 0
   const hotelDeliveryFee = delivery ? delivery.shown : 0
   const hotelPickupFee = collection ? collection.shown : 0
   const under25FeeTotal = under25 ? under25.shown : 0
   const under25FeePerDay = under25 ? rateOf(under25.item) : 0
   const addonDetails = addonRows.map(({ entry, detail }) => ({ ...(typeof detail === 'function' ? detail(entry.shown) : detail), total: entry.shown }))
   // What the day charges come to after the discount and the top-up. The item
-  // is sold in whole units, so this can sit up to one unit above the minimum.
+  // is sold in whole units, so this can sit up to one unit above the minimum;
+  // Nomora's own top-up lands on it.
   const minimumChargeTotal = round2(minimumBase + minimumChargeAdjustment - vehicleDiscount)
 
   // Fees: the ones every request takes, plus the card fee when asked for.
@@ -488,6 +520,10 @@ export function composeNomoraQuote({
 
   const addonTotal = round2(addonDetails.reduce((sum, addon) => sum + addon.total, 0))
   const firstDayRate = dailyRates[0]?.rate ?? 0
+  // The rental a discount and a commission are read against: the day rows,
+  // or, for a rental Nomora bills by the hour alone under its minimum, the
+  // hours, which then count toward the minimum.
+  const rentalBase = nomoraAppliesMinimum && !hasDays ? vehicleCharge : vehicleDaysTotal
   const cancellationTax = vat ? round2(firstDayRate * vatRate / 100) : 0
   const discountEligible = Boolean(promo) && promo.twinApplied !== true
   const quote = {
@@ -502,12 +538,15 @@ export function composeNomoraQuote({
     dailyRates,
     cancellationCharge: { vehicleRate: firstDayRate, tax: cancellationTax, total: round2(firstDayRate + cancellationTax) },
     vehicleDaysTotal,
-    vehicleRentalTotal: round2(vehicleDaysTotal + minimumChargeAdjustment),
-    vehicleRentalAfterDiscount: round2(vehicleDaysTotal + minimumChargeAdjustment - vehicleDiscount),
+    vehicleRentalTotal: round2(rentalBase + minimumChargeAdjustment),
+    vehicleRentalAfterDiscount: round2(rentalBase + minimumChargeAdjustment - vehicleDiscount),
     vehicleDiscount,
     referralDiscountEligible: discountEligible,
-    // The discount is given in full; the minimum charge tops the rental back up.
-    referralDiscountLimitedByMinimum: vehicleDiscount > 0 && (neededWithCode || 0) > (neededWithoutCode || 0),
+    // The site's minimum gives the discount in full and tops the rental back
+    // up; Nomora's stops the discount at the minimum.
+    referralDiscountLimitedByMinimum: vehicleDiscount > 0 && (nomoraAppliesMinimum
+      ? discountWith(0) > discountCap
+      : (neededWithCode || 0) > (neededWithoutCode || 0)),
     extraHours,
     gracePeriodHours: freeGraceHours || usualGraceHours,
     freeGraceHours,
@@ -539,6 +578,9 @@ export function composeNomoraQuote({
       addons: [...nomoraAddons].map(([itemId, quantity]) => ({ itemId, quantity })),
       feeIds: requestedFees.map((fee) => String(fee.feeId)),
       promoCodeId: promo?.promoCodeId || '',
+      // The most a code may take off under Nomora's minimum, sent to
+      // promo/validate as maxDiscount; null under the site's own minimum.
+      maxDiscount: discountCap,
       quoteTotal,
       total,
     },

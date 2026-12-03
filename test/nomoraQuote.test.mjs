@@ -832,3 +832,228 @@ test('the rounding cent goes on the last add-on row that has a price; a free row
   assert.equal(feeOnly.addonDetails[0].total, 0)
   assertRowsAddUp(feeOnly)
 })
+
+// ── The minimum rental charge Nomora applies itself ──
+// Once a vehicle class has a minimum in Nomora, pricing-quote carries
+// `minimumRentalCharge` and puts the top-up inside `vehicleBaseCharge`, with
+// `minimumChargeTopUp` saying how much of it is top-up. The day lines in
+// perUnitBreakdown and dailyBaseCharge stay without it. This builds that
+// answer the way Nomora's minimum-rental-charge.ts does.
+function withNomoraMinimum(pricing, minimum = 185) {
+  const q = pricing.quote
+  const dayCharges = q.billingUnit === 'mixed' && typeof q.dailyBaseCharge === 'number' ? q.dailyBaseCharge : q.vehicleBaseCharge
+  const topUp = Math.max(0, Math.round((minimum - dayCharges) * 100) / 100)
+  const plus = (value) => Math.round((value + topUp) * 100) / 100
+  return {
+    ...pricing,
+    quote: {
+      ...q,
+      minimumRentalCharge: minimum,
+      ...(topUp > 0 ? { minimumChargeTopUp: topUp } : {}),
+      vehicleBaseCharge: plus(q.vehicleBaseCharge),
+      subtotal: plus(q.subtotal),
+      totalPrice: plus(q.totalPrice),
+    },
+  }
+}
+
+// A Compact for `days` days at `rate`, from 2026-12-02 10:00, as Nomora prices it.
+function compactDays(days, rate = 55) {
+  const perUnitBreakdown = Array.from({ length: days }, (_, index) => ({
+    ...threeDays.quote.perUnitBreakdown[0],
+    date: `2026-12-${String(2 + index).padStart(2, '0')}`,
+    effectiveRate: rate,
+  }))
+  const charge = days * rate
+  return {
+    ...threeDays,
+    quote: { ...threeDays.quote, unitQuantity: days, addonBillableDays: days, perUnitBreakdown, vehicleBaseCharge: charge, subtotal: charge, totalPrice: charge },
+  }
+}
+
+const returnAfter = (days) => `2026-12-${String(2 + days).padStart(2, '0')}`
+function composeWithNomoraMinimum(days, options = {}, trip = {}) {
+  const { rate = 55, minimum = 185, ...rest } = options
+  return composeNomoraQuote({
+    trip: { ...officeTrip, returnDate: returnAfter(days), ...trip },
+    car: {},
+    pricing: withNomoraMinimum(compactDays(days, rate), minimum),
+    equipment,
+    settings,
+    ...rest,
+  })
+}
+
+test('Nomora minimum: a 2-day Compact at $55 shows Nomora\'s $75 top-up, and no add-on is sent', () => {
+  // The site's own setting is not what is charged: Nomora's minimum is.
+  const result = composeWithNomoraMinimum(2, { settings: { ...settings, minimumRentalCharge: 150 } })
+
+  assert.deepEqual(lines(result), [
+    ['vehicle_days', 'Vehicle rental (2 days × $55)', 110],
+    ['minimum_charge', 'Minimum charge adjustment (to $185)', 75],
+  ])
+  assert.deepEqual(addonsSent(result), {}, 'the "Minimum rental charge" add-on stays off the booking')
+  assert.deepEqual(result.missingItems, [])
+  assert.deepEqual(result.notices, [])
+  assert.equal(result.quote.vehicleDaysTotal, 110, 'the day rows hold the days only')
+  assert.equal(result.quote.hourlyTotal, 0)
+  assert.equal(result.quote.minimumRentalCharge, 185)
+  assert.equal(result.quote.minimumChargeAdjustment, 75)
+  assert.equal(result.quote.minimumChargeApplied, true)
+  assert.equal(result.quote.minimumChargeTotal, 185)
+  assert.equal(result.quote.vehicleRentalTotal, 185)
+  assert.equal(result.quote.addonTotal, 0)
+  // What class-booking charges: vehicle charge (top-up inside), then tax.
+  assert.equal(result.nomora.quoteTotal, 185)
+  assert.equal(result.quote.subtotal, 185)
+  assert.equal(result.quote.estimatedTax, 12.95)
+  assert.equal(result.quote.total, 197.95)
+  assert.equal(result.nomora.total, 197.95)
+  assert.equal(result.nomora.maxDiscount, 0, 'a code takes nothing off a topped-up rental')
+  assertRowsAddUp(result)
+})
+
+test('Nomora minimum: a 5-day trip above the minimum has no minimum line', () => {
+  const result = composeWithNomoraMinimum(5)
+  assert.deepEqual(lines(result), [['vehicle_days', 'Vehicle rental (5 days × $55)', 275]])
+  assert.equal(result.quote.minimumChargeAdjustment, 0)
+  assert.equal(result.quote.minimumChargeApplied, false)
+  assert.equal(result.quote.minimumRentalCharge, 185)
+  assert.deepEqual(addonsSent(result), {})
+  assert.equal(result.quote.subtotal, 275)
+  assert.equal(result.quote.total, 294.25)
+  assert.equal(result.nomora.maxDiscount, 90)
+  assertRowsAddUp(result)
+})
+
+test('Nomora minimum: a 10% code on a short trip discounts nothing, and is not refused', () => {
+  const promo = { code: 'HOTELX', promoCodeId: 'promo-1', discountType: 'percentage', discountValue: 10, rentalOnly: true }
+  const result = composeWithNomoraMinimum(2, { promo })
+
+  assert.equal(result.promoUnusable, undefined)
+  assert.equal(result.quote.vehicleDiscount, 0)
+  assert.equal(result.quote.minimumChargeAdjustment, 75)
+  assert.equal(result.quote.total, 197.95)
+  assert.equal(result.quote.lineItems.some((line) => line.type === 'referral_discount'), false)
+  // The panel reads "at the minimum charge; no discount applies".
+  assert.equal(result.quote.referralDiscountEligible, true)
+  assert.equal(result.quote.referralDiscountLimitedByMinimum, false)
+  assert.equal(result.nomora.promoCodeId, 'promo-1', 'the code still goes on the booking, for the referral')
+  assert.deepEqual(addonsSent(result), {})
+
+  // The codes the site's own minimum had to refuse are usable too.
+  for (const code of [
+    { ...promo, discountValue: 100, rentalOnly: false },
+    { ...promo, discountType: 'fixed', discountValue: 5000, rentalOnly: false },
+  ]) {
+    const free = composeWithNomoraMinimum(2, { promo: code })
+    assert.equal(free.promoUnusable, undefined)
+    assert.equal(free.quote.vehicleDiscount, 0)
+    assert.equal(free.quote.total, 197.95)
+  }
+})
+
+test('Nomora minimum: a code on a long trip is capped so the day charges stay at the minimum', () => {
+  const tenPercent = { code: 'HOTELX', promoCodeId: 'promo-1', discountType: 'percentage', discountValue: 10, rentalOnly: true }
+
+  // 7 days, 385: 10% is 38.50, well inside the 200 above the minimum.
+  const week = composeWithNomoraMinimum(7, { promo: tenPercent })
+  assert.equal(week.quote.vehicleDiscount, 38.5)
+  assert.equal(week.quote.referralDiscountLimitedByMinimum, false)
+  assert.equal(week.quote.minimumChargeTotal, 346.5)
+  assert.ok(week.quote.minimumChargeTotal >= 185)
+  assert.equal(week.nomora.maxDiscount, 200)
+  assertRowsAddUp(week)
+
+  // 4 days at $50, 200: 10% would be 20, but only 15 lies above the minimum.
+  const close = composeWithNomoraMinimum(4, { rate: 50, promo: tenPercent })
+  assert.equal(close.nomora.maxDiscount, 15)
+  assert.equal(close.quote.vehicleDiscount, 15)
+  assert.equal(close.quote.minimumChargeTotal, 185)
+  assert.equal(close.quote.minimumChargeAdjustment, 0)
+  assert.equal(close.quote.referralDiscountLimitedByMinimum, true, 'the panel says the minimum limited the discount')
+  assert.equal(close.quote.subtotal, 185)
+  assert.equal(close.quote.total, 197.95)
+  assert.deepEqual(lines(close), [
+    ['vehicle_days', 'Vehicle rental (4 days × $50)', 200],
+    ['referral_discount', 'Referral discount (HOTELX)', -15],
+  ])
+  assertRowsAddUp(close)
+
+  // A whole-booking code is capped the same way, add-ons and all: 5 days,
+  // 275 + Under 25 fee; 50% of the whole quote would be far over the 90.
+  const wholeBooking = composeWithNomoraMinimum(5, { promo: { ...tenPercent, discountValue: 50, rentalOnly: false } }, { driverAge: '23' })
+  assert.equal(wholeBooking.quote.vehicleDiscount, 90)
+  assert.equal(wholeBooking.quote.minimumChargeTotal, 185)
+  assert.equal(wholeBooking.quote.subtotal, Math.round((275 + wholeBooking.quote.under25FeeTotal - 90) * 100) / 100)
+  assert.deepEqual(addonsSent(wholeBooking), { [itemId('Under 25 Fee')]: 1 })
+  assertRowsAddUp(wholeBooking)
+})
+
+test('Nomora minimum: the top-up looks at the day charges only, and the hour rows stay as Nomora priced them', () => {
+  // Days 165 + hours 33: Nomora tops the days up by 20, inside the charge.
+  const pricing = withNomoraMinimum(threeDaysLate)
+  assert.equal(pricing.quote.vehicleBaseCharge, 218)
+  const result = composeNomoraQuote({ trip: { ...officeTrip, returnTime: '15:00' }, pricing, equipment, settings })
+  assert.deepEqual(lines(result), [
+    ['vehicle_days', 'Vehicle rental (3 days × $55)', 165],
+    ['minimum_charge', 'Minimum charge adjustment (to $185)', 20],
+    ['free_hours', '2 hours → FREE', 0],
+    ['paid_hours', 'Extra hours (3 × $11)', 33],
+  ])
+  assert.equal(result.quote.vehicleDaysTotal, 165)
+  assert.equal(result.quote.hourlyTotal, 33)
+  assert.deepEqual(addonsSent(result), {})
+  assert.equal(result.quote.subtotal, 218)
+  assert.equal(result.quote.total, 233.26, 'the same total the add-on gave')
+  assertRowsAddUp(result)
+})
+
+test('Nomora minimum: the add-on rounding cent still lands on the last priced add-on row', () => {
+  const chairs = itemId('Beach Chairs')
+  const cooler = itemId('Beach Cooler')
+  const base = withNomoraMinimum(compactDays(3))
+  const pricing = { ...base, addonRates: { ...base.addonRates, [chairs]: 1.115, [cooler]: 2.225 } }
+  const result = composeNomoraQuote({ trip: officeTrip, selectedAddonIds: ['beach-chairs', 'beach-cooler'], pricing, equipment, settings })
+  // Rounded each on its own the rows are 6.68 and 3.35, a cent over Nomora's
+  // 10.02; the top-up is no add-on row, so the chairs row carries the cent.
+  assert.deepEqual(result.addonDetails.map((addon) => [addon.id, addon.total]), [['beach-cooler', 6.68], ['beach-chairs', 3.34]])
+  assert.equal(result.quote.addonTotal, 10.02)
+  assert.equal(result.quote.minimumChargeAdjustment, 20)
+  assert.equal(result.quote.subtotal, 195.02)
+  assert.deepEqual(addonsSent(result), { [chairs]: 1, [cooler]: 1 })
+  assertRowsAddUp(result)
+})
+
+test('without minimumRentalCharge on the quote the site\'s add-on top-up is unchanged', () => {
+  for (const pricing of [
+    threeDays,
+    { ...threeDays, quote: { ...threeDays.quote, minimumRentalCharge: null } },
+    { ...threeDays, quote: { ...threeDays.quote, minimumRentalCharge: 0, minimumChargeTopUp: 0 } },
+  ]) {
+    const result = compose({}, { pricing })
+    assert.deepEqual(addonsSent(result), { [itemId('Minimum rental charge')]: 20 })
+    assert.equal(result.quote.minimumChargeAdjustment, 20)
+    assert.equal(result.quote.total, 197.95)
+    assert.equal(result.nomora.maxDiscount, null, 'no cap is sent to promo/validate')
+  }
+})
+
+test('Nomora minimum: a mixed quote without dailyBaseCharge reads the day rows as its day charges', () => {
+  const pricing = withNomoraMinimum(threeDaysLate)
+  delete pricing.quote.dailyBaseCharge
+  const result = composeNomoraQuote({ trip: { ...officeTrip, returnTime: '15:00' }, pricing, equipment, settings })
+  // Day charges 165 + top-up 20 − minimum 185: nothing left to discount,
+  // although the hours (33) sit inside the vehicle charge.
+  assert.equal(result.nomora.maxDiscount, 0)
+})
+
+test('Nomora minimum: a rental billed by the hour alone keeps a positive rental after discount', () => {
+  const hourly = withNomoraMinimum({
+    ...oneDay,
+    quote: { ...oneDay.quote, billingUnit: 'hourly', unitQuantity: 6, quotedHourlyRate: 35, vehicleBaseCharge: 210, totalPrice: 210, perUnitBreakdown: Array.from({ length: 6 }, () => ({ date: 'hourly', effectiveRate: 35 })) },
+  })
+  const result = composeNomoraQuote({ trip: { ...officeTrip, pickupTime: '23:00', returnDate: '2026-12-03', returnTime: '05:00' }, pricing: hourly, equipment, settings })
+  assert.equal(result.quote.vehicleRentalTotal, 210)
+  assert.ok(result.quote.vehicleRentalAfterDiscount >= 185)
+})

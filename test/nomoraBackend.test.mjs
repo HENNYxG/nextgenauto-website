@@ -1312,3 +1312,72 @@ test('booking: the receipt carries the tax rate of the quote', async () => {
   const other = await backendWith({ nomora: sixPercent }).backend.createBooking({ booking: { ...bookingInput, totalPrice: 196.1 } })
   assert.deepEqual([other.taxRatePercent, other.subtotalPrice, other.estimatedTax, other.totalPrice], [6, 185, 11.1, 196.1])
 })
+
+// ── The minimum rental charge Nomora applies itself ──
+// pricing-quote once the Compact class has Nomora's $185 minimum: 165 of day
+// charges, a 20 top-up inside the vehicle charge.
+const threeDaysWithMinimum = {
+  ...threeDays,
+  quote: { ...threeDays.quote, minimumRentalCharge: 185, minimumChargeTopUp: 20, vehicleBaseCharge: 185, subtotal: 185, totalPrice: 185 },
+}
+
+test('Nomora minimum: promo/validate gets the cap as maxDiscount, and the code takes nothing off a topped-up trip', async () => {
+  const nomora = fakeNomora({
+    'pricing-quote': () => ({ ...threeDaysWithMinimum, optionalFees: [cardFee] }),
+    'promo/validate': (call) => ({ valid: true, promoCodeId: '11111111-1111-4111-8111-111111111111', code: 'HOTELX', discountType: 'percentage', discountValue: 10, discountAmount: Math.min(18.5, call.body.maxDiscount ?? Infinity), rentalOnly: true }),
+  })
+  const { backend } = backendWith({ nomora })
+  const answer = await backend.validateReferral({ code: 'HOTELX', trip })
+
+  assert.deepEqual(answer.referral, { code: 'HOTELX', name: 'Hotel X', discountEnabled: true, discountType: 'percent', discountValue: 10, discountApplies: false, discountAmount: 0 })
+  assert.deepEqual(nomora.calls.find((call) => call.path === 'promo/validate').body, {
+    code: 'HOTELX',
+    classSlug: 'Compact',
+    subtotal: 185,
+    rentalSubtotal: 185, // Nomora's vehicle charge, its top-up inside
+    bookingStart: '2026-12-02T10:00:00.000Z',
+    bookingEnd: '2026-12-05T10:00:00.000Z',
+    maxDiscount: 0,
+  })
+
+  const quoted = await backend.quote({ trip: { ...trip, referralCode: 'HOTELX' } })
+  assert.equal(quoted.referralError, undefined)
+  assert.equal(quoted.quote.vehicleDiscount, 0)
+  assert.equal(quoted.quote.minimumChargeAdjustment, 20)
+  assert.equal(quoted.quote.total, 197.95)
+})
+
+test('Nomora minimum: a 100% code is no longer refused; it is booked at the minimum', async () => {
+  const nomora = fakeNomora({
+    'pricing-quote': () => threeDaysWithMinimum,
+    'promo/validate': () => ({ valid: true, promoCodeId: '33333333-3333-4333-8333-333333333333', code: 'FREE100', discountType: 'percentage', discountValue: 100, discountAmount: 0, rentalOnly: false }),
+  })
+  const { backend } = backendWith({ nomora })
+  const answer = await backend.validateReferral({ code: 'FREE100', trip })
+  assert.equal(answer.referral.discountAmount, 0)
+  const quoted = await backend.quote({ trip: { ...trip, referralCode: 'FREE100' } })
+  assert.equal(quoted.referralError, undefined)
+  assert.equal(quoted.quote.total, 197.95)
+})
+
+test('Nomora minimum: the booking carries no "Minimum rental charge" add-on, and the receipt keeps the minimum line', async () => {
+  const nomora = fakeNomora({
+    'pricing-quote': () => threeDaysWithMinimum,
+    'class-booking': () => ({ status: 201, body: { success: true, bookingId: 'b0000000-0000-4000-8000-000000000001', bookingReference: 'KQ7M2XPA', kind: 'request', isInquiry: true, totalPrice: 197.95, fees: [] } }),
+  })
+  const { backend } = backendWith({ nomora })
+  const booking = await backend.createBooking({ booking: { ...bookingInput, referralCode: 'HOTELX', quotedVehicleDiscount: 0 } })
+
+  const call = nomora.calls.find((entry) => entry.path === 'class-booking')
+  assert.deepEqual(call.body.addons, [], 'Nomora tops up itself; the add-on would charge the minimum twice')
+  assert.equal(call.body.promoCodeId, '11111111-1111-4111-8111-111111111111')
+  assert.equal(call.body.expectedTotal, 197.95)
+  assert.equal(booking.totalPrice, 197.95)
+  assert.equal(booking.minimumRentalCharge, 185)
+  assert.equal(booking.minimumChargeAdjustment, 20)
+  assert.equal(booking.vehicleDiscount, 0)
+  assert.deepEqual(booking.pricingLineItems.map((line) => [line.label, line.total]), [
+    ['Vehicle rental (3 days × $55)', 165],
+    ['Minimum charge adjustment (to $185)', 20],
+  ])
+})

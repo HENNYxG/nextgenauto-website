@@ -93,9 +93,12 @@ export function createNomoraClient({ apiUrl, slug, apiKey, fetch: fetchImpl = gl
       return Array.isArray(answer.data) ? answer.data : []
     },
     // POST promo/validate. A refused code comes back as { valid: false, error }.
-    async validatePromo({ code, classSlug, subtotal, rentalSubtotal, bookingStart, bookingEnd }) {
+    // `maxDiscount` caps the discount (a class's minimum rental charge); it is
+    // sent only when given.
+    async validatePromo({ code, classSlug, subtotal, rentalSubtotal, bookingStart, bookingEnd, maxDiscount }) {
+      const capped = typeof maxDiscount === 'number' && Number.isFinite(maxDiscount) ? { maxDiscount: Math.max(0, maxDiscount) } : {}
       try {
-        return await call('promo/validate', { method: 'POST', body: { code, classSlug, subtotal, rentalSubtotal, bookingStart, bookingEnd } })
+        return await call('promo/validate', { method: 'POST', body: { code, classSlug, subtotal, rentalSubtotal, bookingStart, bookingEnd, ...capped } })
       } catch (error) {
         const refusal = String(error?.body?.error || '')
         // A malformed request is this website's fault, not a bad code.
