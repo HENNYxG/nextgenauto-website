@@ -5973,9 +5973,10 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
 .car-select-action.is-contact:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
 .car-select-contact-short{display:none}
 .car-select-action-ghost{visibility:hidden}
-@container (max-width:169px){.booking-car-grid[data-locale="nl"] .car-select-contact-long{display:none}.booking-car-grid[data-locale="nl"] .car-select-contact-short{display:inline}}
+@container (max-width:176px){.booking-car-grid[data-locale="nl"] .car-select-contact-long{display:none}.booking-car-grid[data-locale="nl"] .car-select-contact-short{display:inline}}
 @container (min-width:230px){.booking-car-grid[data-locale="nl"]:not(.has-rate-fallback) .car-select-contact-long{display:none}.booking-car-grid[data-locale="nl"]:not(.has-rate-fallback) .car-select-contact-short{display:inline}}
 @container (max-width:120px){.booking-car-grid[data-locale="es"] .car-select-contact-long{display:none}.booking-car-grid[data-locale="es"] .car-select-contact-short{display:inline}}
+@container (min-width:230px) and (max-width:240px){.booking-car-grid[data-locale="es"]:not(.has-rate-fallback) .car-select-contact-long{display:none}.booking-car-grid[data-locale="es"]:not(.has-rate-fallback) .car-select-contact-short{display:inline}}
 @container (max-width:150px){.car-select-action{padding:7px 4px}}
 @container (max-width:140px){.car-select-action{padding:7px 2px;font-size:13px}.car-select-action-label{gap:3px}.car-select-action-done svg{width:12px;height:12px}.car-select-action.is-contact .car-select-action-label{gap:3px}}
 @container (max-width:120px){.booking-car-grid:not([data-locale="en"]) .car-select-action-done svg{display:none}}
