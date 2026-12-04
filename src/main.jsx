@@ -3230,13 +3230,14 @@ function CarDetail({ id, data }) {
   )
 }
 
-const flightPlaceholder = "Optional — we'll confirm your flight via WhatsApp"
+const flightNumberPlaceholder = 'e.g. AA1234, so we can track your landing'
+const airlinePlaceholder = 'e.g. American Airlines'
 
-function FlightInput(props) {
+function FlightInput({ placeholder, ...props }) {
   return (
     <div className="booking-flight-field">
-      <Input {...props} placeholder={flightPlaceholder} className="h-11 rounded-xl" />
-      <span aria-hidden="true">{flightPlaceholder}</span>
+      <Input {...props} placeholder={placeholder} className="h-11 rounded-xl" />
+      <span aria-hidden="true">{placeholder}</span>
     </div>
   )
 }
@@ -4295,15 +4296,17 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   </div>
                 </Field>
                 <div className="sm:col-span-2">
-                  <label className="flex items-center gap-2 text-sm font-medium">
+                  {/* Only the box itself toggles: a tap beside it (or on the words) does nothing. */}
+                  <div className="flex items-center gap-2 text-sm font-medium">
                     <input
                       type="checkbox"
+                      aria-labelledby="booking-no-whatsapp-label"
                       checked={customer.noWhatsapp}
                       onChange={(event) => setCustomerField({ noWhatsapp: event.target.checked }, ['whatsappPhone', 'phone'])}
-                      className="h-4 w-4 accent-primary"
+                      className="h-5 w-5 shrink-0 cursor-pointer accent-primary"
                     />
-                    I don't have WhatsApp
-                  </label>
+                    <span id="booking-no-whatsapp-label">I don't have WhatsApp</span>
+                  </div>
                 </div>
                 <Field label={customer.noWhatsapp ? 'Phone number *' : 'Phone number'} full error={customerErrors.phone} hint={customer.noWhatsapp ? 'Different country? Tap the flag.' : 'Only required if you do not have WhatsApp.'}>
                   <div className="flex flex-col gap-2 sm:flex-row">
@@ -4449,11 +4452,11 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                           {trip.flightNotBooked && <p className="mt-3 text-sm leading-6 text-muted-foreground" role="status">{FLIGHT_FOLLOWUP_MESSAGE} <span>Airport pickup WhatsApp:</span> <a className="font-semibold underline" href={`https://wa.me/${String(data.settings.pickupPhone || data.settings.phone).replace(/\D/g, '')}`} target="_blank" rel="noreferrer">{data.settings.pickupPhone || data.settings.phone}</a></p>}
                         </div>}
                         {!(airportPickup && trip.flightNotBooked) && <>
-                          <Field label="Flight number">
-                            <FlightInput value={trip.flightNumber} onChange={(event) => setTripField({ flightNumber: event.target.value.toUpperCase() })} maxLength="20" />
+                          <Field label="Flight number" hint="Add your flight so we're waiting for you when you land.">
+                            <FlightInput placeholder={flightNumberPlaceholder} value={trip.flightNumber} onChange={(event) => setTripField({ flightNumber: event.target.value.toUpperCase() })} maxLength="20" />
                           </Field>
                           <Field label="Airline">
-                            <FlightInput value={trip.airline} onChange={(event) => setTripField({ airline: event.target.value })} maxLength="80" />
+                            <FlightInput placeholder={airlinePlaceholder} value={trip.airline} onChange={(event) => setTripField({ airline: event.target.value })} maxLength="80" />
                           </Field>
                         </>}
                       </div>
@@ -5321,10 +5324,10 @@ function ContactPage({ data }) {
               />
             </div>
           </Field>
-          <label className="flex items-center gap-2 text-sm font-medium">
-            <input type="checkbox" checked={noWhatsapp} onChange={(event) => setNoWhatsapp(event.target.checked)} className="h-4 w-4 accent-primary" />
-            I don't have WhatsApp
-          </label>
+          <div className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" aria-labelledby="contact-no-whatsapp-label" checked={noWhatsapp} onChange={(event) => setNoWhatsapp(event.target.checked)} className="h-5 w-5 shrink-0 cursor-pointer accent-primary" />
+            <span id="contact-no-whatsapp-label">I don't have WhatsApp</span>
+          </div>
           {noWhatsapp && (
             <Field label="Phone number">
               <div className="flex flex-col gap-2 sm:flex-row">
