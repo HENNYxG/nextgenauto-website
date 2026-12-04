@@ -4134,7 +4134,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     <Car className="mt-0.5 h-3 w-3 shrink-0" />
                     <span>{car.similarModels}</span>
                   </div>
-                  <div className="mt-1 flex gap-3 text-xs text-muted-foreground">
+                  <div className="car-select-specs mt-1 flex gap-3 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1"><Users className="h-3 w-3" />{car.seats}</span>
                     <span className="flex items-center gap-1"><Cog className="h-3 w-3" />{car.transmission}</span>
                   </div>
