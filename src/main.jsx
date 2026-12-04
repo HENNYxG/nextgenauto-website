@@ -4445,10 +4445,11 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       </Field>
                       <div role="group" aria-label="Flight details" className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
                         {airportPickup && <div className="sm:col-span-2">
-                          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                            <input type="checkbox" checked={trip.flightNotBooked} onChange={(event) => setTripField({ flightNotBooked: event.target.checked }, ['flightNumber'])} className="h-4 w-4 accent-primary" />
-                            <span>I haven't booked my flight yet</span>
-                          </label>
+                          {/* Only the box itself toggles: a tap beside it (or on the words) does nothing. */}
+                          <div className="flex items-center gap-2 text-sm font-medium">
+                            <input type="checkbox" aria-labelledby="booking-flight-not-booked-label" checked={trip.flightNotBooked} onChange={(event) => setTripField({ flightNotBooked: event.target.checked }, ['flightNumber'])} className="h-5 w-5 shrink-0 cursor-pointer accent-primary" />
+                            <span id="booking-flight-not-booked-label">I haven't booked my flight yet</span>
+                          </div>
                           {trip.flightNotBooked && <p className="mt-3 text-sm leading-6 text-muted-foreground" role="status">{FLIGHT_FOLLOWUP_MESSAGE} <span>Airport pickup WhatsApp:</span> <a className="font-semibold underline" href={`https://wa.me/${String(data.settings.pickupPhone || data.settings.phone).replace(/\D/g, '')}`} target="_blank" rel="noreferrer">{data.settings.pickupPhone || data.settings.phone}</a></p>}
                         </div>}
                         {!(airportPickup && trip.flightNotBooked) && <>
