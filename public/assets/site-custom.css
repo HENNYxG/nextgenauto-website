@@ -6061,3 +6061,22 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
   .cookie-notice > div:first-child > div:last-child { justify-content:flex-end; }
   .cookie-notice button { height:2rem; }
 }
+
+/* Phones: while the cookie banner shows, the WhatsApp button stays visible as a
+   small round icon just above it (no "Message us" text, so it covers little).
+   Once the visitor closes the banner, the body loses .cookie-notice-visible and
+   the button goes back to its usual place and look. */
+@media (max-width: 640px) {
+  body.cookie-notice-visible .whatsapp-widget {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+    bottom: calc(6.5rem + env(safe-area-inset-bottom));
+    gap: 0;
+    padding: 0.3rem;
+  }
+  body.cookie-notice-visible .whatsapp-widget-copy,
+  body.cookie-notice-visible:has(.booking-flow) .whatsapp-widget-copy { display: none; }
+  body.cookie-notice-visible:has(.booking-flow) .whatsapp-widget { padding: 0.3rem; }
+  body.cookie-notice-visible:has(.booking-mobile-pricebar) .whatsapp-widget { bottom: calc(12.25rem + env(safe-area-inset-bottom)); }
+}
