@@ -4143,8 +4143,11 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       ? <div className="text-sm font-semibold text-muted-foreground">Price in the next step</div>
                       : <div className="text-xl font-bold">${displayedDailyRate}<span className="text-xs font-normal text-muted-foreground">/day</span></div>}
                     {car.soldOut ? (
-                      <a href={whatsappHrefFor(data.settings, availabilityWhatsappMessage(car, pickup, ret, localeFromPath(window.location.pathname)))} target="_blank" rel="noreferrer" className="car-select-action is-contact" aria-label={translateText('Contact us on WhatsApp', localeFromPath(window.location.pathname))} onClick={() => trackContactIntent('whatsapp', 'sold_out_booking_card')}>
-                        <span className="car-select-action-label"><WhatsAppIcon className="h-4 w-4 shrink-0" /><span className="car-select-contact-long">Contact us</span><span className="car-select-contact-short">Contact</span></span>
+                      <a href={whatsappHrefFor(data.settings, availabilityWhatsappMessage(car, pickup, ret, localeFromPath(window.location.pathname)))} target="_blank" rel="noreferrer" className="car-select-action is-contact" onClick={() => trackContactIntent('whatsapp', 'sold_out_booking_card')}>
+                        <span className="car-select-action-label"><WhatsAppIcon className="h-4 w-4 shrink-0" /><span className="car-select-contact-long">Contact us</span><span className="car-select-contact-short">Contact</span><span className="sr-only"> on WhatsApp</span></span>
+                        {/* Invisible copies of the select button's labels keep this button at least as wide as its neighbours'. */}
+                        <span className="car-select-action-label car-select-action-idle car-select-action-ghost" aria-hidden="true">Select vehicle</span>
+                        <span className="car-select-action-label car-select-action-done car-select-action-ghost" aria-hidden="true"><Check className="h-4 w-4 shrink-0" />Selected</span>
                       </a>
                     ) : (
                       <span className={classNames('car-select-action', carId === car.id && 'is-selected')} aria-hidden="true">
