@@ -14,6 +14,13 @@ test('unavailable car card copy translates', () => {
   assert.equal(translateText('Unavailable', 'nl'), 'Niet beschikbaar')
   assert.equal(translateText('Contact us on WhatsApp', 'es'), 'Contáctenos por WhatsApp')
   assert.equal(translateText('Contact us on WhatsApp', 'nl'), 'Neem contact met ons op via WhatsApp')
+  assert.equal(translateText('Contact us', 'es'), 'Contáctanos')
+  assert.equal(translateText('Contact us', 'nl'), 'Neem contact op')
+  assert.equal(translateText('Contact', 'es'), 'Contacto')
+  assert.equal(translateText('Contact', 'nl'), 'Contact')
+  // The contact button's accessible name is its visible label plus this hidden suffix.
+  assert.equal(translateText(' on WhatsApp', 'es'), ' por WhatsApp')
+  assert.equal(translateText(' on WhatsApp', 'nl'), ' via WhatsApp')
 })
 
 test('car card accessible name starts with the visible action in the page language', () => {
