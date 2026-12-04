@@ -103,6 +103,8 @@ const logo = '/assets/next-gen-logo-clean.png'
 const logoMark = '/assets/next-gen-logo-mark.png'
 const logoWordmark = '/assets/next-gen-logo-wordmark.png'
 const hero = '/assets/hero-aruba-DGl7Lcx5.jpg'
+// Phones and tablets load a smaller copy of the same photo (66 KB / 160 KB instead of 417 KB).
+const heroSrcSet = `/assets/hero-aruba-828.jpg 828w, /assets/hero-aruba-1280.jpg 1280w, ${hero} 1920w`
 const aboutTeam = '/assets/about-team-CZ2Waz1d.jpg'
 const aboutTeamWebp = '/assets/about-team-760.webp 760w, /assets/about-team-1280.webp 1280w'
 // Widths the team photo band actually renders at: max-w-7xl (80rem) minus the
@@ -2225,27 +2227,27 @@ function Footer({ settings }) {
         <div className="grid gap-8 sm:grid-cols-3 lg:col-span-2">
           <div>
             <h2 className="text-sm font-semibold">Explore</h2>
-            <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
-              <li><Link to="/" className="hover:text-foreground">Home</Link></li>
-              <li><Link to="/cars" className="hover:text-foreground">Our Fleet</Link></li>
-              <li><Link to="/booking" className="hover:text-foreground">Book a Car</Link></li>
-              <li><Link to="/about" className="hover:text-foreground">About Us</Link></li>
-              <li><Link to="/contact" className="hover:text-foreground">Contact</Link></li>
+            <ul className="mt-4 space-y-1 text-sm text-muted-foreground">
+              <li><Link to="/" className="inline-block py-1 hover:text-foreground">Home</Link></li>
+              <li><Link to="/cars" className="inline-block py-1 hover:text-foreground">Our Fleet</Link></li>
+              <li><Link to="/booking" className="inline-block py-1 hover:text-foreground">Book a Car</Link></li>
+              <li><Link to="/about" className="inline-block py-1 hover:text-foreground">About Us</Link></li>
+              <li><Link to="/contact" className="inline-block py-1 hover:text-foreground">Contact</Link></li>
             </ul>
           </div>
           <div>
             <h2 className="text-sm font-semibold">Learn More</h2>
-            <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
-              <li><Link to="/faqs" className="hover:text-foreground">FAQs</Link></li>
-              <li><Link to="/rental-terms" className="hover:text-foreground">Rental Terms</Link></li>
-              <li><Link to="/privacy-policy" className="hover:text-foreground">Privacy Policy</Link></li>
+            <ul className="mt-4 space-y-1 text-sm text-muted-foreground">
+              <li><Link to="/faqs" className="inline-block py-1 hover:text-foreground">FAQs</Link></li>
+              <li><Link to="/rental-terms" className="inline-block py-1 hover:text-foreground">Rental Terms</Link></li>
+              <li><Link to="/privacy-policy" className="inline-block py-1 hover:text-foreground">Privacy Policy</Link></li>
             </ul>
           </div>
           <div>
             <h2 className="text-sm font-semibold">Rental cars</h2>
-            <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
+            <ul className="mt-4 space-y-1 text-sm text-muted-foreground">
               {initialCars.map((car) => (
-                <li key={car.id}><Link to={carPath(car.id)} className="hover:text-foreground">{car.name}</Link></li>
+                <li key={car.id}><Link to={carPath(car.id)} className="inline-block py-1 hover:text-foreground">{car.name}</Link></li>
               ))}
             </ul>
           </div>
@@ -2255,15 +2257,15 @@ function Footer({ settings }) {
           <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
             <li className="flex items-start gap-2">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
-              <a href={settings.mapsUrl || googleMapsUrl} target="_blank" rel="noreferrer" className="hover:text-foreground" onClick={() => trackContactIntent('map', 'footer')}>{settings.address}</a>
+              <a href={settings.mapsUrl || googleMapsUrl} target="_blank" rel="noreferrer" className="inline-block py-1 hover:text-foreground" onClick={() => trackContactIntent('map', 'footer')}>{settings.address}</a>
             </li>
             <li className="flex items-start gap-2">
               <WhatsAppIcon className="mt-0.5 h-4 w-4 shrink-0" />
-              <a href={whatsappHrefFor(settings)} target="_blank" rel="noreferrer" className="hover:text-foreground" onClick={() => trackContactIntent('whatsapp', 'footer')}>{phone}</a>
+              <a href={whatsappHrefFor(settings)} target="_blank" rel="noreferrer" className="inline-block py-1 hover:text-foreground" onClick={() => trackContactIntent('whatsapp', 'footer')}>{phone}</a>
             </li>
             <li className="flex items-start gap-2">
               <Mail className="mt-0.5 h-4 w-4 shrink-0" />
-              <a href={`mailto:${settings.email}`} className="hover:text-foreground" onClick={() => trackContactIntent('email', 'footer')}>{settings.email}</a>
+              <a href={`mailto:${settings.email}`} className="inline-block py-1 hover:text-foreground" onClick={() => trackContactIntent('email', 'footer')}>{settings.email}</a>
             </li>
           </ul>
         </div>
@@ -2336,20 +2338,23 @@ function Home({ data }) {
     <>
       <section className="relative">
         <div className="absolute inset-0 -z-10">
-          <img src={hero} alt="Driving on Aruba coast" width="1920" height="1280" className="h-full w-full object-cover" />
+          <img src={hero} srcSet={heroSrcSet} sizes="100vw" alt="Driving on Aruba coast" width="1920" height="1280" fetchPriority="high" className="h-full w-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-r from-background via-background/85 to-background/30" />
         </div>
-        <div className="mx-auto max-w-7xl px-4 pb-20 pt-16 sm:px-6 lg:px-8 lg:pb-32 lg:pt-24">
+        <div className="home-hero-inner mx-auto max-w-7xl px-4 pb-20 pt-16 sm:px-6 lg:px-8 lg:pb-32 lg:pt-24">
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-border bg-background/80 px-4 py-1.5 text-xs font-medium backdrop-blur">
               <span className="h-1.5 w-1.5 rounded-full bg-primary" /> Aruba's modern car rental
             </span>
-            <h1 className="mt-6 text-5xl font-bold tracking-tight sm:text-6xl lg:text-7xl">
+            <h1 className="home-hero-title mt-6 text-5xl font-bold tracking-tight sm:text-6xl lg:text-7xl">
               {heroCopy.lead}{' '}<br />
               <span className="bg-gradient-to-r from-primary to-amber-400 bg-clip-text text-transparent">{heroCopy.place}</span>
             </h1>
             <p className="mt-3 text-2xl font-semibold">{heroCopy.slogan}</p>
-            <p className="mt-6 max-w-xl text-lg text-muted-foreground">
+            <p className="home-hero-intro-short text-base text-muted-foreground">
+              Free airport pickup. Compact cars to 12-seater vans. WhatsApp us for special pricing.
+            </p>
+            <p className="home-hero-intro-long mt-6 max-w-xl text-lg text-muted-foreground">
               From weekend trips to monthly rentals; compact cars to 12-seater vans, our family-owned rental agency makes pickup fast, easy and FREE to help you start discovering Aruba as soon as you land! Message us directly on WhatsApp for special pricing.
             </p>
           </div>

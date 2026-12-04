@@ -6042,3 +6042,22 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
    in the one-row desktop layout, even when a field shows a hint or error. */
 .home-search-button-spacer { display:none; }
 @media (min-width: 64rem) { .home-search-button-spacer { display:inline; visibility:hidden; } }
+
+/* Phones: the homepage intro is shorter and starts higher, so the search box
+   shows sooner. Tablets and computers keep the full intro. */
+.home-hero-intro-short { display:none; }
+@media (max-width: 39.99rem) {
+  .home-hero-inner { padding-top:2rem; }
+  .home-hero-title { margin-top:1rem; font-size:2.75rem; line-height:1.05; }
+  .home-hero-intro-short { display:block; margin-top:.75rem; }
+  .home-hero-intro-long { display:none; }
+}
+
+/* Phones: a slimmer cookie banner that covers less of the screen. */
+@media (max-width: 39.99rem) {
+  .cookie-notice { left:.5rem; right:.5rem; bottom:.5rem; padding:.5rem .75rem; }
+  .cookie-notice > div:first-child { gap:.375rem; }
+  .cookie-notice p { font-size:11px; line-height:1rem; }
+  .cookie-notice > div:first-child > div:last-child { justify-content:flex-end; }
+  .cookie-notice button { height:2rem; }
+}
