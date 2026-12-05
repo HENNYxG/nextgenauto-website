@@ -38,7 +38,8 @@ import { getAdminBookingStatusPresentation } from './lib/adminBookingPresentatio
 import { defaultPickupDate, defaultReturnDate, earliestPickupDate, flightArrivalTimeOptions, hasMinimumPickupLeadTime, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates, pickupInstructionsSendAt } from './lib/bookingDates.js'
 import { afterHoursSelectionCount, isAfterHoursTime, calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
 import { buildBookingAddonDetails, buildLuggageTransferDetail, luggageTransferBothWaysPrice, isLuggageTransferAddon, validateLuggageTransferPatch, validateAfterHoursFeePatch, addonPriceLabel, addonQuantity, addonShowsQuantity, buildAddonDetail, isAfterHoursAddon } from './lib/addonPricing.js'
-import { applySeo, carIdFromRoute, carPath, getCarSeoContent, getFleetPageContent, homeHero } from './seo.js'
+import { applySeo, carIdFromRoute, carPath, carSlugById, getCarSeoContent, getFleetPageContent, homeHero } from './seo.js'
+import { carPricesBySlug } from './lib/liveCarPrices.js'
 import { AIRPORT_PAGE_PATH, getAirportPageContent } from './airportPageContent.js'
 import {
   Armchair,
@@ -1566,9 +1567,13 @@ function App() {
     }
   }, [isAdmin, session])
 
+  // Search engines get the daily prices customers see, once they are loaded;
+  // until then car offers carry no price rather than the build-time numbers.
+  const seoCarPrices = useMemo(() => (siteDataLoaded ? carPricesBySlug(cars, carSlugById) : null), [siteDataLoaded, cars])
+  const seoCarPricesKey = JSON.stringify(seoCarPrices)
   useEffect(() => {
-    applySeo(location.pathname, settings)
-  }, [location.pathname, location.search, settings.phone])
+    applySeo(location.pathname, settings, seoCarPrices)
+  }, [location.pathname, location.search, settings.phone, seoCarPricesKey])
 
   const lastMeasuredPage = useRef(null)
   useEffect(() => {

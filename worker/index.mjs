@@ -1,5 +1,6 @@
 import { alertDevices, deviceAction } from '../server/bookingAlerts.mjs'
 import { publicReferral, resolveReferralPartner } from '../src/lib/referrals.js'
+import { carPricesBySlug, pageHasCarPrices, withLiveCarPriceHtml } from '../src/lib/liveCarPrices.js'
 import { applyBookingPatch, createBookingService } from '../server/bookingService.mjs'
 import { createD1BookingStore } from '../server/d1BookingStore.mjs'
 import { createEmailer, createSettingsFromEnv } from '../server/emailer.mjs'
@@ -639,9 +640,12 @@ async function withRuntimeMeta(response, request, env, headers = {}) {
   const html = await response.text()
   const runtimePhone = await runtimePublicPhone(env)
   const runtimePhoneDigits = runtimePhone.replace(/\D/g, '')
-  const runtimeHtml = html
+  const phoneHtml = html
     .replaceAll('+297 7428545', runtimePhone)
     .replaceAll('2977428545', runtimePhoneDigits)
+  const runtimeHtml = pageHasCarPrices(phoneHtml)
+    ? withLiveCarPriceHtml(phoneHtml, await runtimeCarPrices(env))
+    : phoneHtml
   let body = /<meta\s+name=["']nga-country["'][^>]*>/i.test(html)
     ? runtimeHtml.replace(/<meta\s+name=["']nga-country["'][^>]*>/i, countryMeta)
     : runtimeHtml.replace(/<head([^>]*)>/i, `<head$1>\n    ${countryMeta}`)
@@ -674,6 +678,24 @@ async function runtimePublicPhone(env) {
   } catch (error) {
     console.warn('Runtime site phone unavailable:', error?.message || error)
     return fallback
+  }
+}
+
+// The daily price of each car page, as visitors see it: the saved fleet, with
+// Nomora's prices laid over it when Nomora prices the site (its catalogue
+// reads are cached). Null when no price can be read, so pages leave prices
+// out instead of publishing the build-time numbers.
+async function runtimeCarPrices(env) {
+  if (!env.DB) return null
+  try {
+    const data = await siteDataStore(env).getAll()
+    const publicData = sanitizeSiteData(data, { admin: false })
+    const nomora = nomoraBackend(env, null)
+    const visible = nomora ? await nomora.publicSiteData(publicData, data) : publicData
+    return carPricesBySlug(visible?.cars, carSlugById)
+  } catch (error) {
+    console.warn('Runtime car prices unavailable:', error?.message || error)
+    return null
   }
 }
 
