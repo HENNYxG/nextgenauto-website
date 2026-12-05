@@ -2480,7 +2480,7 @@ function HomeSearch({ toast, featuredCount, onSearch }) {
 
   return (
     <div className="mt-10 rounded-3xl border border-border bg-card/95 p-6 shadow-2xl shadow-primary/10 backdrop-blur-xl lg:p-8">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="home-search-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Field label="Pick-up location" id="loc" error={showLocationError && !location && 'Select pickup location'}>
           <Select id="loc" icon={MapPin} value={location} onChange={(event) => setLocation(event.target.value)} className="h-12 w-full rounded-xl">
             <option value="" disabled>Select pickup location</option>
@@ -2702,7 +2702,7 @@ function FeatureStripItem({ icon: Icon, title, desc }) {
   return (
     <div className="flex items-start gap-4">
       <div className="rounded-2xl bg-primary/15 p-3"><Icon className="h-5 w-5 text-foreground" /></div>
-      <div>
+      <div className="feature-strip-text">
         <div className="font-semibold">{title}</div>
         <div className="text-sm text-muted-foreground">{desc}</div>
       </div>
@@ -4100,7 +4100,6 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       <BookingNav {...stepNavigation} top step={step} />
       <div className={selectedCar && step >= 2 ? 'booking-estimate-layout' : undefined}>
       <div className="booking-estimate-main">
-      {selectedCar && step >= 2 && <div className="booking-referral-mobile mb-6">{promoCodePanel}</div>}
 
       {step === 1 && (
         <>
@@ -4378,6 +4377,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <BookingInformation trip={trip} settings={data.settings} quote={quote} />
           </div>
           </div>
+          <div className="booking-referral-mobile mt-6">{promoCodePanel}</div>
           <BookingNav onBack={() => setStep(4)} onNext={continueFromCustomer} nextLabel="Review request" />
         </section>
       )}
@@ -4551,7 +4551,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip((current) => ({ ...current, paymentMethod }))} />
           </Field>
           <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes priceStatus={priceStatus} priceNotes={priceNotes} />
-          {promoCodePanel}
+          {step === 5 && promoCodePanel}
           <p className="mt-3 text-sm text-muted-foreground">Your total updates when you change your trip services or extras.</p>
         </div>
       )}
@@ -4705,12 +4705,44 @@ function StepIndicator({ step, maxStepReached, onStepClick }) {
 }
 
 function BookingNav({ onBack, onNext, nextDisabled, nextLabel = 'Continue', icon: Icon = ArrowRight, showBack = true, top = false, step }) {
+  const { whatsappHref } = useSiteContact()
+  const navRef = useRef(null)
+  const [whatsappCompact, setWhatsappCompact] = useState(false)
+  // The green "Message us" button shows its words when they fit beside Back and
+  // Continue, and only the WhatsApp logo when they don't (small phones, long words).
+  useLayoutEffect(() => {
+    const nav = navRef.current
+    if (!top || !nav || typeof ResizeObserver === 'undefined') return undefined
+    const fit = () => {
+      const actions = nav.querySelector('.booking-nav-actions')
+      const whatsapp = nav.querySelector('.booking-nav-whatsapp')
+      const measure = nav.querySelector('.booking-nav-whatsapp-measure')
+      if (!actions || !whatsapp || !measure) return
+      const navStyle = getComputedStyle(nav)
+      const inner = nav.clientWidth - parseFloat(navStyle.paddingLeft) - parseFloat(navStyle.paddingRight)
+      const stepLabel = nav.querySelector('.booking-nav-step-label')
+      const stepLabelWidth = stepLabel && stepLabel.getClientRects().length ? stepLabel.getBoundingClientRect().width + 16 : 0
+      const gap = parseFloat(getComputedStyle(actions).columnGap) || 0
+      const others = [...actions.children].filter(child => child !== whatsapp && child.getClientRects().length)
+      const othersWidth = others.reduce((sum, child) => sum + child.getBoundingClientRect().width, 0) + gap * others.length
+      const fullWhatsappWidth = measure.getBoundingClientRect().width + 56
+      setWhatsappCompact(stepLabelWidth + othersWidth + fullWhatsappWidth > inner - 1)
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(nav)
+    nav.querySelectorAll('.booking-nav-whatsapp-measure, .booking-nav-actions > button').forEach(element => observer.observe(element))
+    return () => observer.disconnect()
+  }, [top, step, showBack, nextLabel])
   return (
-    <div className={classNames('booking-nav flex items-center justify-between', top ? 'booking-nav-top' : 'mt-8')} aria-label={top ? `Step ${step} navigation` : undefined}>
+    <div ref={navRef} className={classNames('booking-nav flex items-center justify-between', top ? 'booking-nav-top' : 'mt-8')} aria-label={top ? `Step ${step} navigation` : undefined}>
+      {top && <span className="booking-nav-whatsapp-measure" aria-hidden="true">Message us</span>}
       {top && <span className="booking-nav-step-label">Step {step} of 5</span>}
       <div className={classNames('booking-nav-actions flex items-center gap-3', !top && 'w-full justify-between', !showBack && 'justify-end')}>
-        {showBack && <Button variant="outline" className="rounded-full" onClick={onBack}><ArrowLeft className="mr-1 h-4 w-4" /> Back</Button>}
-        <Button size={top ? 'default' : 'lg'} className="rounded-full" disabled={nextDisabled} onClick={onNext}>{nextLabel} <Icon className="ml-1 h-4 w-4" /></Button>
+        {/* On booking pages WhatsApp sits in this bar instead of floating, so it never covers a button, price or field. */}
+        {top && <a className={classNames('booking-nav-whatsapp', whatsappCompact && 'is-compact')} href={whatsappHref} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp" onClick={() => trackContactIntent('whatsapp', 'booking_nav')}><WhatsAppIcon className="h-5 w-5" /><span className="booking-nav-whatsapp-label">Message us</span></a>}
+        {showBack && <Button variant="outline" className="booking-nav-back rounded-full" aria-label="Back" onClick={onBack}><ArrowLeft className="mr-1 h-4 w-4" /> <span className="booking-nav-back-label">Back</span></Button>}
+        <Button size={top ? 'default' : 'lg'} className="booking-nav-next rounded-full" disabled={nextDisabled} onClick={onNext}>{nextLabel} <Icon className="ml-1 h-4 w-4" /></Button>
       </div>
     </div>
   )

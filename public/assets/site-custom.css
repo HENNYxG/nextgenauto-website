@@ -6172,3 +6172,43 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
   .booking-car-grid[data-locale] .car-select-action .car-select-contact-desktop { display: inline; }
   .booking-car-grid[data-locale] .car-select-action :is(.car-select-contact-long, .car-select-contact-short) { display: none; }
 }
+/* Homepage "Airport shuttle / Included" badge: let the box grow to fit the word
+   (also the longer Spanish and Dutch words) instead of spilling out of it. */
+.pickup-free-badge-dark{width:auto;min-width:7.2rem;padding:0.75rem 1rem}
+.pickup-free-badge-dark .text-2xl{font-size:1.45rem;line-height:1.15;white-space:nowrap}
+@media (max-width: 639px){.pickup-free-badge-dark{min-width:6.35rem}}
+
+/* Homepage search form: never wider than the screen, even with long
+   Spanish/Dutch location names (the name is shortened with "..." instead). */
+.home-search-grid{grid-template-columns:minmax(0,1fr)}
+.home-search-grid>*{min-width:0}
+@media (min-width: 640px){.home-search-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width: 1024px){.home-search-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+/* Booking pages: WhatsApp sits inside the step bar at the top instead of
+   floating, so it can never cover a button, price or form field on any screen. */
+body:has(.booking-flow) .whatsapp-widget{display:none}
+.booking-nav-whatsapp{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;gap:0.45rem;height:2.5rem;padding:0 1rem 0 0.75rem;border-radius:9999px;background:#0b846c;color:#fff;font-size:0.875rem;font-weight:600;line-height:1;white-space:nowrap;text-decoration:none;transition:background-color 160ms ease}
+.booking-nav-whatsapp:hover{background:#09745f}
+/* Words show when they fit; otherwise only the round WhatsApp logo. */
+.booking-nav-whatsapp.is-compact{width:2.5rem;padding:0;gap:0}
+.booking-nav-whatsapp.is-compact .booking-nav-whatsapp-label{display:none}
+.booking-nav-top{position:relative}
+.booking-nav-whatsapp-measure{position:absolute;top:0;left:0;visibility:hidden;pointer-events:none;white-space:nowrap;font-size:0.875rem;font-weight:600}
+.booking-nav-top .booking-nav-actions.justify-end .booking-nav-whatsapp{margin-right:auto}
+/* Small phones: the top step bar holds WhatsApp, Back and the next button, so
+   Back shows as an arrow only (all phones) and the next button is a little more compact (small phones). */
+@media (max-width: 767px){
+  .booking-nav-top .booking-nav-back{width:2.5rem;padding:0}
+  .booking-nav-top .booking-nav-back svg{margin:0}
+  .booking-nav-top .booking-nav-back-label{display:none}
+}
+@media (max-width: 419px){
+  .booking-nav-top .booking-nav-actions{gap:0.375rem}
+  .booking-nav-top .booking-nav-next{padding-inline:0.9rem;font-size:0.8125rem}
+  .booking-nav-top .booking-nav-next svg{display:none}
+}
+/* Homepage benefit row: long single words (Dutch "Annuleringsvoorwaarden")
+   break onto two lines instead of pushing the page wider than the screen. */
+.feature-strip-text{min-width:0;overflow-wrap:break-word}
+.feature-strip-text>.font-semibold{hyphens:auto}
