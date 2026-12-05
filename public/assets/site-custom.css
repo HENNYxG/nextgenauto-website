@@ -2347,14 +2347,88 @@ button.admin-calendar-agenda-item:hover {
   color: var(--primary-foreground);
 }
 
-.fleet-card-media--rio { background: #fff; }
-.fleet-card-media--rio .fleet-card-image { padding: 0; scale: 1; transform: none; }
-.fleet-card-media--rio .fleet-card-arrow { top: .3rem; right: .3rem; width: 1.65rem; height: 1.65rem; }
-@media (max-width: 767px) {
-  .fleet-card-media--rio .fleet-card-arrow { width: 1.35rem; height: 1.35rem; top: .22rem; right: .24rem; }
-  .fleet-card-media--rio .fleet-card-arrow svg { width: .7rem; height: .7rem; }
+.fleet-card-media::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+.fleet-ad--captiva .fleet-card-image { padding: 0; object-fit: cover; object-position: center 20%; scale: 1; transform: none; }
+
+/* Frame the originals in the card while keeping the wheels and bumpers in view. */
+.fleet-ad .fleet-card-image { padding: 0; scale: 1; transform: none; }
+.fleet-ad--studio .fleet-card-image { object-fit: contain; width: 88%; margin-inline: auto; }
+/* Use the same corner logo while preserving the original vehicle and its shadow. */
+.fleet-ad--rio, .fleet-ad--offroad { isolation: isolate; }
+.fleet-ad--rio .fleet-card-image, .fleet-ad--offroad .fleet-card-image {
+  position: absolute;
+  height: auto;
+  width: 85%;
+  left: 7.5%;
+  top: -5%;
+  mix-blend-mode: multiply;
+  clip-path: polygon(0 33%, 32% 33%, 32% 0, 100% 0, 100% 100%, 0 100%);
+  mask-image: linear-gradient(to right, transparent, black 4% 96%, transparent), linear-gradient(to bottom, transparent, black 8% 88%, transparent);
+  mask-composite: intersect;
+}
+.fleet-ad--offroad .fleet-card-image {
+  width: 90%;
+  left: 5%;
+  top: -32%;
+  clip-path: inset(25% 0 0);
+  mask-image: linear-gradient(to right, transparent, black 3% 97%, transparent), linear-gradient(to bottom, transparent 25%, black 32% 83%, transparent 90%);
 }
 
+.fleet-ad--vehicle .fleet-card-image {
+  position: absolute;
+  width: 89%;
+  height: auto;
+  max-width: none;
+  left: 5.5%;
+  top: 50%;
+  translate: 0 -50%;
+}
+.fleet-ad--picanto .fleet-card-image {
+  position: absolute;
+  width: 91%;
+  height: auto;
+  max-width: none;
+  left: 4.5%;
+  top: -34%;
+  clip-path: inset(26% 0 0);
+}
+.fleet-ad--square .fleet-card-image, .fleet-ad--wide .fleet-card-image {
+  position: absolute;
+  height: auto;
+  max-width: none;
+  width: 84%;
+  left: 8%;
+  bottom: 7%;
+  clip-path: polygon(0 32%, 28% 32%, 28% 23%, 100% 23%, 100% 100%, 0 100%);
+}
+.fleet-ad--square .fleet-card-image {
+  width: 91%;
+  left: 4.5%;
+  bottom: -21%;
+  clip-path: inset(24% 0 0);
+  mix-blend-mode: multiply;
+  mask-image: linear-gradient(transparent 25%, black 32% 80%, transparent 92%), linear-gradient(to right, transparent, black 6% 95%, transparent);
+  mask-composite: intersect;
+}
+.fleet-ad .fleet-card-arrow { top: .3rem; right: .3rem; width: 1.65rem; height: 1.65rem; }
+@media (max-width: 767px) {
+  .fleet-ad .fleet-card-arrow { width: 1.35rem; height: 1.35rem; top: .22rem; right: .24rem; }
+  .fleet-ad .fleet-card-arrow svg { width: .7rem; height: .7rem; }
+}
+.fleet-ad-logo {
+  position: absolute;
+  width: 13%;
+  top: 5%;
+  left: 4%;
+  pointer-events: none;
+}
 .fleet-card-title {
   font-size: clamp(0.92rem, 2.5vw, 1.25rem);
   line-height: 1.15;
