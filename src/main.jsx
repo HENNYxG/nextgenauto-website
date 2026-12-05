@@ -3025,6 +3025,7 @@ function LastMinutePickupNotice({ className = '', placement = 'booking' }) {
 }
 
 function CarCard({ car }) {
+  const useRioPhoto = car.image?.split(/[?#]/)[0].endsWith('/K5dCw3vhnCVtvW114wFXM8InCK1PcjftZhGi32UYk4dX5NF0')
   const { availabilityHref } = useSiteContact()
   function openCar() {
     navigate(carPath(car.id))
@@ -3049,8 +3050,8 @@ function CarCard({ car }) {
       onKeyDown={openCarFromKeyboard}
       className="fleet-card group flex cursor-pointer flex-col overflow-hidden rounded-3xl border border-border bg-card transition-all hover:-translate-y-1 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <div className="fleet-card-media relative overflow-hidden bg-secondary">
-        <img src={car.image} alt={car.name} loading="lazy" decoding="async" className="fleet-card-image transition-transform duration-500 group-hover:scale-105" />
+      <div className={classNames("fleet-card-media relative overflow-hidden bg-secondary", useRioPhoto && "fleet-card-media--rio")}>
+        <img src={useRioPhoto ? "/assets/car-ad-kia-rio.jpg" : car.image} alt={car.name} loading="lazy" decoding="async" className="fleet-card-image transition-transform duration-500 group-hover:scale-105" />
         {car.soldOut && <span className="fleet-sold-out-badge">Sold out</span>}
         <span className="fleet-card-arrow absolute right-3 top-3 inline-flex items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm transition-colors group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
           <ArrowRight className="h-3.5 w-3.5 -rotate-45" />
