@@ -1,6 +1,7 @@
 import { cancellationPolicySummary } from './lib/cancellationPolicy.js'
 import { localeFromPath, localizedPath, stripLocalePath, translateText } from './lib/i18n.js'
 import { AIRPORT_PAGE_PATH, getAirportPageContent } from './airportPageContent.js'
+import { withLiveOfferPrices } from './lib/liveCarPrices.js'
 
 const canonicalOrigin = 'https://carsnextgen.com'
 const brandName = 'Next Gen Auto'
@@ -781,7 +782,12 @@ export function renderStaticSeoBody(pathname) {
 </div>`
 }
 
-export function applySeo(pathname, settings = {}) {
+// The slug of each car page, for laying live prices over the structured data.
+export const carSlugById = Object.fromEntries(Object.entries(carSeo).map(([id, car]) => [id, car.slug]))
+
+// `carPrices` maps car page slugs to the daily price customers see. Until it
+// is known (null), car offers are published without a price.
+export function applySeo(pathname, settings = {}, carPrices = null) {
   if (typeof document === 'undefined') return
   const head = getSeoHead(pathname, settings)
 
@@ -808,7 +814,7 @@ export function applySeo(pathname, settings = {}) {
   setMeta('twitter:description', head.twitter.description)
   setMeta('twitter:image', head.twitter.image)
   setMeta('twitter:image:alt', head.twitter.imageAlt)
-  setJsonLd(head.jsonLd)
+  setJsonLd(withLiveOfferPrices(head.jsonLd, carPrices))
 }
 
 function renderLocalizedStaticSection(locale, copy) {
@@ -826,7 +832,7 @@ function staticRouteContent(basePath, meta, locale) {
     const cars = Object.entries(carSeo).map(([id, car]) => `<article>
       <h2><a href="${pathFor(carPath(id))}">${escapeHtml(car.name[locale])}</a></h2>
       <p>${escapeHtml(car.description[locale])}</p>
-      <p>USD $${car.price}/${byLocale(locale, { en: 'day', es: 'día', nl: 'dag' })}</p>
+      <p data-nga-car-price="${car.slug}">USD $${car.price}/${byLocale(locale, { en: 'day', es: 'día', nl: 'dag' })}</p>
     </article>`).join('')
     return `<section>
       <p>${escapeHtml(content.introLead)} <strong>${escapeHtml(content.longTerm)}</strong> (<a href="https://wa.me/2977428545">${escapeHtml(content.longTermContact)}</a>). ${escapeHtml(content.introEnd)}</p>
@@ -851,7 +857,7 @@ function staticRouteContent(basePath, meta, locale) {
         <li>${escapeHtml(car.transmission[locale])}</li>
         <li>${escapeHtml(car.similarModels[locale])}</li>
       </ul>
-      <p>USD $${car.price}/${byLocale(locale, { en: 'day', es: 'día', nl: 'dag' })}</p>
+      <p data-nga-car-price="${car.slug}">USD $${car.price}/${byLocale(locale, { en: 'day', es: 'día', nl: 'dag' })}</p>
       <a href="${pathFor('/booking')}?car=${meta.carId}">${byLocale(locale, { en: 'Request this vehicle', es: 'Solicitar este vehículo', nl: 'Dit voertuig aanvragen' })}</a>
       <h2>${escapeHtml(guidance.title)}</h2>
       <p>${escapeHtml(guidance.guide)}</p>
