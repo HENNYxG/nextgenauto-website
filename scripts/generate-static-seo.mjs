@@ -8,7 +8,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const distDir = path.join(root, 'dist')
 const indexPath = path.join(distDir, 'index.html')
 const baseHtml = await readFile(indexPath, 'utf8')
-const lastmod = new Date().toISOString().slice(0, 10)
+// Google ignores <lastmod> when every URL carries the build date, which
+// made the dates useless as a freshness signal. Leave it out unless a real
+// per-page modification date is known (SITEMAP_LASTMOD can pin one).
+const lastmod = process.env.SITEMAP_LASTMOD || ''
 const googleSiteVerification = cleanVerificationToken(process.env.VITE_GOOGLE_SITE_VERIFICATION || process.env.GOOGLE_SITE_VERIFICATION)
 
 // index.html preloads the home page hero. On every other route that image is

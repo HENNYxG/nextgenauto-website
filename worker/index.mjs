@@ -398,6 +398,7 @@ const basePublicPaths = [
   '/about',
   '/contact',
   '/faqs',
+  '/aruba-airport-car-rental',
   '/rental-terms',
   '/privacy-policy',
   ...Object.values(carSlugById).map((slug) => `/cars/${slug}`),

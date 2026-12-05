@@ -39,6 +39,7 @@ import { defaultPickupDate, defaultReturnDate, earliestPickupDate, flightArrival
 import { afterHoursSelectionCount, isAfterHoursTime, calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
 import { buildBookingAddonDetails, buildLuggageTransferDetail, luggageTransferBothWaysPrice, isLuggageTransferAddon, validateLuggageTransferPatch, validateAfterHoursFeePatch, addonPriceLabel, addonQuantity, addonShowsQuantity, buildAddonDetail, isAfterHoursAddon } from './lib/addonPricing.js'
 import { applySeo, carIdFromRoute, carPath, getCarSeoContent, getFleetPageContent, homeHero } from './seo.js'
+import { AIRPORT_PAGE_PATH, getAirportPageContent } from './airportPageContent.js'
 import {
   Armchair,
   ArrowDown,
@@ -2239,6 +2240,7 @@ function Footer({ settings }) {
             <h2 className="text-sm font-semibold">Learn More</h2>
             <ul className="mt-4 space-y-1 text-sm text-muted-foreground">
               <li><Link to="/faqs" className="inline-block py-1 hover:text-foreground">FAQs</Link></li>
+              <li><Link to={AIRPORT_PAGE_PATH} className="inline-block py-1 hover:text-foreground">Airport car rental</Link></li>
               <li><Link to="/rental-terms" className="inline-block py-1 hover:text-foreground">Rental Terms</Link></li>
               <li><Link to="/privacy-policy" className="inline-block py-1 hover:text-foreground">Privacy Policy</Link></li>
             </ul>
@@ -2324,6 +2326,7 @@ function PublicRoutes({ location, data }) {
   if (pathname === '/about') return <AboutPage />
   if (pathname === '/contact') return <ContactPage data={data} />
   if (pathname === '/faqs') return <FaqPage />
+  if (pathname === AIRPORT_PAGE_PATH) return <AirportCarRentalPage data={data} />
   if (pathname === '/rental-terms') return <RentalTermsPage />
   if (pathname === '/privacy-policy') return <PrivacyPolicyPage />
   return <NotFound />
@@ -3078,7 +3081,11 @@ function CarCard({ car }) {
         </span>
       </div>
       <div className="fleet-card-body flex flex-1 flex-col p-4 sm:p-5">
-        <h3 className="fleet-card-title font-semibold">{car.name}</h3>
+        <h3 className="fleet-card-title font-semibold">
+          {carPath(car.id) !== `/cars/${car.id}`
+            ? <Link to={carPath(car.id)} className="text-inherit no-underline" onClick={stopCardNavigation}>{car.name}</Link>
+            : car.name}
+        </h3>
         <div className="fleet-card-specs mt-3 flex flex-wrap gap-x-3 gap-y-2 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5"><Users className="h-3.5 w-3.5" />{car.seats} seats</span>
           <span className="flex items-center gap-1.5"><Cog className="h-3.5 w-3.5" />{car.transmission}</span>
@@ -5436,6 +5443,148 @@ function ContactPage({ data }) {
           </div>
         </div>
       </div>
+    </div>
+  )
+}
+
+const airportBenefitIcons = {
+  shuttle: PlaneLanding,
+  mileage: Navigation,
+  roadside: Clock,
+  liability: ShieldCheck,
+  cancel: CalendarDays,
+  family: Heart,
+}
+
+function AirportCarRentalPage({ data }) {
+  const settings = React.useContext(SiteSettingsContext)
+  const { whatsappHref } = useSiteContact()
+  const locale = localeFromPath(window.location.pathname)
+  const content = getAirportPageContent(locale)
+  const phone = String(settings.pickupPhone || pickupPhone).trim()
+  const pickupWhatsappHref = `https://wa.me/${phone.replace(/\D/g, '')}`
+  const activeCars = data.cars.filter((car) => car.status === 'active')
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <div className="max-w-3xl">
+        <span className="inline-flex items-center gap-2 rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary-foreground">
+          <PlaneLanding className="h-4 w-4" aria-hidden="true" /> {content.eyebrow}
+        </span>
+        <h1 className="mt-6 text-4xl font-bold tracking-tight sm:text-6xl">{content.heading}</h1>
+        <p className="mt-5 text-lg leading-8 text-muted-foreground">{content.intro}</p>
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <Link to="/booking" className="inline-flex">
+            <Button size="lg" className="rounded-full text-base font-semibold">{content.bookLabel} <ArrowRight className="ml-1 h-4 w-4" /></Button>
+          </Link>
+          <a href={whatsappHref} target="_blank" rel="noreferrer" className="booking-availability-whatsapp" onClick={() => trackContactIntent('whatsapp', 'airport_page_hero')}>
+            <WhatsAppIcon className="h-5 w-5" /> <span>{content.whatsappLabel}</span>
+          </a>
+        </div>
+      </div>
+
+      <section className="mt-14" aria-labelledby="airport-benefits-title">
+        <h2 id="airport-benefits-title" className="text-3xl font-bold tracking-tight">{content.benefitsTitle}</h2>
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {content.benefits.map((item) => {
+            const Icon = airportBenefitIcons[item.key] || Check
+            return (
+              <article key={item.key} className="flex items-start gap-4 rounded-3xl border border-border bg-card p-6">
+                <div className="rounded-xl bg-primary/15 p-2"><Icon className="h-5 w-5" aria-hidden="true" /></div>
+                <div>
+                  <h3 className="text-lg font-bold">{item.title}</h3>
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">{item.desc}</p>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      </section>
+
+      <section id="airport-pickup" className="pickup-instructions mt-14 overflow-hidden rounded-[2rem] border border-border bg-card" aria-labelledby="airport-steps-title">
+        <div className="pickup-instructions-header">
+          <div className="pickup-instructions-icon"><PlaneLanding className="h-6 w-6" /></div>
+          <div>
+            <h2 id="airport-steps-title" className="text-2xl font-bold tracking-tight sm:text-3xl">{content.stepsTitle}</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{content.stepsIntro}</p>
+          </div>
+        </div>
+        <div className="pickup-instructions-grid">
+          <ol className="pickup-steps">
+            {content.steps.map((step, index) => (
+              <li key={step}>
+                <span>{index + 1}</span>
+                {index === 0
+                  ? <p><a href={pickupWhatsappHref} target="_blank" rel="noreferrer" onClick={() => trackContactIntent('whatsapp', 'airport_page_pickup')}>{step.replace('{phone}', phone)}</a></p>
+                  : <p>{step}</p>}
+              </li>
+            ))}
+          </ol>
+          <p className="pickup-whatsapp-note" role="note">{content.stepsNote}</p>
+          <section className="pickup-video-card" aria-labelledby="airport-video-title">
+            <h3 id="airport-video-title">{content.videoTitle}</h3>
+            <div className="pickup-video-frame">
+              <iframe
+                src="https://www.youtube-nocookie.com/embed/kvzWH-8ugeI"
+                title={content.videoTitle}
+                loading="lazy"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+              />
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section className="mt-14 max-w-3xl" aria-labelledby="airport-why-title">
+        <h2 id="airport-why-title" className="text-3xl font-bold tracking-tight">{content.whyTitle}</h2>
+        {content.whyParagraphs.map((text) => <p key={text} className="mt-4 leading-7 text-muted-foreground">{text}</p>)}
+      </section>
+
+      <section className="mt-14" aria-labelledby="airport-fleet-title">
+        <h2 id="airport-fleet-title" className="text-3xl font-bold tracking-tight">{content.fleetTitle}</h2>
+        <p className="mt-2 text-muted-foreground">{content.fleetIntro}</p>
+        <div className="fleet-grid mt-8 grid gap-4 sm:gap-5 lg:gap-6">{activeCars.map((car) => <CarCard key={car.id} car={car} />)}</div>
+      </section>
+
+      <section className="mt-14 max-w-3xl rounded-3xl border border-border bg-card p-6" aria-labelledby="airport-return-title">
+        <div className="flex items-start gap-4">
+          <div className="rounded-xl bg-primary/15 p-2"><PlaneTakeoff className="h-5 w-5" aria-hidden="true" /></div>
+          <div>
+            <h2 id="airport-return-title" className="text-xl font-bold">{content.returnTitle}</h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">{content.returnText}</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="mt-14" aria-labelledby="airport-faq-title">
+        <h2 id="airport-faq-title" className="text-3xl font-bold tracking-tight">{content.faqTitle}</h2>
+        <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          {content.faq.map(([question, answer]) => (
+            <article key={question} className="rounded-3xl border border-border bg-card p-6">
+              <h3 className="text-lg font-bold">{question}</h3>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">{answer}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="faq-contact-card mt-14">
+        <div className="faq-contact-icon"><PlaneLanding className="h-7 w-7" /></div>
+        <div className="faq-contact-copy">
+          <h2 className="text-xl font-bold">{content.ctaTitle}</h2>
+          <p className="mt-1 text-sm text-white/70">{content.ctaText}</p>
+        </div>
+        <div className="faq-contact-actions">
+          <Link to="/booking" className="inline-flex">
+            <Button className="rounded-full font-semibold">{content.bookLabel} <ArrowRight className="ml-1 h-4 w-4" /></Button>
+          </Link>
+          <a href={whatsappHref} target="_blank" rel="noreferrer" className="faq-contact-whatsapp" onClick={() => trackContactIntent('whatsapp', 'airport_page_cta')}>
+            <WhatsAppIcon className="h-5 w-5" /> WhatsApp
+          </a>
+        </div>
+      </section>
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { cancellationPolicySummary } from './lib/cancellationPolicy.js'
 import { localeFromPath, localizedPath, stripLocalePath, translateText } from './lib/i18n.js'
+import { AIRPORT_PAGE_PATH, getAirportPageContent } from './airportPageContent.js'
 
 const canonicalOrigin = 'https://carsnextgen.com'
 const brandName = 'Next Gen Auto'
@@ -12,7 +13,7 @@ const googleMapsUrl = 'https://www.google.com/maps/place/Next+Gen+Car+Rental+Aru
 const localeInfo = {
   en: {
     htmlLanguage: 'en-AW',
-    siteDescription: 'Book a budget-friendly rental car in Aruba with Next Gen Auto. Choose compact cars, SUVs, vans, airport shuttle pickup, hotel delivery, transparent pricing, and a response to your booking request within 24 hours.',
+    siteDescription: 'Rent a car in Aruba with Next Gen Auto: compact cars, SUVs and vans, free airport shuttle, hotel delivery, unlimited mileage and clear pricing.',
     nav: {
       home: 'Home',
       fleet: 'Fleet',
@@ -26,7 +27,7 @@ const localeInfo = {
   },
   es: {
     htmlLanguage: 'es-AW',
-    siteDescription: 'Alquila un auto económico en Aruba con Next Gen Auto. Elige autos compactos, SUV y vans con recogida en el aeropuerto, entrega en hoteles, precios transparentes y respuesta a tu solicitud dentro de 24 horas.',
+    siteDescription: 'Alquila un auto en Aruba con Next Gen Auto: compactos, SUV y vans, traslado gratis desde el aeropuerto, entrega en hoteles y kilometraje ilimitado.',
     nav: {
       home: 'Inicio',
       fleet: 'Flota',
@@ -40,7 +41,7 @@ const localeInfo = {
   },
   nl: {
     htmlLanguage: 'nl-AW',
-    siteDescription: 'Een auto huren op Aruba? Kies bij Next Gen Auto een betaalbare huurauto, SUV of personenbus met luchthavenservice, hotelbezorging, transparante prijzen en binnen 24 uur antwoord op uw boekingsaanvraag.',
+    siteDescription: 'Huur een auto op Aruba bij Next Gen Auto: compacte auto’s, SUV’s en personenbussen, gratis luchthavenshuttle, hotelbezorging en onbeperkt kilometers.',
     nav: {
       home: 'Home',
       fleet: 'Wagenpark',
@@ -337,6 +338,14 @@ const routeMeta = {
       description: 'Read how Next Gen Auto and Next Gen Vacations and More VBA handle booking information, contact details, analytics, cookies, and privacy requests.',
       breadcrumbs: [['Home', '/'], ['Privacy Policy', '/privacy-policy']],
     },
+    [AIRPORT_PAGE_PATH]: {
+      title: 'Aruba Airport Car Rental (AUA) | Free Shuttle | Next Gen',
+      heading: getAirportPageContent('en').heading,
+      description: 'Rent a car at Aruba Airport (AUA) with a free 2-minute shuttle. Unlimited mileage, 24h roadside help, liability included, free cancellation up to 48h.',
+      breadcrumbs: [['Home', '/'], ['Aruba Airport Car Rental', AIRPORT_PAGE_PATH]],
+      faq: true,
+      faqItems: getAirportPageContent('en').faq,
+    },
   },
   es: {
     '/': {
@@ -394,6 +403,14 @@ const routeMeta = {
       heading: 'Política de privacidad y cookies',
       description: 'Conoce cómo Next Gen Auto y Next Gen Vacations and More VBA tratan datos de reservas, contacto, analítica, cookies y solicitudes de privacidad.',
       breadcrumbs: [['Inicio', '/'], ['Política de privacidad', '/privacy-policy']],
+    },
+    [AIRPORT_PAGE_PATH]: {
+      title: 'Alquiler de Autos Aeropuerto de Aruba (AUA) | Next Gen',
+      heading: getAirportPageContent('es').heading,
+      description: 'Alquila un auto en el Aeropuerto de Aruba (AUA) con traslado gratis. Kilometraje ilimitado, asistencia 24 h, responsabilidad civil y cancelación gratis.',
+      breadcrumbs: [['Inicio', '/'], ['Alquiler en el aeropuerto de Aruba', AIRPORT_PAGE_PATH]],
+      faq: true,
+      faqItems: getAirportPageContent('es').faq,
     },
   },
   nl: {
@@ -453,6 +470,14 @@ const routeMeta = {
       description: 'Lees hoe Next Gen Auto en Next Gen Vacations and More VBA omgaan met boekingsgegevens, contactgegevens, analytics, cookies en privacyverzoeken.',
       breadcrumbs: [['Home', '/'], ['Privacybeleid', '/privacy-policy']],
     },
+    [AIRPORT_PAGE_PATH]: {
+      title: 'Auto huren luchthaven Aruba (AUA) | Gratis shuttle | Next Gen',
+      heading: getAirportPageContent('nl').heading,
+      description: 'Huur een auto op de luchthaven van Aruba (AUA) met gratis shuttle. Onbeperkt kilometers, 24-uurs pechhulp, WA inbegrepen en gratis annuleren tot 48 uur.',
+      breadcrumbs: [['Home', '/'], ['Auto huren luchthaven Aruba', AIRPORT_PAGE_PATH]],
+      faq: true,
+      faqItems: getAirportPageContent('nl').faq,
+    },
   },
 }
 
@@ -484,6 +509,7 @@ const baseIndexedPaths = [
   { path: '/', priority: '1.0' },
   { path: '/booking', priority: '0.9' },
   { path: '/cars', priority: '0.9' },
+  { path: AIRPORT_PAGE_PATH, priority: '0.9' },
   ...Object.keys(carSeo).map((id) => ({ path: carPath(id), priority: '0.8' })),
   { path: '/about', priority: '0.7' },
   { path: '/contact', priority: '0.7' },
@@ -555,7 +581,7 @@ export function getSeoMeta(pathname) {
       return {
         locale,
         title: byLocale(locale, {
-          en: `${name} Rental in Aruba | ${brandName}`,
+          en: `${/van|suv/i.test(name) ? name : `${name} Car`} Rental in Aruba | Airport Pickup | Next Gen`,
           es: `Alquiler de ${name} en Aruba | ${brandName}`,
           nl: `${name} huren op Aruba | ${brandName}`,
         }),
@@ -683,8 +709,7 @@ function renderSitemapXml(paths, lastmod) {
     </image:image>` : ''
     return `  <url>
     <loc>${head.canonical}</loc>
-    <lastmod>${lastmod}</lastmod>
-    <changefreq>weekly</changefreq>
+${lastmod ? `    <lastmod>${lastmod}</lastmod>\n` : ''}    <changefreq>weekly</changefreq>
     <priority>${priority}</priority>
     <xhtml:link rel="alternate" hreflang="en" href="${head.alternates.en}" />
     <xhtml:link rel="alternate" hreflang="en-AW" href="${head.alternates['en-AW']}" />
@@ -742,6 +767,7 @@ export function renderStaticSeoBody(pathname) {
       <a href="${pathFor('/booking')}">${escapeHtml(nav.booking)}</a>
       <a href="${pathFor('/cars')}">${escapeHtml(nav.fleet)}</a>
       <a href="${pathFor('/faqs')}">${escapeHtml(nav.faqs)}</a>
+      <a href="${pathFor(AIRPORT_PAGE_PATH)}">${escapeHtml(byLocale(locale, { en: 'Aruba Airport car rental', es: 'Alquiler en el aeropuerto', nl: 'Auto huren op de luchthaven' }))}</a>
       <a href="${pathFor('/rental-terms')}">${escapeHtml(nav.terms)}</a>
       <a href="${pathFor('/contact')}">${escapeHtml(nav.contact)}</a>
       <h3>${byLocale(locale, { en: 'Vehicle categories', es: 'Categorías de vehículos', nl: 'Voertuigcategorieën' })}</h3>
@@ -832,6 +858,28 @@ function staticRouteContent(basePath, meta, locale) {
       <p>${escapeHtml(guidance.rental)}</p>
       <h3>${escapeHtml(guidance.fleetTitle)}</h3>
       <ul>${guidance.fleet.filter(({ id }) => id !== meta.carId).map((item) => `<li><a href="${item.path}">${escapeHtml(item.name)}</a></li>`).join('')}</ul>
+    </section>`
+  }
+  if (basePath === AIRPORT_PAGE_PATH) {
+    const content = getAirportPageContent(locale)
+    const cars = Object.entries(carSeo).map(([id, car]) => `<li><a href="${pathFor(carPath(id))}">${escapeHtml(car.name[locale])}</a></li>`).join('')
+    return `<section>
+      <p>${escapeHtml(content.intro)}</p>
+      <a href="${pathFor('/booking')}">${escapeHtml(content.bookLabel)}</a>
+      <h2>${escapeHtml(content.benefitsTitle)}</h2>
+      <ul>${content.benefits.map((item) => `<li><strong>${escapeHtml(item.title)}</strong>: ${escapeHtml(item.desc)}</li>`).join('')}</ul>
+      <h2>${escapeHtml(content.stepsTitle)}</h2>
+      <p>${escapeHtml(content.stepsIntro)}</p>
+      <ol>${content.steps.map((step) => `<li>${escapeHtml(step.replace('{phone}', '+297 5614064'))}</li>`).join('')}</ol>
+      <p>${escapeHtml(content.stepsNote)}</p>
+      <h2>${escapeHtml(content.whyTitle)}</h2>
+      ${content.whyParagraphs.map((text) => `<p>${escapeHtml(text)}</p>`).join('')}
+      <h2>${escapeHtml(content.fleetTitle)}</h2>
+      <ul>${cars}</ul>
+      <h2>${escapeHtml(content.returnTitle)}</h2>
+      <p>${escapeHtml(content.returnText)}</p>
+      <h2>${escapeHtml(content.faqTitle)}</h2>
+      ${content.faq.map(([question, answer]) => `<article><h3>${escapeHtml(question)}</h3><p>${escapeHtml(answer)}</p></article>`).join('')}
     </section>`
   }
   if (basePath === '/faqs') {
@@ -1271,7 +1319,7 @@ function buildJsonLd(meta, canonicalUrl, settings = {}) {
       '@type': 'FAQPage',
       '@id': `${canonicalUrl}#faq`,
       inLanguage: language,
-      mainEntity: faqSchemaItems[locale].map(([question, answer]) => ({
+      mainEntity: (meta.faqItems || faqSchemaItems[locale]).map(([question, answer]) => ({
         '@type': 'Question',
         name: question,
         acceptedAnswer: {
