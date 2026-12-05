@@ -862,7 +862,7 @@ function staticRouteContent(basePath, meta, locale) {
   }
   if (basePath === AIRPORT_PAGE_PATH) {
     const content = getAirportPageContent(locale)
-    const cars = Object.entries(carSeo).map(([id, car]) => `<li><a href="${pathFor(carPath(id))}">${escapeHtml(car.name[locale])}</a> · USD $${car.price}/${escapeHtml(content.perDay)}</li>`).join('')
+    const cars = Object.entries(carSeo).map(([id, car]) => `<li><a href="${pathFor(carPath(id))}">${escapeHtml(car.name[locale])}</a></li>`).join('')
     return `<section>
       <p>${escapeHtml(content.intro)}</p>
       <a href="${pathFor('/booking')}">${escapeHtml(content.bookLabel)}</a>
