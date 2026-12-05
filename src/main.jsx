@@ -3025,7 +3025,8 @@ function LastMinutePickupNotice({ className = '', placement = 'booking' }) {
 }
 
 function CarCard({ car }) {
-  const useRioPhoto = car.image?.split(/[?#]/)[0].endsWith('/K5dCw3vhnCVtvW114wFXM8InCK1PcjftZhGi32UYk4dX5NF0')
+  const imagePath = car.image?.split(/[?#]/)[0]
+  const useRioPhoto = imagePath === '/assets/fleet-mid-size.webp' || imagePath?.endsWith('/K5dCw3vhnCVtvW114wFXM8InCK1PcjftZhGi32UYk4dX5NF0')
   const { availabilityHref } = useSiteContact()
   function openCar() {
     navigate(carPath(car.id))
