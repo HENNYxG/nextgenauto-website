@@ -3024,14 +3024,27 @@ function LastMinutePickupNotice({ className = '', placement = 'booking' }) {
   )
 }
 
-function publicFleetPhoto(car) {
-  const imagePath = car.image?.split(/[?#]/)[0]
-  const useRioPhoto = imagePath === '/assets/fleet-mid-size.webp' || imagePath?.endsWith('/K5dCw3vhnCVtvW114wFXM8InCK1PcjftZhGi32UYk4dX5NF0')
-  return useRioPhoto ? '/assets/car-ad-kia-rio.jpg' : car.image
+// Match individual uploads so a future dashboard photo takes effect automatically.
+const captivaUpload = 'K5dCw3vhnCVtKcoa2wvhnCVtrJAEwRplZ6xmyzP2sua9d380'
+const rioCardPhoto = ['car-ad-kia-rio.jpg', 'rio']
+const fleetCardPhotos = {
+  'fleet-mid-size.webp': rioCardPhoto,
+  K5dCw3vhnCVtvNpRRKXM8InCK1PcjftZhGi32UYk4dX5NF0A: ['car-ad-4runner.jpg', 'offroad'],
+  K5dCw3vhnCVtXMkIvae7VbTnWZ9qCryKmQEvgYchaz2wGAJL: ['car-ad-jeep.jpg', 'offroad'],
+  K5dCw3vhnCVt6Tn5HFJKRGWwQNaxInzJBks9CdZ10g5VU6EF: ['car-ad-compact.jpg', 'picanto'],
+  K5dCw3vhnCVtvW114wFXM8InCK1PcjftZhGi32UYk4dX5NF0: rioCardPhoto,
+  K5dCw3vhnCVtOAYTkr6dzFBf0kMUT7yLIc98eD5GV4mQWasP: ['fleet-suv.webp', 'vehicle'],
+  K5dCw3vhnCVtTgT8GAZzoelWayKFOsc8vikY4Hx05fgI6MAJ: ['car-ad-full-size.webp', 'square'],
+  K5dCw3vhnCVtS4OGASRPJWaKiCvxMzG1tENDuh0yHglTeYs2: ['car-ad-minivan.webp', 'wide'],
+  K5dCw3vhnCVtoU7yEEvhlNRywdQExj0aSVHBqhkreugOfbAi: ['car-ad-h1.webp', 'studio'],
+}
+
+function fleetCardPhoto(car) {
+  return fleetCardPhotos[car.image?.split(/[?#]/)[0].split('/').pop()]
 }
 
 function CarCard({ car }) {
-  const photo = publicFleetPhoto(car)
+  const photo = fleetCardPhoto(car)
   const { availabilityHref } = useSiteContact()
   function openCar() {
     navigate(carPath(car.id))
@@ -3056,8 +3069,9 @@ function CarCard({ car }) {
       onKeyDown={openCarFromKeyboard}
       className="fleet-card group flex cursor-pointer flex-col overflow-hidden rounded-3xl border border-border bg-card transition-all hover:-translate-y-1 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <div className={classNames("fleet-card-media relative overflow-hidden bg-secondary", photo === "/assets/car-ad-kia-rio.jpg" && "fleet-card-media--rio")}>
-        <img src={photo} alt={car.name} loading="lazy" decoding="async" className="fleet-card-image transition-transform duration-500 group-hover:scale-105" />
+      <div className={classNames('fleet-card-media relative overflow-hidden bg-secondary', photo && `fleet-ad fleet-ad--${photo[1]}`, car.image?.split(/[?#]/)[0].endsWith('/' + captivaUpload) && 'fleet-ad fleet-ad--captiva')}>
+        <img src={photo ? `/assets/${photo[0]}` : car.image} alt={car.name} loading="lazy" decoding="async" className="fleet-card-image transition-transform duration-500 group-hover:scale-105" />
+        {photo && photo[1] !== 'studio' && <img src="/assets/next-gen-logo-clean.png" alt="" className="fleet-ad-logo" />}
         {car.soldOut && <span className="fleet-sold-out-badge">Sold out</span>}
         <span className="fleet-card-arrow absolute right-3 top-3 inline-flex items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm transition-colors group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
           <ArrowRight className="h-3.5 w-3.5 -rotate-45" />
@@ -3151,6 +3165,7 @@ function CarDetail({ id, data }) {
   if (!car) {
     return <CarsPage data={data} />
   }
+  const photo = fleetCardPhoto(car)
   const guidance = getCarSeoContent(id, localeFromPath(window.location.pathname))
   const details = [
     { icon: Users, label: `${car.seats} seats` },
@@ -3164,7 +3179,7 @@ function CarDetail({ id, data }) {
       <div className="mt-6 grid gap-10 lg:grid-cols-5">
         <div className="lg:col-span-3">
           <div className="overflow-hidden rounded-3xl border border-border bg-secondary">
-            <img src={publicFleetPhoto(car)} alt={car.name} className="h-full w-full object-contain p-8" />
+            <img src={photo ? `/assets/${photo[0]}` : car.image} alt={car.name} className="h-full w-full object-contain p-8" />
           </div>
         </div>
         <div className="lg:col-span-2">
