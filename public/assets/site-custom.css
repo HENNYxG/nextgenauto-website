@@ -6081,6 +6081,7 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
   body.cookie-notice-visible:has(.booking-mobile-pricebar) .whatsapp-widget { bottom: calc(12.25rem + env(safe-area-inset-bottom)); }
 }
 
-/* Unavailable label: a small tag in the top-right corner of the photo,
-   away from the NextGen logo printed in the top-left of each car photo. */
-@container (min-width:181px){.car-select-unavailable-badge{left:auto;right:8px;max-width:calc(100% - 96px);text-align:right}}
+/* Unavailable label: one line along the bottom of the photo on every card size,
+   below the car and away from the NextGen logo in the top-left of each photo. */
+.car-select-unavailable-badge{top:auto;right:6px;bottom:6px;left:6px;max-width:none;text-align:center;padding:3px 6px;border-radius:6px;font-size:11px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.car-select-card.is-unavailable .car-select-image img{max-height:calc(100% - 26px);margin-bottom:26px}
