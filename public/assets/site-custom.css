@@ -6080,3 +6080,7 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
   body.cookie-notice-visible:has(.booking-flow) .whatsapp-widget { padding: 0.3rem; }
   body.cookie-notice-visible:has(.booking-mobile-pricebar) .whatsapp-widget { bottom: calc(12.25rem + env(safe-area-inset-bottom)); }
 }
+
+/* Unavailable label: a small tag in the top-right corner of the photo,
+   away from the NextGen logo printed in the top-left of each car photo. */
+@container (min-width:181px){.car-select-unavailable-badge{left:auto;right:8px;max-width:calc(100% - 96px);text-align:right}}
