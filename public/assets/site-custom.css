@@ -6219,3 +6219,18 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
 /* Homepage Google review cards: real reviews vary in length, so cards show the
    first lines and the full review opens on tap. */
 .review-card-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden;white-space:pre-line}
+
+/* Fleet page on phones: cars first. The intro starts as three lines with
+   "Read more", and the three action cards move below the car list.
+   Tablets and computers keep the original layout. */
+.fleet-intro-more{display:none}
+@media (max-width: 767px){
+  .fleet-page{display:flex;flex-direction:column}
+  .fleet-page>.fleet-intro{order:1}
+  .fleet-page>.fleet-filters{order:2;margin-top:1.5rem}
+  .fleet-page>.fleet-grid{order:3;margin-top:1.25rem}
+  .fleet-page>p{order:4}
+  .fleet-page>.fleet-action-grid{order:5;margin-top:2.5rem}
+  .fleet-intro-text:not(.is-open){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+  .fleet-intro-more{display:inline-block;margin-top:0.5rem;padding:0.25rem 0;font-size:0.95rem;font-weight:600;color:var(--foreground,#111);text-decoration:underline;text-decoration-color:#f5c518;text-decoration-thickness:2px;text-underline-offset:4px;min-height:2.75rem}
+}

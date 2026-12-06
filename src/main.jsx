@@ -3113,16 +3113,18 @@ function CarsPage({ data }) {
   const fleetContent = getFleetPageContent(localeFromPath(window.location.pathname))
   const [category, setCategory] = useState('All')
   const [search, setSearch] = useState('')
+  // Phones: the intro starts as three lines with "Read more" so the cars show sooner.
+  const [introOpen, setIntroOpen] = useState(false)
   const filtered = active.filter((car) => {
     const matchesCategory = category === 'All' || car.category === category
     const searchable = `${car.name} ${car.category} ${car.similarModels || ''}`.toLowerCase()
     return matchesCategory && (!search || searchable.includes(search.toLowerCase()))
   })
   return (
-    <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-      <div className="max-w-4xl">
+    <div className="fleet-page mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <div className="fleet-intro max-w-4xl">
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">{fleetContent.heading}</h1>
-        <p className="mt-5 text-lg leading-8 text-muted-foreground">
+        <p id="fleet-intro-text" className={classNames('fleet-intro-text mt-5 text-lg leading-8 text-muted-foreground', introOpen && 'is-open')}>
           {fleetContent.introLead}{' '}
           <strong className="font-semibold text-foreground">{fleetContent.longTerm}</strong>{' '}
           (<a
@@ -3136,9 +3138,10 @@ function CarsPage({ data }) {
           </a>).{' '}
           {fleetContent.introEnd}
         </p>
+        <button type="button" className="fleet-intro-more" aria-expanded={introOpen} aria-controls="fleet-intro-text" onClick={() => setIntroOpen(open => !open)}>{introOpen ? 'Show less' : 'Read more'}</button>
       </div>
       <FleetActionCards fleetContent={fleetContent} placement="fleet_action_card" />
-      <div className="mt-10 flex flex-wrap items-center gap-3">
+      <div className="fleet-filters mt-10 flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap gap-2">
           {categories.map((item) => (
             <Button key={item} variant={category === item ? 'default' : 'outline'} onClick={() => setCategory(item)} className="rounded-full" size="sm">{item}</Button>

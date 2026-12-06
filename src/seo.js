@@ -214,10 +214,10 @@ export function getCarSeoContent(carId, locale = 'en') {
 const fleetPageContent = {
   en: {
     heading: 'Aruba Car Rentals for Every Kind of Aruba Vacation',
-    introLead: 'Next Gen Car Rentals is your Top Aruba car rentals choice for your next vacation. Compare options by daily price, passenger capacity and luggage space. Choose a compact car, mid-size or full-size car, SUV, minivan or sprinter van.',
+    introLead: 'Free airport shuttle pickup and hotel delivery.',
     longTerm: 'We offer special Long Term Rental Deals',
     longTermContact: 'contact us on WhatsApp',
-    introEnd: 'Plus free airport shuttle pickup, hotel delivery and optional luggage delivery services.',
+    introEnd: 'Compare Aruba car rentals by daily price, passenger capacity and luggage space: compact, mid-size and full-size cars, SUVs, minivans and sprinter vans. Optional luggage delivery is available too.',
     bookingLabel: 'Request an Aruba car rental',
     termsLabel: 'Read the rental terms',
     whatsappLabel: 'Ask us on WhatsApp',
@@ -233,10 +233,10 @@ const fleetPageContent = {
   },
   es: {
     heading: 'Autos de alquiler en Aruba para todo tipo de vacaciones',
-    introLead: 'Next Gen Car Rentals es una de las mejores opciones de alquiler de autos en Aruba para tus próximas vacaciones. Compara las opciones por tarifa diaria, capacidad de pasajeros y espacio para equipaje. Elige un auto compacto, mediano o grande, SUV, miniván o van Sprinter.',
+    introLead: 'Traslado gratuito desde el aeropuerto y entrega en tu hotel.',
     longTerm: 'Ofrecemos tarifas especiales para alquileres de larga duración',
     longTermContact: 'contáctanos por WhatsApp',
-    introEnd: 'Además, ofrecemos traslado gratuito desde el aeropuerto, entrega en hoteles y servicio opcional de entrega de equipaje.',
+    introEnd: 'Compara el alquiler de autos en Aruba por tarifa diaria, capacidad de pasajeros y espacio para equipaje: autos compactos, medianos y grandes, SUV, minivanes y vans Sprinter. También ofrecemos entrega opcional de equipaje.',
     bookingLabel: 'Solicitar un auto de alquiler en Aruba',
     termsLabel: 'Leer los términos de alquiler',
     whatsappLabel: 'Pregúntanos por WhatsApp',
@@ -252,10 +252,10 @@ const fleetPageContent = {
   },
   nl: {
     heading: 'Huurauto’s op Aruba voor elke soort vakantie',
-    introLead: 'Next Gen Car Rentals is een uitstekende keuze voor een huurauto tijdens uw volgende vakantie op Aruba. Vergelijk de opties op dagtarief, aantal passagiers en bagageruimte. Kies een compacte auto, middenklasser, ruime auto, SUV, minivan of Sprinter personenbus.',
+    introLead: 'Gratis luchthavenshuttle en bezorging bij uw hotel.',
     longTerm: 'Wij bieden speciale tarieven voor langetermijnhuur',
     longTermContact: 'neem contact met ons op via WhatsApp',
-    introEnd: 'Daarnaast bieden wij een gratis luchthavenshuttle, bezorging bij hotels en optionele bagagebezorging.',
+    introEnd: 'Vergelijk huurauto’s op Aruba op dagtarief, aantal passagiers en bagageruimte: compacte auto’s, middenklassers, ruime auto’s, SUV’s, minivans en Sprinter personenbussen. Optionele bagagebezorging is ook mogelijk.',
     bookingLabel: 'Vraag een huurauto op Aruba aan',
     termsLabel: 'Lees de huurvoorwaarden',
     whatsappLabel: 'Vraag het ons via WhatsApp',
