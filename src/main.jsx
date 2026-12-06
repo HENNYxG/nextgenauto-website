@@ -4078,6 +4078,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
 
   return (
     <div ref={bookingShellRef} className={classNames('booking-flow mx-auto max-w-7xl px-4 sm:px-6 lg:px-8', selectedCar && step >= 2 && 'has-visible-estimate', embedded ? 'py-16' : 'py-12')}>
+      {/* The booking page's main title for search engines and screen readers.
+          Not on the homepage, which embeds this form under its own title. */}
+      {!embedded && <h1 className="sr-only">Book your Aruba car rental</h1>}
       {import.meta.env.VITE_BOOKING_PREVIEW === 'true' && <div className="booking-preview-notice">Local test preview · Requests are saved locally and emails are not sent.</div>}
       <StepIndicator step={step} maxStepReached={maxStepReached} onStepClick={(nextStep) => { if (nextStep === 1 || validateDriverAge()) setStep(nextStep) }} />
       <BookingNav {...stepNavigation} top step={step} />

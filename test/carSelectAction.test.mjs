@@ -37,3 +37,8 @@ test('car card accessible name starts with the visible action in the page langua
     assert.equal(translateText(label, locale), label)
   }
 })
+
+test('booking page main title translates', () => {
+  assert.equal(translateText('Book your Aruba car rental', 'es'), 'Reserva tu alquiler de auto en Aruba')
+  assert.equal(translateText('Book your Aruba car rental', 'nl'), 'Boek uw autohuur op Aruba')
+})
