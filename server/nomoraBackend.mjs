@@ -623,11 +623,9 @@ export function createNomoraBackend({
     const add = (label, value) => { const text = cleanLine(value); if (text) lines.push(`${label}: ${text}`) }
     const cruisePickup = input.pickupLocation === CRUISE_TERMINAL
     if (!flightNotBooked && !cruisePickup) add('Airline', input.airline)
-    // The form pre-fills the arrival date with the pickup date, so it only
-    // counts when a time came with it or the pickup is at the airport.
-    if (!cruisePickup && (input.flightArrivalTime || /airport/i.test(input.pickupLocation || ''))) {
-      add('Flight arrival', [input.flightArrivalDate, input.flightArrivalTime].filter(Boolean).join(' '))
-    }
+    // No flight arrival line: the staff asked for notes without dates and
+    // times. The pickup time is the arrival they plan by, and the flight
+    // number goes to Nomora's own field, which tracks the landing.
     if (flightNotBooked) lines.push('Flight: not booked yet, details pending')
     if (hasCruiseTerminal(input)) add('Cruise ship', input.cruiseShipName)
     if (fields?.driverAge === undefined) add('Driver age', input.driverAge)
@@ -653,8 +651,10 @@ export function createNomoraBackend({
     if (luggageLegs.length && !composed.addonDetails.some((addon) => addon.directions)) {
       lines.push(`Luggage transfer requested, not charged online: ${luggageLegs.join(' and ')}`)
     }
+    // The customer's own words, last and without a label, so the notes read
+    // like the staff's memo.
     const note = customerNote(input.notes)
-    if (note) lines.push(`Customer note: ${note}`)
+    if (note) lines.push(note)
     return lines.join('\n')
   }
 
