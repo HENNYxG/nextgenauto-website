@@ -2961,7 +2961,7 @@ button.admin-calendar-agenda-item:hover {
   padding: 0.4rem;
 }
 
-.booking-car-grid .car-select-image img {
+.booking-car-grid .car-select-image:not(.car-select-framed) img {
   width: auto;
   height: auto;
   max-width: 100%;
@@ -6036,8 +6036,8 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
 @container (max-width:221px){.car-select-badge-long{display:none}.car-select-badge-short{display:inline}}
 @container (max-width:243px){.booking-car-grid[data-locale="es"] .car-select-badge-long{display:none}.booking-car-grid[data-locale="es"] .car-select-badge-short{display:inline}}
 @container (max-width:281px){.booking-car-grid[data-locale="nl"] .car-select-badge-long{display:none}.booking-car-grid[data-locale="nl"] .car-select-badge-short{display:inline}}
-@container (max-width:180px){.car-select-card.is-unavailable .car-select-image img{max-height:calc(100% - 25px);margin-bottom:25px}.car-select-unavailable-badge{top:auto;right:6px;bottom:6px;left:6px;max-width:none;border-radius:6px;padding:3px 5px;font-size:11px;line-height:1.2;text-align:center}}
-@container (max-width:130px){.car-select-card.is-unavailable .car-select-image img{max-height:calc(100% - 21px);margin-bottom:21px}.car-select-unavailable-badge{right:4px;bottom:4px;left:4px;padding:2px 3px;font-size:10px;line-height:1.15}}
+@container (max-width:180px){.car-select-card.is-unavailable .car-select-image:not(.car-select-framed) img{max-height:calc(100% - 25px);margin-bottom:25px}.car-select-unavailable-badge{top:auto;right:6px;bottom:6px;left:6px;max-width:none;border-radius:6px;padding:3px 5px;font-size:11px;line-height:1.2;text-align:center}}
+@container (max-width:130px){.car-select-card.is-unavailable .car-select-image:not(.car-select-framed) img{max-height:calc(100% - 21px);margin-bottom:21px}.car-select-unavailable-badge{right:4px;bottom:4px;left:4px;padding:2px 3px;font-size:10px;line-height:1.15}}
 .booking-car-grid .car-select-card>.flex-1{display:flex;flex-direction:column;align-self:stretch;container-type:inline-size}
 .booking-car-grid .car-select-specs{margin-top:auto;padding-top:4px}
 .car-select-price-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-top:8px}
@@ -6166,7 +6166,7 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
 /* Unavailable label: one line along the bottom of the photo on every card size,
    below the car and away from the NextGen logo in the top-left of each photo. */
 .car-select-unavailable-badge{top:auto;right:6px;bottom:6px;left:6px;max-width:none;text-align:center;padding:3px 6px;border-radius:6px;font-size:11px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.car-select-card.is-unavailable .car-select-image img{max-height:calc(100% - 26px);margin-bottom:26px}
+.car-select-card.is-unavailable .car-select-image:not(.car-select-framed) img{max-height:calc(100% - 26px);margin-bottom:26px}
 
 @media (min-width: 1024px) {
   .booking-car-grid[data-locale] .car-select-action .car-select-contact-desktop { display: inline; }
@@ -6212,3 +6212,6 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
    break onto two lines instead of pushing the page wider than the screen. */
 .feature-strip-text{min-width:0;overflow-wrap:break-word}
 .feature-strip-text>.font-semibold{hyphens:auto}
+/* Booking "Pick a car": the same framed photos as the Fleet page, so each car
+   fills its box instead of sitting small in the middle of a white photo. */
+.booking-car-grid .car-select-image.car-select-framed{display:block;position:relative;aspect-ratio:5/3;padding:0}

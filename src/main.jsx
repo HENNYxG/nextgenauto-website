@@ -4156,9 +4156,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               // Nomora mode: only Nomora's own rate for these dates is shown. When
               // that read failed the card carries no rate; the price comes with the quote.
               const displayedDailyRate = nomoraPricing ? car.remoteDailyRate : dailyRateForDate(car, pickup)
+              const fleetPhoto = fleetCardPhoto(car)
+              const captivaPhoto = !fleetPhoto && car.image?.split(/[?#]/)[0].endsWith('/' + captivaUpload)
+              const framedPhoto = !!(fleetPhoto || captivaPhoto)
               return <Card key={car.id} disabled={car.soldOut ? undefined : false} aria-pressed={car.soldOut ? undefined : carId === car.id} aria-label={car.soldOut ? translateText(`${car.name} is unavailable for your dates`, localeFromPath(window.location.pathname)) : carSelectionLabel(car.name, car.similarModels, localeFromPath(window.location.pathname))} onClick={car.soldOut ? undefined : () => chooseCar(car, displayedDailyRate ?? undefined)} className={classNames('car-select-card rounded-3xl border-2 bg-card p-4 text-left transition-all hover:shadow-md', carId === car.id ? 'border-primary ring-2 ring-primary/30' : 'border-border', carSelectionPulse === car.id && 'is-just-selected', car.soldOut && 'is-unavailable')}>
-                <div className="car-select-image w-full overflow-hidden rounded-2xl bg-secondary p-2">
-                  <img src={car.image} alt={car.name} decoding="async" className="h-full w-full object-contain" />
+                {/* Same framed photo as the Fleet page card, so the car fills the box. */}
+                <div className={classNames('car-select-image w-full overflow-hidden rounded-2xl bg-secondary', framedPhoto ? 'car-select-framed fleet-ad' : 'p-2', fleetPhoto && `fleet-ad--${fleetPhoto[1]}`, captivaPhoto && 'fleet-ad--captiva')}>
+                  <img src={fleetPhoto ? `/assets/${fleetPhoto[0]}` : car.image} alt={car.name} decoding="async" className={framedPhoto ? 'fleet-card-image' : 'h-full w-full object-contain'} />
+                  {fleetPhoto && fleetPhoto[1] !== 'studio' && <img src="/assets/next-gen-logo-clean.png" alt="" className="fleet-ad-logo" />}
                   {car.soldOut && <span className="car-select-unavailable-badge"><span className="car-select-badge-long">Unavailable for your dates</span><span className="car-select-badge-short">Unavailable</span></span>}
                 </div>
                 <div className="flex-1">
