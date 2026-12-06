@@ -214,8 +214,8 @@ export function getCarSeoContent(carId, locale = 'en') {
 const fleetPageContent = {
   en: {
     heading: 'Aruba Car Rentals for Every Kind of Aruba Vacation',
-    introLead: 'Free airport shuttle pickup and hotel delivery.',
-    longTerm: 'We offer special Long Term Rental Deals',
+    introLead: 'Next Gen offers free airport shuttle pickup, hotel delivery, 24/7 roadside service, included insurance, plus',
+    longTerm: 'special Long Term Rental Deals',
     longTermContact: 'contact us on WhatsApp',
     introEnd: 'Compare Aruba car rentals by daily price, passenger capacity and luggage space: compact, mid-size and full-size cars, SUVs, minivans and sprinter vans. Optional luggage delivery is available too.',
     bookingLabel: 'Request an Aruba car rental',
@@ -233,8 +233,8 @@ const fleetPageContent = {
   },
   es: {
     heading: 'Autos de alquiler en Aruba para todo tipo de vacaciones',
-    introLead: 'Traslado gratuito desde el aeropuerto y entrega en tu hotel.',
-    longTerm: 'Ofrecemos tarifas especiales para alquileres de larga duración',
+    introLead: 'Next Gen ofrece traslado gratuito desde el aeropuerto, entrega en tu hotel, asistencia en carretera 24/7, seguro incluido, además de',
+    longTerm: 'tarifas especiales para alquileres de larga duración',
     longTermContact: 'contáctanos por WhatsApp',
     introEnd: 'Compara el alquiler de autos en Aruba por tarifa diaria, capacidad de pasajeros y espacio para equipaje: autos compactos, medianos y grandes, SUV, minivanes y vans Sprinter. También ofrecemos entrega opcional de equipaje.',
     bookingLabel: 'Solicitar un auto de alquiler en Aruba',
@@ -252,8 +252,8 @@ const fleetPageContent = {
   },
   nl: {
     heading: 'Huurauto’s op Aruba voor elke soort vakantie',
-    introLead: 'Gratis luchthavenshuttle en bezorging bij uw hotel.',
-    longTerm: 'Wij bieden speciale tarieven voor langetermijnhuur',
+    introLead: 'Next Gen biedt een gratis luchthavenshuttle, bezorging bij uw hotel, 24/7 pechhulp, verzekering inbegrepen, plus',
+    longTerm: 'speciale tarieven voor langetermijnhuur',
     longTermContact: 'neem contact met ons op via WhatsApp',
     introEnd: 'Vergelijk huurauto’s op Aruba op dagtarief, aantal passagiers en bagageruimte: compacte auto’s, middenklassers, ruime auto’s, SUV’s, minivans en Sprinter personenbussen. Optionele bagagebezorging is ook mogelijk.',
     bookingLabel: 'Vraag een huurauto op Aruba aan',

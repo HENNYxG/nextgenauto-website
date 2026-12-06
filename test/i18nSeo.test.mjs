@@ -165,9 +165,8 @@ test('English fleet page targets Aruba Car Rentals with the approved customer co
 
   assert.equal(head.title, 'Aruba Car Rentals | Rental Cars, SUVs & Vans | Airport Pickup')
   assert.equal(head.heading, 'Aruba Car Rentals for Every Kind of Aruba Vacation')
-  assert.match(html, /Free airport shuttle pickup and hotel delivery\./)
+  assert.match(html, /Next Gen offers free airport shuttle pickup, hotel delivery, 24\/7 roadside service, included insurance, plus <strong>special Long Term Rental Deals<\/strong>/)
   assert.match(html, /Compare Aruba car rentals by daily price/)
-  assert.match(html, /<strong>We offer special Long Term Rental Deals<\/strong>/)
   assert.match(html, /Optional luggage delivery is available too\./)
   assert.doesNotMatch(html, /Top Aruba car rentals choice/)
 })
