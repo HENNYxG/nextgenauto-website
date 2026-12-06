@@ -424,3 +424,50 @@ test('new Aruba visitors load GA with analytics and advertising approved by defa
   assert.equal(consentUpdate[2].ad_user_data, 'granted')
   assert.equal(consentUpdate[2].ad_personalization, 'granted')
 })
+
+test('page views send the query string exactly once and no page_path', async (t) => {
+  resetBrowserGlobals()
+  t.after(resetBrowserGlobals)
+
+  globalThis.NGA_GA_MEASUREMENT_ID = 'G-PAGEURL'
+  globalThis.location = {
+    hostname: 'carsnextgen.com',
+    origin: 'https://carsnextgen.com',
+    href: 'https://carsnextgen.com/booking?car=c3',
+    pathname: '/booking',
+    search: '?car=c3',
+  }
+  globalThis.localStorage = {
+    getItem(key) {
+      return key === 'nga.cookieConsent' ? 'accepted' : null
+    },
+    setItem() {},
+  }
+  globalThis.document = {
+    title: 'Book',
+    cookie: '',
+    referrer: '',
+    createElement(tagName) {
+      return { tagName }
+    },
+    head: { appendChild() {} },
+  }
+
+  const analytics = await importAnalytics()
+  analytics.trackPageView('/booking', '?car=c3')
+  // In-site navigation: the browser address moves on, the next page view must follow it.
+  Object.assign(globalThis.location, { href: 'https://carsnextgen.com/booking/confirmed?id=CQFZ6NDY', pathname: '/booking/confirmed', search: '?id=CQFZ6NDY' })
+  analytics.trackPageView('/booking/confirmed', '?id=CQFZ6NDY')
+
+  const configs = globalThis.dataLayer.filter((entry) => entry[0] === 'config')
+  const pageViews = globalThis.dataLayer.filter((entry) => entry[0] === 'event' && entry[1] === 'page_view')
+  assert.deepEqual(pageViews.map((entry) => entry[2].page_location), [
+    'https://carsnextgen.com/booking?car=c3',
+    'https://carsnextgen.com/booking/confirmed?id=CQFZ6NDY',
+  ])
+  assert.deepEqual(configs.map((entry) => entry[2].page_location), pageViews.map((entry) => entry[2].page_location))
+  for (const [, , params] of [...configs, ...pageViews]) {
+    assert.equal('page_path' in params, false)
+    assert.equal(params.page_location.split('?').length, 2)
+  }
+})

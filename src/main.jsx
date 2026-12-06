@@ -2416,8 +2416,8 @@ function Home({ data }) {
           <div className="grid gap-10 lg:grid-cols-2 lg:items-center">
             <div>
               <div className="flex gap-1 text-primary">{Array.from({ length: 5 }).map((_, index) => <Star key={index} className="h-5 w-5 fill-current" />)}</div>
-              <p className="mt-6 text-2xl font-medium leading-snug sm:text-3xl">"Smoothest rental we've ever had in the Caribbean. The car was spotless and they delivered it right to our hotel."</p>
-              <p className="mt-6 text-sm text-background/70">Sarah & Mike · Boston, USA</p>
+              <p className="mt-6 text-2xl font-medium leading-snug sm:text-3xl">Family-owned in Aruba. Airport pickup, hotel delivery, and quick replies on WhatsApp.</p>
+              <p className="mt-6 text-sm text-background/70">Next Gen Auto · Aruba</p>
             </div>
             <div className="lg:text-right">
               <h3 className="text-3xl font-bold sm:text-4xl">Ready to ride?</h3>

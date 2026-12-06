@@ -314,21 +314,31 @@ function ensureGtag(pathname) {
   return true
 }
 
+function pageLocationFor(pathname, search = '') {
+  const origin = globalThis.location?.origin || ''
+  const query = search ? (search.startsWith('?') ? search : `?${search}`) : ''
+  return `${origin}${pathname}${query}`
+}
+
 export function trackPageView(pathname, search = '') {
   captureAttribution(pathname, search)
   trackMetaPageView(pathname)
   if (!ensureGtag(pathname)) return
   const attribution = attributionEventParams()
   const runtimeParams = runtimeMeasurementParams(search)
+  // GA4 reads the page from page_location only. Do not also send page_path:
+  // GA4 would combine it with the query in page_location and record the
+  // query twice (e.g. /booking?car=c3?car=c3), and a page_path set through
+  // config sticks to later events after in-site navigation.
+  const pageLocation = pageLocationFor(pathname, search)
   globalThis.gtag('config', measurementId, {
-    page_path: `${pathname}${search}`,
-    page_location: globalThis.location?.href,
+    page_location: pageLocation,
     page_title: document.title,
     send_page_view: false,
     ...runtimeParams,
   })
   globalThis.gtag('event', 'page_view', {
-    page_path: `${pathname}${search}`,
+    page_location: pageLocation,
     page_title: document.title,
     ...attribution,
     ...runtimeParams,
