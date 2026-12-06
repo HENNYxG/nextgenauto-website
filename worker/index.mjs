@@ -390,6 +390,10 @@ const carSlugById = {
   c4: 'suv-rental-aruba',
   c5: 'mini-van-rental-aruba',
   c6: 'sprinter-van-rental-aruba',
+  // Cars shown on group pages (src/seo.js carCollections), for live prices.
+  c1786927501402: '7-seater-suv-rental-aruba',
+  c1794014097549: '7-seater-suv-rental-aruba',
+  c1791124110715: 'jeep-wrangler-rental-aruba',
 }
 const basePublicPaths = [
   '/',
@@ -402,7 +406,7 @@ const basePublicPaths = [
   '/aruba-airport-car-rental',
   '/rental-terms',
   '/privacy-policy',
-  ...Object.values(carSlugById).map((slug) => `/cars/${slug}`),
+  ...new Set(Object.values(carSlugById).map((slug) => `/cars/${slug}`)),
 ]
 const publicPaths = new Set([
   ...basePublicPaths,

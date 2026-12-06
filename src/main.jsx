@@ -38,7 +38,7 @@ import { getAdminBookingStatusPresentation } from './lib/adminBookingPresentatio
 import { defaultPickupDate, defaultReturnDate, earliestPickupDate, flightArrivalTimeOptions, hasMinimumPickupLeadTime, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates, pickupInstructionsSendAt } from './lib/bookingDates.js'
 import { afterHoursSelectionCount, isAfterHoursTime, calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
 import { buildBookingAddonDetails, buildLuggageTransferDetail, luggageTransferBothWaysPrice, isLuggageTransferAddon, validateLuggageTransferPatch, validateAfterHoursFeePatch, addonPriceLabel, addonQuantity, addonShowsQuantity, buildAddonDetail, isAfterHoursAddon } from './lib/addonPricing.js'
-import { applySeo, carIdFromRoute, carPath, carSlugById, getCarSeoContent, getFleetPageContent, homeHero } from './seo.js'
+import { applySeo, carIdFromRoute, carPath, carSlugById, fleetCategoryLinks, getCarCollection, getCarHeading, getCarSeoContent, getFleetPageContent, homeHero } from './seo.js'
 import { carPricesBySlug } from './lib/liveCarPrices.js'
 import { AIRPORT_PAGE_PATH, getAirportPageContent } from './airportPageContent.js'
 import {
@@ -478,6 +478,8 @@ const renterValueReasons = [
 const compactRenterValueReasons = renterValueReasons.slice(0, 4)
 
 const categories = ['All', 'Compact', 'Mid-Size', 'Full-Size', 'SUV', 'Mini-Van', 'Sprinter Van']
+// The van's category is still saved as "Sprinter Van"; visitors see this name.
+const categoryLabel = (category) => category === 'Sprinter Van' ? '12-Passenger Van' : category
 const carCategories = ['Compact', 'Mid-Size', 'Full-Size', 'SUV', 'Mini-Van', 'Sprinter Van']
 const fleetDataVersion = 'nextgen-fleet-classes-2026-06-29-v1'
 const addonsDataVersion = 'nextgen-addons-2026-07-04-v4'
@@ -2230,8 +2232,8 @@ function Footer({ settings }) {
           <div>
             <h2 className="text-sm font-semibold">Rental cars</h2>
             <ul className="mt-4 space-y-1 text-sm text-muted-foreground">
-              {initialCars.map((car) => (
-                <li key={car.id}><Link to={carPath(car.id)} className="inline-block py-1 hover:text-foreground">{car.name}</Link></li>
+              {fleetCategoryLinks().map((item) => (
+                <li key={item.id}><Link to={item.path} className="inline-block py-1 hover:text-foreground">{item.name}</Link></li>
               ))}
             </ul>
           </div>
@@ -2256,7 +2258,7 @@ function Footer({ settings }) {
       </div>
       <div className="border-t border-border">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
-          <p>© 2026 Next Gen Auto · Next Gen Vacations and More VBA. All rights reserved.</p>
+          <p>© 2026 Next Gen Car Rental Aruba · Next Gen Vacations and More VBA. All rights reserved.</p>
           <p>Made in Aruba 🇦🇼</p>
         </div>
       </div>
@@ -2302,6 +2304,7 @@ function PublicRoutes({ location, data }) {
   const localizedLocation = { ...location, pathname }
   if (pathname === '/') return <Home data={data} />
   if (pathname === '/cars') return <CarsPage data={data} />
+  if (pathname.startsWith('/cars/') && getCarCollection(decodeURIComponent(pathname.split('/')[2] || ''))) return <CarCollectionPage slug={decodeURIComponent(pathname.split('/')[2])} data={data} />
   if (pathname.startsWith('/cars/')) return <CarDetail id={carIdFromRoute(decodeURIComponent(pathname.split('/')[2] || ''))} data={data} />
   if (pathname === '/booking') return <BookingPage location={localizedLocation} data={data} />
   if (pathname === '/booking/confirmed') return <BookingConfirmed location={localizedLocation} data={data} />
@@ -2394,7 +2397,7 @@ function Home({ data }) {
             <div>
               <div className="flex gap-1 text-primary">{Array.from({ length: 5 }).map((_, index) => <Star key={index} className="h-5 w-5 fill-current" />)}</div>
               <p className="mt-6 text-2xl font-medium leading-snug sm:text-3xl">Family-owned in Aruba. Airport pickup, hotel delivery, and quick replies on WhatsApp.</p>
-              <p className="mt-6 text-sm text-background/70">Next Gen Auto · Aruba</p>
+              <p className="mt-6 text-sm text-background/70">Next Gen Car Rental Aruba</p>
             </div>
             <div className="lg:text-right">
               <h3 className="text-3xl font-bold sm:text-4xl">Ready to ride?</h3>
@@ -3003,7 +3006,7 @@ function LastMinutePickupNotice({ className = '', placement = 'booking' }) {
         <p>Pickups less than two days away are not guaranteed. Message us on WhatsApp and we will confirm availability.</p>
       </div>
       <a
-        href={whatsappHrefFor(settings, 'Hi Next Gen Auto, I would like to confirm a last-minute car rental.')}
+        href={whatsappHrefFor(settings, 'Hi Next Gen, I would like to confirm a last-minute car rental.')}
         target="_blank"
         rel="noreferrer"
         className="last-minute-pickup-action"
@@ -3144,7 +3147,7 @@ function CarsPage({ data }) {
       <div className="fleet-filters mt-10 flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap gap-2">
           {categories.map((item) => (
-            <Button key={item} variant={category === item ? 'default' : 'outline'} onClick={() => setCategory(item)} className="rounded-full" size="sm">{item}</Button>
+            <Button key={item} variant={category === item ? 'default' : 'outline'} onClick={() => setCategory(item)} className="rounded-full" size="sm">{categoryLabel(item)}</Button>
           ))}
         </div>
         <div className="ml-auto w-full sm:w-64">
@@ -3158,99 +3161,130 @@ function CarsPage({ data }) {
 }
 
 function CarDetail({ id, data }) {
-  const { availabilityHref } = useSiteContact()
   const car = data.cars.find((item) => item.id === id)
   if (!car) {
     return <CarsPage data={data} />
   }
+  const locale = localeFromPath(window.location.pathname)
+  const guidance = getCarSeoContent(id, locale)
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <Link to="/cars" className="text-sm text-muted-foreground hover:text-foreground">← Back to fleet</Link>
+      <CarDetailBlock car={car} data={data} heading={getCarHeading(id, locale) || car.name} headingLevel="h1" />
+      {guidance && (
+        <CarGuidance title={guidance.title} paragraphs={[guidance.guide, guidance.rental]} fleetTitle={guidance.fleetTitle} fleet={guidance.fleet.filter((item) => item.id !== id)} />
+      )}
+    </div>
+  )
+}
+
+// One vehicle: photo, name, specs, price and the Reserve button.
+function CarDetailBlock({ car, data, heading, headingLevel = 'h1', first = false }) {
+  const { availabilityHref } = useSiteContact()
   const photo = fleetCardPhoto(car)
-  const guidance = getCarSeoContent(id, localeFromPath(window.location.pathname))
+  const Heading = headingLevel
   const details = [
     { icon: Users, label: `${car.seats} seats` },
     { icon: Cog, label: car.transmission },
     { icon: DoorOpen, label: `${car.doors} doors` },
-    { icon: Car, label: car.similarModels },
-  ]
+    car.similarModels && { icon: Car, label: car.similarModels },
+  ].filter(Boolean)
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-      <Link to="/cars" className="text-sm text-muted-foreground hover:text-foreground">← Back to fleet</Link>
-      <div className="mt-6 grid gap-10 lg:grid-cols-5">
-        <div className="lg:col-span-3">
-          <div className="overflow-hidden rounded-3xl border border-border bg-secondary">
-            <img src={photo ? `/assets/${photo[0]}` : car.image} alt={car.name} className="h-full w-full object-contain p-8" />
-          </div>
-        </div>
-        <div className="lg:col-span-2">
-          <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">{car.category}</span>
-          {car.soldOut && <span className="car-detail-sold-out-badge ml-2">Sold out</span>}
-          <h1 className="mt-4 text-4xl font-bold tracking-tight">{car.name}</h1>
-          <p className="mt-4 text-muted-foreground">{car.description}</p>
-          <div className="mt-8 grid grid-cols-2 gap-4">
-            {details.map((detail) => (
-              <div key={detail.label} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4">
-                <div className="rounded-xl bg-primary/15 p-2"><detail.icon className="h-4 w-4" /></div>
-                <span className="text-sm font-medium">{detail.label}</span>
-              </div>
-            ))}
-          </div>
-          <div className="mt-8 rounded-3xl border-2 border-primary bg-accent/30 p-6">
-            <div className="text-sm text-muted-foreground">From</div>
-            <div className="mt-1 text-4xl font-bold">${car.pricePerDay}<span className="text-base font-normal text-muted-foreground"> /day</span></div>
-            {car.soldOut ? (
-              <div className="mt-5">
-                <a
-                  href={availabilityHref(car)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="car-detail-soldout-cta rental-ready-whatsapp"
-                  onClick={() => trackContactIntent('whatsapp', 'sold_out_car_detail')}
-                >
-                  <WhatsAppIcon className="h-5 w-5" /> Contact us
-                </a>
-                <div className="mt-3 text-center text-sm font-medium">Ask us about availability or alternatives.</div>
-              </div>
-            ) : (
-              <Link to={`/booking?car=${car.id}`} className="mt-5 block">
-                <Button size="lg" className="w-full rounded-full text-base font-semibold">Reserve this car <ArrowRight className="ml-1 h-4 w-4" /></Button>
-              </Link>
-            )}
-          </div>
-          <div className="mt-8">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Available add-ons</h3>
-            <ul className="mt-3 space-y-2">
-              {data.addons.filter((addon) => !isAfterHoursAddon(addon)).map((addon) => (
-                <li key={addon.id} className="flex items-center gap-2 text-sm">
-                  <Check className="h-4 w-4 text-primary-foreground bg-primary rounded-full p-0.5" />
-                  <span className="font-medium">{addon.name}</span>
-                  <span className="text-muted-foreground">· {addonPriceLabel(addon)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+    <div className={classNames('grid gap-10 lg:grid-cols-5', headingLevel === 'h1' || first ? 'mt-6' : 'car-collection-item mt-12 border-t border-border pt-12')}>
+      <div className="lg:col-span-3">
+        <div className="overflow-hidden rounded-3xl border border-border bg-secondary">
+          <img src={photo ? `/assets/${photo[0]}` : car.image} alt={car.name} className="h-full w-full object-contain p-8" />
         </div>
       </div>
-      {guidance && (
-        <section className="mt-14 grid gap-6 rounded-3xl border border-border bg-secondary/35 p-6 sm:p-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)]">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight">{guidance.title}</h2>
-            <p className="mt-4 leading-7 text-muted-foreground">{guidance.guide}</p>
-            <p className="mt-4 leading-7 text-muted-foreground">{guidance.rental}</p>
-          </div>
-          <div className="rounded-2xl border border-border bg-card p-5">
-            <h3 className="font-bold">{guidance.fleetTitle}</h3>
-            <ul className="mt-4 space-y-2 text-sm">
-              {guidance.fleet.filter((item) => item.id !== id).map((item) => (
-                <li key={item.id}>
-                  <Link to={item.path} className="inline-flex items-center gap-2 font-medium text-muted-foreground hover:text-foreground">
-                    <ArrowRight className="h-3.5 w-3.5 text-primary-foreground" />
-                    {item.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      )}
+      <div className="lg:col-span-2">
+        <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">{categoryLabel(car.category)}</span>
+        {car.soldOut && <span className="car-detail-sold-out-badge ml-2">Sold out</span>}
+        <Heading className={classNames('mt-4 font-bold tracking-tight', headingLevel === 'h1' ? 'text-4xl' : 'text-3xl')}>{heading}</Heading>
+        {heading !== car.name && <p className="car-detail-name mt-2 text-lg font-semibold">{car.name}</p>}
+        <p className="mt-4 text-muted-foreground">{car.description}</p>
+        <div className="mt-8 grid grid-cols-2 gap-4">
+          {details.map((detail) => (
+            <div key={detail.label} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4">
+              <div className="rounded-xl bg-primary/15 p-2"><detail.icon className="h-4 w-4" /></div>
+              <span className="text-sm font-medium">{detail.label}</span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-8 rounded-3xl border-2 border-primary bg-accent/30 p-6">
+          <div className="text-sm text-muted-foreground">From</div>
+          <div className="mt-1 text-4xl font-bold">${car.pricePerDay}<span className="text-base font-normal text-muted-foreground"> /day</span></div>
+          {car.soldOut ? (
+            <div className="mt-5">
+              <a
+                href={availabilityHref(car)}
+                target="_blank"
+                rel="noreferrer"
+                className="car-detail-soldout-cta rental-ready-whatsapp"
+                onClick={() => trackContactIntent('whatsapp', 'sold_out_car_detail')}
+              >
+                <WhatsAppIcon className="h-5 w-5" /> Contact us
+              </a>
+              <div className="mt-3 text-center text-sm font-medium">Ask us about availability or alternatives.</div>
+            </div>
+          ) : (
+            <Link to={`/booking?car=${car.id}`} className="mt-5 block">
+              <Button size="lg" className="w-full rounded-full text-base font-semibold">Reserve this car <ArrowRight className="ml-1 h-4 w-4" /></Button>
+            </Link>
+          )}
+        </div>
+        <div className="mt-8">
+          <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Available add-ons</h3>
+          <ul className="mt-3 space-y-2">
+            {data.addons.filter((addon) => !isAfterHoursAddon(addon)).map((addon) => (
+              <li key={addon.id} className="flex items-center gap-2 text-sm">
+                <Check className="h-4 w-4 text-primary-foreground bg-primary rounded-full p-0.5" />
+                <span className="font-medium">{addon.name}</span>
+                <span className="text-muted-foreground">· {addonPriceLabel(addon)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function CarGuidance({ title, paragraphs, fleetTitle, fleet }) {
+  return (
+    <section className="mt-14 grid gap-6 rounded-3xl border border-border bg-secondary/35 p-6 sm:p-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)]">
+      <div>
+        <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
+        {paragraphs.map((text) => <p key={text} className="mt-4 leading-7 text-muted-foreground">{text}</p>)}
+      </div>
+      <div className="rounded-2xl border border-border bg-card p-5">
+        <h3 className="font-bold">{fleetTitle}</h3>
+        <ul className="mt-4 space-y-2 text-sm">
+          {fleet.map((item) => (
+            <li key={item.id}>
+              <Link to={item.path} className="inline-flex items-center gap-2 font-medium text-muted-foreground hover:text-foreground">
+                <ArrowRight className="h-3.5 w-3.5 text-primary-foreground" />
+                {item.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
+// A page for a group of cars, such as /cars/7-seater-suv-rental-aruba.
+function CarCollectionPage({ slug, data }) {
+  const content = getCarCollection(slug, localeFromPath(window.location.pathname))
+  const cars = content.carIds.map((id) => data.cars.find((car) => car.id === id && car.status === 'active')).filter(Boolean)
+  return (
+    <div className="car-collection-page mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <Link to="/cars" className="text-sm text-muted-foreground hover:text-foreground">← Back to fleet</Link>
+      <h1 className="mt-6 text-4xl font-bold tracking-tight sm:text-5xl">{content.heading}</h1>
+      <p className="mt-5 max-w-3xl text-lg leading-8 text-muted-foreground">{content.intro}</p>
+      {cars.map((car, index) => <CarDetailBlock key={car.id} car={car} data={data} heading={car.name} headingLevel="h2" first={index === 0} />)}
+      {cars.length === 0 && <p className="py-12 text-muted-foreground">Ask us on WhatsApp about this vehicle.</p>}
+      <CarGuidance title={content.guideTitle} paragraphs={[content.guide, content.rental]} fleetTitle={content.fleetTitle} fleet={content.fleet} />
     </div>
   )
 }
@@ -4576,7 +4610,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           <div>
             <h3 className="text-2xl font-bold">Ready to send your booking request?</h3>
             <p className="mt-5 text-sm leading-6 text-muted-foreground">
-              This will send your reservation request to Next Gen Auto. Your booking will remain pending until our team confirms it.
+              This will send your reservation request to Next Gen. Your booking will remain pending until our team confirms it.
             </p>
           </div>
           <div className="booking-review-card rounded-2xl bg-secondary/50 p-4 text-sm">
@@ -5098,7 +5132,7 @@ function AboutPage() {
         <div className="about-hero-grid">
         <Reveal className="about-hero-copy">
           <span className="about-eyebrow">About us</span>
-          <h1 className="about-title">Bon bini to Next Gen Auto.</h1>
+          <h1 className="about-title">Bon bini to Next Gen Car Rental Aruba.</h1>
           <p className="about-lede">
             We are a family-owned car rental company in Aruba, built around friendly service, clean vehicles, and fair rental options for visitors who want to enjoy the island without stress.
           </p>
@@ -5132,7 +5166,7 @@ function AboutPage() {
               rendered (43 KB on a phone rather than the 143 KB JPEG). */}
           <picture>
             <source type="image/webp" srcSet={aboutTeamWebp} sizes={aboutTeamSizes} />
-            <img src={aboutTeam} alt="Next Gen Auto team handing over keys in Aruba" width="1280" height="960" loading="eager" fetchPriority="high" decoding="async" />
+            <img src={aboutTeam} alt="Next Gen team handing over keys in Aruba" width="1280" height="960" loading="eager" fetchPriority="high" decoding="async" />
           </picture>
           <div className="about-team-scrim" aria-hidden="true" />
           <div className="about-team-caption">
@@ -5150,7 +5184,7 @@ function AboutPage() {
               Whether you are visiting Aruba for a few days, planning a longer stay, or need a last-minute rental, our goal is to make the process simple. We help you choose the right vehicle, arrange a convenient pickup, and get you on the road with confidence.
             </p>
             <p className="about-body">
-              Next Gen Auto focuses on quality over quantity. Every rental should feel personal, dependable, and worth what you spend, from your first message to the moment you return the keys.
+              Next Gen focuses on quality over quantity. Every rental should feel personal, dependable, and worth what you spend, from your first message to the moment you return the keys.
             </p>
             <Reveal className="about-card" delay={60} style={{ marginTop: '1.75rem' }}>
               <div className="about-card-head">
@@ -5455,7 +5489,7 @@ function ContactPage({ data }) {
           ))}
           <div className="overflow-hidden rounded-3xl border border-border bg-card">
             <iframe
-              title="Directions to Next Gen Auto"
+              title="Directions to Next Gen Car Rental Aruba"
               src={googleMapsEmbedUrl}
               className="aspect-video w-full"
               style={{ border: 0, minHeight: 320 }}

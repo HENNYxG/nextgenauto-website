@@ -8,12 +8,13 @@
 const carPathPattern = /\/cars\/([a-z0-9-]+)\/?$/
 
 // { 'compact-car-rental-aruba': 50, ... } for active cars with a valid price.
+// When several cars share a page (the 7-seater page), it gets the lowest price.
 export function carPricesBySlug(cars, slugById) {
   const prices = {}
   for (const car of Array.isArray(cars) ? cars : []) {
     const slug = slugById?.[car?.id]
     const price = Number(car?.pricePerDay)
-    if (slug && car.status === 'active' && Number.isFinite(price) && price > 0) prices[slug] = price
+    if (slug && car.status === 'active' && Number.isFinite(price) && price > 0 && !(prices[slug] <= price)) prices[slug] = price
   }
   return prices
 }

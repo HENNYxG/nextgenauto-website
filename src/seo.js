@@ -4,7 +4,8 @@ import { AIRPORT_PAGE_PATH, getAirportPageContent } from './airportPageContent.j
 import { withLiveOfferPrices } from './lib/liveCarPrices.js'
 
 const canonicalOrigin = 'https://carsnextgen.com'
-const brandName = 'Next Gen Auto'
+const brandName = 'Next Gen'
+const logoBrandName = 'Next Gen Auto'
 const seoBusinessName = 'Next Gen Car Rental Aruba'
 const legalBusinessName = 'Next Gen Vacations and More VBA'
 const logoUrl = `${canonicalOrigin}/assets/next-gen-logo-clean.png`
@@ -14,7 +15,7 @@ const googleMapsUrl = 'https://www.google.com/maps/place/Next+Gen+Car+Rental+Aru
 const localeInfo = {
   en: {
     htmlLanguage: 'en-AW',
-    siteDescription: 'Rent a car in Aruba with Next Gen Auto: compact cars, SUVs and vans, free airport shuttle, hotel delivery, unlimited mileage and clear pricing.',
+    siteDescription: 'Family-owned car rental in Aruba: compact cars, SUVs & vans. Free airport shuttle, hotel delivery, 24/7 pickup, insurance included, no hidden fees.',
     nav: {
       home: 'Home',
       fleet: 'Fleet',
@@ -28,7 +29,7 @@ const localeInfo = {
   },
   es: {
     htmlLanguage: 'es-AW',
-    siteDescription: 'Alquila un auto en Aruba con Next Gen Auto: compactos, SUV y vans, traslado gratis desde el aeropuerto, entrega en hoteles y kilometraje ilimitado.',
+    siteDescription: 'Alquiler de autos familiar en Aruba: compactos, SUV y vans. Traslado gratis, entrega en hotel, recogida 24/7, seguro incluido y sin cargos ocultos.',
     nav: {
       home: 'Inicio',
       fleet: 'Flota',
@@ -42,7 +43,7 @@ const localeInfo = {
   },
   nl: {
     htmlLanguage: 'nl-AW',
-    siteDescription: 'Huur een auto op Aruba bij Next Gen Auto: compacte auto’s, SUV’s en personenbussen, gratis luchthavenshuttle, hotelbezorging en onbeperkt kilometers.',
+    siteDescription: 'Familiebedrijf voor autoverhuur op Aruba: compacte auto’s, SUV’s en bussen. Gratis shuttle, hotelbezorging, 24/7 ophalen, verzekering inbegrepen.',
     nav: {
       home: 'Home',
       fleet: 'Wagenpark',
@@ -60,6 +61,8 @@ const carSeo = {
   c1: {
     slug: 'compact-car-rental-aruba',
     name: { en: 'Compact', es: 'Compacto', nl: 'Compact' },
+    heading: { en: 'Compact Car Rental in Aruba', es: 'Alquiler de Auto Compacto en Aruba', nl: 'Compacte auto huren op Aruba' },
+    title: { en: 'Compact Car Rental in Aruba | Airport Pickup | Next Gen', es: 'Alquiler de Auto Compacto en Aruba | Next Gen', nl: 'Compacte auto huren op Aruba | Next Gen' },
     category: { en: 'Compact car rental', es: 'Alquiler de auto compacto', nl: 'Compacte huurauto' },
     image: '/assets/fleet-compact.webp',
     price: 39,
@@ -68,14 +71,16 @@ const carSeo = {
     transmission: { en: 'Automatic', es: 'Automático', nl: 'Automaat' },
     similarModels: { en: 'Kia Picanto, Nissan March or similar', es: 'Kia Picanto, Nissan March o similar', nl: 'Kia Picanto, Nissan March of vergelijkbaar' },
     description: {
-      en: 'Fuel-efficient compact car rental in Aruba for couples, solo travelers, airport pickup, hotel delivery, and easy island driving.',
-      es: 'Alquiler de auto compacto y económico en Aruba para parejas y viajeros solos, con recogida en el aeropuerto, entrega en hoteles y conducción fácil por la isla.',
-      nl: 'Voordelige compacte auto huren op Aruba voor stellen en soloreizigers, met ophalen bij de luchthaven, bezorging bij uw hotel en eenvoudig rijden op het eiland.',
+      en: 'Compact car rental in Aruba: Kia Picanto, Nissan March or similar, 5 seats, automatic. Free airport shuttle, hotel delivery, unlimited mileage.',
+      es: 'Alquiler de auto compacto en Aruba: Kia Picanto, Nissan March o similar, 5 asientos, automático. Traslado gratis del aeropuerto, entrega en hotel.',
+      nl: 'Compacte auto huren op Aruba: Kia Picanto, Nissan March of vergelijkbaar, 5 zitplaatsen, automaat. Gratis luchthavenshuttle, hotelbezorging.',
     },
   },
   c2: {
     slug: 'mid-size-car-rental-aruba',
     name: { en: 'Mid-Size', es: 'Mediano', nl: 'Middenklasse' },
+    heading: { en: 'Mid-Size Car Rental in Aruba', es: 'Alquiler de Auto Mediano en Aruba', nl: 'Middenklasse auto huren op Aruba' },
+    title: { en: 'Mid-Size Car Rental in Aruba | Airport Pickup | Next Gen', es: 'Alquiler de Auto Mediano en Aruba | Next Gen', nl: 'Middenklasse auto huren op Aruba | Next Gen' },
     category: { en: 'Mid-size car rental', es: 'Alquiler de auto mediano', nl: 'Middenklasse huurauto' },
     image: '/assets/fleet-mid-size.webp',
     price: 55,
@@ -84,15 +89,17 @@ const carSeo = {
     transmission: { en: 'Automatic', es: 'Automático', nl: 'Automaat' },
     similarModels: { en: 'Hyundai Accent, Kia Rio or similar', es: 'Hyundai Accent, Kia Rio o similar', nl: 'Hyundai Accent, Kia Rio of vergelijkbaar' },
     description: {
-      en: 'Comfortable mid-size car rental in Aruba with automatic transmission, air conditioning, and room for beach bags or day-trip gear.',
-      es: 'Alquiler de auto mediano y cómodo en Aruba, con transmisión automática, aire acondicionado y espacio para equipaje o artículos de playa.',
-      nl: 'Comfortabele middenklasse auto huren op Aruba met automaat, airconditioning en ruimte voor strandtassen of bagage voor een dagtocht.',
+      en: 'Mid-size car rental in Aruba: Hyundai Accent, Kia Rio or similar, 5 seats, automatic. Free airport shuttle, hotel delivery, unlimited mileage.',
+      es: 'Alquiler de auto mediano en Aruba: Hyundai Accent, Kia Rio o similar, 5 asientos, automático. Traslado gratis del aeropuerto, entrega en hotel.',
+      nl: 'Middenklasse auto huren op Aruba: Hyundai Accent, Kia Rio of vergelijkbaar, 5 zitplaatsen, automaat. Gratis luchthavenshuttle, hotelbezorging.',
     },
   },
   c3: {
     slug: 'full-size-car-rental-aruba',
-    name: { en: 'Full-Size', es: 'Tamaño completo', nl: 'Grote middenklasse' },
-    category: { en: 'Full-size car rental', es: 'Alquiler de auto de tamaño completo', nl: 'Grote huurauto' },
+    name: { en: 'Full-Size', es: 'Grande', nl: 'Grote auto' },
+    heading: { en: 'Full-Size Car Rental in Aruba', es: 'Alquiler de Auto Grande en Aruba', nl: 'Grote auto huren op Aruba' },
+    title: { en: 'Full-Size Car Rental in Aruba | Airport Pickup | Next Gen', es: 'Alquiler de Auto Grande en Aruba | Next Gen', nl: 'Grote auto huren op Aruba | Next Gen' },
+    category: { en: 'Full-size car rental', es: 'Alquiler de auto grande', nl: 'Grote huurauto' },
     image: '/assets/fleet-full-size.webp',
     price: 69,
     seats: 5,
@@ -100,15 +107,17 @@ const carSeo = {
     transmission: { en: 'Automatic', es: 'Automático', nl: 'Automaat' },
     similarModels: { en: 'Hyundai Sonata, Hyundai Elantra or similar', es: 'Hyundai Sonata, Hyundai Elantra o similar', nl: 'Hyundai Sonata, Hyundai Elantra of vergelijkbaar' },
     description: {
-      en: 'Full-size car rental in Aruba for families and longer drives with more cabin space, comfort, and transparent daily pricing.',
-      es: 'Alquiler de auto de tamaño completo en Aruba para familias y recorridos largos, con más espacio, comodidad y tarifas diarias transparentes.',
-      nl: 'Ruime huurauto op Aruba voor gezinnen en langere ritten, met extra binnenruimte, comfort en transparante dagtarieven.',
+      en: 'Full-size car rental in Aruba: Hyundai Sonata, Elantra or similar, 5 seats, automatic. Free airport shuttle, hotel delivery, unlimited mileage.',
+      es: 'Alquiler de auto grande en Aruba: Hyundai Sonata, Elantra o similar, 5 asientos, automático. Traslado gratis del aeropuerto, entrega en hotel.',
+      nl: 'Grote auto huren op Aruba: Hyundai Sonata, Elantra of vergelijkbaar, 5 zitplaatsen, automaat. Gratis luchthavenshuttle, hotelbezorging.',
     },
   },
   c4: {
     slug: 'suv-rental-aruba',
-    name: { en: 'SUV', es: 'SUV', nl: 'SUV' },
-    category: { en: 'SUV rental', es: 'Alquiler de SUV', nl: 'SUV huren' },
+    name: { en: '5-Seater SUV', es: 'SUV de 5 pasajeros', nl: '5-persoons SUV' },
+    heading: { en: 'SUV Rental in Aruba', es: 'Alquiler de SUV en Aruba', nl: 'SUV huren op Aruba' },
+    title: { en: 'SUV Rental in Aruba | Airport Pickup | Next Gen', es: 'Alquiler de SUV en Aruba | Next Gen', nl: 'SUV huren op Aruba | Next Gen' },
+    category: { en: '5-seater SUV rental', es: 'Alquiler de SUV de 5 pasajeros', nl: '5-persoons SUV huren' },
     image: '/assets/fleet-suv.webp',
     price: 79,
     seats: 5,
@@ -116,31 +125,35 @@ const carSeo = {
     transmission: { en: 'Automatic', es: 'Automático', nl: 'Automaat' },
     similarModels: { en: 'Mazda CX-5, Kia Sportage or similar', es: 'Mazda CX-5, Kia Sportage o similar', nl: 'Mazda CX-5, Kia Sportage of vergelijkbaar' },
     description: {
-      en: 'SUV rental in Aruba with flexible luggage room, higher seating, automatic transmission, and airport or hotel pickup options.',
-      es: 'Alquiler de SUV en Aruba con amplio espacio para equipaje, asientos elevados, transmisión automática y recogida en el aeropuerto o el hotel.',
-      nl: 'SUV huren op Aruba met flexibele bagageruimte, hoge zit, automaat en ophalen bij de luchthaven of uw hotel.',
+      en: '5-seater SUV rental in Aruba: Mazda CX-5, Kia Sportage or similar, automatic. Free airport shuttle, hotel delivery, unlimited mileage.',
+      es: 'Alquiler de SUV de 5 pasajeros en Aruba: Mazda CX-5, Kia Sportage o similar, automática. Traslado gratis del aeropuerto, entrega en hotel.',
+      nl: '5-persoons SUV huren op Aruba: Mazda CX-5, Kia Sportage of vergelijkbaar, automaat. Gratis luchthavenshuttle, hotelbezorging, onbeperkt km.',
     },
   },
   c5: {
     slug: 'mini-van-rental-aruba',
-    name: { en: 'Mini-Van', es: 'Miniván', nl: 'Minivan' },
-    category: { en: 'Mini-van rental', es: 'Alquiler de miniván', nl: 'Minivan huren' },
+    name: { en: '8-Seater Minivan', es: 'Minivan de 8 pasajeros', nl: '8-persoons minivan' },
+    heading: { en: '8-Seater Minivan Rental in Aruba', es: 'Alquiler de Minivan de 8 Pasajeros en Aruba', nl: '8-persoons minivan huren op Aruba' },
+    title: { en: '8-Seater Minivan Rental in Aruba | Airport Pickup | Next Gen', es: 'Alquiler de Minivan de 8 Pasajeros en Aruba | Next Gen', nl: '8-persoons minivan huren op Aruba | Next Gen' },
+    category: { en: '8-seater minivan rental', es: 'Alquiler de minivan de 8 pasajeros', nl: '8-persoons minivan huren' },
     image: '/assets/fleet-mini-van.webp',
     price: 119,
-    seats: 9,
+    seats: 8,
     doors: 5,
     transmission: { en: 'Automatic', es: 'Automático', nl: 'Automaat' },
-    similarModels: { en: 'Kia Carnival or similar', es: 'Kia Carnival o similar', nl: 'Kia Carnival of vergelijkbaar' },
+    similarModels: { en: 'Toyota Sienna, Kia Carnival or similar', es: 'Toyota Sienna, Kia Carnival o similar', nl: 'Toyota Sienna, Kia Carnival of vergelijkbaar' },
     description: {
-      en: 'Mini-van rental in Aruba for families and groups, with generous seating, luggage room, and island-wide pickup options.',
-      es: 'Alquiler de miniván en Aruba para familias y grupos, con amplio espacio para pasajeros y equipaje y opciones de recogida en toda la isla.',
-      nl: 'Minivan huren op Aruba voor gezinnen en groepen, met veel zit- en bagageruimte en ophaalmogelijkheden op het hele eiland.',
+      en: '8-seater minivan rental in Aruba: Toyota Sienna, Kia Carnival or similar, automatic. Free airport shuttle, hotel delivery, unlimited mileage.',
+      es: 'Alquiler de minivan de 8 pasajeros en Aruba: Toyota Sienna, Kia Carnival o similar, automática. Traslado gratis del aeropuerto, entrega en hotel.',
+      nl: '8-persoons minivan huren op Aruba: Toyota Sienna, Kia Carnival of vergelijkbaar, automaat. Gratis luchthavenshuttle, hotelbezorging.',
     },
   },
   c6: {
     slug: 'sprinter-van-rental-aruba',
-    name: { en: 'Sprinter Van', es: 'Van Sprinter', nl: 'Personenbus' },
-    category: { en: 'Sprinter van rental', es: 'Alquiler de van Sprinter', nl: 'Personenbus huren' },
+    name: { en: '12-Passenger Van', es: 'Van de 12 pasajeros', nl: '12-persoons bus' },
+    heading: { en: '12-Passenger Van Rental in Aruba', es: 'Alquiler de Van de 12 Pasajeros en Aruba', nl: '12-persoons bus huren op Aruba' },
+    title: { en: '12-Passenger Van Rental in Aruba | Airport Pickup | Next Gen', es: 'Alquiler de Van de 12 Pasajeros en Aruba | Next Gen', nl: '12-persoons bus huren op Aruba | Next Gen' },
+    category: { en: '12-passenger van rental', es: 'Alquiler de van de 12 pasajeros', nl: '12-persoons bus huren' },
     image: '/assets/fleet-sprinter-van.webp',
     price: 149,
     seats: 12,
@@ -148,9 +161,9 @@ const carSeo = {
     transmission: { en: 'Automatic', es: 'Automático', nl: 'Automaat' },
     similarModels: { en: 'Hyundai H-1 or similar', es: 'Hyundai H-1 o similar', nl: 'Hyundai H-1 of vergelijkbaar' },
     description: {
-      en: 'Sprinter van rental in Aruba for larger groups, wedding parties, family travel, airport pickup, and hotel delivery.',
-      es: 'Alquiler de van Sprinter en Aruba para grupos grandes, bodas y familias, con recogida en el aeropuerto y entrega en hoteles.',
-      nl: 'Personenbus huren op Aruba voor grote groepen, bruiloften en gezinnen, met ophalen bij de luchthaven en bezorging bij hotels.',
+      en: '12-passenger van rental in Aruba: Hyundai H-1 or similar, automatic. For groups and families. Free airport shuttle, hotel delivery, unlimited mileage.',
+      es: 'Alquiler de van de 12 pasajeros en Aruba: Hyundai H-1 o similar, automática. Para grupos y familias. Traslado gratis del aeropuerto, entrega en hotel.',
+      nl: '12-persoons bus huren op Aruba: Hyundai H-1 of vergelijkbaar, automaat. Voor groepen en gezinnen. Gratis luchthavenshuttle, hotelbezorging.',
     },
   },
 }
@@ -177,9 +190,9 @@ const carLocalGuidance = {
     nl: 'Een SUV is geschikt voor reizigers die een hoge zit en flexibele bagageruimte waarderen bij luchthaventransfers, strandbezoeken of gezinsuitstapjes. De SUV is bedoeld voor het openbare, verharde wegennet van Aruba; offroad rijden is volgens de huurvoorwaarden niet toegestaan. Kies deze categorie voor goed zicht, een flexibel interieur en comfortabel toeren over het eiland.',
   },
   c5: {
-    en: 'The mini-van category is designed for families and groups that need up to nine seats in one vehicle. It can simplify airport and hotel coordination by keeping the group together, but passenger count and luggage volume should be considered together before booking. If every seat will be occupied, share the number of suitcases in the request so the team can confirm that the selected category fits the complete travel party.',
-    es: 'La categoría miniván está pensada para familias y grupos que necesitan hasta nueve asientos en un solo vehículo. Facilita la coordinación en el aeropuerto y el hotel al mantener al grupo unido, pero conviene considerar juntos el número de pasajeros y el volumen de equipaje. Si se ocuparán todos los asientos, indica cuántas maletas llevan para que el equipo confirme que la categoría es adecuada.',
-    nl: 'De minivan is bedoeld voor gezinnen en groepen die tot negen zitplaatsen in één voertuig nodig hebben. Zo blijft de groep bij luchthaven- en hoteltransfers bij elkaar. Houd wel rekening met zowel het aantal passagiers als de hoeveelheid bagage. Worden alle zitplaatsen gebruikt, vermeld dan het aantal koffers in de aanvraag, zodat het team kan bevestigen dat deze categorie geschikt is.',
+    en: 'The mini-van category is designed for families and groups that need up to eight seats in one vehicle. It can simplify airport and hotel coordination by keeping the group together, but passenger count and luggage volume should be considered together before booking. If every seat will be occupied, share the number of suitcases in the request so the team can confirm that the selected category fits the complete travel party.',
+    es: 'La categoría miniván está pensada para familias y grupos que necesitan hasta ocho asientos en un solo vehículo. Facilita la coordinación en el aeropuerto y el hotel al mantener al grupo unido, pero conviene considerar juntos el número de pasajeros y el volumen de equipaje. Si se ocuparán todos los asientos, indica cuántas maletas llevan para que el equipo confirme que la categoría es adecuada.',
+    nl: 'De minivan is bedoeld voor gezinnen en groepen die tot acht zitplaatsen in één voertuig nodig hebben. Zo blijft de groep bij luchthaven- en hoteltransfers bij elkaar. Houd wel rekening met zowel het aantal passagiers als de hoeveelheid bagage. Worden alle zitplaatsen gebruikt, vermeld dan het aantal koffers in de aanvraag, zodat het team kan bevestigen dat deze categorie geschikt is.',
   },
   c6: {
     en: 'A Sprinter-style van is the largest passenger option in the fleet, with seating for groups of up to twelve. It is useful for extended families, wedding parties, and coordinated group arrivals. Large-vehicle parking and hotel loading areas deserve extra planning, so include the pickup location, passenger total, and luggage count in the booking request. The team can then review the route and confirm the most practical handoff arrangement.',
@@ -189,9 +202,102 @@ const carLocalGuidance = {
 }
 
 const sharedRentalGuidance = {
-  en: 'Next Gen Auto offers airport shuttle pickup, hotel or Airbnb delivery, and office pickup in Aruba. Booking requests start with a one-day selectable rental period; minimum charges and any optional delivery or after-hours costs are shown before the request is submitted. Basic Third-Party Liability, unlimited island mileage, and roadside help are described in the rental information. Availability is reviewed by the local team, and a request becomes a reservation only after a confirmation email is sent.',
-  es: 'Next Gen Auto ofrece recogida con traslado desde el aeropuerto, entrega en hotel o Airbnb y recogida en la oficina en Aruba. Las solicitudes permiten seleccionar desde un día; los cargos mínimos y los costos opcionales de entrega u horario especial se muestran antes de enviar. La información del alquiler explica la responsabilidad civil básica, el kilometraje ilimitado en la isla y la asistencia en carretera. La reserva queda confirmada únicamente después de recibir el correo de confirmación.',
-  nl: 'Next Gen Auto biedt op Aruba een shuttleservice vanaf de luchthaven, bezorging bij uw hotel of Airbnb en ophalen bij het kantoor. U kunt een huurperiode vanaf één dag aanvragen; minimumtarieven en eventuele kosten voor bezorging of ophalen buiten openingstijden worden vóór het versturen getoond. De huurinformatie beschrijft de basis WA-verzekering, onbeperkte kilometers op het eiland en pechhulp. Een aanvraag wordt pas een reservering nadat de bevestigingsmail is verstuurd.',
+  en: 'Next Gen offers airport shuttle pickup, hotel or Airbnb delivery, and office pickup in Aruba. Booking requests start with a one-day selectable rental period; minimum charges and any optional delivery or after-hours costs are shown before the request is submitted. Basic Third-Party Liability, unlimited island mileage, and roadside help are described in the rental information. Availability is reviewed by the local team, and a request becomes a reservation only after a confirmation email is sent.',
+  es: 'Next Gen ofrece recogida con traslado desde el aeropuerto, entrega en hotel o Airbnb y recogida en la oficina en Aruba. Las solicitudes permiten seleccionar desde un día; los cargos mínimos y los costos opcionales de entrega u horario especial se muestran antes de enviar. La información del alquiler explica la responsabilidad civil básica, el kilometraje ilimitado en la isla y la asistencia en carretera. La reserva queda confirmada únicamente después de recibir el correo de confirmación.',
+  nl: 'Next Gen biedt op Aruba een shuttleservice vanaf de luchthaven, bezorging bij uw hotel of Airbnb en ophalen bij het kantoor. U kunt een huurperiode vanaf één dag aanvragen; minimumtarieven en eventuele kosten voor bezorging of ophalen buiten openingstijden worden vóór het versturen getoond. De huurinformatie beschrijft de basis WA-verzekering, onbeperkte kilometers op het eiland en pechhulp. Een aanvraag wordt pas een reservering nadat de bevestigingsmail is verstuurd.',
+}
+
+// Pages that group fleet cars added in the admin (they have no category page
+// of their own). Car ids match server/nomoraConfig.mjs.
+const carCollections = {
+  '7-seater-suv-rental-aruba': {
+    carIds: ['c1786927501402', 'c1794014097549'],
+    image: '/assets/car-ad-4runner.jpg',
+    // Build-time "from" price; the live lowest daily price replaces it.
+    price: 139,
+    seats: 7,
+    doors: 5,
+    name: { en: '7-Seater SUV', es: 'Camioneta de 7 pasajeros', nl: '7-persoons SUV' },
+    category: { en: '7-seater SUV rental', es: 'Alquiler de camioneta de 7 pasajeros', nl: '7-persoons SUV huren' },
+    title: { en: '7-Seater SUV Rental in Aruba | Captiva & 4Runner | Next Gen', es: 'Alquiler de Camioneta de 7 Pasajeros en Aruba | Next Gen', nl: '7-persoons SUV huren op Aruba | Captiva & 4Runner | Next Gen' },
+    heading: { en: '7-Seater SUV Rental in Aruba', es: 'Alquiler de Camioneta de 7 Pasajeros en Aruba', nl: '7-persoons SUV huren op Aruba' },
+    description: {
+      en: '7-seater SUV rental in Aruba: Toyota 4Runner or Chevrolet Captiva, automatic. Free airport shuttle, hotel delivery, unlimited mileage, insurance included.',
+      es: 'Alquiler de camioneta de 7 pasajeros en Aruba: Toyota 4Runner o Chevrolet Captiva, automática. Traslado gratis, entrega en hotel y seguro incluido.',
+      nl: '7-persoons SUV huren op Aruba: Toyota 4Runner of Chevrolet Captiva, automaat. Gratis luchthavenshuttle, hotelbezorging, verzekering inbegrepen.',
+    },
+    intro: {
+      en: 'Traveling with family or friends? Our two 7-seater SUVs give everyone a seat: the Toyota 4Runner and the Chevrolet Captiva. Both are automatic with air conditioning. Get picked up with our free airport shuttle or have your SUV delivered to your hotel or Airbnb.',
+      es: '¿Viajas en familia o con amigos? Nuestras dos camionetas de 7 pasajeros tienen asiento para todos: la Toyota 4Runner y la Chevrolet Captiva. Ambas son automáticas y con aire acondicionado. Te recogemos con nuestro traslado gratis desde el aeropuerto o te entregamos la camioneta en tu hotel o Airbnb.',
+      nl: 'Op reis met familie of vrienden? Onze twee 7-persoons SUV’s hebben voor iedereen een plek: de Toyota 4Runner en de Chevrolet Captiva. Beide hebben een automaat en airconditioning. We halen u op met onze gratis luchthavenshuttle of bezorgen de SUV bij uw hotel of Airbnb.',
+    },
+    guide: {
+      en: 'With all seven seats in use, luggage space gets smaller, so tell us how many suitcases you bring when you send your request. Both SUVs are for Aruba’s paved roads: off-road driving, including Arikok National Park, is not allowed under the rental terms.',
+      es: 'Con los siete asientos ocupados queda menos espacio para equipaje, así que indícanos cuántas maletas llevas al enviar tu solicitud. Ambas camionetas son para las carreteras pavimentadas de Aruba: los términos de alquiler no permiten conducir fuera de carretera, incluido el Parque Nacional Arikok.',
+      nl: 'Met alle zeven stoelen bezet is er minder bagageruimte, dus vermeld in uw aanvraag hoeveel koffers u meeneemt. Beide SUV’s zijn bedoeld voor de verharde wegen van Aruba: offroad rijden, ook in Nationaal Park Arikok, is volgens de huurvoorwaarden niet toegestaan.',
+    },
+  },
+  'jeep-wrangler-rental-aruba': {
+    carIds: ['c1791124110715'],
+    image: '/assets/car-ad-jeep.jpg',
+    price: 250,
+    seats: 5,
+    doors: 5,
+    name: { en: 'Jeep Wrangler', es: 'Jeep Wrangler', nl: 'Jeep Wrangler' },
+    category: { en: 'Jeep Wrangler rental', es: 'Alquiler de Jeep Wrangler', nl: 'Jeep Wrangler huren' },
+    title: { en: 'Jeep Wrangler Rental in Aruba | Sahara 4x4 | Next Gen', es: 'Alquiler de Jeep Wrangler en Aruba | Sahara 4x4 | Next Gen', nl: 'Jeep Wrangler huren op Aruba | Sahara 4x4 | Next Gen' },
+    heading: { en: 'Jeep Wrangler Rental in Aruba', es: 'Alquiler de Jeep Wrangler en Aruba', nl: 'Jeep Wrangler huren op Aruba' },
+    description: {
+      en: 'Rent a Jeep Wrangler Sahara in Aruba: automatic, 5 seats, unlimited mileage, insurance included. Free airport shuttle, hotel & Airbnb delivery.',
+      es: 'Alquila un Jeep Wrangler Sahara en Aruba: automático, 5 asientos, kilometraje ilimitado, seguro incluido. Traslado gratis, entrega en hotel o Airbnb.',
+      nl: 'Huur een Jeep Wrangler Sahara op Aruba: automaat, 5 zitplaatsen, onbeperkt km, verzekering inbegrepen. Gratis shuttle, bezorging bij hotel of Airbnb.',
+    },
+    intro: {
+      en: 'The Jeep Wrangler Sahara is a fun way to see Aruba: automatic, air conditioning and seats for five. Get picked up with our free airport shuttle or have your Jeep delivered to your hotel or Airbnb.',
+      es: 'El Jeep Wrangler Sahara es una forma divertida de recorrer Aruba: automático, con aire acondicionado y asientos para cinco. Te recogemos con nuestro traslado gratis desde el aeropuerto o te entregamos el Jeep en tu hotel o Airbnb.',
+      nl: 'De Jeep Wrangler Sahara is een leuke manier om Aruba te ontdekken: automaat, airconditioning en plaats voor vijf. We halen u op met onze gratis luchthavenshuttle of bezorgen de Jeep bij uw hotel of Airbnb.',
+    },
+    guide: {
+      en: 'Please keep the Jeep on Aruba’s paved roads: off-road driving, including Arikok National Park, Natural Pool and other unpaved areas, is not allowed under the rental terms.',
+      es: 'Mantén el Jeep en las carreteras pavimentadas de Aruba: los términos de alquiler no permiten conducir fuera de carretera, incluidos el Parque Nacional Arikok, la Piscina Natural y otras zonas sin pavimentar.',
+      nl: 'Houd de Jeep op de verharde wegen van Aruba: offroad rijden, ook in Nationaal Park Arikok, bij de Natural Pool en op andere onverharde wegen, is volgens de huurvoorwaarden niet toegestaan.',
+    },
+  },
+}
+
+const collectionSlugByCarId = Object.fromEntries(Object.entries(carCollections).flatMap(([slug, item]) => item.carIds.map((id) => [id, slug])))
+
+export const carCollectionSlugs = Object.keys(carCollections)
+
+// Text for a group page such as /cars/7-seater-suv-rental-aruba, or null.
+export function getCarCollection(slug, locale = 'en') {
+  const resolvedLocale = ['es', 'nl'].includes(locale) ? locale : 'en'
+  const item = carCollections[slug]
+  if (!item) return null
+  return {
+    slug,
+    carIds: item.carIds,
+    heading: item.heading[resolvedLocale],
+    intro: item.intro[resolvedLocale],
+    guide: item.guide[resolvedLocale],
+    rental: sharedRentalGuidance[resolvedLocale],
+    guideTitle: resolvedLocale === 'es' ? 'Consejos locales para conducir' : resolvedLocale === 'nl' ? 'Lokale rijtips' : 'Local driving guidance',
+    fleetTitle: resolvedLocale === 'es' ? 'Compara otras categorías de alquiler' : resolvedLocale === 'nl' ? 'Vergelijk andere huurautocategorieën' : 'Compare other rental categories',
+    fleet: fleetCategoryLinks(resolvedLocale).filter((link) => link.id !== slug),
+  }
+}
+
+// The visible H1 of a category page (Compact Car Rental in Aruba, ...).
+export function getCarHeading(carId, locale = 'en') {
+  const resolvedLocale = ['es', 'nl'].includes(locale) ? locale : 'en'
+  return carSeo[carId]?.heading[resolvedLocale] || ''
+}
+
+export function fleetCategoryLinks(locale = 'en') {
+  return [
+    ...Object.entries(carSeo).map(([id, item]) => ({ id, name: item.name[locale], path: localizedPath(carPath(id), locale) })),
+    ...Object.entries(carCollections).map(([slug, item]) => ({ id: slug, name: item.name[locale], path: localizedPath(`/cars/${slug}`, locale) })),
+  ]
 }
 
 export function getCarSeoContent(carId, locale = 'en') {
@@ -203,11 +309,7 @@ export function getCarSeoContent(carId, locale = 'en') {
     guide: carLocalGuidance[carId][resolvedLocale],
     rental: sharedRentalGuidance[resolvedLocale],
     fleetTitle: resolvedLocale === 'es' ? 'Compara otras categorías de alquiler' : resolvedLocale === 'nl' ? 'Vergelijk andere huurautocategorieën' : 'Compare other rental categories',
-    fleet: Object.entries(carSeo).map(([id, item]) => ({
-      id,
-      name: item.name[resolvedLocale],
-      path: localizedPath(carPath(id), resolvedLocale),
-    })),
+    fleet: fleetCategoryLinks(resolvedLocale),
   }
 }
 
@@ -217,7 +319,7 @@ const fleetPageContent = {
     introLead: 'Next Gen offers free airport shuttle pickup, hotel delivery, 24/7 roadside service, included insurance, plus',
     longTerm: 'special Long Term Rental Deals',
     longTermContact: 'contact us on WhatsApp',
-    introEnd: 'Compare Aruba car rentals by daily price, passenger capacity and luggage space: compact, mid-size and full-size cars, SUVs, minivans and sprinter vans. Optional luggage delivery is available too.',
+    introEnd: 'Compare Aruba car rentals by daily price, passenger capacity and luggage space: compact, mid-size and full-size cars, SUVs, minivans and 12-passenger vans. Optional luggage delivery is available too.',
     bookingLabel: 'Request an Aruba car rental',
     termsLabel: 'Read the rental terms',
     whatsappLabel: 'Ask us on WhatsApp',
@@ -236,7 +338,7 @@ const fleetPageContent = {
     introLead: 'Next Gen ofrece traslado gratuito desde el aeropuerto, entrega en tu hotel, asistencia en carretera 24/7, seguro incluido, además de',
     longTerm: 'tarifas especiales para alquileres de larga duración',
     longTermContact: 'contáctanos por WhatsApp',
-    introEnd: 'Compara el alquiler de autos en Aruba por tarifa diaria, capacidad de pasajeros y espacio para equipaje: autos compactos, medianos y grandes, SUV, minivanes y vans Sprinter. También ofrecemos entrega opcional de equipaje.',
+    introEnd: 'Compara el alquiler de autos en Aruba por tarifa diaria, capacidad de pasajeros y espacio para equipaje: autos compactos, medianos y grandes, SUV, minivanes y vans de 12 pasajeros. También ofrecemos entrega opcional de equipaje.',
     bookingLabel: 'Solicitar un auto de alquiler en Aruba',
     termsLabel: 'Leer los términos de alquiler',
     whatsappLabel: 'Pregúntanos por WhatsApp',
@@ -255,7 +357,7 @@ const fleetPageContent = {
     introLead: 'Next Gen biedt een gratis luchthavenshuttle, bezorging bij uw hotel, 24/7 pechhulp, verzekering inbegrepen, plus',
     longTerm: 'speciale tarieven voor langetermijnhuur',
     longTermContact: 'neem contact met ons op via WhatsApp',
-    introEnd: 'Vergelijk huurauto’s op Aruba op dagtarief, aantal passagiers en bagageruimte: compacte auto’s, middenklassers, ruime auto’s, SUV’s, minivans en Sprinter personenbussen. Optionele bagagebezorging is ook mogelijk.',
+    introEnd: 'Vergelijk huurauto’s op Aruba op dagtarief, aantal passagiers en bagageruimte: compacte auto’s, middenklassers, ruime auto’s, SUV’s, minivans en 12-persoons bussen. Optionele bagagebezorging is ook mogelijk.',
     bookingLabel: 'Vraag een huurauto op Aruba aan',
     termsLabel: 'Lees de huurvoorwaarden',
     whatsappLabel: 'Vraag het ons via WhatsApp',
@@ -287,54 +389,54 @@ const routeMeta = {
       title: 'Next Gen Car Rental Aruba | Airport Pickup and Hotel Delivery',
       heading: `${homeHero.en.lead} ${homeHero.en.place}`,
       description: localeInfo.en.siteDescription,
-      imageAlt: 'Next Gen Auto rental cars in Aruba',
+      imageAlt: 'Next Gen rental cars in Aruba',
       breadcrumbs: [['Home', '/']],
     },
     '/cars': {
       title: 'Aruba Car Rentals | Rental Cars, SUVs & Vans | Airport Pickup',
       heading: 'Aruba Car Rentals for Every Kind of Aruba Vacation',
-      description: 'Compare Aruba car rentals from Next Gen Auto, including compact cars, SUVs, minivans and passenger vans, with airport shuttle pickup and hotel delivery.',
+      description: 'Compare Aruba car rentals from Next Gen, including compact cars, SUVs, minivans and passenger vans, with airport shuttle pickup and hotel delivery.',
       breadcrumbs: [['Home', '/'], ['Aruba Car Rentals', '/cars']],
     },
     '/booking': {
-      title: 'Book a Car Rental in Aruba | Next Gen Auto',
+      title: 'Book a Car Rental in Aruba | Next Gen Car Rental Aruba',
       heading: 'Book your Aruba car rental',
       description: 'Request your Aruba car rental online with pickup date, return date, vehicle category, add-ons, flight details, and a response within 24 hours.',
       breadcrumbs: [['Home', '/'], ['Book Now', '/booking']],
     },
     '/booking/confirmed': {
-      title: 'Booking Request Received | Next Gen Auto',
+      title: 'Booking Request Received | Next Gen',
       heading: 'Booking request received',
-      description: 'Your Aruba car rental request has been received by Next Gen Auto.',
+      description: 'Your Aruba car rental request has been received by Next Gen.',
       robots: 'noindex, nofollow',
     },
     '/about': {
-      title: 'About Next Gen Auto | Aruba Car Rental Agency',
+      title: 'About Next Gen Car Rental Aruba | Family-Owned',
       heading: 'A family-owned car rental agency in Aruba',
-      description: 'Meet Next Gen Auto, a family-owned Aruba car rental agency offering clean vehicles, straightforward pricing, and flexible island pickup options.',
+      description: 'Meet Next Gen, a family-owned Aruba car rental agency offering clean vehicles, straightforward pricing, and flexible island pickup options.',
       breadcrumbs: [['Home', '/'], ['About Us', '/about']],
     },
     '/contact': {
-      title: 'Contact Next Gen Auto | Aruba Car Rental Help',
-      heading: 'Contact Next Gen Auto in Aruba',
-      description: 'Contact Next Gen Auto for Aruba car rental questions, airport pickup, hotel delivery, WhatsApp support, rental terms, and booking help.',
+      title: 'Contact Next Gen Car Rental Aruba | WhatsApp & Phone',
+      heading: 'Contact Next Gen in Aruba',
+      description: 'Contact Next Gen for Aruba car rental questions, airport pickup, hotel delivery, WhatsApp support, rental terms, and booking help.',
       breadcrumbs: [['Home', '/'], ['Contact', '/contact']],
     },
     '/faqs': {
-      title: 'Aruba Car Rental FAQs | Next Gen Auto',
+      title: 'Aruba Car Rental FAQs | Next Gen Car Rental Aruba',
       heading: 'Aruba car rental frequently asked questions',
       description: 'Get step-by-step Aruba Airport shuttle pickup instructions and answers about booking confirmation, WhatsApp, insurance, driver requirements, and cancellations.',
       breadcrumbs: [['Home', '/'], ['FAQs', '/faqs']],
       faq: true,
     },
     '/rental-terms': {
-      title: 'Aruba Rental Car Terms | Next Gen Auto',
+      title: 'Aruba Rental Car Terms | Next Gen Car Rental Aruba',
       heading: 'Aruba car rental terms and insurance',
-      description: 'Review Next Gen Auto rental terms for Aruba, including driver age, license requirements, deposits, fuel policy, cancellation rules, insurance, and road use.',
+      description: 'Review Next Gen rental terms for Aruba, including driver age, license requirements, deposits, fuel policy, cancellation rules, insurance, and road use.',
       breadcrumbs: [['Home', '/'], ['Rental Terms', '/rental-terms']],
     },
     '/privacy-policy': {
-      title: 'Privacy Policy | Next Gen Auto Aruba',
+      title: 'Privacy Policy | Next Gen Car Rental Aruba',
       heading: 'Privacy and cookie policy',
       description: 'Read how Next Gen Auto and Next Gen Vacations and More VBA handle booking information, contact details, analytics, cookies, and privacy requests.',
       breadcrumbs: [['Home', '/'], ['Privacy Policy', '/privacy-policy']],
@@ -350,57 +452,57 @@ const routeMeta = {
   },
   es: {
     '/': {
-      title: 'Alquiler de Autos en Aruba | Next Gen Auto',
+      title: 'Alquiler de Autos en Aruba | Next Gen Car Rental Aruba',
       heading: `${homeHero.es.lead} ${homeHero.es.place}`,
       description: localeInfo.es.siteDescription,
-      imageAlt: 'Autos de alquiler de Next Gen Auto en Aruba',
+      imageAlt: 'Autos de alquiler de Next Gen en Aruba',
       breadcrumbs: [['Inicio', '/']],
     },
     '/cars': {
       title: 'Autos de Alquiler en Aruba | Compactos, SUV y Vans',
       heading: 'Autos de alquiler en Aruba para todo tipo de vacaciones',
-      description: 'Compara autos de alquiler en Aruba de Next Gen Auto: compactos, medianos, SUV, minivanes y vans Sprinter con tarifas diarias transparentes.',
+      description: 'Compara autos de alquiler en Aruba de Next Gen: compactos, medianos, SUV, minivanes y vans de 12 pasajeros con tarifas diarias claras.',
       breadcrumbs: [['Inicio', '/'], ['Flota', '/cars']],
     },
     '/booking': {
-      title: 'Alquiler de autos en Aruba | Reserva con Next Gen Auto',
+      title: 'Alquiler de autos en Aruba | Reserva con Next Gen',
       heading: 'Reserva tu auto de alquiler en Aruba',
       description: 'Solicita tu auto de alquiler en Aruba con fechas, categoría, extras, datos de vuelo y respuesta a tu solicitud dentro de 24 horas.',
       breadcrumbs: [['Inicio', '/'], ['Reservar ahora', '/booking']],
     },
     '/booking/confirmed': {
-      title: 'Solicitud de Reserva Recibida | Next Gen Auto',
+      title: 'Solicitud de Reserva Recibida | Next Gen',
       heading: 'Solicitud de reserva recibida',
-      description: 'Next Gen Auto recibió tu solicitud de alquiler de auto en Aruba.',
+      description: 'Next Gen recibió tu solicitud de alquiler de auto en Aruba.',
       robots: 'noindex, nofollow',
     },
     '/about': {
-      title: 'Sobre Next Gen Auto | Agencia de Alquiler en Aruba',
+      title: 'Sobre Next Gen Car Rental Aruba | Empresa Familiar',
       heading: 'Agencia familiar de alquiler de autos en Aruba',
-      description: 'Conoce Next Gen Auto, una agencia familiar de alquiler de autos en Aruba con vehículos limpios, precios claros y recogida flexible.',
+      description: 'Conoce Next Gen, una agencia familiar de alquiler de autos en Aruba con vehículos limpios, precios claros y recogida flexible.',
       breadcrumbs: [['Inicio', '/'], ['Sobre nosotros', '/about']],
     },
     '/contact': {
-      title: 'Contacto Next Gen Auto | Alquiler de Autos en Aruba',
-      heading: 'Contacta a Next Gen Auto en Aruba',
-      description: 'Contacta a Next Gen Auto para alquiler de autos en Aruba, recogida en el aeropuerto, entrega en hoteles y asistencia por WhatsApp.',
+      title: 'Contacto | Next Gen Car Rental Aruba',
+      heading: 'Contacta a Next Gen en Aruba',
+      description: 'Contacta a Next Gen para alquiler de autos en Aruba, recogida en el aeropuerto, entrega en hoteles y asistencia por WhatsApp.',
       breadcrumbs: [['Inicio', '/'], ['Contacto', '/contact']],
     },
     '/faqs': {
-      title: 'Preguntas sobre Alquiler de Autos en Aruba | Next Gen Auto',
+      title: 'Preguntas sobre Alquiler de Autos en Aruba | Next Gen',
       heading: 'Preguntas frecuentes sobre alquiler de autos en Aruba',
       description: 'Consulta instrucciones paso a paso para la recogida con traslado en el Aeropuerto de Aruba y respuestas sobre reservas, WhatsApp, seguros y cancelaciones.',
       breadcrumbs: [['Inicio', '/'], ['Preguntas frecuentes', '/faqs']],
       faq: true,
     },
     '/rental-terms': {
-      title: 'Términos de Alquiler de Autos en Aruba | Next Gen Auto',
+      title: 'Términos de Alquiler de Autos en Aruba | Next Gen',
       heading: 'Términos y seguro para alquilar un auto en Aruba',
-      description: 'Consulta los términos de alquiler de Next Gen Auto: edad, licencia, depósito, combustible, cancelación, seguro y uso del vehículo.',
+      description: 'Consulta los términos de alquiler de Next Gen: edad, licencia, depósito, combustible, cancelación, seguro y uso del vehículo.',
       breadcrumbs: [['Inicio', '/'], ['Términos de alquiler', '/rental-terms']],
     },
     '/privacy-policy': {
-      title: 'Política de Privacidad | Next Gen Auto Aruba',
+      title: 'Política de Privacidad | Next Gen Car Rental Aruba',
       heading: 'Política de privacidad y cookies',
       description: 'Conoce cómo Next Gen Auto y Next Gen Vacations and More VBA tratan datos de reservas, contacto, analítica, cookies y solicitudes de privacidad.',
       breadcrumbs: [['Inicio', '/'], ['Política de privacidad', '/privacy-policy']],
@@ -416,57 +518,57 @@ const routeMeta = {
   },
   nl: {
     '/': {
-      title: 'Auto huren op Aruba | Next Gen Auto autoverhuur',
+      title: 'Auto huren op Aruba | Next Gen Car Rental Aruba',
       heading: `${homeHero.nl.lead} ${homeHero.nl.place}`,
       description: localeInfo.nl.siteDescription,
-      imageAlt: 'Huurauto’s van Next Gen Auto op Aruba',
+      imageAlt: 'Huurauto’s van Next Gen op Aruba',
       breadcrumbs: [['Home', '/']],
     },
     '/cars': {
       title: 'Autoverhuur Aruba | Compacte auto, SUV en personenbus',
       heading: 'Huurauto’s op Aruba voor elke soort vakantie',
-      description: 'Vergelijk huurauto’s op Aruba bij Next Gen Auto: compacte auto’s, middenklasse auto’s, SUV’s, minivans en personenbussen met transparante dagtarieven.',
+      description: 'Vergelijk huurauto’s op Aruba bij Next Gen: compacte auto’s, middenklasse auto’s, SUV’s, minivans en personenbussen met transparante dagtarieven.',
       breadcrumbs: [['Home', '/'], ['Wagenpark', '/cars']],
     },
     '/booking': {
-      title: 'Auto huren op Aruba | Boek bij Next Gen Auto',
+      title: 'Auto huren op Aruba | Boek bij Next Gen',
       heading: 'Boek uw huurauto op Aruba',
       description: 'Vraag online een huurauto op Aruba aan met uw datums, voertuigcategorie, extra’s en vluchtgegevens. U ontvangt binnen 24 uur antwoord over de beschikbaarheid.',
       breadcrumbs: [['Home', '/'], ['Nu boeken', '/booking']],
     },
     '/booking/confirmed': {
-      title: 'Boekingsaanvraag ontvangen | Next Gen Auto',
+      title: 'Boekingsaanvraag ontvangen | Next Gen',
       heading: 'Boekingsaanvraag ontvangen',
-      description: 'Next Gen Auto heeft uw aanvraag voor een huurauto op Aruba ontvangen.',
+      description: 'Next Gen heeft uw aanvraag voor een huurauto op Aruba ontvangen.',
       robots: 'noindex, nofollow',
     },
     '/about': {
-      title: 'Over Next Gen Auto | Autoverhuur op Aruba',
+      title: 'Over Next Gen Car Rental Aruba | Familiebedrijf',
       heading: 'Familiebedrijf voor autoverhuur op Aruba',
-      description: 'Maak kennis met Next Gen Auto, een familiebedrijf voor autoverhuur op Aruba met schone huurauto’s, duidelijke prijzen en flexibele ophaalmogelijkheden.',
+      description: 'Maak kennis met Next Gen, een familiebedrijf voor autoverhuur op Aruba met schone huurauto’s, duidelijke prijzen en flexibele ophaalmogelijkheden.',
       breadcrumbs: [['Home', '/'], ['Over ons', '/about']],
     },
     '/contact': {
-      title: 'Contact Next Gen Auto | Huurauto op Aruba',
-      heading: 'Neem contact op met Next Gen Auto op Aruba',
-      description: 'Neem contact op met Next Gen Auto over een huurauto op Aruba, ophalen bij de luchthaven, hotelbezorging, WhatsApp-service en hulp bij uw boeking.',
+      title: 'Contact | Next Gen Car Rental Aruba',
+      heading: 'Neem contact op met Next Gen op Aruba',
+      description: 'Neem contact op met Next Gen over een huurauto op Aruba, ophalen bij de luchthaven, hotelbezorging, WhatsApp-service en hulp bij uw boeking.',
       breadcrumbs: [['Home', '/'], ['Contact', '/contact']],
     },
     '/faqs': {
-      title: 'Veelgestelde vragen over autohuur op Aruba | Next Gen Auto',
+      title: 'Veelgestelde vragen over autohuur op Aruba | Next Gen',
       heading: 'Veelgestelde vragen over een auto huren op Aruba',
       description: 'Lees stapsgewijze instructies voor de luchthavenshuttle op Aruba en antwoorden over boekingen, WhatsApp, verzekering, bestuurders en annuleren.',
       breadcrumbs: [['Home', '/'], ['Veelgestelde vragen', '/faqs']],
       faq: true,
     },
     '/rental-terms': {
-      title: 'Huurvoorwaarden auto Aruba | Next Gen Auto',
+      title: 'Huurvoorwaarden auto Aruba | Next Gen Car Rental Aruba',
       heading: 'Huurvoorwaarden en verzekering voor autohuur op Aruba',
-      description: 'Lees de huurvoorwaarden van Next Gen Auto voor leeftijd, rijbewijs, borg, brandstof, annulering, verzekering en gebruik van uw huurauto op Aruba.',
+      description: 'Lees de huurvoorwaarden van Next Gen voor leeftijd, rijbewijs, borg, brandstof, annulering, verzekering en gebruik van uw huurauto op Aruba.',
       breadcrumbs: [['Home', '/'], ['Huurvoorwaarden', '/rental-terms']],
     },
     '/privacy-policy': {
-      title: 'Privacybeleid | Next Gen Auto Aruba',
+      title: 'Privacybeleid | Next Gen Car Rental Aruba',
       heading: 'Privacy- en cookiebeleid',
       description: 'Lees hoe Next Gen Auto en Next Gen Vacations and More VBA omgaan met boekingsgegevens, contactgegevens, analytics, cookies en privacyverzoeken.',
       breadcrumbs: [['Home', '/'], ['Privacybeleid', '/privacy-policy']],
@@ -512,6 +614,7 @@ const baseIndexedPaths = [
   { path: '/cars', priority: '0.9' },
   { path: AIRPORT_PAGE_PATH, priority: '0.9' },
   ...Object.keys(carSeo).map((id) => ({ path: carPath(id), priority: '0.8' })),
+  ...Object.keys(carCollections).map((slug) => ({ path: `/cars/${slug}`, priority: '0.8' })),
   { path: '/about', priority: '0.7' },
   { path: '/contact', priority: '0.7' },
   { path: '/faqs', priority: '0.7' },
@@ -540,7 +643,7 @@ function byLocale(locale, values) {
 }
 
 export function carPath(carId) {
-  return `/cars/${carSeo[carId]?.slug || carId}`
+  return `/cars/${carSeo[carId]?.slug || collectionSlugByCarId[carId] || carId}`
 }
 
 export function carIdFromRoute(routeValue) {
@@ -556,6 +659,7 @@ export function getCanonicalPath(pathname) {
     const routeValue = decodeURIComponent(basePath.split('/')[2] || '')
     const carId = carIdFromRoute(routeValue)
     if (carSeo[carId]) return localizedPath(carPath(carId), locale)
+    if (carCollections[routeValue]) return localizedPath(`/cars/${routeValue}`, locale)
   }
   return localizedPath(basePath, locale)
 }
@@ -581,23 +685,15 @@ export function getSeoMeta(pathname) {
       const name = car.name[locale]
       return {
         locale,
-        title: byLocale(locale, {
-          en: `${/van|suv/i.test(name) ? name : `${name} Car`} Rental in Aruba | Airport Pickup | Next Gen`,
-          es: `Alquiler de ${name} en Aruba | ${brandName}`,
-          nl: `${name} huren op Aruba | ${brandName}`,
-        }),
-        heading: byLocale(locale, {
-          en: `${name} rental in Aruba`,
-          es: `Alquiler de ${name} en Aruba`,
-          nl: `${name} huren op Aruba`,
-        }),
+        title: car.title[locale],
+        heading: car.heading[locale],
         description: car.description[locale],
         canonicalPath: localizedPath(carPath(carId), locale),
         image: `${canonicalOrigin}${car.image}`,
         imageAlt: byLocale(locale, {
-          en: `${name} rental car from Next Gen Auto in Aruba`,
-          es: `${name} de alquiler de Next Gen Auto en Aruba`,
-          nl: `${name} huurauto van Next Gen Auto op Aruba`,
+          en: `${name} rental car from Next Gen in Aruba`,
+          es: `${name} de alquiler de Next Gen en Aruba`,
+          nl: `${name} huurauto van Next Gen op Aruba`,
         }),
         carId,
         breadcrumbs: [
@@ -606,6 +702,26 @@ export function getSeoMeta(pathname) {
           [name, carPath(carId)],
         ],
       }
+    }
+  }
+  const collection = basePath.startsWith('/cars/') && carCollections[decodeURIComponent(basePath.split('/')[2] || '')]
+  if (collection) {
+    const slug = decodeURIComponent(basePath.split('/')[2])
+    const name = collection.name[locale]
+    return {
+      locale,
+      title: collection.title[locale],
+      heading: collection.heading[locale],
+      description: collection.description[locale],
+      canonicalPath: localizedPath(`/cars/${slug}`, locale),
+      image: `${canonicalOrigin}${collection.image}`,
+      imageAlt: byLocale(locale, { en: `${name} rental in Aruba from Next Gen`, es: `${name} de alquiler de Next Gen en Aruba`, nl: `${name} huren bij Next Gen op Aruba` }),
+      collectionSlug: slug,
+      breadcrumbs: [
+        [byLocale(locale, { en: 'Home', es: 'Inicio', nl: 'Home' }), '/'],
+        [byLocale(locale, { en: 'Fleet', es: 'Flota', nl: 'Wagenpark' }), '/cars'],
+        [name, `/cars/${slug}`],
+      ],
     }
   }
   const route = routeMeta[locale][basePath]
@@ -639,9 +755,9 @@ export function getSeoHead(pathname, settings = {}) {
   const image = meta.image || heroUrl
   const isVehicleImage = image.endsWith('.webp')
   const imageAlt = meta.imageAlt || byLocale(locale, {
-    en: 'Next Gen Auto car rental in Aruba',
-    es: 'Autos de alquiler de Next Gen Auto en Aruba',
-    nl: 'Huurauto’s van Next Gen Auto op Aruba',
+    en: 'Next Gen car rental in Aruba',
+    es: 'Autos de alquiler de Next Gen en Aruba',
+    nl: 'Huurauto’s van Next Gen op Aruba',
   })
   return {
     title: meta.title,
@@ -661,7 +777,7 @@ export function getSeoHead(pathname, settings = {}) {
     robots: meta.robots || 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
     openGraph: {
       type: meta.carId ? 'product' : 'website',
-      siteName: brandName,
+      siteName: seoBusinessName,
       locale: byLocale(locale, { en: 'en_AW', es: 'es_AW', nl: 'nl_AW' }),
       localeAlternates: ['en_AW', 'es_AW', 'nl_AW'].filter((value) => value !== byLocale(locale, { en: 'en_AW', es: 'es_AW', nl: 'nl_AW' })),
       localeAlternate: ['en_AW', 'es_AW', 'nl_AW'].find((value) => value !== byLocale(locale, { en: 'en_AW', es: 'es_AW', nl: 'nl_AW' })),
@@ -739,9 +855,10 @@ export function renderStaticSeoBody(pathname) {
   const pathFor = (path) => localizedPath(path, locale)
   const basePath = normalizePath(stripLocalePath(pathname))
   const extra = staticRouteContent(basePath, meta, locale)
-  const fleetLinks = Object.entries(carSeo).map(([id, car]) => (
-    `<a href="${pathFor(carPath(id))}">${escapeHtml(car.category[locale])}</a>`
-  )).join('\n      ')
+  const fleetLinks = [
+    ...Object.entries(carSeo).map(([id, car]) => `<a href="${pathFor(carPath(id))}">${escapeHtml(car.category[locale])}</a>`),
+    ...Object.entries(carCollections).map(([slug, item]) => `<a href="${pathFor(`/cars/${slug}`)}">${escapeHtml(item.category[locale])}</a>`),
+  ].join('\n      ')
   return `<div class="static-seo-shell">
   <header class="static-seo-header">
     <a href="${pathFor('/')}" aria-label="Next Gen Auto"><img src="/assets/next-gen-logo-wordmark.png" alt="Next Gen Auto" width="180" height="52"></a>
@@ -764,7 +881,7 @@ export function renderStaticSeoBody(pathname) {
     <p>${escapeHtml(meta.description)}</p>
     ${extra}
     <nav class="static-seo-related" aria-label="${byLocale(locale, { en: 'Related pages', es: 'Páginas relacionadas', nl: 'Gerelateerde pagina’s' })}">
-      <h2>${byLocale(locale, { en: 'Explore Next Gen Auto', es: 'Explora Next Gen Auto', nl: 'Ontdek Next Gen Auto' })}</h2>
+      <h2>${byLocale(locale, { en: 'Explore Next Gen', es: 'Explora Next Gen', nl: 'Ontdek Next Gen' })}</h2>
       <a href="${pathFor('/booking')}">${escapeHtml(nav.booking)}</a>
       <a href="${pathFor('/cars')}">${escapeHtml(nav.fleet)}</a>
       <a href="${pathFor('/faqs')}">${escapeHtml(nav.faqs)}</a>
@@ -776,14 +893,15 @@ export function renderStaticSeoBody(pathname) {
     </nav>
   </main>
   <footer class="static-seo-footer">
-    <p>© 2026 Next Gen Auto · ${legalBusinessName}</p>
+    <p>© 2026 Next Gen Car Rental Aruba · ${legalBusinessName}</p>
     <a href="${pathFor('/privacy-policy')}">${escapeHtml(nav.privacy)}</a>
   </footer>
 </div>`
 }
 
 // The slug of each car page, for laying live prices over the structured data.
-export const carSlugById = Object.fromEntries(Object.entries(carSeo).map(([id, car]) => [id, car.slug]))
+// Car id -> the page that shows its price. Group pages show their lowest price.
+export const carSlugById = { ...Object.fromEntries(Object.entries(carSeo).map(([id, car]) => [id, car.slug])), ...collectionSlugByCarId }
 
 // `carPrices` maps car page slugs to the daily price customers see. Until it
 // is known (null), car offers are published without a price.
@@ -843,6 +961,19 @@ function staticRouteContent(basePath, meta, locale) {
       </nav>
       <h2>${byLocale(locale, { en: 'Our Aruba car rentals', es: 'Nuestros autos de alquiler en Aruba', nl: 'Onze huurauto’s op Aruba' })}</h2>
       ${cars}
+    </section>`
+  }
+  if (meta.collectionSlug) {
+    const content = getCarCollection(meta.collectionSlug, locale)
+    return `<section>
+      <img src="${carCollections[meta.collectionSlug].image}" alt="${escapeAttribute(meta.imageAlt)}" width="1200" height="900">
+      <p>${escapeHtml(content.intro)}</p>
+      <ul>${content.carIds.map((id) => `<li><a href="${pathFor('/booking')}?car=${id}">${byLocale(locale, { en: 'Request this vehicle', es: 'Solicitar este vehículo', nl: 'Dit voertuig aanvragen' })}</a></li>`).join('')}</ul>
+      <h2>${escapeHtml(content.guideTitle)}</h2>
+      <p>${escapeHtml(content.guide)}</p>
+      <p>${escapeHtml(content.rental)}</p>
+      <h3>${escapeHtml(content.fleetTitle)}</h3>
+      <ul>${content.fleet.map((item) => `<li><a href="${item.path}">${escapeHtml(item.name)}</a></li>`).join('')}</ul>
     </section>`
   }
   if (meta.carId) {
@@ -952,25 +1083,25 @@ function staticRouteContent(basePath, meta, locale) {
       en: {
         heading: 'Choose the right rental car for Aruba',
         paragraphs: [
-          'Next Gen Auto provides compact cars, mid-size cars, full-size cars, SUVs, mini-vans, and passenger vans for couples, families, and groups visiting Aruba. Daily prices and vehicle details are shown before you send a booking request.',
+          'Next Gen provides compact cars, mid-size cars, full-size cars, SUVs, mini-vans, and passenger vans for couples, families, and groups visiting Aruba. Daily prices and vehicle details are shown before you send a booking request.',
           'Choose airport shuttle pickup, hotel or Airbnb delivery, transportation from your accommodation to our office, or office walk-in service. Basic Third-Party Liability, unlimited island mileage, and roadside help are included or explained before pickup.',
-          'Online requests are reviewed by the local team for vehicle availability and trip details. Your reservation becomes final only after Next Gen Auto sends the official confirmation email, normally within 24 hours.',
+          'Online requests are reviewed by the local team for vehicle availability and trip details. Your reservation becomes final only after Next Gen sends the official confirmation email, normally within 24 hours.',
         ],
       },
       es: {
         heading: 'Elige el auto de alquiler ideal para Aruba',
         paragraphs: [
-          'Next Gen Auto ofrece autos compactos, medianos y grandes, SUV, minivanes y vans de pasajeros para parejas, familias y grupos que visitan Aruba. Las tarifas diarias y los detalles del vehículo se muestran antes de enviar la solicitud.',
+          'Next Gen ofrece autos compactos, medianos y grandes, SUV, minivanes y vans de pasajeros para parejas, familias y grupos que visitan Aruba. Las tarifas diarias y los detalles del vehículo se muestran antes de enviar la solicitud.',
           'Elige traslado desde el aeropuerto, entrega en hotel o Airbnb, transporte desde tu alojamiento hasta nuestra oficina o recogida directa en la oficina. La Responsabilidad Civil Básica, el kilometraje ilimitado en la isla y la asistencia en carretera están incluidos o se explican antes de la recogida.',
-          'El equipo local revisa cada solicitud para confirmar la disponibilidad y los detalles del viaje. La reserva solo queda confirmada cuando Next Gen Auto envía el correo oficial, normalmente dentro de 24 horas.',
+          'El equipo local revisa cada solicitud para confirmar la disponibilidad y los detalles del viaje. La reserva solo queda confirmada cuando Next Gen envía el correo oficial, normalmente dentro de 24 horas.',
         ],
       },
       nl: {
         heading: 'Kies de juiste huurauto voor Aruba',
         paragraphs: [
-          'Next Gen Auto verhuurt compacte auto’s, middenklassers, ruime auto’s, SUV’s, minivans en personenbussen aan stellen, gezinnen en groepen die Aruba bezoeken. Dagtarieven en voertuiggegevens zijn zichtbaar voordat u een aanvraag verstuurt.',
+          'Next Gen verhuurt compacte auto’s, middenklassers, ruime auto’s, SUV’s, minivans en personenbussen aan stellen, gezinnen en groepen die Aruba bezoeken. Dagtarieven en voertuiggegevens zijn zichtbaar voordat u een aanvraag verstuurt.',
           'Kies een luchthavenshuttle, bezorging bij hotel of Airbnb, vervoer van uw verblijf naar ons kantoor of ophalen bij het kantoor. Basis WA-verzekering, onbeperkte kilometers op het eiland en pechhulp zijn inbegrepen of worden voor het ophalen duidelijk uitgelegd.',
-          'Het lokale team controleert elke aanvraag op beschikbaarheid en reisgegevens. De reservering is pas definitief nadat Next Gen Auto de officiële bevestiging per e-mail heeft gestuurd, normaal binnen 24 uur.',
+          'Het lokale team controleert elke aanvraag op beschikbaarheid en reisgegevens. De reservering is pas definitief nadat Next Gen de officiële bevestiging per e-mail heeft gestuurd, normaal binnen 24 uur.',
         ],
       },
     })}
@@ -983,7 +1114,7 @@ function staticRouteContent(basePath, meta, locale) {
         paragraphs: [
           'Start by choosing pickup and return dates at least one rental day apart. The booking flow then shows available vehicle categories, transparent daily rates, optional add-ons, and the pickup or delivery choices that match your trip.',
           'Provide the primary driver’s contact details, age, preferred language, passenger and luggage totals, and any relevant flight or hotel information. These details help the team prepare the right vehicle and coordinate an efficient handoff.',
-          'Submitting the form sends a booking request, not an instant confirmation or payment. The local team reviews availability and responds by email, normally within 24 hours. For long-term rentals or special arrangements, contact Next Gen Auto directly.',
+          'Submitting the form sends a booking request, not an instant confirmation or payment. The local team reviews availability and responds by email, normally within 24 hours. For long-term rentals or special arrangements, contact Next Gen directly.',
         ],
       },
       es: {
@@ -1009,7 +1140,7 @@ function staticRouteContent(basePath, meta, locale) {
       en: {
         heading: 'A local Aruba car rental team',
         paragraphs: [
-          'Next Gen Auto is a family-owned car rental business based at Hooiberg 26C in Santa Cruz, Aruba. The team focuses on clean, prepared vehicles, straightforward prices, flexible pickup choices, and direct communication before and during each rental.',
+          'Next Gen is a family-owned car rental business based at Hooiberg 26C in Santa Cruz, Aruba. The team focuses on clean, prepared vehicles, straightforward prices, flexible pickup choices, and direct communication before and during each rental.',
           'The fleet serves solo travelers, couples, families, and larger groups with compact cars, comfortable sedans, SUVs, mini-vans, and passenger vans. Vehicle categories are shown transparently so guests can compare space, seating, luggage needs, and daily price.',
           'Customers can request airport shuttle pickup, hotel or Airbnb delivery, or office pickup. Every online request is personally reviewed, and the team remains available by WhatsApp, phone, and email for arrival coordination and rental questions.',
         ],
@@ -1017,7 +1148,7 @@ function staticRouteContent(basePath, meta, locale) {
       es: {
         heading: 'Un equipo local de alquiler de autos en Aruba',
         paragraphs: [
-          'Next Gen Auto es una empresa familiar de alquiler de autos ubicada en Hooiberg 26C, Santa Cruz, Aruba. El equipo se enfoca en vehículos limpios y preparados, precios claros, recogidas flexibles y comunicación directa antes y durante cada alquiler.',
+          'Next Gen es una empresa familiar de alquiler de autos ubicada en Hooiberg 26C, Santa Cruz, Aruba. El equipo se enfoca en vehículos limpios y preparados, precios claros, recogidas flexibles y comunicación directa antes y durante cada alquiler.',
           'La flota atiende a viajeros solos, parejas, familias y grupos con autos compactos, sedanes cómodos, SUV, minivanes y vans de pasajeros. Las categorías muestran claramente espacio, asientos, capacidad de equipaje y tarifa diaria.',
           'Los clientes pueden solicitar traslado desde el aeropuerto, entrega en hotel o Airbnb o recogida en la oficina. Cada solicitud se revisa personalmente y el equipo está disponible por WhatsApp, teléfono y correo para coordinar la llegada y responder preguntas.',
         ],
@@ -1025,7 +1156,7 @@ function staticRouteContent(basePath, meta, locale) {
       nl: {
         heading: 'Een lokaal autoverhuurteam op Aruba',
         paragraphs: [
-          'Next Gen Auto is een familiebedrijf voor autoverhuur aan Hooiberg 26C in Santa Cruz, Aruba. Het team richt zich op schone, voorbereide voertuigen, duidelijke prijzen, flexibele ophaalmogelijkheden en rechtstreeks contact voor en tijdens elke huur.',
+          'Next Gen is een familiebedrijf voor autoverhuur aan Hooiberg 26C in Santa Cruz, Aruba. Het team richt zich op schone, voorbereide voertuigen, duidelijke prijzen, flexibele ophaalmogelijkheden en rechtstreeks contact voor en tijdens elke huur.',
           'Het wagenpark is geschikt voor soloreizigers, stellen, gezinnen en grote groepen met compacte auto’s, comfortabele sedans, SUV’s, minivans en personenbussen. Per categorie zijn ruimte, zitplaatsen, bagagemogelijkheden en dagtarief duidelijk te vergelijken.',
           'Klanten kunnen een luchthavenshuttle, bezorging bij hotel of Airbnb of ophalen bij het kantoor aanvragen. Elke aanvraag wordt persoonlijk beoordeeld. Het team is via WhatsApp, telefoon en e-mail bereikbaar voor aankomstplanning, ondersteuning onderweg en huurvragen.',
         ],
@@ -1035,7 +1166,7 @@ function staticRouteContent(basePath, meta, locale) {
   if (basePath === '/contact') {
     return renderLocalizedStaticSection(locale, {
       en: {
-        heading: 'Contact Next Gen Auto in Aruba',
+        heading: 'Contact Next Gen in Aruba',
         paragraphs: [
           'For booking questions, contact us on WhatsApp at +297 7428545 or email office@carsnextgen.com. For airport arrival and pickup coordination, contact our driver on WhatsApp at +297 5614064.',
           'The rental office is at Hooiberg 26C, Santa Cruz, Aruba. Standard support hours are Monday through Sunday from 7:00 AM to 9:00 PM, with after-hours pickup or return available when arranged in advance.',
@@ -1043,7 +1174,7 @@ function staticRouteContent(basePath, meta, locale) {
         ],
       },
       es: {
-        heading: 'Contacta a Next Gen Auto en Aruba',
+        heading: 'Contacta a Next Gen en Aruba',
         paragraphs: [
           'Para consultas sobre reservas, contáctenos por WhatsApp al +297 7428545 o por correo a office@carsnextgen.com. Para coordinar la llegada y recogida en el aeropuerto, contacte al conductor por WhatsApp al +297 5614064.',
           'La oficina está en Hooiberg 26C, Santa Cruz, Aruba. El horario habitual de atención es de lunes a domingo, de 7:00 a. m. a 9:00 p. m. La recogida o devolución fuera de horario puede organizarse con anticipación.',
@@ -1051,7 +1182,7 @@ function staticRouteContent(basePath, meta, locale) {
         ],
       },
       nl: {
-        heading: 'Neem contact op met Next Gen Auto op Aruba',
+        heading: 'Neem contact op met Next Gen op Aruba',
         paragraphs: [
           'Neem voor vragen over boekingen contact met ons op via WhatsApp op +297 7428545 of per e-mail via office@carsnextgen.com. Neem voor aankomst en ophalen op de luchthaven contact op met onze chauffeur via WhatsApp op +297 5614064.',
           'Het verhuurkantoor is gevestigd aan Hooiberg 26C, Santa Cruz, Aruba. De normale ondersteuningstijden zijn dagelijks van 07.00 tot 21.00 uur. Ophalen of inleveren buiten deze tijden is mogelijk wanneer dit vooraf is afgesproken.',
@@ -1137,7 +1268,8 @@ function buildJsonLd(meta, canonicalUrl, settings = {}) {
     {
       '@type': 'Organization',
       '@id': `${canonicalOrigin}/#organization`,
-      name: brandName,
+      name: seoBusinessName,
+      alternateName: logoBrandName,
       legalName: legalBusinessName,
       description,
       url: canonicalOrigin,
@@ -1160,8 +1292,8 @@ function buildJsonLd(meta, canonicalUrl, settings = {}) {
     {
       '@type': 'WebSite',
       '@id': `${canonicalOrigin}/#website`,
-      name: brandName,
-      alternateName: seoBusinessName,
+      name: seoBusinessName,
+      alternateName: logoBrandName,
       url: canonicalOrigin,
       publisher: { '@id': `${canonicalOrigin}/#organization` },
       inLanguage: ['en-AW', 'es-AW', 'nl-AW'],
@@ -1202,7 +1334,7 @@ function buildJsonLd(meta, canonicalUrl, settings = {}) {
       },
       hasOfferCatalog: {
         '@type': 'OfferCatalog',
-        name: byLocale(locale, { en: 'Next Gen Auto rental fleet', es: 'Flota de alquiler de Next Gen Auto', nl: 'Wagenpark van Next Gen Auto' }),
+        name: byLocale(locale, { en: 'Next Gen rental fleet', es: 'Flota de alquiler de Next Gen', nl: 'Wagenpark van Next Gen' }),
         itemListElement: Object.entries(carSeo).map(([id, car]) => ({
           '@type': 'Offer',
           price: car.price,
@@ -1223,7 +1355,7 @@ function buildJsonLd(meta, canonicalUrl, settings = {}) {
     graph.push({
       '@type': 'ItemList',
       '@id': `${canonicalUrl}#fleet`,
-      name: byLocale(locale, { en: 'Aruba Car Rentals from Next Gen Auto', es: 'Autos de alquiler en Aruba de Next Gen Auto', nl: 'Huurauto’s op Aruba van Next Gen Auto' }),
+      name: byLocale(locale, { en: 'Aruba Car Rentals from Next Gen', es: 'Autos de alquiler en Aruba de Next Gen', nl: 'Huurauto’s op Aruba van Next Gen' }),
       numberOfItems: Object.keys(carSeo).length,
       itemListOrder: 'https://schema.org/ItemListOrderAscending',
       itemListElement: Object.entries(carSeo).map(([id, car], index) => ({
@@ -1238,7 +1370,7 @@ function buildJsonLd(meta, canonicalUrl, settings = {}) {
           description: car.description[locale],
           brand: {
             '@type': 'Brand',
-            name: brandName,
+            name: seoBusinessName,
           },
           category: car.category[locale],
           offers: {
@@ -1295,7 +1427,7 @@ function buildJsonLd(meta, canonicalUrl, settings = {}) {
       description: car.description[locale],
       brand: {
         '@type': 'Brand',
-        name: brandName,
+        name: seoBusinessName,
       },
       category: car.category[locale],
       vehicleSeatingCapacity: car.seats,
@@ -1313,6 +1445,40 @@ function buildJsonLd(meta, canonicalUrl, settings = {}) {
         priceSpecification: {
           '@type': 'UnitPriceSpecification',
           price: car.price,
+          priceCurrency: 'USD',
+          unitText: byLocale(locale, { en: 'day', es: 'día', nl: 'dag' }),
+        },
+      },
+    })
+  }
+
+  if (meta.collectionSlug && carCollections[meta.collectionSlug]) {
+    const item = carCollections[meta.collectionSlug]
+    graph.push({
+      '@type': 'Product',
+      '@id': `${canonicalUrl}#product`,
+      name: item.heading[locale],
+      image: `${canonicalOrigin}${item.image}`,
+      description: item.description[locale],
+      brand: {
+        '@type': 'Brand',
+        name: seoBusinessName,
+      },
+      category: item.category[locale],
+      vehicleSeatingCapacity: item.seats,
+      numberOfDoors: item.doors,
+      vehicleTransmission: byLocale(locale, { en: 'Automatic', es: 'Automático', nl: 'Automaat' }),
+      offers: {
+        '@type': 'Offer',
+        '@id': `${canonicalUrl}#offer`,
+        url: canonicalUrl,
+        priceCurrency: 'USD',
+        price: item.price,
+        availability: 'https://schema.org/InStock',
+        itemCondition: 'https://schema.org/UsedCondition',
+        priceSpecification: {
+          '@type': 'UnitPriceSpecification',
+          price: item.price,
           priceCurrency: 'USD',
           unitText: byLocale(locale, { en: 'day', es: 'día', nl: 'dag' }),
         },

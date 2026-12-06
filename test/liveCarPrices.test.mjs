@@ -40,6 +40,8 @@ test('only active cars with a valid price and a car page get a live price', () =
   assert.deepEqual(carPricesBySlug(liveCars, carSlugById), {
     'compact-car-rental-aruba': 50,
     'mid-size-car-rental-aruba': 60.5,
+    // The Captiva is shown on the 7-seater page.
+    '7-seater-suv-rental-aruba': 139,
   })
   assert.deepEqual(carPricesBySlug(null, carSlugById), {})
 })

@@ -134,10 +134,10 @@ test('Dutch routes publish natural Dutch metadata and complete reciprocal hrefla
 
 test('the sitemap includes every English and Spanish route with hreflang pairs', () => {
   const xml = getSitemapXml('2026-07-24')
-  assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'en').length, 15)
-  assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'es').length, 15)
-  assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'nl').length, 15)
-  assert.equal([...xml.matchAll(/<loc>/g)].length, 45)
+  assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'en').length, 17)
+  assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'es').length, 17)
+  assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'nl').length, 17)
+  assert.equal([...xml.matchAll(/<loc>/g)].length, 51)
   assert.match(xml, /xmlns:xhtml="http:\/\/www\.w3\.org\/1999\/xhtml"/)
   assert.match(xml, /hreflang="es-AW" href="https:\/\/carsnextgen\.com\/es\/booking"/)
   assert.match(xml, /hreflang="en-AW" href="https:\/\/carsnextgen\.com\/booking"/)
@@ -291,4 +291,36 @@ test('the Aruba Airport landing page is indexed in every language with its own F
     const faq = head.jsonLd['@graph'].find((node) => node['@type'] === 'FAQPage')
     assert.ok(faq.mainEntity.some((item) => /Aeromall/.test(item.acceptedAnswer.text)))
   }
+})
+
+test('7-seater SUV and Jeep group pages have their own titles, headings and sitemap entries', async () => {
+  const { carPath, getCarCollection } = await import('../src/seo.js')
+  const suv = getSeoHead('/cars/7-seater-suv-rental-aruba')
+  assert.equal(suv.title, '7-Seater SUV Rental in Aruba | Captiva & 4Runner | Next Gen')
+  assert.equal(suv.canonical, 'https://carsnextgen.com/cars/7-seater-suv-rental-aruba')
+  assert.equal(getSeoHead('/es/cars/7-seater-suv-rental-aruba').heading || getCarCollection('7-seater-suv-rental-aruba', 'es').heading, 'Alquiler de Camioneta de 7 Pasajeros en Aruba')
+  assert.equal(getSeoHead('/cars/jeep-wrangler-rental-aruba').title, 'Jeep Wrangler Rental in Aruba | Sahara 4x4 | Next Gen')
+  assert.equal(carPath('c1794014097549'), '/cars/7-seater-suv-rental-aruba')
+  assert.equal(carPath('c1786927501402'), '/cars/7-seater-suv-rental-aruba')
+  assert.equal(carPath('c1791124110715'), '/cars/jeep-wrangler-rental-aruba')
+  const paths = indexedSeoPaths.map(({ path }) => path)
+  for (const path of ['/cars/7-seater-suv-rental-aruba', '/es/cars/jeep-wrangler-rental-aruba', '/nl/cars/7-seater-suv-rental-aruba']) assert.ok(paths.includes(path), path)
+})
+
+test('the van is called a 12-Passenger Van and car pages use natural headings', () => {
+  assert.equal(getSeoHead('/cars/sprinter-van-rental-aruba').title, '12-Passenger Van Rental in Aruba | Airport Pickup | Next Gen')
+  assert.equal(getSeoHead('/es/cars/full-size-car-rental-aruba').title, 'Alquiler de Auto Grande en Aruba | Next Gen')
+  assert.match(getSeoHead('/').description, /^Family-owned car rental in Aruba: compact cars, SUVs & vans\. Free airport shuttle, hotel delivery, 24\/7 pickup/)
+})
+
+test('a page shared by several cars shows the lowest live daily price', async () => {
+  const { carPricesBySlug } = await import('../src/lib/liveCarPrices.js')
+  const { carSlugById } = await import('../src/seo.js')
+  const prices = carPricesBySlug([
+    { id: 'c1786927501402', status: 'active', pricePerDay: 200 },
+    { id: 'c1794014097549', status: 'active', pricePerDay: 139 },
+    { id: 'c1791124110715', status: 'active', pricePerDay: 250 },
+  ], carSlugById)
+  assert.equal(prices['7-seater-suv-rental-aruba'], 139)
+  assert.equal(prices['jeep-wrangler-rental-aruba'], 250)
 })

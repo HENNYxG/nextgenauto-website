@@ -12,7 +12,7 @@ test('localized fleet products identify the rental brand truthfully', () => {
     for (const listItem of fleet.itemListElement) {
       assert.deepEqual(listItem.item.brand, {
         '@type': 'Brand',
-        name: 'Next Gen Auto',
+        name: 'Next Gen Car Rental Aruba',
       })
     }
   }
@@ -30,7 +30,7 @@ test('localized vehicle landing pages use a Google-compatible Brand object', () 
     assert.ok(product)
     assert.deepEqual(product.brand, {
       '@type': 'Brand',
-      name: 'Next Gen Auto',
+      name: 'Next Gen Car Rental Aruba',
     })
   }
 })
