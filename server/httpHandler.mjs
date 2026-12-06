@@ -33,7 +33,7 @@ export async function handleGoogleReviews(req, res) {
       sendJson(res, 405, { error: 'Method not allowed.' }); return
     }
     const reviews = localGoogleReviewsService()
-    if (!admin) { sendJson(res, 200, { summary: await reviews.current() }); return }
+    if (!admin) { sendJson(res, 200, { summary: await reviews.current(), reviews: await reviews.highlights() }); return }
     const result = req.method === 'POST' ? await reviews.sync({ force: true }) : null
     sendJson(res, 200, { ...await reviews.status(), ...(result ? { result } : {}) })
   } catch { sendJson(res, 503, { error: 'Google reviews are temporarily unavailable.' }) }

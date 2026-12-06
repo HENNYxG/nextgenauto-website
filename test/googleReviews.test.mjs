@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createGoogleReviewsService, createD1GoogleReviewsStore, validReviewSummary, REVIEW_MAX_AGE_MS } from '../server/googleReviews.mjs'
+import { createGoogleReviewsService, createD1GoogleReviewsStore, validReviewSummary, REVIEW_MAX_AGE_MS, reviewHighlightsFrom, shortReviewerName, HIGHLIGHT_LIMIT } from '../server/googleReviews.mjs'
 import { createFileGoogleReviewsStore } from '../server/googleReviewsStore.mjs'
 import { googleReviewPresentation } from '../src/lib/googleReviewPresentation.js'
 import worker from '../worker/index.mjs'
@@ -24,14 +24,15 @@ function harness({ initial = null, environment = env, responses = [{ access_toke
 }
 const previous = { location: env.GOOGLE_BUSINESS_PROFILE_LOCATION, rating: 5, count: 598, fetchedAt: '2026-11-17T15:00:00Z' }
 
-test('refresh reads only Google aggregate fields and never returns credentials', async () => {
+test('refresh reads only the totals and highlight fields and never returns credentials', async () => {
   const h = harness()
   assert.deepEqual(await h.service.sync(), { ok: true })
   assert.equal(h.calls.length, 2)
   const url = new URL(h.calls[1].url)
   assert.equal(url.origin, 'https://mybusiness.googleapis.com')
   assert.equal(url.pathname, '/v4/accounts/123/locations/456/reviews')
-  assert.equal(url.searchParams.get('fields'), 'averageRating,totalReviewCount')
+  assert.equal(url.searchParams.get('fields'), 'averageRating,totalReviewCount,reviews(reviewer(displayName,isAnonymous),starRating,comment,createTime)')
+  assert.ok(!/photo|profile|reviewId|reviewReply/i.test(url.searchParams.get('fields')))
   assert.equal(h.calls[1].options.headers.Authorization, 'Bearer private-access')
   assert.deepEqual(await h.service.current(), { rating: 4.9, count: 599, fetchedAt: instant.toISOString() })
   assert.ok(!JSON.stringify(await h.service.status()).includes('private-access'))
@@ -53,7 +54,7 @@ test('a public cached read does not refresh Google and strips unrelated stored d
 })
 
 test('daily sync skips fresh cache, manual force refresh can update it', async () => {
-  const h = harness({ initial: { ...previous, fetchedAt: '2026-11-18T15:00:00Z' } })
+  const h = harness({ initial: { ...previous, reviews: [], fetchedAt: '2026-11-18T15:00:00Z' } })
   assert.deepEqual(await h.service.sync(), { ok: true, skipped: true })
   assert.equal(h.calls.length, 0)
   assert.deepEqual(await h.service.sync({ force: true }), { ok: true })
@@ -118,16 +119,65 @@ test('D1 cache uses its own row and protects newer successful records', async ()
   assert.match(sql, /WHERE excluded.updated_at >= site_data.updated_at/)
 })
 
-test('public Worker endpoint returns aggregates only; refresh/status require admin access', async () => {
-  const record = { ...previous, fetchedAt: new Date().toISOString(), refresh_token: 'private-do-not-expose' }
+test('public Worker endpoint returns totals and cleaned highlights only; refresh/status require admin access', async () => {
+  const storedText = 'Clean car, quick airport pickup and very friendly people all around.'
+  const record = { ...previous, fetchedAt: new Date().toISOString(), refresh_token: 'private-do-not-expose', reviews: [{ name: 'Ana P.', text: storedText, date: '2026-11-01', photo: 'https://private.example/photo.jpg' }] }
   let writes = 0
   const environment = { ...env, DB: { prepare() { return { bind() { return { first: async () => ({ value: JSON.stringify(record) }), run: async () => { writes++ } } } } } } }
   const response = await worker.fetch(new Request('https://carsnextgen.com/api/google-reviews'), environment)
   assert.equal(response.status, 200)
   assert.equal(response.headers.get('Cache-Control'), 'no-store')
-  assert.deepEqual(await response.json(), { summary: { rating: 5, count: 598, fetchedAt: record.fetchedAt } })
+  assert.deepEqual(await response.json(), { summary: { rating: 5, count: 598, fetchedAt: record.fetchedAt }, reviews: [{ name: 'Ana P.', text: storedText, date: '2026-11-01' }] })
   assert.equal(writes, 0)
   assert.equal((await worker.fetch(new Request('https://carsnextgen.com/api/google-reviews', { method: 'POST' }), environment)).status, 405)
   assert.equal((await worker.fetch(new Request('https://carsnextgen.com/api/admin/google-reviews', { method: 'POST' }), environment)).status, 404)
   assert.equal((await worker.fetch(new Request('https://admin.carsnextgen.com/api/admin/google-reviews', { method: 'POST' }), environment)).status, 401)
+})
+
+const longEnough = 'The car was spotless and the team picked us up at the airport right on time.'
+function googleReview(overrides = {}) {
+  return { reviewer: { displayName: 'Ana Perez', isAnonymous: false }, starRating: 'FIVE', comment: longEnough, createTime: '2026-11-01T10:00:00Z', ...overrides }
+}
+
+test('highlights keep only newest named five-star reviews in the customer\'s own words', () => {
+  const highlights = reviewHighlightsFrom([
+    googleReview({ createTime: '2026-10-01T10:00:00Z' }),
+    googleReview({ reviewer: { displayName: 'Sam Lee' }, createTime: '2026-11-20T10:00:00Z' }),
+    googleReview({ starRating: 'FOUR', createTime: '2026-11-25T10:00:00Z' }),
+    googleReview({ reviewer: { displayName: 'A Google User', isAnonymous: true } }),
+    googleReview({ comment: 'Great!' }),
+    googleReview({ comment: '(Translated by Google) ' + longEnough + '\n\n(Original)\nEl auto estaba impecable.' }),
+    googleReview({ comment: undefined }),
+  ])
+  assert.deepEqual(highlights, [
+    { name: 'Sam L.', text: longEnough, date: '2026-11-20' },
+    { name: 'Ana P.', text: longEnough, date: '2026-10-01' },
+  ])
+})
+
+test('highlights are capped in number and length and keep no extra reviewer data', () => {
+  const many = Array.from({ length: 20 }, (_, index) => googleReview({ createTime: `2026-11-${String(index + 1).padStart(2, '0')}T10:00:00Z` }))
+  assert.equal(reviewHighlightsFrom(many).length, HIGHLIGHT_LIMIT)
+  const [long] = reviewHighlightsFrom([googleReview({ comment: 'word '.repeat(400) })])
+  assert.ok(long.text.length <= 701)
+  assert.ok(long.text.endsWith('…'))
+  assert.deepEqual(Object.keys(long).sort(), ['date', 'name', 'text'])
+  assert.deepEqual(reviewHighlightsFrom(null), [])
+  assert.equal(reviewHighlightsFrom([googleReview({ comment: '⭐⭐⭐⭐⭐\n\n' + longEnough })])[0].text, longEnough)
+})
+
+test('reviewer names are shortened to first name and last initial', () => {
+  assert.equal(shortReviewerName('Adele Sharman (Sharmanshores)'), 'Adele S.')
+  assert.equal(shortReviewerName('Garthi SIVA'), 'Garthi S.')
+  assert.equal(shortReviewerName('arlene egan'), 'Arlene E.')
+  assert.equal(shortReviewerName('Madonna'), 'Madonna')
+  assert.equal(shortReviewerName(''), '')
+})
+
+test('sync saves highlights and refreshes records saved before highlights existed', async () => {
+  const h = harness({ initial: { ...previous, fetchedAt: '2026-11-18T15:00:00Z' }, responses: [{ access_token: 'token' }, { averageRating: 5, totalReviewCount: 600, reviews: [googleReview()] }] })
+  assert.deepEqual(await h.service.sync(), { ok: true })
+  assert.deepEqual(await h.service.highlights(), [{ name: 'Ana P.', text: longEnough, date: '2026-11-01' }])
+  assert.equal((await h.service.current()).count, 600)
+  assert.deepEqual(await harness({ initial: { ...previous, location: 'accounts/123/locations/other', reviews: [{ name: 'Ana P.', text: longEnough, date: '2026-11-01' }] } }).service.highlights(), [])
 })

@@ -269,29 +269,6 @@ function useSiteContact() {
   }
 }
 
-const reviewHighlights = [
-  {
-    name: 'Sarah & Mike',
-    location: 'Boston, USA',
-    text: "Smoothest rental we've ever had in the Caribbean. The car was spotless and they delivered it right to our hotel.",
-  },
-  {
-    name: 'Daniela R.',
-    location: 'Toronto, Canada',
-    text: 'Easy pickup, clear pricing, and the car was ready exactly when promised. We would book with Next Gen again.',
-  },
-  {
-    name: 'Marc V.',
-    location: 'Amsterdam, Netherlands',
-    text: 'Five-star service from start to finish. The team made exploring Aruba completely stress-free.',
-  },
-  {
-    name: 'Priya S.',
-    location: 'New York, USA',
-    text: 'Clean car, friendly handoff, and quick replies whenever we had a question. Excellent local rental company.',
-  },
-]
-
 const faqItems = [
   {
     question: 'Is my booking confirmed as soon as I submit it?',
@@ -2569,16 +2546,22 @@ function FleetActionCards({ fleetContent, placement = 'fleet_action_card', class
 function GoogleReviewsSection() {
   const [selectedReview, setSelectedReview] = useState(null)
   const [googleSummary, setGoogleSummary] = useState(null)
+  // Real Google reviews (newest five-star ones), refreshed daily on the server.
+  const [googleReviews, setGoogleReviews] = useState([])
   useEffect(() => {
     const controller = new AbortController()
     fetch('/api/google-reviews', { cache: 'no-store', signal: controller.signal })
       .then(response => response.ok ? response.json() : null)
-      .then(data => setGoogleSummary(data?.summary || null))
+      .then(data => {
+        setGoogleSummary(data?.summary || null)
+        setGoogleReviews(Array.isArray(data?.reviews) ? data.reviews : [])
+      })
       .catch(() => {})
     return () => controller.abort()
   }, [])
   const reviewCopy = googleReviewPresentation(googleSummary, localeFromPath(window.location.pathname))
-  const marqueeReviews = [...reviewHighlights, ...reviewHighlights]
+  // The list is shown twice so the sliding strip can loop without a gap.
+  const marqueeReviews = [...googleReviews, ...googleReviews]
   const fleetContent = getFleetPageContent(localeFromPath(window.location.pathname))
   return (
     <section id="google-reviews" className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
@@ -2607,7 +2590,7 @@ function GoogleReviewsSection() {
                 <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{reviewCopy.reviews}</div>
               </div>
             </div>}
-            <div className="reviews-marquee mt-5 overflow-hidden">
+            {googleReviews.length > 0 && <div className="reviews-marquee mt-5 overflow-hidden">
               <div className="reviews-marquee-track flex gap-4">
                 {marqueeReviews.map((review, index) => (
                   <button
@@ -2617,12 +2600,12 @@ function GoogleReviewsSection() {
                     className="min-h-44 w-72 max-w-[78vw] shrink-0 rounded-2xl border border-border bg-background p-5 text-left shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl"
                   >
                     <div className="flex gap-1 text-primary">{Array.from({ length: 5 }).map((_, starIndex) => <Star key={starIndex} className="h-4 w-4 fill-current" />)}</div>
-                    <p className="mt-4 text-sm font-medium leading-relaxed">"{review.text}"</p>
-                    <p className="mt-4 text-xs text-muted-foreground">{review.name} · {review.location}</p>
+                    <p className="review-card-text mt-4 text-sm font-medium leading-relaxed">"{review.text}"</p>
+                    <p className="mt-4 text-xs text-muted-foreground">{review.name} · <span>Google review</span></p>
                   </button>
                 ))}
               </div>
-            </div>
+            </div>}
           </div>
         </div>
       </div>
@@ -2630,8 +2613,8 @@ function GoogleReviewsSection() {
         {selectedReview && (
           <div>
             <div className="flex gap-1 text-primary">{Array.from({ length: 5 }).map((_, index) => <Star key={index} className="h-5 w-5 fill-current" />)}</div>
-            <p className="mt-4 text-lg font-medium leading-snug">"{selectedReview.text}"</p>
-            <p className="mt-4 text-sm text-muted-foreground">{selectedReview.name} · {selectedReview.location}</p>
+            <p className="mt-4 whitespace-pre-line text-lg font-medium leading-snug">"{selectedReview.text}"</p>
+            <p className="mt-4 text-sm text-muted-foreground">{selectedReview.name} · <span>Google review</span></p>
             <a href={googleMapsUrl} target="_blank" rel="noreferrer" className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" onClick={() => trackContactIntent('map', 'reviews_modal')}>
               Open on Google Maps <ExternalLink className="h-4 w-4" />
             </a>

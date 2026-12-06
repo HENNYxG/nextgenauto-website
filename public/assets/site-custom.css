@@ -6215,3 +6215,7 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
 /* Booking "Pick a car": the same framed photos as the Fleet page, so each car
    fills its box instead of sitting small in the middle of a white photo. */
 .booking-car-grid .car-select-image.car-select-framed{display:block;position:relative;aspect-ratio:5/3;padding:0}
+
+/* Homepage Google review cards: real reviews vary in length, so cards show the
+   first lines and the full review opens on tap. */
+.review-card-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden;white-space:pre-line}

@@ -240,7 +240,7 @@ async function handleApi(request, env, ctx) {
       }
       if (request.method !== 'GET' && !(admin && request.method === 'POST')) return json(request, env, { error: 'Method not allowed.' }, 405)
       const reviews = googleReviewsService(env)
-      if (!admin) return json(request, env, { summary: await reviews.current() }, 200, { 'Cache-Control': 'no-store' })
+      if (!admin) return json(request, env, { summary: await reviews.current(), reviews: await reviews.highlights() }, 200, { 'Cache-Control': 'no-store' })
       const result = request.method === 'POST' ? await reviews.sync({ force: true }) : null
       return json(request, env, { ...await reviews.status(), ...(result ? { result } : {}) }, 200, { 'Cache-Control': 'no-store' })
     }
