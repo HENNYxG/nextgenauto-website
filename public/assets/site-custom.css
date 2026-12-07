@@ -6238,3 +6238,6 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
 /* Car pages: the same framed photo as the Fleet card, shown bigger. The box
    already has a full grey border, so the card's bottom line is not needed. */
 .car-detail-media::after{display:none}
+
+/* Fleet page title: even out the lines so no single word sits alone (ES "vans", NL "busjes" on phones). */
+.fleet-page-title{text-wrap:balance}

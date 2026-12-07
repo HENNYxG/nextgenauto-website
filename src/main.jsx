@@ -3137,7 +3137,7 @@ function CarsPage({ data }) {
   return (
     <div className="fleet-page mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="fleet-intro max-w-4xl">
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">{fleetContent.heading}</h1>
+        <h1 className="fleet-page-title text-4xl font-bold tracking-tight sm:text-5xl">{fleetContent.heading}</h1>
         <p id="fleet-intro-text" className={classNames('fleet-intro-text mt-5 text-lg leading-8 text-muted-foreground', introOpen && 'is-open')}>
           {fleetContent.introLead}{' '}
           <strong className="font-semibold text-foreground">{fleetContent.longTerm}</strong>{' '}
