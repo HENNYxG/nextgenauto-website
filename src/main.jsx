@@ -3044,6 +3044,19 @@ const fleetCardPhotos = {
   K5dCw3vhnCVtoU7yEEvhlNRywdQExj0aSVHBqhkreugOfbAi: ['car-ad-h1.webp', 'studio'],
 }
 
+// Booking Summary: the same framed photo as the car's Fleet card, so it stays
+// sharp and big instead of a tiny padded square with a smudged logo.
+function SummaryCarPhoto({ car }) {
+  const photo = fleetCardPhoto(car)
+  const captiva = !photo && car.image?.split(/[?#]/)[0].endsWith('/' + captivaUpload)
+  return (
+    <div className={classNames('summary-car-media car-detail-media fleet-card-media relative overflow-hidden rounded-2xl border border-border bg-secondary', photo && `fleet-ad fleet-ad--${photo[1]}`, captiva && 'fleet-ad fleet-ad--captiva')}>
+      <img src={photo ? `/assets/${photo[0]}` : car.image} alt={car.name} decoding="async" className="fleet-card-image" />
+      {photo && photo[1] !== 'studio' && <img src="/assets/next-gen-logo-clean.png" alt="" className="fleet-ad-logo" />}
+    </div>
+  )
+}
+
 function fleetCardPhoto(car) {
   return fleetCardPhotos[car.image?.split(/[?#]/)[0].split('/').pop()]
 }
@@ -4664,8 +4677,8 @@ function BookingSummary({ selectedCar, quote, pickup, ret, pickupLocation, retur
     <aside className="booking-summary-shell lg:sticky lg:top-24 lg:h-fit">
       <div className="booking-summary-card rounded-3xl border border-border bg-card p-6">
         <h3 className="booking-summary-title text-lg font-bold">Summary</h3>
-        <div className="booking-summary-vehicle mt-4 flex items-center gap-3">
-          <img src={selectedCar.image} alt={selectedCar.name} className="h-20 w-20 shrink-0 rounded-xl bg-secondary object-contain p-2" />
+        <div className="booking-summary-vehicle mt-4 flex flex-col gap-3">
+          <SummaryCarPhoto car={selectedCar} />
           <div className="min-w-0">
             <div className="font-semibold">{selectedCar.name}</div>
             <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{selectedCar.similarModels}</div>
