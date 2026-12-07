@@ -3192,8 +3192,10 @@ function CarDetailBlock({ car, data, heading, headingLevel = 'h1', first = false
   return (
     <div className={classNames('grid gap-10 lg:grid-cols-5', headingLevel === 'h1' || first ? 'mt-6' : 'car-collection-item mt-12 border-t border-border pt-12')}>
       <div className="lg:col-span-3">
-        <div className="overflow-hidden rounded-3xl border border-border bg-secondary">
-          <img src={photo ? `/assets/${photo[0]}` : car.image} alt={car.name} className="h-full w-full object-contain p-8" />
+        {/* Same framed photo as the car's Fleet card, only bigger. */}
+        <div className={classNames('car-detail-media fleet-card-media relative overflow-hidden rounded-3xl border border-border bg-secondary', photo && `fleet-ad fleet-ad--${photo[1]}`, !photo && car.image?.split(/[?#]/)[0].endsWith('/' + captivaUpload) && 'fleet-ad fleet-ad--captiva')}>
+          <img src={photo ? `/assets/${photo[0]}` : car.image} alt={car.name} decoding="async" className="fleet-card-image" />
+          {photo && photo[1] !== 'studio' && <img src="/assets/next-gen-logo-clean.png" alt="" className="fleet-ad-logo" />}
         </div>
       </div>
       <div className="lg:col-span-2">

@@ -6234,3 +6234,7 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
   .fleet-intro-text:not(.is-open){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
   .fleet-intro-more{display:inline-block;margin-top:0.5rem;padding:0.25rem 0;font-size:0.95rem;font-weight:600;color:var(--foreground,#111);text-decoration:underline;text-decoration-color:#f5c518;text-decoration-thickness:2px;text-underline-offset:4px;min-height:2.75rem}
 }
+
+/* Car pages: the same framed photo as the Fleet card, shown bigger. The box
+   already has a full grey border, so the card's bottom line is not needed. */
+.car-detail-media::after{display:none}
