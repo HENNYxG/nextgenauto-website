@@ -315,7 +315,7 @@ export function getCarSeoContent(carId, locale = 'en') {
 
 const fleetPageContent = {
   en: {
-    heading: 'Aruba Car Rentals for Every Kind of Aruba Vacation',
+    heading: 'Aruba Car Rentals: Cars, SUVs & Vans',
     introLead: 'Next Gen offers free airport shuttle pickup, hotel delivery, 24/7 roadside service, included insurance, plus',
     longTerm: 'special Long Term Rental Deals',
     longTermContact: 'contact us on WhatsApp',
@@ -334,7 +334,7 @@ const fleetPageContent = {
     whatsappDesc: 'Unsure which category fits, or after a long-term rate? We reply fast.',
   },
   es: {
-    heading: 'Autos de alquiler en Aruba para todo tipo de vacaciones',
+    heading: 'Alquiler de autos en Aruba: autos, SUVs y vans',
     introLead: 'Next Gen ofrece traslado gratuito desde el aeropuerto, entrega en tu hotel, asistencia en carretera 24/7, seguro incluido, además de',
     longTerm: 'tarifas especiales para alquileres de larga duración',
     longTermContact: 'contáctanos por WhatsApp',
@@ -353,7 +353,7 @@ const fleetPageContent = {
     whatsappDesc: '¿No sabes qué categoría elegir o buscas una tarifa de larga duración? Respondemos rápido.',
   },
   nl: {
-    heading: 'Huurauto’s op Aruba voor elke soort vakantie',
+    heading: 'Auto huren op Aruba: auto’s, SUV’s en busjes',
     introLead: 'Next Gen biedt een gratis luchthavenshuttle, bezorging bij uw hotel, 24/7 pechhulp, verzekering inbegrepen, plus',
     longTerm: 'speciale tarieven voor langetermijnhuur',
     longTermContact: 'neem contact met ons op via WhatsApp',
@@ -394,7 +394,7 @@ const routeMeta = {
     },
     '/cars': {
       title: 'Aruba Car Rentals | Rental Cars, SUVs & Vans | Airport Pickup',
-      heading: 'Aruba Car Rentals for Every Kind of Aruba Vacation',
+      heading: 'Aruba Car Rentals: Cars, SUVs & Vans',
       description: 'Compare Aruba car rentals from Next Gen, including compact cars, SUVs, minivans and passenger vans, with airport shuttle pickup and hotel delivery.',
       breadcrumbs: [['Home', '/'], ['Aruba Car Rentals', '/cars']],
     },
@@ -460,7 +460,7 @@ const routeMeta = {
     },
     '/cars': {
       title: 'Autos de Alquiler en Aruba | Compactos, SUV y Vans',
-      heading: 'Autos de alquiler en Aruba para todo tipo de vacaciones',
+      heading: 'Alquiler de autos en Aruba: autos, SUVs y vans',
       description: 'Compara autos de alquiler en Aruba de Next Gen: compactos, medianos, SUV, minivanes y vans de 12 pasajeros con tarifas diarias claras.',
       breadcrumbs: [['Inicio', '/'], ['Flota', '/cars']],
     },
@@ -526,7 +526,7 @@ const routeMeta = {
     },
     '/cars': {
       title: 'Autoverhuur Aruba | Compacte auto, SUV en personenbus',
-      heading: 'Huurauto’s op Aruba voor elke soort vakantie',
+      heading: 'Auto huren op Aruba: auto’s, SUV’s en busjes',
       description: 'Vergelijk huurauto’s op Aruba bij Next Gen: compacte auto’s, middenklasse auto’s, SUV’s, minivans en personenbussen met transparante dagtarieven.',
       breadcrumbs: [['Home', '/'], ['Wagenpark', '/cars']],
     },
