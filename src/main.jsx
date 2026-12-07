@@ -617,8 +617,9 @@ const bookingCountryOptions = [
 ]
 const rentalTimeOptions = buildTimeOptions(8, 17, 30)
 const allDayTimeOptions = buildTimeOptions(0, 23, 30, true)
-// Display daytime choices first; retain chronological eligibility for date fallback.
-const bookingTimeOptions = [...allDayTimeOptions.filter(option => option.value >= '08:00'), ...allDayTimeOptions.filter(option => option.value < '08:00')]
+// Clock order (12 AM → 11:30 PM). The trip starts at 08:00, so the menu opens on 8 AM
+// and early-morning times sit right above it instead of at the very bottom.
+const bookingTimeOptions = allDayTimeOptions
 const flightTimeOptions = flightArrivalTimeOptions
 function readStorage(key, fallback) {
   try {
@@ -1326,6 +1327,16 @@ function Select({ className = '', children, icon: Icon, style, value, onChange, 
       disabled: child.props.disabled,
     })), [children])
   const selected = options.find((option) => option.value === value) || options[0]
+  const popoverRef = useRef(null)
+
+  // Open the list on the chosen option (e.g. 8:00 AM), with two earlier options
+  // peeking above it so people can see they can scroll up for earlier times.
+  useLayoutEffect(() => {
+    const list = popoverRef.current
+    const current = list?.querySelector('[aria-selected="true"]')
+    if (!list || !current) return
+    list.scrollTop = Math.max(0, current.offsetTop - current.offsetHeight * 2)
+  }, [open])
 
   useEffect(() => {
     if (!open) return undefined
@@ -1371,7 +1382,7 @@ function Select({ className = '', children, icon: Icon, style, value, onChange, 
       </button>
       <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       {open && (
-        <div className="select-popover" role="listbox" aria-labelledby={id}>
+        <div ref={popoverRef} className="select-popover" role="listbox" aria-labelledby={id}>
           {options.map((option) => {
             const active = option.value === value
             return (
