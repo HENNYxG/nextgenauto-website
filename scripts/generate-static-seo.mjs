@@ -3,6 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getLocalizedSitemapXml, getSeoHead, getSitemapXml, indexedSeoPaths, renderStaticSeoBody } from '../src/seo.js'
 import { stripLocalePath } from '../src/lib/i18n.js'
+import { heroPreloadHtml } from '../src/heroImage.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const distDir = path.join(root, 'dist')
@@ -18,7 +19,7 @@ const googleSiteVerification = cleanVerificationToken(process.env.VITE_GOOGLE_SI
 // never rendered, so the preload is a wasted download competing for bandwidth
 // with the route's real LCP element. Swap in the route's own above-the-fold
 // image, or drop the preload where the route has none.
-const heroPreload = '<link rel="preload" as="image" href="/assets/hero-aruba-DGl7Lcx5.jpg" />'
+const heroPreload = heroPreloadHtml
 // The srcset/sizes here must match the <picture> in AboutPage, or the browser
 // discards the preload and fetches a second copy.
 const aboutTeamPreload = '<link rel="preload" as="image" type="image/webp"'
@@ -49,7 +50,8 @@ for (const locale of ['en', 'es', 'nl']) {
 }
 
 function renderLcpPreload(html, routePath) {
-  if (!html.includes(heroPreload)) return html
+  // Fail the build rather than silently preloading the hero on every route.
+  if (!html.includes(heroPreload)) throw new Error('index.html hero preload does not match src/heroImage.js')
   const preload = lcpPreloadByRoute[stripLocalePath(routePath)]
   if (!preload) return html.replace(`    ${heroPreload}\n`, '').replace(heroPreload, '')
   return preload === heroPreload ? html : html.replace(heroPreload, preload)

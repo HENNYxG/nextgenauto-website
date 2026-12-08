@@ -100,17 +100,11 @@ import {
 } from 'lucide-react'
 import { AsYouType, getCountries, getCountryCallingCode, getExampleNumber, isValidPhoneNumber, parsePhoneNumberFromString } from 'libphonenumber-js'
 import examples from 'libphonenumber-js/mobile/examples'
+import { heroJpg, heroJpgSrcSet, heroLandscapeMedia, heroLandscapeSizes, heroLandscapeSrcSet, heroPortraitMedia, heroPortraitSizes, heroPortraitSrcSet } from './heroImage.js'
 
 const logo = '/assets/next-gen-logo-clean.png'
 const logoMark = '/assets/next-gen-logo-mark.png'
 const logoWordmark = '/assets/next-gen-logo-wordmark.png'
-const hero = '/assets/hero-aruba-DGl7Lcx5.jpg'
-// Phones and tablets load a smaller copy of the same photo (66 KB / 160 KB instead of 417 KB).
-const heroSrcSet = `/assets/hero-aruba-828.jpg 828w, /assets/hero-aruba-1280.jpg 1280w, ${hero} 1920w`
-// The hero fills a tall box on phones, so the wide photo is cropped and drawn
-// about 2.2 times the screen width. Say so, or phones fetch a copy that is too
-// small and the photo looks soft. Keep in sync with the preload in index.html.
-const heroSizes = '(orientation: portrait) 220vw, 100vw'
 const aboutTeam = '/assets/about-team-CZ2Waz1d.jpg'
 const aboutTeamWebp = '/assets/about-team-760.webp 760w, /assets/about-team-1280.webp 1280w'
 // Widths the team photo band actually renders at: max-w-7xl (80rem) minus the
@@ -2341,7 +2335,11 @@ function Home({ data }) {
     <>
       <section className="relative">
         <div className="absolute inset-0 -z-10">
-          <img src={hero} srcSet={heroSrcSet} sizes={heroSizes} alt="Driving on Aruba coast" width="1920" height="1280" fetchPriority="high" className="h-full w-full object-cover" />
+          <picture className="block h-full w-full">
+            <source type="image/webp" media={heroPortraitMedia} srcSet={heroPortraitSrcSet} sizes={heroPortraitSizes} />
+            <source type="image/webp" media={heroLandscapeMedia} srcSet={heroLandscapeSrcSet} sizes={heroLandscapeSizes} />
+            <img src={heroJpg} srcSet={heroJpgSrcSet} sizes={`${heroPortraitMedia} ${heroPortraitSizes}, ${heroLandscapeSizes}`} alt="Driving on Aruba coast" width="1920" height="1280" fetchPriority="high" className="h-full w-full object-cover" />
+          </picture>
           <div className="absolute inset-0 bg-gradient-to-r from-background via-background/85 to-background/30" />
         </div>
         <div className="home-hero-inner mx-auto max-w-7xl px-4 pb-20 pt-16 sm:px-6 lg:px-8 lg:pb-32 lg:pt-24">
