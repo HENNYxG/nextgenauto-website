@@ -685,6 +685,9 @@ export function createNomoraBackend({
     const language = { English: 'en', Spanish: 'es' }[input.preferredLanguage]
     const cruisePickup = input.pickupLocation === CRUISE_TERMINAL
     const flightNumber = flightNotBooked || cruisePickup ? '' : cleanLine(input.flightNumber, 100)
+    // The form asks for the airline apart. Nomora reads its name ("Copa")
+    // and stores the flight as CM768, which it can track; "768" alone it can't.
+    const airline = flightNumber ? cleanLine(input.airline, 100) : ''
     const fields = bookingFieldValues(input)
     const { passengers, luggage } = fields
     const notes = bookingNotes({ input, flightNotBooked, composed, pickupSlug, returnSlug, pickupAddress, returnAddress, fields: asFields ? fields : null })
@@ -713,6 +716,7 @@ export function createNomoraBackend({
       ...(returnAddress?.sent ? { returnAddress: returnAddress.sent } : {}),
       ...(language ? { language } : {}),
       ...(flightNumber ? { flightNumber } : {}),
+      ...(airline ? { airline } : {}),
       ...(Object.keys(customFields).length ? { customFields } : {}),
       ...(!asFields && passengers !== undefined ? { numberOfPassengers: passengers } : {}),
       ...(!asFields && luggage !== undefined ? { luggageCount: luggage } : {}),

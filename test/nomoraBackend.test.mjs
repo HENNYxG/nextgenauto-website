@@ -651,6 +651,7 @@ test('booking: the request goes to class-booking with the mapped body and both h
     returnLocationId: 'office-airport-shuttle',
     language: 'en',
     flightNumber: 'AA 1021',
+    airline: 'American Airlines',
     // Passengers, luggage, driver age and payment method are booking fields
     // in Nomora; the source and campaign go nowhere.
     // The ids of the fields made in Next Gen's Nomora organization,
@@ -814,6 +815,7 @@ test('booking: flight not booked and a cruise ship are written into the notes', 
   const flightBody = flight.nomora.calls.find((entry) => entry.path === 'class-booking').body
   assert.match(flightBody.customer.notes, /Flight: not booked yet, details pending/)
   assert.equal('flightNumber' in flightBody, false)
+  assert.equal('airline' in flightBody, false)
   assert.doesNotMatch(flightBody.customer.notes, /Airline:/)
 
   const cruise = backendWith()
@@ -822,6 +824,7 @@ test('booking: flight not booked and a cruise ship are written into the notes', 
   assert.match(cruiseBody.customer.notes, /Cruise ship: Carnival Horizon/)
   assert.equal(cruiseBody.pickupLocationId, 'cruise-ship-terminal')
   assert.equal('flightNumber' in cruiseBody, false)
+  assert.equal('airline' in cruiseBody, false)
   assert.equal('luggageCount' in cruiseBody, false)
   assert.equal(NOMORA_BOOKING_FIELDS.luggage in cruiseBody.customFields, false)
   assert.doesNotMatch(cruiseBody.customer.notes, /Flight arrival/)
