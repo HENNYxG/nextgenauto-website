@@ -3066,7 +3066,9 @@ function fleetCardPhoto(car) {
   return fleetCardPhotos[car.image?.split(/[?#]/)[0].split('/').pop()]
 }
 
-function CarCard({ car }) {
+function CarCard({ car, quote = null }) {
+  // quote: { label, href } shows a quote button instead of the daily price and
+  // Reserve, for pages (long-term rentals) where the daily rate does not apply.
   const photo = fleetCardPhoto(car)
   const { availabilityHref } = useSiteContact()
   function openCar() {
@@ -3113,8 +3115,21 @@ function CarCard({ car }) {
           <span className="flex items-center gap-1.5"><Car className="h-3.5 w-3.5" />{car.similarModels}</span>
         </div>
         <div className="fleet-card-footer mt-auto flex items-end justify-between gap-3 pt-5">
-          <div className="fleet-card-price font-bold text-foreground">${car.pricePerDay}<span className="text-xs font-normal text-muted-foreground sm:text-sm">/day</span></div>
-          {car.soldOut ? (
+          {!quote && <div className="fleet-card-price font-bold text-foreground">${car.pricePerDay}<span className="text-xs font-normal text-muted-foreground sm:text-sm">/day</span></div>}
+          {quote ? (
+            <a
+              href={quote.href}
+              target="_blank"
+              rel="noreferrer"
+              className="fleet-card-soldout-cta"
+              onClick={(event) => {
+                stopCardNavigation(event)
+                trackContactIntent('whatsapp', 'long_term_fleet_card')
+              }}
+            >
+              <WhatsAppIcon className="h-4 w-4" /> {quote.label}
+            </a>
+          ) : car.soldOut ? (
             <a
               href={availabilityHref(car)}
               target="_blank"
@@ -3133,7 +3148,7 @@ function CarCard({ car }) {
             </Link>
           )}
         </div>
-        {car.soldOut && <p className="mt-2 text-sm font-medium">Ask us about availability or alternatives.</p>}
+        {car.soldOut && !quote && <p className="mt-2 text-sm font-medium">Ask us about availability or alternatives.</p>}
       </div>
     </div>
   )
@@ -5774,7 +5789,7 @@ function LongTermCarRentalPage({ data }) {
       <section className="mt-14" aria-labelledby="long-term-fleet-title">
         <h2 id="long-term-fleet-title" className="text-3xl font-bold tracking-tight">{content.fleetTitle}</h2>
         <p className="mt-2 max-w-3xl text-muted-foreground">{content.fleetIntro}</p>
-        <div className="fleet-grid mt-8 grid gap-4 sm:gap-5 lg:gap-6">{activeCars.map((car) => <CarCard key={car.id} car={car} />)}</div>
+        <div className="fleet-grid mt-8 grid gap-4 sm:gap-5 lg:gap-6">{activeCars.map((car) => <CarCard key={car.id} car={car} quote={{ label: content.carQuoteLabel, href: whatsappHrefFor(settings, content.carWhatsappMessage.replace('{car}', car.name)) }} />)}</div>
       </section>
 
       <section className="mt-14" aria-labelledby="long-term-faq-title">
