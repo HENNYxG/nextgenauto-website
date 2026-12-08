@@ -830,6 +830,23 @@ test('booking: flight not booked and a cruise ship are written into the notes', 
   assert.doesNotMatch(cruiseBody.customer.notes, /Flight arrival/)
 })
 
+test('booking: the airline goes to Nomora only beside a flight number', async () => {
+  // Ticking "not booked yet" after typing a flight drops both, whatever the boxes still hold.
+  const unbooked = backendWith()
+  await unbooked.backend.createBooking({ booking: { ...bookingInput, flightNotBooked: true, flightNumber: '768', airline: 'Copa' } })
+  const unbookedBody = unbooked.nomora.calls.find((entry) => entry.path === 'class-booking').body
+  assert.equal('flightNumber' in unbookedBody, false)
+  assert.equal('airline' in unbookedBody, false)
+
+  // An airline with no number stays a notes line for staff.
+  const airlineOnly = backendWith()
+  await airlineOnly.backend.createBooking({ booking: { ...bookingInput, flightNumber: '', airline: 'Copa' } })
+  const airlineOnlyBody = airlineOnly.nomora.calls.find((entry) => entry.path === 'class-booking').body
+  assert.equal('flightNumber' in airlineOnlyBody, false)
+  assert.equal('airline' in airlineOnlyBody, false)
+  assert.match(airlineOnlyBody.customer.notes, /(^|\n)Airline: Copa(\n|$)/)
+})
+
 test('booking: an id that cannot be an Idempotency-Key is replaced', async () => {
   const { backend, nomora } = backendWith()
   await backend.createBooking({ booking: { ...bookingInput, id: 'has space' } })
