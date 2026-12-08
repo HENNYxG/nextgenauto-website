@@ -623,9 +623,14 @@ export function createNomoraBackend({
     const add = (label, value) => { const text = cleanLine(value); if (text) lines.push(`${label}: ${text}`) }
     const cruisePickup = input.pickupLocation === CRUISE_TERMINAL
     if (!flightNotBooked && !cruisePickup) add('Airline', input.airline)
-    // No flight arrival line: the staff asked for notes without dates and
-    // times. The pickup time is the arrival they plan by, and the flight
-    // number goes to Nomora's own field, which tracks the landing.
+    // The staff asked for notes without dates and times: the flight number
+    // goes to Nomora's own field, which tracks the landing. An arrival time
+    // given without a flight number has no other place to go, so only then
+    // does it stay as a line. A date alone is the form's pre-fill of the
+    // pickup date and says nothing.
+    if (!flightNotBooked && !cruisePickup && input.flightArrivalTime && !cleanLine(input.flightNumber, 100)) {
+      add('Flight arrival', [input.flightArrivalDate, input.flightArrivalTime].filter(Boolean).join(' '))
+    }
     if (flightNotBooked) lines.push('Flight: not booked yet, details pending')
     if (hasCruiseTerminal(input)) add('Cruise ship', input.cruiseShipName)
     if (fields?.driverAge === undefined) add('Driver age', input.driverAge)

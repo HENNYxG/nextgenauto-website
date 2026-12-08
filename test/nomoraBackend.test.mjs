@@ -1083,6 +1083,22 @@ test('booking: a retry whose fieldless booking was saved replays it; an edited s
   await assert.rejects(third.backend.createBooking({ booking: bookingInput }), (error) => error.publicCode === 'IDEMPOTENCY_KEY_REUSED')
 })
 
+test('booking: the flight arrival is a notes line only when a time came without a flight number', async () => {
+  const notesFor = async (changes) => {
+    const { backend, nomora } = backendWith()
+    await backend.createBooking({ booking: { ...bookingInput, ...changes } })
+    return nomora.calls.find((entry) => entry.path === 'class-booking').body.customer.notes
+  }
+  // A flight number goes to Nomora's flight field, which tracks the landing.
+  assert.doesNotMatch(await notesFor({}), /Flight arrival/)
+  // Without one, the time the customer picked is the only landing time staff get.
+  assert.match(await notesFor({ flightNumber: '' }), /(^|\n)Flight arrival: 2026-12-02 09:15(\n|$)/)
+  // A date alone is the pickup date the form pre-fills.
+  assert.doesNotMatch(await notesFor({ flightNumber: '', flightArrivalTime: '' }), /Flight arrival/)
+  // A flight not booked yet has no landing time to keep.
+  assert.doesNotMatch(await notesFor({ flightNumber: '', flightNotBooked: true }), /Flight arrival/)
+})
+
 test('booking: a driver age that is not a whole number stays in the notes', async () => {
   const { backend, nomora } = backendWith()
   await backend.createBooking({ booking: { ...bookingInput, driverAge: '30s' } })
