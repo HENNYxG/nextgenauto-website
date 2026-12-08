@@ -6241,3 +6241,45 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
 
 /* Fleet page title: even out the lines so no single word sits alone (ES "vans", NL "busjes" on phones). */
 .fleet-page-title{text-wrap:balance}
+
+/* Responsive polish (Dec 2026 device check).
+   1. Review popup on short phones (iPhone SE): the "Send booking request" button
+      started below the bottom edge. Keep the two buttons pinned to the bottom of
+      the popup while the trip summary scrolls above them. */
+@media (max-width: 640px) {
+  .modal-panel .booking-review-actions {
+    position: sticky;
+    bottom: -1rem;
+    z-index: 1;
+    margin: 1rem -1rem -1rem;
+    padding: 0.85rem 1rem calc(1rem + env(safe-area-inset-bottom));
+    background: var(--card);
+    box-shadow: 0 -10px 18px -12px rgba(15, 23, 42, 0.28);
+  }
+}
+
+/* 2. Contact page on the narrowest phones (Galaxy Z Fold front screen, 344px):
+      the single column grew to fit the longest unbroken line (the email
+      address), which made the page 4px wider than the screen. Let the column
+      shrink to the screen and long addresses wrap instead. */
+.contact-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 1024px) {
+  .contact-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.contact-layout a[href^="mailto:"] {
+  overflow-wrap: anywhere;
+}
+
+/* 3. On phones the contact page has its own WhatsApp buttons, so the floating
+      bubble is hidden there instead of covering the form's Send button. */
+@media (max-width: 640px) {
+  body:has(.contact-form-shell) .whatsapp-widget {
+    display: none;
+  }
+}
