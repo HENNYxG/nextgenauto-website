@@ -4604,7 +4604,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           <Field label="Payment method">
             <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip((current) => ({ ...current, paymentMethod }))} />
           </Field>
-          <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes priceStatus={priceStatus} priceNotes={priceNotes} />
+          <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupTime={timesKnown ? trip.pickupTime : ''} returnTime={timesKnown ? trip.returnTime : ''} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes priceStatus={priceStatus} priceNotes={priceNotes} />
           {step === 5 && promoCodePanel}
           <p className="mt-3 text-sm text-muted-foreground">Your total updates when you change your trip services or extras.</p>
         </div>
@@ -4627,7 +4627,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <Field label="Payment method">
               <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip((current) => ({ ...current, paymentMethod }))} />
             </Field>
-            <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes priceStatus={priceStatus} priceNotes={priceNotes} />
+            <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupTime={timesKnown ? trip.pickupTime : ''} returnTime={timesKnown ? trip.returnTime : ''} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes priceStatus={priceStatus} priceNotes={priceNotes} />
           </Modal>
         </>
       )}
@@ -4671,7 +4671,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   )
 }
 
-function BookingSummary({ selectedCar, quote, pickup, ret, pickupLocation, returnLocation, showTaxes = true, priceStatus = '', priceNotes = [] }) {
+function BookingSummary({ selectedCar, quote, pickup, ret, pickupTime, returnTime, pickupLocation, returnLocation, showTaxes = true, priceStatus = '', priceNotes = [] }) {
   const finalTotal = showTaxes ? quote.total : quote.subtotal
   return (
     <aside className="booking-summary-shell lg:sticky lg:top-24 lg:h-fit">
@@ -4685,8 +4685,9 @@ function BookingSummary({ selectedCar, quote, pickup, ret, pickupLocation, retur
           </div>
         </div>
         <dl className="booking-trip-list mt-4 text-sm">
-          <SummaryRow k="Pickup" v={pickup} />
-          <SummaryRow k="Return" v={ret} />
+          {/* Easy-to-read dates ("Dec 22, 2026"); the time shows once the customer has seen the time menus. */}
+          <SummaryRow k="Pickup" v={<SummaryDateTime date={pickup} time={pickupTime} />} />
+          <SummaryRow k="Return" v={<SummaryDateTime date={ret} time={returnTime} />} />
           <SummaryRow k="Pickup location" v={pickupLocation} />
           {returnLocation && <SummaryRow k="Return location" v={returnLocation} />}
           <SummaryRow k="Duration" v={`${quote.actualRentalDays} days`} />
@@ -4799,6 +4800,16 @@ function BookingNav({ onBack, onNext, nextDisabled, nextLabel = 'Continue', icon
         <Button size={top ? 'default' : 'lg'} className="booking-nav-next rounded-full" disabled={nextDisabled} onClick={onNext}>{nextLabel} <Icon className="ml-1 h-4 w-4" /></Button>
       </div>
     </div>
+  )
+}
+
+// Date on one line, time underneath, so "8:00 AM" never splits across lines.
+function SummaryDateTime({ date, time }) {
+  return (
+    <>
+      <span className="whitespace-nowrap">{formatDate(date)}</span>
+      {time && <span className="block whitespace-nowrap text-muted-foreground">{formatTime(time)}</span>}
+    </>
   )
 }
 
