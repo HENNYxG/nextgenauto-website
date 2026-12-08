@@ -644,8 +644,7 @@ test('booking: the request goes to class-booking with the mapped body and both h
       phone: '+1 555 123 4567',
       notes: [
         'Airline: American Airlines',
-        'Flight arrival: 2026-12-02 09:15',
-        'Customer note: We travel with a toddler.',
+        'We travel with a toddler.',
       ].join('\n'),
     },
     pickupLocationId: 'aeromall-entrance-at-hyatt-place-aruba-airport-hotel',
@@ -1084,6 +1083,22 @@ test('booking: a retry whose fieldless booking was saved replays it; an edited s
   await assert.rejects(third.backend.createBooking({ booking: bookingInput }), (error) => error.publicCode === 'IDEMPOTENCY_KEY_REUSED')
 })
 
+test('booking: the flight arrival is a notes line only when a time came without a flight number', async () => {
+  const notesFor = async (changes) => {
+    const { backend, nomora } = backendWith()
+    await backend.createBooking({ booking: { ...bookingInput, ...changes } })
+    return nomora.calls.find((entry) => entry.path === 'class-booking').body.customer.notes
+  }
+  // A flight number goes to Nomora's flight field, which tracks the landing.
+  assert.doesNotMatch(await notesFor({}), /Flight arrival/)
+  // Without one, the time the customer picked is the only landing time staff get.
+  assert.match(await notesFor({ flightNumber: '' }), /(^|\n)Flight arrival: 2026-12-02 09:15(\n|$)/)
+  // A date alone is the pickup date the form pre-fills.
+  assert.doesNotMatch(await notesFor({ flightNumber: '', flightArrivalTime: '' }), /Flight arrival/)
+  // A flight not booked yet has no landing time to keep.
+  assert.doesNotMatch(await notesFor({ flightNumber: '', flightNotBooked: true }), /Flight arrival/)
+})
+
 test('booking: a driver age that is not a whole number stays in the notes', async () => {
   const { backend, nomora } = backendWith()
   await backend.createBooking({ booking: { ...bookingInput, driverAge: '30s' } })
@@ -1098,7 +1113,8 @@ test('booking: the customer note is kept whole, up to 1,000 characters, with its
   await backend.createBooking({ booking: { ...bookingInput, notes: note.slice(0, 1000) } })
   const sent = nomora.calls.find((entry) => entry.path === 'class-booking').body.customer.notes
   const expected = note.slice(0, 1000).replace(/\r\n/g, '\n').trim()
-  assert.ok(sent.includes(`Customer note: ${expected}`), 'the whole note is in the booking notes')
+  assert.ok(sent.endsWith(`\n${expected}`), 'the whole note ends the booking notes, without a label')
+  assert.doesNotMatch(sent, /Customer note:|Flight arrival/)
   assert.ok(sent.includes('Line one about the toddler seat.\nLine two: we land late.\n\nLine four after a blank line.\n'))
   assert.ok(expected.length > 990)
   // The labelled lines around it are still there.
@@ -1108,7 +1124,7 @@ test('booking: the customer note is kept whole, up to 1,000 characters, with its
   // Control characters are dropped; the text is not otherwise rewritten.
   const odd = backendWith()
   await odd.backend.createBooking({ booking: { ...bookingInput, notes: 'Tab\there, bell\u0007 gone.   \n  Indented line' } })
-  assert.ok(odd.nomora.calls.find((entry) => entry.path === 'class-booking').body.customer.notes.includes('Customer note: Tab here, bell gone.\n  Indented line'))
+  assert.ok(odd.nomora.calls.find((entry) => entry.path === 'class-booking').body.customer.notes.endsWith('\nTab here, bell gone.\n  Indented line'))
 })
 
 test('booking: an answer without totalPrice (the live route today) falls back to the quote', async () => {
