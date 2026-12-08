@@ -1,6 +1,7 @@
 import { cancellationPolicySummary } from './lib/cancellationPolicy.js'
 import { localeFromPath, localizedPath, stripLocalePath, translateText } from './lib/i18n.js'
 import { AIRPORT_PAGE_PATH, getAirportPageContent } from './airportPageContent.js'
+import { LONG_TERM_PAGE_PATH, getLongTermPageContent } from './longTermPageContent.js'
 import { withLiveOfferPrices } from './lib/liveCarPrices.js'
 
 const canonicalOrigin = 'https://carsnextgen.com'
@@ -449,6 +450,14 @@ const routeMeta = {
       faq: true,
       faqItems: getAirportPageContent('en').faq,
     },
+    [LONG_TERM_PAGE_PATH]: {
+      title: 'Long-Term Car Rental Aruba | Monthly Rates | Next Gen',
+      heading: getLongTermPageContent('en').heading,
+      description: 'Monthly car rental in Aruba for stays of 3+ months. Pay month by month, unlimited mileage, liability included. Ask for your personal monthly quote.',
+      breadcrumbs: [['Home', '/'], ['Long-Term Car Rental', LONG_TERM_PAGE_PATH]],
+      faq: true,
+      faqItems: getLongTermPageContent('en').faq,
+    },
   },
   es: {
     '/': {
@@ -514,6 +523,14 @@ const routeMeta = {
       breadcrumbs: [['Inicio', '/'], ['Alquiler en el aeropuerto de Aruba', AIRPORT_PAGE_PATH]],
       faq: true,
       faqItems: getAirportPageContent('es').faq,
+    },
+    [LONG_TERM_PAGE_PATH]: {
+      title: 'Alquiler de Autos a Largo Plazo en Aruba | Next Gen',
+      heading: getLongTermPageContent('es').heading,
+      description: 'Alquiler de autos por mes en Aruba para estadías de 3+ meses. Paga mes a mes, kilometraje ilimitado y responsabilidad civil incluida. Pide tu cotización.',
+      breadcrumbs: [['Inicio', '/'], ['Alquiler a largo plazo', LONG_TERM_PAGE_PATH]],
+      faq: true,
+      faqItems: getLongTermPageContent('es').faq,
     },
   },
   nl: {
@@ -581,6 +598,14 @@ const routeMeta = {
       faq: true,
       faqItems: getAirportPageContent('nl').faq,
     },
+    [LONG_TERM_PAGE_PATH]: {
+      title: 'Auto Lang Huren op Aruba | Maandhuur | Next Gen',
+      heading: getLongTermPageContent('nl').heading,
+      description: 'Auto per maand huren op Aruba voor 3+ maanden. Betaal per maand, onbeperkt kilometers, WA-verzekering inbegrepen. Vraag uw maandofferte aan.',
+      breadcrumbs: [['Home', '/'], ['Langdurige autohuur', LONG_TERM_PAGE_PATH]],
+      faq: true,
+      faqItems: getLongTermPageContent('nl').faq,
+    },
   },
 }
 
@@ -613,6 +638,7 @@ const baseIndexedPaths = [
   { path: '/booking', priority: '0.9' },
   { path: '/cars', priority: '0.9' },
   { path: AIRPORT_PAGE_PATH, priority: '0.9' },
+  { path: LONG_TERM_PAGE_PATH, priority: '0.8' },
   ...Object.keys(carSeo).map((id) => ({ path: carPath(id), priority: '0.8' })),
   ...Object.keys(carCollections).map((slug) => ({ path: `/cars/${slug}`, priority: '0.8' })),
   { path: '/about', priority: '0.7' },
@@ -886,6 +912,7 @@ export function renderStaticSeoBody(pathname) {
       <a href="${pathFor('/cars')}">${escapeHtml(nav.fleet)}</a>
       <a href="${pathFor('/faqs')}">${escapeHtml(nav.faqs)}</a>
       <a href="${pathFor(AIRPORT_PAGE_PATH)}">${escapeHtml(byLocale(locale, { en: 'Aruba Airport car rental', es: 'Alquiler en el aeropuerto', nl: 'Auto huren op de luchthaven' }))}</a>
+      <a href="${pathFor(LONG_TERM_PAGE_PATH)}">${escapeHtml(byLocale(locale, { en: 'Long-term car rental', es: 'Alquiler a largo plazo', nl: 'Langdurige autohuur' }))}</a>
       <a href="${pathFor('/rental-terms')}">${escapeHtml(nav.terms)}</a>
       <a href="${pathFor('/contact')}">${escapeHtml(nav.contact)}</a>
       <h3>${byLocale(locale, { en: 'Vehicle categories', es: 'Categorías de vehículos', nl: 'Voertuigcategorieën' })}</h3>
@@ -1015,6 +1042,27 @@ function staticRouteContent(basePath, meta, locale) {
       <ul>${cars}</ul>
       <h2>${escapeHtml(content.returnTitle)}</h2>
       <p>${escapeHtml(content.returnText)}</p>
+      <h2>${escapeHtml(content.faqTitle)}</h2>
+      ${content.faq.map(([question, answer]) => `<article><h3>${escapeHtml(question)}</h3><p>${escapeHtml(answer)}</p></article>`).join('')}
+    </section>`
+  }
+  if (basePath === LONG_TERM_PAGE_PATH) {
+    const content = getLongTermPageContent(locale)
+    const cars = Object.entries(carSeo).map(([id, car]) => `<li><a href="${pathFor(carPath(id))}">${escapeHtml(car.name[locale])}</a></li>`).join('')
+    return `<section>
+      <p>${escapeHtml(content.intro)}</p>
+      <a href="${pathFor('/contact')}">${escapeHtml(content.contactLabel)}</a>
+      <h2>${escapeHtml(content.benefitsTitle)}</h2>
+      <ul>${content.benefits.map((item) => `<li><strong>${escapeHtml(item.title)}</strong>: ${escapeHtml(item.desc)}</li>`).join('')}</ul>
+      <h2>${escapeHtml(content.whoTitle)}</h2>
+      <p>${escapeHtml(content.whoIntro)}</p>
+      <ul>${content.who.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
+      <h2>${escapeHtml(content.stepsTitle)}</h2>
+      <ol>${content.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>
+      <p>${escapeHtml(content.shorterNote)}</p>
+      <h2>${escapeHtml(content.fleetTitle)}</h2>
+      <p>${escapeHtml(content.fleetIntro)}</p>
+      <ul>${cars}</ul>
       <h2>${escapeHtml(content.faqTitle)}</h2>
       ${content.faq.map(([question, answer]) => `<article><h3>${escapeHtml(question)}</h3><p>${escapeHtml(answer)}</p></article>`).join('')}
     </section>`

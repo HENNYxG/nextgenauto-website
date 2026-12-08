@@ -134,10 +134,10 @@ test('Dutch routes publish natural Dutch metadata and complete reciprocal hrefla
 
 test('the sitemap includes every English and Spanish route with hreflang pairs', () => {
   const xml = getSitemapXml('2026-07-24')
-  assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'en').length, 17)
-  assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'es').length, 17)
-  assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'nl').length, 17)
-  assert.equal([...xml.matchAll(/<loc>/g)].length, 51)
+  assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'en').length, 18)
+  assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'es').length, 18)
+  assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'nl').length, 18)
+  assert.equal([...xml.matchAll(/<loc>/g)].length, 54)
   assert.match(xml, /xmlns:xhtml="http:\/\/www\.w3\.org\/1999\/xhtml"/)
   assert.match(xml, /hreflang="es-AW" href="https:\/\/carsnextgen\.com\/es\/booking"/)
   assert.match(xml, /hreflang="en-AW" href="https:\/\/carsnextgen\.com\/booking"/)
@@ -323,4 +323,18 @@ test('a page shared by several cars shows the lowest live daily price', async ()
   ], carSlugById)
   assert.equal(prices['7-seater-suv-rental-aruba'], 139)
   assert.equal(prices['jeep-wrangler-rental-aruba'], 250)
+})
+
+test('the long-term rental page is indexed in every language with its own FAQ schema and no published monthly price', () => {
+  for (const [path, language] of [['/long-term-car-rental-aruba', 'en-AW'], ['/es/long-term-car-rental-aruba', 'es-AW'], ['/nl/long-term-car-rental-aruba', 'nl-AW']]) {
+    assert.ok(indexedSeoPaths.some((entry) => entry.path === path), `${path} is in the sitemap`)
+    const head = getSeoHead(path)
+    assert.equal(head.language, language)
+    assert.ok(head.description.length <= 155, `${path} description fits in search results`)
+    assert.ok(head.title.length <= 60, `${path} title fits in search results`)
+    const faq = head.jsonLd['@graph'].find((node) => node['@type'] === 'FAQPage')
+    assert.equal(faq.mainEntity.length, 8)
+    // Monthly prices are quoted by the team (product-invariance L01), so the page must not publish one.
+    assert.doesNotMatch(JSON.stringify(faq), /\$\s?\d/)
+  }
 })

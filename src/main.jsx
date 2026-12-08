@@ -41,6 +41,7 @@ import { buildBookingAddonDetails, buildLuggageTransferDetail, luggageTransferBo
 import { applySeo, carIdFromRoute, carPath, carSlugById, fleetCategoryLinks, getCarCollection, getCarHeading, getCarSeoContent, getFleetPageContent, homeHero } from './seo.js'
 import { carPricesBySlug } from './lib/liveCarPrices.js'
 import { AIRPORT_PAGE_PATH, getAirportPageContent } from './airportPageContent.js'
+import { LONG_TERM_PAGE_PATH, getLongTermPageContent } from './longTermPageContent.js'
 import {
   Armchair,
   ArrowDown,
@@ -2234,6 +2235,7 @@ function Footer({ settings }) {
             <ul className="mt-4 space-y-1 text-sm text-muted-foreground">
               <li><Link to="/faqs" className="inline-block py-1 hover:text-foreground">FAQs</Link></li>
               <li><Link to={AIRPORT_PAGE_PATH} className="inline-block py-1 hover:text-foreground">Airport car rental</Link></li>
+              <li><Link to={LONG_TERM_PAGE_PATH} className="inline-block py-1 hover:text-foreground">Long-term car rental</Link></li>
               <li><Link to="/rental-terms" className="inline-block py-1 hover:text-foreground">Rental Terms</Link></li>
               <li><Link to="/privacy-policy" className="inline-block py-1 hover:text-foreground">Privacy Policy</Link></li>
             </ul>
@@ -2321,6 +2323,7 @@ function PublicRoutes({ location, data }) {
   if (pathname === '/contact') return <ContactPage data={data} />
   if (pathname === '/faqs') return <FaqPage />
   if (pathname === AIRPORT_PAGE_PATH) return <AirportCarRentalPage data={data} />
+  if (pathname === LONG_TERM_PAGE_PATH) return <LongTermCarRentalPage data={data} />
   if (pathname === '/rental-terms') return <RentalTermsPage />
   if (pathname === '/privacy-policy') return <PrivacyPolicyPage />
   return <NotFound />
@@ -5687,6 +5690,118 @@ function AirportCarRentalPage({ data }) {
           <a href={whatsappHref} target="_blank" rel="noreferrer" className="faq-contact-whatsapp" onClick={() => trackContactIntent('whatsapp', 'airport_page_cta')}>
             <WhatsAppIcon className="h-5 w-5" /> WhatsApp
           </a>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+const longTermBenefitIcons = {
+  monthly: CalendarCheck,
+  quote: MessageCircle,
+  mileage: Navigation,
+  roadside: Clock,
+  liability: ShieldCheck,
+  pickup: MapPin,
+}
+
+function LongTermCarRentalPage({ data }) {
+  const settings = React.useContext(SiteSettingsContext)
+  const locale = localeFromPath(window.location.pathname)
+  const content = getLongTermPageContent(locale)
+  const quoteWhatsappHref = whatsappHrefFor(settings, content.whatsappMessage)
+  const activeCars = data.cars.filter((car) => car.status === 'active')
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <div className="max-w-3xl">
+        <span className="inline-flex items-center gap-2 rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary-foreground">
+          <CalendarDays className="h-4 w-4" aria-hidden="true" /> {content.eyebrow}
+        </span>
+        <h1 className="mt-6 text-4xl font-bold tracking-tight sm:text-6xl">{content.heading}</h1>
+        <p className="mt-5 text-lg leading-8 text-muted-foreground">{content.intro}</p>
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <a href={quoteWhatsappHref} target="_blank" rel="noreferrer" className="booking-availability-whatsapp" onClick={() => trackContactIntent('whatsapp', 'long_term_page_hero')}>
+            <WhatsAppIcon className="h-5 w-5" /> <span>{content.quoteLabel}</span>
+          </a>
+          <Link to="/contact" className="inline-flex">
+            <Button size="lg" variant="outline" className="rounded-full text-base font-semibold">{content.contactLabel} <ArrowRight className="ml-1 h-4 w-4" /></Button>
+          </Link>
+        </div>
+      </div>
+
+      <section className="mt-14" aria-labelledby="long-term-benefits-title">
+        <h2 id="long-term-benefits-title" className="text-3xl font-bold tracking-tight">{content.benefitsTitle}</h2>
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {content.benefits.map((item) => {
+            const Icon = longTermBenefitIcons[item.key] || Check
+            return (
+              <article key={item.key} className="flex items-start gap-4 rounded-3xl border border-border bg-card p-6">
+                <div className="rounded-xl bg-primary/15 p-2"><Icon className="h-5 w-5" aria-hidden="true" /></div>
+                <div>
+                  <h3 className="text-lg font-bold">{item.title}</h3>
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">{item.desc}</p>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      </section>
+
+      <section className="mt-14 grid gap-8 lg:grid-cols-2" aria-label={content.whoTitle}>
+        <div className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{content.whoTitle}</h2>
+          <p className="mt-3 leading-7 text-muted-foreground">{content.whoIntro}</p>
+          <ul className="mt-5 space-y-3">
+            {content.who.map((item) => (
+              <li key={item} className="flex items-start gap-3 text-sm leading-6">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" /> <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{content.stepsTitle}</h2>
+          <ol className="pickup-steps mt-5">
+            {content.steps.map((step, index) => (
+              <li key={step}><span>{index + 1}</span><p>{step}</p></li>
+            ))}
+          </ol>
+          <p className="mt-5 text-sm leading-6 text-muted-foreground">{content.shorterNote}</p>
+        </div>
+      </section>
+
+      <section className="mt-14" aria-labelledby="long-term-fleet-title">
+        <h2 id="long-term-fleet-title" className="text-3xl font-bold tracking-tight">{content.fleetTitle}</h2>
+        <p className="mt-2 max-w-3xl text-muted-foreground">{content.fleetIntro}</p>
+        <div className="fleet-grid mt-8 grid gap-4 sm:gap-5 lg:gap-6">{activeCars.map((car) => <CarCard key={car.id} car={car} />)}</div>
+      </section>
+
+      <section className="mt-14" aria-labelledby="long-term-faq-title">
+        <h2 id="long-term-faq-title" className="text-3xl font-bold tracking-tight">{content.faqTitle}</h2>
+        <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          {content.faq.map(([question, answer]) => (
+            <article key={question} className="rounded-3xl border border-border bg-card p-6">
+              <h3 className="text-lg font-bold">{question}</h3>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">{answer}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="faq-contact-card mt-14">
+        <div className="faq-contact-icon"><CalendarCheck className="h-7 w-7" /></div>
+        <div className="faq-contact-copy">
+          <h2 className="text-xl font-bold">{content.ctaTitle}</h2>
+          <p className="mt-1 text-sm text-white/70">{content.ctaText}</p>
+        </div>
+        <div className="faq-contact-actions">
+          <a href={quoteWhatsappHref} target="_blank" rel="noreferrer" className="faq-contact-whatsapp" onClick={() => trackContactIntent('whatsapp', 'long_term_page_cta')}>
+            <WhatsAppIcon className="h-5 w-5" /> WhatsApp
+          </a>
+          <Link to="/contact" className="inline-flex">
+            <Button className="rounded-full font-semibold">{content.contactLabel} <ArrowRight className="ml-1 h-4 w-4" /></Button>
+          </Link>
         </div>
       </section>
     </div>
