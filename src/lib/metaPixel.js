@@ -1,4 +1,5 @@
 import { consentDefaults, consentStorageKey, normalizeConsentChoice } from './consent.js'
+import { isStaffDevice } from './staffDevice.js'
 
 const viteEnv = import.meta.env || {}
 const metaScriptUrl = 'https://connect.facebook.net/en_US/fbevents.js'
@@ -81,7 +82,7 @@ function installFacebookQueue() {
 
 function ensureMetaPixel(pathname = globalThis.location?.pathname || '') {
   const pixelId = configuredPixelId()
-  if (viteEnv.VITE_BOOKING_PREVIEW === 'true' || !pixelId || isAdminSurface(pathname) || !hasMarketingConsent()) return false
+  if (viteEnv.VITE_BOOKING_PREVIEW === 'true' || !pixelId || isAdminSurface(pathname) || isStaffDevice() || !hasMarketingConsent()) return false
   const fbq = installFacebookQueue()
   if (!loaded) {
     const existingScript = document.querySelector?.(`script[src="${metaScriptUrl}"]`)
@@ -191,7 +192,7 @@ export function createMetaEventId(prefix = 'nga') {
 }
 
 export function getMetaTrackingSnapshot({ eventId = '' } = {}) {
-  if (viteEnv.VITE_BOOKING_PREVIEW === 'true' || !configuredPixelId() || isAdminSurface() || !hasMarketingConsent()) return null
+  if (viteEnv.VITE_BOOKING_PREVIEW === 'true' || !configuredPixelId() || isAdminSurface() || isStaffDevice() || !hasMarketingConsent()) return null
   return compact({
     consent: true,
     eventId: cleanText(eventId, 120) || createMetaEventId('lead'),

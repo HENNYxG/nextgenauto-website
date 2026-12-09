@@ -67,3 +67,32 @@ test('worker retains GTM and geo consent on public pages, including confirmation
   assert.doesNotMatch(await admin.text(), /GTM-MF748QNR|data-nga-gtm/)
   assert.equal(admin.headers.get('x-robots-tag'), 'noindex, nofollow')
 })
+
+test('GTM bootstrap skips staff devices marked with ?staff=on until ?staff=off', () => {
+  const store = new Map()
+  const run = (search) => {
+    const inserted = []
+    const context = {
+      URLSearchParams,
+      location: { pathname: '/', hostname: 'carsnextgen.com', search },
+      localStorage: {
+        getItem: (key) => store.get(key) ?? null,
+        setItem: (key, value) => store.set(key, String(value)),
+        removeItem: (key) => store.delete(key),
+      },
+      document: {
+        addEventListener() {},
+        querySelector() { return { content: 'US' } },
+        createElement() { return {} },
+        getElementsByTagName() { return [{ parentNode: { insertBefore(script) { inserted.push(script) } } }] },
+      },
+    }
+    context.window = context
+    vm.runInNewContext(bootstrap, context)
+    return inserted.length
+  }
+  assert.equal(run('?staff=on'), 0)
+  assert.equal(run(''), 0)
+  assert.equal(run('?staff=off'), 1)
+  assert.equal(run(''), 1)
+})

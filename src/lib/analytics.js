@@ -1,5 +1,6 @@
 import { consentDefaults, consentStorageKey, normalizeConsentChoice } from './consent.js'
 import { notifyMetaConsentChanged, trackMetaEvent, trackMetaPageView } from './metaPixel.js'
+import { isStaffDevice } from './staffDevice.js'
 
 const viteEnv = import.meta.env || {}
 const measurementId = viteEnv.VITE_GA_MEASUREMENT_ID || globalThis.NGA_GA_MEASUREMENT_ID || 'G-84PQG35QL5'
@@ -70,7 +71,7 @@ export function getAnalyticsConsentState() {
 }
 
 function canMeasure(pathname) {
-  return viteEnv.VITE_BOOKING_PREVIEW !== 'true' && Boolean(measurementId) && !isAdminSurface(pathname)
+  return viteEnv.VITE_BOOKING_PREVIEW !== 'true' && Boolean(measurementId) && !isAdminSurface(pathname) && !isStaffDevice()
 }
 
 function cleanText(value, max = 120) {

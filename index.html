@@ -6,6 +6,25 @@
     <script data-nga-gtm="true">
       (function () {
         if (location.pathname.startsWith('/admin') || location.hostname === 'admin.carsnextgen.com' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') return
+        // Staff devices (marked once with ?staff=on, undone with ?staff=off) are not tracked.
+        try {
+          var staff = (new URLSearchParams(location.search || '').get('staff') || '').toLowerCase()
+          if (staff === 'on') localStorage.setItem('nga.staffDevice', '1')
+          if (staff === 'off') localStorage.removeItem('nga.staffDevice')
+          if (staff === 'on' || staff === 'off') {
+            document.addEventListener('DOMContentLoaded', function () {
+              var note = document.createElement('div')
+              note.setAttribute('role', 'status')
+              note.textContent = staff === 'on'
+                ? 'Staff device: this browser is no longer counted in Analytics.'
+                : 'This browser is counted in Analytics again.'
+              note.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;background:#111;color:#fff;padding:12px 18px;border-radius:10px;font:15px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25)'
+              document.body.appendChild(note)
+              setTimeout(function () { note.remove() }, 6000)
+            })
+          }
+          if (localStorage.getItem('nga.staffDevice') === '1') return
+        } catch {}
         window.dataLayer = window.dataLayer || []
         window.gtag = window.gtag || function () { window.dataLayer.push(arguments) }
         var country = (document.querySelector('meta[name="nga-country"]')?.content || '').trim().toUpperCase()
