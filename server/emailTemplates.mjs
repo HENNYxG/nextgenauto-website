@@ -469,31 +469,7 @@ function importantBox({ tone = 'green', text: value }) {
   return `<div style="border:1px solid ${border};border-radius:10px;background:${background};padding:11px 12px;${colorLock(color)};font-size:13px;font-weight:850;line-height:1.45;">${escapeHtml(value)}</div>`
 }
 
-// Holiday season (pickup Dec 15 - Jan 31): any cancellation after confirmation costs US$150.
-export function isHolidayPickup(pickupDate) {
-  const monthDay = String(pickupDate || '').slice(5, 10)
-  return /^\d{2}-\d{2}$/.test(monthDay) && (monthDay >= '12-15' || monthDay <= '01-31')
-}
-
-const holidayNoticeCopy = {
-  en: { label: 'Holiday season cancellation policy', before: 'Your pickup falls between ', dates: 'December 15 and January 31', middle: '. If you cancel after your booking is confirmed, a ', fee: 'US$150 cancellation fee', after: ' applies. Free cancellation is not available for these dates.' },
-  es: { label: 'Política de cancelación en temporada festiva', before: 'Su recogida es entre ', dates: 'el 15 de diciembre y el 31 de enero', middle: '. Si cancela después de confirmada la reserva, se cobra un ', fee: 'cargo de cancelación de US$150', after: '. La cancelación gratuita no aplica para estas fechas.' },
-  nl: { label: 'Annuleringsbeleid feestdagen', before: 'Uw ophaaldatum valt tussen ', dates: '15 december en 31 januari', middle: '. Als u annuleert nadat uw boeking is bevestigd, betaalt u ', fee: 'US$150 annuleringskosten', after: '. Gratis annuleren is voor deze data niet mogelijk.' },
-}
-
-function holidayNotice(booking) {
-  if (booking[definitionMode] || !isHolidayPickup(booking.pickupDate)) return { html: '', text: '' }
-  const copy = holidayNoticeCopy[isSpanish(booking) ? 'es' : isDutch(booking) ? 'nl' : 'en']
-  const html = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#fff8e1" style="margin:0 0 18px;border:2px solid #f5c542;border-radius:14px;border-collapse:separate;background:#fff8e1;">
-      <tr><td style="padding:14px 16px;">
-        <div style="margin:0 0 6px;${colorLock('#7a5b00')};font-size:11px;font-weight:900;letter-spacing:.04em;line-height:1.3;text-transform:uppercase;">${escapeHtml(copy.label)}</div>
-        <div style="${colorLock(ink)};font-size:14px;line-height:1.55;">${escapeHtml(copy.before)}<strong>${escapeHtml(copy.dates)}</strong>${escapeHtml(copy.middle)}<strong>${escapeHtml(copy.fee)}</strong>${escapeHtml(copy.after)}</div>
-      </td></tr>
-    </table>`
-  return { html, text: `${copy.label}: ${copy.before}${copy.dates}${copy.middle}${copy.fee}${copy.after}` }
-}
-
-function emailLayout({ preheader, title, introHtml, statusHtml, noticeHtml = '', booking, settings, finePrint, footerNote }) {
+function emailLayout({ preheader, title, introHtml, statusHtml, booking, settings, finePrint, footerNote }) {
   const site = bookingSettings(settings)
   const safeTitle = escapeHtml(title)
   const footerContact = site.whatsapp || site.phone || site.email
@@ -584,7 +560,7 @@ function emailLayout({ preheader, title, introHtml, statusHtml, noticeHtml = '',
                     <td class="gutter" width="42" style="width:42px;font-size:0;line-height:0;">&nbsp;</td>
                     <td style="padding:28px 0 34px;">
                       ${statusHtml}
-                      ${noticeHtml}${detailsSections(booking)}
+                      ${detailsSections(booking)}
                       <p class="muted-label" style="margin:26px 0 0;border-top:1px solid ${lineSoft};padding-top:16px;color:${muted} !important;font-size:11px;line-height:1.6;">${escapeHtml(finePrint)}</p>
                       <p class="muted-label" style="margin:18px 0 0;color:${muted} !important;font-size:12px;line-height:1.6;">
                         <strong class="dark-text" style="color:${ink} !important;">${escapeHtml(site.companyName)}</strong><br>
@@ -824,10 +800,10 @@ function translateDutch(value) {
   return replacements.reduce((textValue, [english, dutch]) => textValue.replaceAll(english, dutch), value)
 }
 
-function createEmail({ subject, preheader, title, intro, introHtml, statusHtml, noticeHtml = '', statusLines, booking, settings, finePrint, footerNote }) {
+function createEmail({ subject, preheader, title, intro, introHtml, statusHtml, statusLines, booking, settings, finePrint, footerNote }) {
   const result = {
     subject: normalizeSubject(subject),
-    html: emailLayout({ preheader, title, introHtml, statusHtml, noticeHtml, booking, settings, finePrint, footerNote }),
+    html: emailLayout({ preheader, title, introHtml, statusHtml, booking, settings, finePrint, footerNote }),
     text: textBlock({ title, intro, statusLines, booking, settings, finePrint, footerNote }),
   }
   if (isSpanish(booking)) {
@@ -1094,7 +1070,6 @@ function renderBookingReceivedTeamEmailContent(booking, settings) {
 function renderBookingConfirmedEmailContent(booking, settings) {
   const site = bookingSettings(settings)
   const name = firstName(booking)
-  const notice = holidayNotice(booking)
   if (isSpanish(booking)) {
     const customerLine = name
       ? `Hola ${name}, su solicitud de vehículo, fechas y recogida fue aceptada.`
@@ -1113,8 +1088,7 @@ function renderBookingConfirmedEmailContent(booking, settings) {
         bodyHtml: `<p style="margin:0;${colorLock(text)};font-size:14px;line-height:1.55;">${escapeHtml(customerLine)}</p>`,
         importantHtml: importantBox({ tone: 'green', text: nextSteps }),
       }),
-      noticeHtml: notice.html,
-      statusLines: ['Su solicitud de reserva fue aceptada.', customerLine, nextSteps, notice.text].filter(Boolean),
+      statusLines: ['Su solicitud de reserva fue aceptada.', customerLine, nextSteps],
       booking,
       settings,
       finePrint: 'La solicitud fue aceptada con los detalles indicados. La reserva no estará confirmada hasta que complete el correo de seguimiento.',
@@ -1139,13 +1113,11 @@ function renderBookingConfirmedEmailContent(booking, settings) {
       bodyHtml,
       importantHtml: importantBox({ tone: 'green', text: bringText }),
     }),
-    noticeHtml: notice.html,
     statusLines: [
       'Your booking request was accepted.',
       customerLine,
       bringText,
-      notice.text,
-    ].filter(Boolean),
+    ],
     booking,
     settings,
     finePrint: 'Your request was accepted for the details above. Your reservation is not confirmed until the required follow-up email is completed.',
@@ -1366,8 +1338,7 @@ export function prepareHostedEmail(kind, booking, settings) {
   }
   if (!pickup) {
     const details = preserveEmailData(booking, settings, safe => ({ html: localizeTemplateValue(detailsSections(safe), safe) })).html
-    const notice = kind === 'booking-confirmed' ? holidayNotice(booking).html : ''
-    splitHostedHtml(`${notice}${details}`).forEach((chunk, i) => { variables[`BOOKING_DETAILS_${i + 1}`] = chunk })
+    splitHostedHtml(details).forEach((chunk, i) => { variables[`BOOKING_DETAILS_${i + 1}`] = chunk })
   }
   return {
     id: definition.alias,
