@@ -81,7 +81,7 @@ export const drivingGuideContent = {
         title: 'More local tips',
         tips: [
           'Gas: at most stations an attendant fills the tank for you. At self-service stations you pay first, then pump. Fuel prices are set by the government, so they are the same everywhere.',
-          'Animals: watch for goats and donkeys on rural roads, especially around San Nicolas and the north coast.',
+          'Animals: watch for goats and donkeys crossing the road, especially on quieter roads.',
           'Seat belts on for everyone, and keep your phone down while driving.',
           'Never leave valuables visible in the car, even for a few minutes at the beach.',
           'Keep our WhatsApp number saved before you set off, so help is one message away.',
@@ -163,7 +163,7 @@ export const drivingGuideContent = {
         title: 'Más consejos locales',
         tips: [
           'Gasolina: en la mayoría de las estaciones un empleado llena el tanque por ti. En las de autoservicio pagas primero y luego cargas. Los precios los fija el gobierno, así que son iguales en todas partes.',
-          'Animales: atento a cabras y burros en las carreteras rurales, sobre todo cerca de San Nicolas y la costa norte.',
+          'Animales: atento a cabras y burros que cruzan la carretera, sobre todo en caminos tranquilos.',
           'Cinturón de seguridad para todos, y nada de teléfono mientras conduces.',
           'Nunca dejes objetos de valor a la vista en el auto, ni siquiera unos minutos en la playa.',
           'Guarda nuestro número de WhatsApp antes de salir para tener ayuda a un mensaje de distancia.',
@@ -245,7 +245,7 @@ export const drivingGuideContent = {
         title: 'Meer lokale tips',
         tips: [
           'Tanken: bij de meeste tankstations tankt een medewerker voor u. Bij selfservicestations betaalt u eerst en tankt u daarna. De brandstofprijzen worden door de overheid vastgesteld en zijn overal gelijk.',
-          'Dieren: let op geiten en ezels op landelijke wegen, vooral rond San Nicolas en aan de noordkust.',
+          'Dieren: let op geiten en ezels die de weg oversteken, vooral op rustige wegen.',
           'Iedereen de gordel om, en uw telefoon weg tijdens het rijden.',
           'Laat nooit waardevolle spullen zichtbaar in de auto liggen, ook niet even bij het strand.',
           'Sla ons WhatsApp-nummer op voor u vertrekt, dan is hulp altijd één bericht weg.',
