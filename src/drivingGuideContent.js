@@ -11,6 +11,7 @@
 //   the bigger roundabouts (airport, Las Americas).
 // Speed-limit numbers differ between sources, so the guide says to follow
 // the posted signs instead of quoting defaults.
+// Owner confirmed 2026-12-09: the Arikok ban covers every rental, Jeep Wrangler included.
 // Owner (Mina) asked for: roundabouts, potholes, hidden speed bumps, careful
 // driving to avoid flat tires, and that rentals may not enter Arikok.
 // Product rules L02/L03: public paved roads only; no sand, beach or off-road.
@@ -71,7 +72,7 @@ export const drivingGuideContent = {
         id: 'arikok',
         title: 'Arikok National Park: not with your rental car',
         paragraphs: [
-          'Arikok National Park covers a large part of the island, and many of its roads are unpaved and rough. Next Gen rental cars are not allowed in Arikok National Park. Our rental terms allow driving on public paved roads only, so no sand, beach or off-road driving anywhere on the island.',
+          'Arikok National Park covers a large part of the island, and many of its roads are unpaved and rough. Next Gen rental cars, including the Jeep Wrangler, are not allowed in Arikok National Park. Our rental terms allow driving on public paved roads only, so no sand, beach or off-road driving anywhere on the island.',
           'Want to see the park, the Natural Pool or the caves? Book a guided jeep or UTV tour with a local tour company and leave your rental car at your hotel. You will enjoy the views much more without worrying about the car.',
         ],
         warning: true,
@@ -93,7 +94,7 @@ export const drivingGuideContent = {
       ['Which side of the road do you drive on in Aruba?', 'On the right, the same as in the United States and most of Europe. Speed limits and distances are in kilometers.'],
       ['Who has right of way on a roundabout in Aruba?', 'Cars already on the roundabout. Slow down, look to your left and enter only when there is a gap. On the bigger roundabouts, follow the painted lane arrows to your exit.'],
       ['Are there a lot of speed bumps in Aruba?', 'Yes. They are common in neighborhoods, near schools and on smaller roads, and some are not painted or signposted. Drive slowly and watch the road ahead.'],
-      ['Can I drive my rental car into Arikok National Park?', 'No. Next Gen rental cars are not allowed in Arikok National Park. Our cars may only be driven on public paved roads. To see the park, book a guided jeep or UTV tour.'],
+      ['Can I drive my rental car into Arikok National Park?', 'No. Next Gen rental cars, including the Jeep Wrangler, are not allowed in Arikok National Park. Our cars may only be driven on public paved roads. To see the park, book a guided jeep or UTV tour.'],
       ['What should I do if I get a flat tire?', 'Stop somewhere safe and call or message us on WhatsApp. Our 24/7 roadside help is included in your rental and covers flat tires, dead batteries and keys locked in the car.'],
       ['Do I pump my own gas in Aruba?', 'Usually not. At most gas stations an attendant fills the tank. At self-service stations you pay first and then pump.'],
     ],
@@ -153,7 +154,7 @@ export const drivingGuideContent = {
         id: 'arikok',
         title: 'Parque Nacional Arikok: no con tu auto de alquiler',
         paragraphs: [
-          'El Parque Nacional Arikok cubre gran parte de la isla y muchos de sus caminos son de tierra y en mal estado. Los autos de alquiler de Next Gen no están permitidos en el Parque Nacional Arikok. Nuestros términos permiten conducir solo en vías públicas pavimentadas, así que nada de arena, playa ni caminos fuera del pavimento en ninguna parte de la isla.',
+          'El Parque Nacional Arikok cubre gran parte de la isla y muchos de sus caminos son de tierra y en mal estado. Los autos de alquiler de Next Gen, incluido el Jeep Wrangler, no están permitidos en el Parque Nacional Arikok. Nuestros términos permiten conducir solo en vías públicas pavimentadas, así que nada de arena, playa ni caminos fuera del pavimento en ninguna parte de la isla.',
           '¿Quieres conocer el parque, la Piscina Natural o las cuevas? Reserva un tour guiado en jeep o UTV con una empresa local y deja tu auto en el hotel. Disfrutarás mucho más del paisaje sin preocuparte por el auto.',
         ],
         warning: true,
@@ -175,7 +176,7 @@ export const drivingGuideContent = {
       ['¿Por qué lado se conduce en Aruba?', 'Por la derecha, como en Estados Unidos y la mayor parte de Europa y Latinoamérica. Las velocidades y distancias están en kilómetros.'],
       ['¿Quién tiene preferencia en una rotonda en Aruba?', 'Los autos que ya están en la rotonda. Reduce la velocidad, mira a tu izquierda y entra solo cuando haya espacio. En las rotondas grandes, sigue las flechas pintadas hacia tu salida.'],
       ['¿Hay muchos reductores de velocidad en Aruba?', 'Sí. Son comunes en barrios, cerca de escuelas y en calles pequeñas, y algunos no están pintados ni señalizados. Conduce despacio y mira el camino.'],
-      ['¿Puedo entrar al Parque Nacional Arikok con mi auto de alquiler?', 'No. Los autos de alquiler de Next Gen no están permitidos en el Parque Nacional Arikok. Nuestros autos solo pueden circular por vías públicas pavimentadas. Para conocer el parque, reserva un tour guiado en jeep o UTV.'],
+      ['¿Puedo entrar al Parque Nacional Arikok con mi auto de alquiler?', 'No. Los autos de alquiler de Next Gen, incluido el Jeep Wrangler, no están permitidos en el Parque Nacional Arikok. Nuestros autos solo pueden circular por vías públicas pavimentadas. Para conocer el parque, reserva un tour guiado en jeep o UTV.'],
       ['¿Qué hago si se me pincha una llanta?', 'Detente en un lugar seguro y llámanos o escríbenos por WhatsApp. Nuestra asistencia en carretera 24/7 está incluida en tu alquiler y cubre llantas pinchadas, baterías descargadas y llaves dentro del auto.'],
       ['¿Tengo que cargar la gasolina yo mismo en Aruba?', 'Normalmente no. En la mayoría de las estaciones un empleado llena el tanque. En las de autoservicio pagas primero y luego cargas.'],
     ],
@@ -235,7 +236,7 @@ export const drivingGuideContent = {
         id: 'arikok',
         title: 'Nationaal Park Arikok: niet met uw huurauto',
         paragraphs: [
-          'Nationaal Park Arikok beslaat een groot deel van het eiland en veel wegen zijn er onverhard en ruw. Huurauto’s van Next Gen mogen Nationaal Park Arikok niet in. Volgens onze huurvoorwaarden mag u alleen op openbare, verharde wegen rijden, dus nergens op het eiland op zand, strand of offroad.',
+          'Nationaal Park Arikok beslaat een groot deel van het eiland en veel wegen zijn er onverhard en ruw. Huurauto’s van Next Gen, ook de Jeep Wrangler, mogen Nationaal Park Arikok niet in. Volgens onze huurvoorwaarden mag u alleen op openbare, verharde wegen rijden, dus nergens op het eiland op zand, strand of offroad.',
           'Wilt u het park, de Natural Pool of de grotten zien? Boek een rondleiding per jeep of UTV bij een lokaal tourbedrijf en laat uw huurauto bij het hotel. Zo geniet u veel meer van het uitzicht, zonder zorgen over de auto.',
         ],
         warning: true,
@@ -257,7 +258,7 @@ export const drivingGuideContent = {
       ['Aan welke kant van de weg rijdt u op Aruba?', 'Rechts, net als in Nederland en de Verenigde Staten. Snelheden en afstanden zijn in kilometers.'],
       ['Wie heeft voorrang op een rotonde op Aruba?', 'Auto’s die al op de rotonde rijden. Rem af, kijk naar links en rij pas op als er ruimte is. Volg op de grotere rotondes de pijlen op het wegdek naar uw afslag.'],
       ['Zijn er veel verkeersdrempels op Aruba?', 'Ja. Ze liggen vaak in woonwijken, bij scholen en op kleinere wegen, en sommige zijn niet geverfd of aangegeven. Rij rustig en let op de weg.'],
-      ['Mag ik met mijn huurauto Nationaal Park Arikok in?', 'Nee. Huurauto’s van Next Gen mogen Nationaal Park Arikok niet in. Onze auto’s mogen alleen op openbare, verharde wegen rijden. Boek voor het park een rondleiding per jeep of UTV.'],
+      ['Mag ik met mijn huurauto Nationaal Park Arikok in?', 'Nee. Huurauto’s van Next Gen, ook de Jeep Wrangler, mogen Nationaal Park Arikok niet in. Onze auto’s mogen alleen op openbare, verharde wegen rijden. Boek voor het park een rondleiding per jeep of UTV.'],
       ['Wat doe ik bij een lekke band?', 'Stop op een veilige plek en bel of WhatsApp ons. Onze 24/7 pechhulp is bij uw huur inbegrepen en helpt bij een lekke band, een lege accu of sleutels in de auto.'],
       ['Moet ik op Aruba zelf tanken?', 'Meestal niet. Bij de meeste tankstations tankt een medewerker voor u. Bij selfservicestations betaalt u eerst en tankt u daarna.'],
     ],
