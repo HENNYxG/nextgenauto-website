@@ -5889,7 +5889,6 @@ function FaqPage() {
             <div className="mt-5 space-y-3 text-sm leading-6 text-muted-foreground">
               <p className="text-base leading-7 text-foreground">For rentals with pickup between December 15 and January 31, a <strong>US$150 fee</strong> applies to any cancellation after your booking is confirmed.</p>
               <p>Free cancellation is not available for these dates.</p>
-              <p>Bookings made before this policy was posted keep the cancellation policy shown when they booked.</p>
               <p><a href="#change-or-cancel" className="font-semibold text-foreground underline" onClick={(event) => smoothScrollToPageSection(event, 'change-or-cancel')}>How to change or cancel a reservation</a></p>
             </div>
           </section>
