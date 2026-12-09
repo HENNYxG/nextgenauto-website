@@ -1116,7 +1116,7 @@ function staticRouteContent(basePath, meta, locale) {
         heading: 'Terms and conditions',
         paragraphs: [
           `Rentals are offered by ${legalBusinessName}. The primary driver must be at least 21, hold a valid driver’s license, and present matching identification at pickup. Additional drivers must be named on the signed rental agreement.`,
-          'Vehicles may be used only on public, paved roads in Aruba. The fuel policy is full-to-full, smoking is not permitted, and the renter remains responsible for tickets, missing items, unusual cleaning, and damage that is not covered by the selected protection.',
+          'Vehicles may be used only on public, paved roads in Aruba, and driving in Arikok National Park is not permitted. The fuel policy is full-to-full, smoking is not permitted, and the renter remains responsible for tickets, missing items, unusual cleaning, and damage that is not covered by the selected protection.',
           `Basic Third-Party Liability is included. Optional coverage may be available at pickup. ${cancellationPolicySummary}`,
         ],
       },
@@ -1124,7 +1124,7 @@ function staticRouteContent(basePath, meta, locale) {
         heading: 'Términos y condiciones',
         paragraphs: [
           `Los alquileres son ofrecidos por ${legalBusinessName}. El conductor principal debe tener al menos 21 años, presentar una licencia de conducir válida y una identificación correspondiente. Los conductores adicionales deben figurar en el contrato firmado.`,
-          'Los vehículos solo pueden circular por vías públicas y pavimentadas de Aruba. La política de combustible es lleno a lleno, no se permite fumar y el arrendatario responde por multas, artículos faltantes, limpieza extraordinaria y daños no cubiertos por la protección elegida.',
+          'Los vehículos solo pueden circular por vías públicas y pavimentadas de Aruba, y no se permite conducir en el Parque Nacional Arikok. La política de combustible es lleno a lleno, no se permite fumar y el arrendatario responde por multas, artículos faltantes, limpieza extraordinaria y daños no cubiertos por la protección elegida.',
           `La Responsabilidad Civil Básica está incluida. Puede haber coberturas opcionales al recoger el vehículo. ${translateText(cancellationPolicySummary, locale)} El contrato firmado establece las condiciones finales.`,
         ],
       },
@@ -1132,7 +1132,7 @@ function staticRouteContent(basePath, meta, locale) {
         heading: 'Algemene voorwaarden',
         paragraphs: [
           `De huurauto’s worden aangeboden door ${legalBusinessName}. De hoofdbestuurder moet minimaal 21 jaar zijn, een geldig rijbewijs en bijpassend identiteitsbewijs tonen. Extra bestuurders moeten in de ondertekende huurovereenkomst staan.`,
-          'Voertuigen mogen alleen op openbare, verharde wegen op Aruba worden gebruikt. Het brandstofbeleid is vol-vol, roken is verboden en de huurder blijft verantwoordelijk voor boetes, ontbrekende zaken, bijzondere schoonmaak en niet-gedekte schade.',
+          'Voertuigen mogen alleen op openbare, verharde wegen op Aruba worden gebruikt; rijden in Nationaal Park Arikok is niet toegestaan. Het brandstofbeleid is vol-vol, roken is verboden en de huurder blijft verantwoordelijk voor boetes, ontbrekende zaken, bijzondere schoonmaak en niet-gedekte schade.',
           `Een basis WA-verzekering is inbegrepen. Aanvullende dekking kan bij het ophalen beschikbaar zijn. ${translateText(cancellationPolicySummary, locale)} De ondertekende huurovereenkomst bepaalt de definitieve afspraken voor elke reservering.`,
         ],
       },

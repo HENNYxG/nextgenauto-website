@@ -296,7 +296,7 @@ const faqItems = [
   },
   {
     question: 'Can I drive anywhere in Aruba?',
-    answer: 'The vehicle must stay on public, paved roads and be used according to Aruban traffic laws. Beach driving, sand dunes, off-road driving, racing, towing, and restricted areas are not allowed.',
+    answer: 'The vehicle must stay on public, paved roads and be used according to Aruban traffic laws. Driving in Arikok National Park, beach driving, sand dunes, off-road driving, racing, towing, and restricted areas are not allowed.',
   },
   {
     id: 'change-or-cancel',
@@ -323,7 +323,7 @@ const rentalTerms = [
   {
     icon: Car,
     title: 'Vehicle use',
-    body: 'Vehicles may be used only on public, paved roads in Aruba. Off-road driving, beach or sand driving, racing, towing, reckless driving, driving under the influence, and use by unauthorized drivers are not permitted.',
+    body: 'Vehicles may be used only on public, paved roads in Aruba. Driving in Arikok National Park, off-road driving, beach or sand driving, racing, towing, reckless driving, driving under the influence, and use by unauthorized drivers are not permitted.',
   },
   {
     icon: Sparkles,
