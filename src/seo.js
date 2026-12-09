@@ -616,6 +616,7 @@ const faqSchemaItems = {
     ['What are the standard pickup and return hours?', 'Standard pickup and return times are 8:00 AM to 5:00 PM. An after-hours add-on is available outside that window.'],
     ['What do I need at pickup?', 'Bring a valid driver license, matching ID or passport, and a payment method for the rental balance and security hold.'],
     ['Is insurance included?', 'Basic Third-Party Liability is included. Optional coverage upgrades may be available at pickup.'],
+    ['Is there a holiday season cancellation policy?', 'Yes. For rentals with pickup between December 15 and January 31, a US$150 fee applies to any cancellation after your booking is confirmed. Free cancellation is not available for these dates. Bookings made before this policy was posted keep the cancellation policy shown when they booked.'],
   ],
   es: [
     ['¿Mi reserva queda confirmada al enviar la solicitud?', 'No. Recibimos la solicitud de inmediato y revisamos la disponibilidad y los detalles del viaje. Recibirás una respuesta dentro de 24 horas.'],
@@ -623,6 +624,7 @@ const faqSchemaItems = {
     ['¿Cuál es el horario habitual de recogida y devolución?', 'El horario habitual es de 8:00 a. m. a 5:00 p. m. Hay un extra disponible para horarios fuera de ese período.'],
     ['¿Qué necesito al recoger el auto?', 'Trae una licencia de conducir válida, documento de identidad o pasaporte y un método de pago para el saldo y la garantía.'],
     ['¿El seguro está incluido?', 'La responsabilidad civil básica está incluida. Puede haber coberturas opcionales disponibles al recoger el vehículo.'],
+    ['¿Hay una política de cancelación para la temporada festiva?', 'Sí. Para alquileres con recogida entre el 15 de diciembre y el 31 de enero, se cobra un cargo de US$150 por cualquier cancelación después de confirmada la reserva. La cancelación gratuita no aplica para estas fechas. Las reservas hechas antes de publicar esta política mantienen la política de cancelación que se mostraba al reservar.'],
   ],
   nl: [
     ['Is mijn boeking bevestigd zodra ik de aanvraag verstuur?', 'Nee. We ontvangen uw aanvraag direct en controleren de beschikbaarheid en reisgegevens. U ontvangt binnen 24 uur antwoord.'],
@@ -630,6 +632,7 @@ const faqSchemaItems = {
     ['Wat zijn de standaard ophaal- en inlevertijden?', 'De standaardtijden zijn van 08.00 tot 17.00 uur. Buiten deze tijden is een extra service beschikbaar.'],
     ['Wat heb ik nodig bij het ophalen?', 'Neem een geldig rijbewijs, een bijpassend identiteitsbewijs of paspoort en een betaalmiddel voor het huurbedrag en de borg mee.'],
     ['Is de verzekering inbegrepen?', 'Een basis WA-verzekering is inbegrepen. Bij het ophalen kunnen optionele dekkingen beschikbaar zijn.'],
+    ['Is er een annuleringsbeleid voor het feestdagenseizoen?', 'Ja. Voor huur met een ophaaldatum tussen 15 december en 31 januari geldt US$150 annuleringskosten voor elke annulering nadat uw boeking is bevestigd. Gratis annuleren is voor deze data niet mogelijk. Boekingen die zijn gemaakt voordat dit beleid werd gepubliceerd, behouden het annuleringsbeleid dat bij het boeken werd getoond.'],
   ],
 }
 

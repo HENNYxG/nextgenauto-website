@@ -5835,7 +5835,7 @@ function FaqPage() {
       ? `Zodra u de luchthaven verlaat, belt of WhatsAppt u ons op ${phone}.`
       : `Once you exit the airport, call or message us on WhatsApp at ${phone}.`
   const cancellationWhatsappHref = whatsappHrefFor(settings, translateText('Hi Next Gen! I’d like help changing or cancelling my reservation. My reservation number is _____.', locale))
-  const activeSection = useActivePageSection('pickup-instructions', 'frequently-asked-questions', 'faq-contact')
+  const activeSection = useActivePageSection('holiday-season', 'pickup-instructions', 'frequently-asked-questions', 'faq-contact')
   useEffect(() => {
     if (window.location.hash === '#change-or-cancel') {
       document.getElementById('change-or-cancel')?.scrollIntoView({ block: 'center', behavior: 'instant' })
@@ -5857,6 +5857,10 @@ function FaqPage() {
           <div className="rental-terms-toc">
             <p>On this page</p>
             <nav>
+              <a href="#holiday-season" className={classNames(activeSection === 'holiday-season' && 'is-active')} aria-current={activeSection === 'holiday-season' ? 'location' : undefined} onClick={(event) => smoothScrollToPageSection(event, 'holiday-season')}>
+                <CalendarDays className="h-5 w-5" />
+                <span>Holiday season</span>
+              </a>
               <a href="#pickup-instructions" className={classNames(activeSection === 'pickup-instructions' && 'is-active')} aria-current={activeSection === 'pickup-instructions' ? 'location' : undefined} onClick={(event) => smoothScrollToPageSection(event, 'pickup-instructions')}>
                 <PlaneLanding className="h-5 w-5" />
                 <span>Pickup instructions</span>
@@ -5874,6 +5878,22 @@ function FaqPage() {
         </aside>
 
         <div className="rental-terms-content">
+          <section id="holiday-season" className="holiday-policy-card rental-terms-section rounded-[2rem] border border-border bg-card p-6 sm:p-8" aria-labelledby="holiday-season-title">
+            <div className="faq-section-heading">
+              <div className="faq-section-heading-icon"><CalendarDays className="h-6 w-6" /></div>
+              <div>
+                <p className="text-sm font-semibold text-muted-foreground">Holiday season · December 15 – January 31</p>
+                <h2 id="holiday-season-title" className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Holiday season cancellation policy</h2>
+              </div>
+            </div>
+            <div className="mt-5 space-y-3 text-sm leading-6 text-muted-foreground">
+              <p className="text-base leading-7 text-foreground">For rentals with pickup between December 15 and January 31, a <strong>US$150 fee</strong> applies to any cancellation after your booking is confirmed.</p>
+              <p>Free cancellation is not available for these dates.</p>
+              <p>Bookings made before this policy was posted keep the cancellation policy shown when they booked.</p>
+              <p><a href="#change-or-cancel" className="font-semibold text-foreground underline" onClick={(event) => smoothScrollToPageSection(event, 'change-or-cancel')}>How to change or cancel a reservation</a></p>
+            </div>
+          </section>
+
           <section id="pickup-instructions" className="pickup-instructions rental-terms-section overflow-hidden rounded-[2rem] border border-border bg-card">
             <div className="pickup-instructions-header">
               <div className="pickup-instructions-icon"><PlaneLanding className="h-6 w-6" /></div>
