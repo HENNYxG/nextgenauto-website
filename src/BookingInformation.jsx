@@ -14,7 +14,7 @@ export function CancellationPolicyDetails() {
     <p>{translateText(cancellationPolicySummary, localeFromPath(window.location.pathname))}</p>
     <div className="rounded-2xl border-2 border-primary bg-primary/15 p-4 text-foreground">
       <p className="text-xs font-bold uppercase tracking-wider">Holiday cancellation policy</p>
-      <p className="mt-1">For pickups between <strong>December 15 and January 31</strong>, any cancellation after your booking is confirmed costs <strong>US$150</strong>. Free cancellation is not available for these dates.</p>
+      <p className="mt-1">For pickups between <strong>December 15 and January 31</strong>, the cancellation fee is <strong>US$150</strong> for any cancellation after your booking is confirmed. Free cancellation is not available for these dates.</p>
     </div>
   </div>
 }
