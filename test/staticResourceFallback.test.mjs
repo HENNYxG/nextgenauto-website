@@ -52,3 +52,11 @@ test('public HTML and admin SPA navigation still work, and upstream errors are p
   })
   assert.equal(failed.status, 503)
 })
+
+test('every page in the sitemap is served by the Worker, not answered with 404', async () => {
+  const { indexedSeoPaths } = await import('../src/seo.js')
+  for (const { path } of indexedSeoPaths) {
+    const response = await worker.fetch(new Request(`https://carsnextgen.com${path}`, { headers: { accept: 'text/html' } }), fallbackEnv)
+    assert.equal(response.status, 200, `${path} is in the sitemap, so the Worker must serve it (add it to basePublicPaths)`)
+  }
+})
