@@ -471,3 +471,43 @@ test('page views send the query string exactly once and no page_path', async (t)
     assert.equal(params.page_location.split('?').length, 2)
   }
 })
+
+test('staff devices marked with ?staff=on are never tracked, and ?staff=off restores tracking', async (t) => {
+  resetBrowserGlobals()
+  t.after(resetBrowserGlobals)
+
+  const store = new Map([['nga.cookieConsent', 'accepted']])
+  const appendedScripts = []
+  globalThis.NGA_GA_MEASUREMENT_ID = 'G-STAFFTEST'
+  globalThis.location = { hostname: 'carsnextgen.com', origin: 'https://carsnextgen.com', pathname: '/', search: '?staff=on' }
+  globalThis.localStorage = {
+    getItem: (key) => store.get(key) ?? null,
+    setItem: (key, value) => store.set(key, String(value)),
+    removeItem: (key) => store.delete(key),
+  }
+  globalThis.document = {
+    title: 'Home',
+    cookie: '_ga=GA1.1.12345.67890',
+    referrer: '',
+    querySelector: () => null,
+    createElement: (tagName) => ({ tagName }),
+    head: { appendChild: (node) => appendedScripts.push(node) },
+  }
+
+  const analytics = await importAnalytics()
+  analytics.trackPageView('/', '?staff=on')
+  analytics.trackEvent('generate_lead')
+  assert.equal(store.get('nga.staffDevice'), '1')
+  assert.equal(appendedScripts.length, 0)
+  assert.equal(analytics.getAnalyticsClientId(), '')
+
+  globalThis.location = { ...globalThis.location, pathname: '/booking', search: '' }
+  analytics.trackPageView('/booking', '')
+  assert.equal(appendedScripts.length, 0)
+
+  globalThis.location = { ...globalThis.location, search: '?staff=off' }
+  analytics.trackPageView('/booking', '?staff=off')
+  assert.equal(store.has('nga.staffDevice'), false)
+  assert.equal(appendedScripts.length, 1)
+  assert.equal(analytics.getAnalyticsClientId(), '12345.67890')
+})
