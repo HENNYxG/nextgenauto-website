@@ -2,6 +2,7 @@ import { cancellationPolicySummary } from './lib/cancellationPolicy.js'
 import { localeFromPath, localizedPath, stripLocalePath, translateText } from './lib/i18n.js'
 import { AIRPORT_PAGE_PATH, getAirportPageContent } from './airportPageContent.js'
 import { LONG_TERM_PAGE_PATH, getLongTermPageContent } from './longTermPageContent.js'
+import { DRIVING_GUIDE_PATH, getDrivingGuideContent } from './drivingGuideContent.js'
 import { withLiveOfferPrices } from './lib/liveCarPrices.js'
 
 const canonicalOrigin = 'https://carsnextgen.com'
@@ -458,6 +459,14 @@ const routeMeta = {
       faq: true,
       faqItems: getLongTermPageContent('en').faq,
     },
+    [DRIVING_GUIDE_PATH]: {
+      title: 'Driving in Aruba: Roundabouts, Speed Bumps & Tips | Next Gen',
+      heading: getDrivingGuideContent('en').heading,
+      description: 'Driving in Aruba made easy: roundabout rules, hidden speed bumps, avoiding flat tires, gas stations, and why rental cars cannot enter Arikok National Park.',
+      breadcrumbs: [['Home', '/'], ['Driving in Aruba', DRIVING_GUIDE_PATH]],
+      faq: true,
+      faqItems: getDrivingGuideContent('en').faq,
+    },
   },
   es: {
     '/': {
@@ -531,6 +540,14 @@ const routeMeta = {
       breadcrumbs: [['Inicio', '/'], ['Alquiler a largo plazo', LONG_TERM_PAGE_PATH]],
       faq: true,
       faqItems: getLongTermPageContent('es').faq,
+    },
+    [DRIVING_GUIDE_PATH]: {
+      title: 'Conducir en Aruba: Rotondas, Reductores y Tips | Next Gen',
+      heading: getDrivingGuideContent('es').heading,
+      description: 'Guía para conducir en Aruba: rotondas, reductores ocultos, cómo evitar llantas pinchadas, gasolineras y por qué el auto no puede entrar a Arikok.',
+      breadcrumbs: [['Inicio', '/'], ['Conducir en Aruba', DRIVING_GUIDE_PATH]],
+      faq: true,
+      faqItems: getDrivingGuideContent('es').faq,
     },
   },
   nl: {
@@ -606,6 +623,14 @@ const routeMeta = {
       faq: true,
       faqItems: getLongTermPageContent('nl').faq,
     },
+    [DRIVING_GUIDE_PATH]: {
+      title: 'Autorijden op Aruba: Rotondes, Drempels & Tips | Next Gen',
+      heading: getDrivingGuideContent('nl').heading,
+      description: 'Autorijden op Aruba: voorrang op rotondes, verborgen drempels, lekke banden voorkomen, tanken en waarom huurauto’s Arikok niet in mogen.',
+      breadcrumbs: [['Home', '/'], ['Autorijden op Aruba', DRIVING_GUIDE_PATH]],
+      faq: true,
+      faqItems: getDrivingGuideContent('nl').faq,
+    },
   },
 }
 
@@ -639,6 +664,7 @@ const baseIndexedPaths = [
   { path: '/cars', priority: '0.9' },
   { path: AIRPORT_PAGE_PATH, priority: '0.9' },
   { path: LONG_TERM_PAGE_PATH, priority: '0.8' },
+  { path: DRIVING_GUIDE_PATH, priority: '0.7' },
   ...Object.keys(carSeo).map((id) => ({ path: carPath(id), priority: '0.8' })),
   ...Object.keys(carCollections).map((slug) => ({ path: `/cars/${slug}`, priority: '0.8' })),
   { path: '/about', priority: '0.7' },
@@ -913,6 +939,7 @@ export function renderStaticSeoBody(pathname) {
       <a href="${pathFor('/faqs')}">${escapeHtml(nav.faqs)}</a>
       <a href="${pathFor(AIRPORT_PAGE_PATH)}">${escapeHtml(byLocale(locale, { en: 'Aruba Airport car rental', es: 'Alquiler en el aeropuerto', nl: 'Auto huren op de luchthaven' }))}</a>
       <a href="${pathFor(LONG_TERM_PAGE_PATH)}">${escapeHtml(byLocale(locale, { en: 'Long-term car rental', es: 'Alquiler a largo plazo', nl: 'Langdurige autohuur' }))}</a>
+      <a href="${pathFor(DRIVING_GUIDE_PATH)}">${escapeHtml(byLocale(locale, { en: 'Driving in Aruba', es: 'Conducir en Aruba', nl: 'Autorijden op Aruba' }))}</a>
       <a href="${pathFor('/rental-terms')}">${escapeHtml(nav.terms)}</a>
       <a href="${pathFor('/contact')}">${escapeHtml(nav.contact)}</a>
       <h3>${byLocale(locale, { en: 'Vehicle categories', es: 'Categorías de vehículos', nl: 'Voertuigcategorieën' })}</h3>
@@ -1042,6 +1069,19 @@ function staticRouteContent(basePath, meta, locale) {
       <ul>${cars}</ul>
       <h2>${escapeHtml(content.returnTitle)}</h2>
       <p>${escapeHtml(content.returnText)}</p>
+      <h2>${escapeHtml(content.faqTitle)}</h2>
+      ${content.faq.map(([question, answer]) => `<article><h3>${escapeHtml(question)}</h3><p>${escapeHtml(answer)}</p></article>`).join('')}
+    </section>`
+  }
+  if (basePath === DRIVING_GUIDE_PATH) {
+    const content = getDrivingGuideContent(locale)
+    return `<section>
+      <p>${escapeHtml(content.intro)}</p>
+      ${content.sections.map((section) => `<h2 id="${section.id}">${escapeHtml(section.title)}</h2>
+      ${(section.paragraphs || []).map((text) => `<p>${escapeHtml(text)}</p>`).join('')}
+      ${section.tips ? `<ul>${section.tips.map((tip) => `<li>${escapeHtml(tip)}</li>`).join('')}</ul>` : ''}
+      ${section.note ? `<p>${escapeHtml(section.note)}</p>` : ''}`).join('')}
+      <a href="${pathFor('/booking')}">${escapeHtml(content.bookLabel)}</a>
       <h2>${escapeHtml(content.faqTitle)}</h2>
       ${content.faq.map(([question, answer]) => `<article><h3>${escapeHtml(question)}</h3><p>${escapeHtml(answer)}</p></article>`).join('')}
     </section>`
