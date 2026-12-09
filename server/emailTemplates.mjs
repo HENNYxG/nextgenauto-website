@@ -2,7 +2,7 @@ import { CRUISE_TERMINAL } from '../src/lib/bookingLocations.js'
 import { FLIGHT_NOT_BOOKED_LABEL, FLIGHT_FOLLOWUP_MESSAGE } from '../src/lib/airportFlight.js'
 const defaultSettings = {
   companyName: 'Next Gen Car Rental Aruba',
-  email: 'office@carsnextgen.com',
+  email: 'reservations@carsnextgen.com',
   phone: '+297 7428545',
   whatsapp: '+297 7428545',
   pickupPhone: '+297 5614064',

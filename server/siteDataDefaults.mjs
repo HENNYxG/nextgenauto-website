@@ -122,7 +122,7 @@ export const defaultAddons = [
 export const defaultSettings = {
   ...defaultServiceSettings,
   companyName: 'Next Gen Auto',
-  email: 'office@carsnextgen.com',
+  email: 'reservations@carsnextgen.com',
   phone: '+297 7428545',
   whatsapp: '+297 7428545',
   pickupPhone: '+297 561 4064',

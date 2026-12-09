@@ -1105,7 +1105,7 @@ function staticRouteContent(basePath, meta, locale) {
         paragraphs: [
           `${legalBusinessName} operates Next Gen Auto and is responsible for information submitted through this website. Booking and contact forms may include your name, email, phone or WhatsApp number, driver age, requested dates, pickup details, flight information, vehicle choice, add-ons, and message.`,
           'We use this information to answer questions, review availability, coordinate pickup and return, provide customer support, prevent misuse, maintain business records, and meet legal or accounting obligations. We do not sell personal information.',
-          'The website also uses necessary storage, analytics, and advertising measurement. Cookie preferences can be reviewed or changed from the website, and privacy questions may be sent to office@carsnextgen.com.',
+          'The website also uses necessary storage, analytics, and advertising measurement. Cookie preferences can be reviewed or changed from the website, and privacy questions may be sent to reservations@carsnextgen.com.',
         ],
       },
       es: {
@@ -1113,7 +1113,7 @@ function staticRouteContent(basePath, meta, locale) {
         paragraphs: [
           `${legalBusinessName} opera Next Gen Auto y es responsable de la información enviada en este sitio. Los formularios pueden incluir nombre, correo, teléfono o WhatsApp, edad del conductor, fechas, detalles de recogida, información del vuelo, vehículo, extras y mensaje.`,
           'Usamos estos datos para responder preguntas, revisar disponibilidad, coordinar la recogida y devolución, ofrecer asistencia, prevenir usos indebidos, conservar registros y cumplir obligaciones legales o contables. No vendemos información personal.',
-          'El sitio también utiliza almacenamiento necesario, analítica y medición publicitaria. Puedes revisar o cambiar las preferencias de cookies y enviar consultas de privacidad a office@carsnextgen.com.',
+          'El sitio también utiliza almacenamiento necesario, analítica y medición publicitaria. Puedes revisar o cambiar las preferencias de cookies y enviar consultas de privacidad a reservations@carsnextgen.com.',
         ],
       },
       nl: {
@@ -1121,7 +1121,7 @@ function staticRouteContent(basePath, meta, locale) {
         paragraphs: [
           `${legalBusinessName} exploiteert Next Gen Auto en is verantwoordelijk voor gegevens die via deze website worden verstuurd. Formulieren kunnen naam, e-mail, telefoon of WhatsApp, leeftijd, huurdatums, ophaalgegevens, vluchtinformatie, voertuigkeuze, extra’s en een bericht bevatten.`,
           'Wij gebruiken deze gegevens om vragen te beantwoorden, beschikbaarheid te beoordelen, ophalen en inleveren af te stemmen, ondersteuning te bieden, misbruik te voorkomen, administratie te voeren en aan wettelijke verplichtingen te voldoen. Wij verkopen geen persoonsgegevens.',
-          'De website gebruikt ook noodzakelijke opslag, analytics en advertentiemeting. Cookievoorkeuren kunnen op de website worden bekeken of gewijzigd. Privacyvragen en verzoeken kunt u altijd rechtstreeks sturen naar office@carsnextgen.com.',
+          'De website gebruikt ook noodzakelijke opslag, analytics en advertentiemeting. Cookievoorkeuren kunnen op de website worden bekeken of gewijzigd. Privacyvragen en verzoeken kunt u altijd rechtstreeks sturen naar reservations@carsnextgen.com.',
         ],
       },
     })
@@ -1216,7 +1216,7 @@ function staticRouteContent(basePath, meta, locale) {
       en: {
         heading: 'Contact Next Gen in Aruba',
         paragraphs: [
-          'For booking questions, contact us on WhatsApp at +297 7428545 or email office@carsnextgen.com. For airport arrival and pickup coordination, contact our driver on WhatsApp at +297 5614064.',
+          'For booking questions, contact us on WhatsApp at +297 7428545 or email reservations@carsnextgen.com. For airport arrival and pickup coordination, contact our driver on WhatsApp at +297 5614064.',
           'The rental office is at Hooiberg 26C, Santa Cruz, Aruba. Standard support hours are Monday through Sunday from 7:00 AM to 9:00 PM, with after-hours pickup or return available when arranged in advance.',
           'Include your travel dates, passenger and luggage totals, pickup location, and flight or accommodation details when possible. That information helps the local team check availability and give a useful answer without unnecessary back-and-forth.',
         ],
@@ -1224,7 +1224,7 @@ function staticRouteContent(basePath, meta, locale) {
       es: {
         heading: 'Contacta a Next Gen en Aruba',
         paragraphs: [
-          'Para consultas sobre reservas, contáctenos por WhatsApp al +297 7428545 o por correo a office@carsnextgen.com. Para coordinar la llegada y recogida en el aeropuerto, contacte al conductor por WhatsApp al +297 5614064.',
+          'Para consultas sobre reservas, contáctenos por WhatsApp al +297 7428545 o por correo a reservations@carsnextgen.com. Para coordinar la llegada y recogida en el aeropuerto, contacte al conductor por WhatsApp al +297 5614064.',
           'La oficina está en Hooiberg 26C, Santa Cruz, Aruba. El horario habitual de atención es de lunes a domingo, de 7:00 a. m. a 9:00 p. m. La recogida o devolución fuera de horario puede organizarse con anticipación.',
           'Si es posible, incluye fechas, número de pasajeros y maletas, lugar de recogida y datos del vuelo o alojamiento. Así el equipo local puede revisar disponibilidad y responder de forma útil y rápida.',
         ],
@@ -1232,7 +1232,7 @@ function staticRouteContent(basePath, meta, locale) {
       nl: {
         heading: 'Neem contact op met Next Gen op Aruba',
         paragraphs: [
-          'Neem voor vragen over boekingen contact met ons op via WhatsApp op +297 7428545 of per e-mail via office@carsnextgen.com. Neem voor aankomst en ophalen op de luchthaven contact op met onze chauffeur via WhatsApp op +297 5614064.',
+          'Neem voor vragen over boekingen contact met ons op via WhatsApp op +297 7428545 of per e-mail via reservations@carsnextgen.com. Neem voor aankomst en ophalen op de luchthaven contact op met onze chauffeur via WhatsApp op +297 5614064.',
           'Het verhuurkantoor is gevestigd aan Hooiberg 26C, Santa Cruz, Aruba. De normale ondersteuningstijden zijn dagelijks van 07.00 tot 21.00 uur. Ophalen of inleveren buiten deze tijden is mogelijk wanneer dit vooraf is afgesproken.',
           'Vermeld waar mogelijk uw reisdatums, aantallen passagiers en bagage, ophaallocatie en vlucht- of verblijfsgegevens. Zo kan het lokale team de beschikbaarheid controleren en snel een bruikbaar antwoord geven.',
         ],
@@ -1261,7 +1261,7 @@ function buildJsonLd(meta, canonicalUrl, settings = {}) {
       logo: logoUrl,
       image: heroUrl,
       telephone: phone,
-      email: 'office@carsnextgen.com',
+      email: 'reservations@carsnextgen.com',
       priceRange: '$',
       currenciesAccepted: 'USD, AWG',
       paymentAccepted: 'Cash, Credit Card',
@@ -1331,7 +1331,7 @@ function buildJsonLd(meta, canonicalUrl, settings = {}) {
       contactPoint: [{
         '@type': 'ContactPoint',
         telephone: phone,
-        email: 'office@carsnextgen.com',
+        email: 'reservations@carsnextgen.com',
         contactType: 'customer service',
         areaServed: 'AW',
         availableLanguage: ['English', 'Spanish', 'Dutch', 'Papiamento'],
