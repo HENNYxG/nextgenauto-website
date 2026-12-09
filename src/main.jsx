@@ -115,7 +115,7 @@ const aboutTeamSizes = '(min-width: 1280px) 1216px, (min-width: 1024px) calc(100
 const googleMapsShortUrl = 'https://maps.app.goo.gl/CD1mBsPLgDf1HXNW7'
 const googleMapsUrl = 'https://www.google.com/maps/place/Next+Gen+Car+Rental+Aruba/@12.5213419,-69.9998143,1155m/data=!3m2!1e3!4b1!4m6!3m5!1s0x8e85399119ca114f:0x7e62ccbf3ff011c2!8m2!3d12.5213419!4d-69.9998143!16s%2Fg%2F11xdl_h9nb?entry=tts'
 const googleMapsEmbedUrl = 'https://www.google.com/maps?q=Next%20Gen%20Car%20Rental%20Aruba%2C%20Hooiberg%2026C%2C%20Santa%20Cruz%2C%20Aruba&output=embed'
-const companyEmail = 'office@carsnextgen.com'
+const companyEmail = 'reservations@carsnextgen.com'
 const companyAddress = 'Hooiberg 26C, Santa Cruz, Aruba'
 const companyPhone = '+297 7428545'
 const pickupPhone = '+297 5614064'
