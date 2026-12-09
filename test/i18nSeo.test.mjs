@@ -333,7 +333,7 @@ test('the long-term rental page is indexed in every language with its own FAQ sc
     assert.ok(head.description.length <= 155, `${path} description fits in search results`)
     assert.ok(head.title.length <= 60, `${path} title fits in search results`)
     const faq = head.jsonLd['@graph'].find((node) => node['@type'] === 'FAQPage')
-    assert.equal(faq.mainEntity.length, 8)
+    assert.equal(faq.mainEntity.length, 9)
     // Monthly prices are quoted by the team (product-invariance L01), so the page must not publish one.
     assert.doesNotMatch(JSON.stringify(faq), /\$\s?\d/)
   }

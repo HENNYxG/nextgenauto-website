@@ -7,8 +7,9 @@
 // - Renters pay month by month; the whole rental is not paid upfront.
 // - Monthly prices are a personal quote from the team, not an automatic
 //   discount in the online quote (product-invariance L01).
-// Not confirmed, so not claimed: car swaps mid-rental, included maintenance,
-// a specific monthly price or a specific deposit amount.
+// - Service and maintenance are included in long-term rentals (2026-12-09).
+// Not confirmed, so not claimed: car swaps mid-rental, a specific monthly
+// price or a specific deposit amount.
 
 export const LONG_TERM_PAGE_PATH = '/long-term-car-rental-aruba'
 
@@ -25,7 +26,7 @@ export const longTermPageContent = {
       { key: 'monthly', title: 'Pay month by month', desc: 'No need to pay for the whole rental upfront. You pay each month as you go.' },
       { key: 'quote', title: 'A personal monthly price', desc: 'Our team prices your stay for your dates and car, instead of a standard daily rate.' },
       { key: 'mileage', title: 'Unlimited mileage', desc: 'Drive to work, the beach and across the island every day without counting kilometers.' },
-      { key: 'roadside', title: '24-hour roadside assistance', desc: 'If something unexpected happens on the road, help is a message away.' },
+      { key: 'roadside', title: 'Maintenance and roadside help', desc: 'Regular service and maintenance are included, and 24-hour roadside assistance is a message away.' },
       { key: 'liability', title: 'Third-Party Liability included', desc: 'Basic Third-Party Liability comes with every rental.' },
       { key: 'pickup', title: 'Airport, hotel or office pickup', desc: 'Start with our free airport shuttle, delivery to your hotel or Airbnb, or pickup at our office.' },
     ],
@@ -59,8 +60,9 @@ export const longTermPageContent = {
       ['How do I get a monthly price?', 'Send us your dates and the car you would like on WhatsApp or through our contact form. Our team replies with a personal monthly quote. Monthly prices are not shown in the online booking form.'],
       ['Do I have to pay the whole rental upfront?', 'No. Long-term renters pay month by month.'],
       ['Is there a security deposit?', 'Yes. Like every rental, a security deposit is held on a credit card. Our team confirms the amount with your quote.'],
-      ['What is included in a monthly rental?', 'Unlimited island mileage, Basic Third-Party Liability and 24-hour roadside assistance. Optional coverage to reduce your responsibility for damage to the car may be available at pickup.'],
+      ['What is included in a monthly rental?', 'Regular service and maintenance, unlimited island mileage, Basic Third-Party Liability and 24-hour roadside assistance. Optional coverage to reduce your responsibility for damage to the car may be available at pickup.'],
       ['What do I need to rent a car for several months?', 'The primary driver must be at least 21 and have held a driver’s license for at least two years. Bring a valid license, matching ID or passport, and a credit card for the security deposit.'],
+      ['Is maintenance included?', 'Yes. Regular service and maintenance are included in your long-term rental.'],
       ['Can I extend my rental?', 'Message us before your return date. We check availability for your car and update your quote.'],
       ['Can I pick up the car at the airport?', 'Yes. Our free airport shuttle meets you just outside arrivals. You can also choose delivery to your hotel or Airbnb, or pickup at our office.'],
     ],
@@ -79,7 +81,7 @@ export const longTermPageContent = {
       { key: 'monthly', title: 'Paga mes a mes', desc: 'No necesitas pagar todo el alquiler por adelantado. Pagas cada mes.' },
       { key: 'quote', title: 'Un precio mensual personalizado', desc: 'Nuestro equipo cotiza tu estadía según tus fechas y el auto, en lugar de una tarifa diaria estándar.' },
       { key: 'mileage', title: 'Kilometraje ilimitado', desc: 'Ve al trabajo, a la playa y recorre la isla todos los días sin contar kilómetros.' },
-      { key: 'roadside', title: 'Asistencia en carretera 24 horas', desc: 'Si algo inesperado ocurre en el camino, la ayuda está a un mensaje de distancia.' },
+      { key: 'roadside', title: 'Mantenimiento y asistencia en carretera', desc: 'El servicio y mantenimiento regular están incluidos, y la asistencia en carretera 24 horas está a un mensaje de distancia.' },
       { key: 'liability', title: 'Responsabilidad civil incluida', desc: 'La responsabilidad civil básica está incluida en cada alquiler.' },
       { key: 'pickup', title: 'Recogida en aeropuerto, hotel u oficina', desc: 'Empieza con nuestro traslado gratis desde el aeropuerto, la entrega en tu hotel o Airbnb, o la recogida en nuestra oficina.' },
     ],
@@ -113,8 +115,9 @@ export const longTermPageContent = {
       ['¿Cómo obtengo un precio mensual?', 'Envíanos tus fechas y el auto que deseas por WhatsApp o con nuestro formulario de contacto. Nuestro equipo te responde con una cotización mensual personalizada. Los precios mensuales no aparecen en el formulario de reserva en línea.'],
       ['¿Debo pagar todo el alquiler por adelantado?', 'No. Quienes alquilan a largo plazo pagan mes a mes.'],
       ['¿Hay un depósito de garantía?', 'Sí. Como en todo alquiler, se retiene un depósito de garantía en una tarjeta de crédito. Nuestro equipo confirma el monto junto con tu cotización.'],
-      ['¿Qué incluye un alquiler mensual?', 'Kilometraje ilimitado en la isla, responsabilidad civil básica y asistencia en carretera 24 horas. Al recoger el auto puede haber coberturas opcionales para reducir tu responsabilidad por daños al vehículo.'],
+      ['¿Qué incluye un alquiler mensual?', 'Servicio y mantenimiento regular, kilometraje ilimitado en la isla, responsabilidad civil básica y asistencia en carretera 24 horas. Al recoger el auto puede haber coberturas opcionales para reducir tu responsabilidad por daños al vehículo.'],
       ['¿Qué necesito para alquilar un auto por varios meses?', 'El conductor principal debe tener al menos 21 años y una licencia de conducir con al menos dos años de antigüedad. Trae una licencia válida, una identificación o pasaporte correspondiente y una tarjeta de crédito para el depósito.'],
+      ['¿El mantenimiento está incluido?', 'Sí. El servicio y mantenimiento regular están incluidos en tu alquiler a largo plazo.'],
       ['¿Puedo extender mi alquiler?', 'Escríbenos antes de tu fecha de devolución. Revisamos la disponibilidad de tu auto y actualizamos tu cotización.'],
       ['¿Puedo recoger el auto en el aeropuerto?', 'Sí. Nuestro traslado gratuito te recibe justo afuera de llegadas. También puedes elegir la entrega en tu hotel o Airbnb, o la recogida en nuestra oficina.'],
     ],
@@ -133,7 +136,7 @@ export const longTermPageContent = {
       { key: 'monthly', title: 'Per maand betalen', desc: 'U hoeft niet de hele huur vooraf te betalen. U betaalt elke maand.' },
       { key: 'quote', title: 'Een persoonlijke maandprijs', desc: 'Ons team berekent een prijs voor uw datums en auto, in plaats van een standaard dagtarief.' },
       { key: 'mileage', title: 'Onbeperkt kilometers', desc: 'Rij elke dag naar uw werk, het strand en over het hele eiland zonder kilometers te tellen.' },
-      { key: 'roadside', title: '24-uurs pechhulp', desc: 'Gebeurt er onderweg iets onverwachts, dan is hulp één bericht verwijderd.' },
+      { key: 'roadside', title: 'Onderhoud en pechhulp', desc: 'Regulier service en onderhoud zijn inbegrepen, en 24-uurs pechhulp is één bericht verwijderd.' },
       { key: 'liability', title: 'WA-verzekering inbegrepen', desc: 'Een basis WA-verzekering is bij elke huur inbegrepen.' },
       { key: 'pickup', title: 'Ophalen op luchthaven, hotel of kantoor', desc: 'Begin met onze gratis luchthavenshuttle, bezorging bij uw hotel of Airbnb, of ophalen op ons kantoor.' },
     ],
@@ -167,8 +170,9 @@ export const longTermPageContent = {
       ['Hoe krijg ik een maandprijs?', 'Stuur ons uw datums en gewenste auto via WhatsApp of ons contactformulier. Ons team antwoordt met een persoonlijke maandofferte. Maandprijzen staan niet in het online boekingsformulier.'],
       ['Moet ik de hele huur vooraf betalen?', 'Nee. Langdurige huurders betalen per maand.'],
       ['Is er een borg?', 'Ja. Zoals bij elke huur wordt een borg op een creditcard vastgehouden. Ons team bevestigt het bedrag samen met uw offerte.'],
-      ['Wat is inbegrepen bij maandhuur?', 'Onbeperkt kilometers op het eiland, een basis WA-verzekering en 24-uurs pechhulp. Bij het ophalen kan een optionele dekking beschikbaar zijn om uw eigen risico voor schade aan de auto te verlagen.'],
+      ['Wat is inbegrepen bij maandhuur?', 'Regulier service en onderhoud, onbeperkt kilometers op het eiland, een basis WA-verzekering en 24-uurs pechhulp. Bij het ophalen kan een optionele dekking beschikbaar zijn om uw eigen risico voor schade aan de auto te verlagen.'],
       ['Wat heb ik nodig om een auto meerdere maanden te huren?', 'De hoofdbestuurder moet minimaal 21 jaar zijn en ten minste twee jaar een rijbewijs hebben. Neem een geldig rijbewijs, een bijpassend identiteitsbewijs of paspoort en een creditcard voor de borg mee.'],
+      ['Is onderhoud inbegrepen?', 'Ja. Regulier service en onderhoud zijn inbegrepen bij uw langdurige huur.'],
       ['Kan ik mijn huur verlengen?', 'Stuur ons een bericht vóór uw inleverdatum. We controleren de beschikbaarheid van uw auto en passen uw offerte aan.'],
       ['Kan ik de auto op de luchthaven ophalen?', 'Ja. Onze gratis shuttle wacht u op net buiten de aankomsthal. U kunt ook kiezen voor bezorging bij uw hotel of Airbnb, of ophalen op ons kantoor.'],
     ],
