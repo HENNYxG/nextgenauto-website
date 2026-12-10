@@ -747,6 +747,21 @@ function eligiblePickupTimeOptions(pickupDate, afterHoursPickup, now = new Date(
   return options.filter((option) => hasMinimumPickupLeadTime(pickupDate, option.value, now))
 }
 
+// Contact buttons wherever a customer sees our number: WhatsApp, optional email, and a call link.
+function PhoneActions({ phone, whatsappHref, email, source }) {
+  return <div className="phone-actions mt-3 flex flex-wrap gap-3">
+    <a className="booking-availability-whatsapp" style={{ marginTop: 0 }} href={whatsappHref} target="_blank" rel="noreferrer" onClick={() => trackContactIntent('whatsapp', source)}>
+      <WhatsAppIcon aria-hidden="true" className="h-5 w-5" /> <span>Message us on WhatsApp</span>
+    </a>
+    {email && <a className="contact-reservation-call" href={`mailto:${email}`} onClick={() => trackContactIntent('email', source)}>
+      <Mail aria-hidden="true" className="h-5 w-5" /> <span>Email us</span>
+    </a>}
+    <a className="contact-reservation-call" href={`tel:+${onlyDigits(phone)}`} onClick={() => trackContactIntent('phone', source)}>
+      <Phone aria-hidden="true" className="h-5 w-5" /> <span>Call us</span> <span className="font-normal">{phone}</span>
+    </a>
+  </div>
+}
+
 function onlyDigits(value) {
   return value.replace(/\D/g, '')
 }
@@ -2260,8 +2275,12 @@ function Footer({ settings }) {
               <a href={settings.mapsUrl || googleMapsUrl} target="_blank" rel="noreferrer" className="inline-block py-1 hover:text-foreground" onClick={() => trackContactIntent('map', 'footer')}>{settings.address}</a>
             </li>
             <li className="flex items-start gap-2">
+              <Phone className="mt-0.5 h-4 w-4 shrink-0" />
+              <a href={`tel:+${onlyDigits(phone)}`} className="inline-block py-1 hover:text-foreground" onClick={() => trackContactIntent('phone', 'footer')}>{phone}</a>
+            </li>
+            <li className="flex items-start gap-2">
               <WhatsAppIcon className="mt-0.5 h-4 w-4 shrink-0" />
-              <a href={whatsappHrefFor(settings)} target="_blank" rel="noreferrer" className="inline-block py-1 hover:text-foreground" onClick={() => trackContactIntent('whatsapp', 'footer')}>{phone}</a>
+              <a href={whatsappHrefFor(settings)} target="_blank" rel="noreferrer" className="inline-block py-1 hover:text-foreground" onClick={() => trackContactIntent('whatsapp', 'footer')}>WhatsApp</a>
             </li>
             <li className="flex items-start gap-2">
               <Mail className="mt-0.5 h-4 w-4 shrink-0" />
@@ -5641,7 +5660,7 @@ function AirportCarRentalPage({ data }) {
               <li key={step}>
                 <span>{index + 1}</span>
                 {index === 0
-                  ? <p><a href={pickupWhatsappHref} target="_blank" rel="noreferrer" onClick={() => trackContactIntent('whatsapp', 'airport_page_pickup')}>{step.replace('{phone}', phone)}</a></p>
+                  ? <div><p>{step.replace('{phone}', phone)}</p><PhoneActions phone={phone} whatsappHref={pickupWhatsappHref} source="airport_page_pickup" /></div>
                   : <p>{step}</p>}
               </li>
             ))}
@@ -5984,7 +6003,7 @@ function FaqPage() {
               <ol className="pickup-steps">
                 <li>
                   <span>1</span>
-                  <p><a href={pickupWhatsappHref} target="_blank" rel="noreferrer" onClick={() => trackContactIntent('whatsapp', 'faq_pickup_instructions')}>{pickupContactText}</a></p>
+                  <div><p>{pickupContactText}</p><PhoneActions phone={phone} whatsappHref={pickupWhatsappHref} source="faq_pickup_instructions" /></div>
                 </li>
                 <li>
                   <span>2</span>
@@ -6109,6 +6128,7 @@ function useActivePageSection(...sectionIds) {
 
 function RentalTermsPage() {
   const { phone, whatsappHref } = useSiteContact()
+  const settings = React.useContext(SiteSettingsContext)
   const activeSection = useActivePageSection('terms-conditions', 'insurance')
 
   return (
@@ -6164,7 +6184,7 @@ function RentalTermsPage() {
 
           <section id="cancellation" className="rental-terms-section">
             <h2 className="text-3xl font-bold tracking-tight">Cancellation policy</h2>
-            <div className="mt-5 rounded-2xl border border-border bg-card p-6"><CancellationPolicyDetails /><p className="mt-4 text-sm"><span>To cancel or change your request, contact us on WhatsApp at</span> <a className="font-semibold underline" href={whatsappHref} target="_blank" rel="noreferrer">{phone}</a> <span>with your reservation number.</span></p></div>
+            <div className="mt-5 rounded-2xl border border-border bg-card p-6"><CancellationPolicyDetails /><p className="mt-4 text-sm">To cancel or change your request, contact us with your reservation number.</p><PhoneActions phone={phone} whatsappHref={whatsappHrefFor(settings, translateText('Hi Next Gen! I’d like help changing or cancelling my reservation. My reservation number is _____.', localeFromPath(window.location.pathname)))} email={reservationsEmail} source="rental_terms_cancellation" /></div>
           </section>
 
           <section id="insurance" className="rental-terms-section">
