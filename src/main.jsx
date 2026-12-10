@@ -2370,14 +2370,13 @@ function Home({ data }) {
         </div>
         <div className="home-hero-inner mx-auto max-w-7xl px-4 pb-20 pt-16 sm:px-6 lg:px-8 lg:pb-32 lg:pt-24">
           <div className="max-w-2xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-border bg-background/80 px-4 py-1.5 text-xs font-medium backdrop-blur">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" /> Aruba's modern car rental
-            </span>
-            <h1 className="home-hero-title mt-6 text-5xl font-bold tracking-tight sm:text-6xl lg:text-7xl">
-              {heroCopy.lead}{' '}<br />
-              <span className="bg-gradient-to-r from-primary to-amber-400 bg-clip-text text-transparent">{heroCopy.place}</span>
+            <h1 className="inline-flex items-center gap-2 rounded-full border border-border bg-background/80 px-4 py-1.5 text-xs font-medium backdrop-blur">
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" /> {heroCopy.lead} {heroCopy.place}
             </h1>
-            <p className="mt-3 text-2xl font-semibold">{heroCopy.slogan}</p>
+            <p className="home-hero-title mt-6 text-5xl font-bold tracking-tight sm:text-6xl lg:text-7xl">
+              {heroCopy.headline}{' '}<br />
+              <span className="bg-gradient-to-r from-primary to-amber-400 bg-clip-text text-transparent">{heroCopy.highlight}</span>
+            </p>
             <p className="home-hero-intro-short text-base text-muted-foreground">
               Free airport pickup. Compact cars to 12-seater vans. WhatsApp us for special pricing.
             </p>

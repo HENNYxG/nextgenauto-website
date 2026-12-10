@@ -379,10 +379,13 @@ export function getFleetPageContent(locale = 'en') {
   return fleetPageContent[locale] || fleetPageContent.en
 }
 
+// The homepage hero. lead + place form the page's H1 (the small label on
+// screen, kept as the search keyword); headline + highlight are the big
+// visible headline, which is not a heading.
 export const homeHero = {
-  en: { lead: 'Car rental', place: 'in Aruba', slogan: 'Drive the island your way' },
-  es: { lead: 'Alquiler de autos', place: 'en Aruba', slogan: 'Recorre la isla a tu manera' },
-  nl: { lead: 'Auto huren', place: 'op Aruba', slogan: 'Ontdek het eiland op uw manier' },
+  en: { lead: 'Car rental', place: 'in Aruba', headline: 'Land. Get your keys.', highlight: 'Explore Aruba.' },
+  es: { lead: 'Alquiler de autos', place: 'en Aruba', headline: 'Aterriza. Recoge tus llaves.', highlight: 'Explora Aruba.' },
+  nl: { lead: 'Auto huren', place: 'op Aruba', headline: 'Landen. Sleutels ophalen.', highlight: 'Aruba ontdekken.' },
 }
 
 const routeMeta = {
@@ -932,7 +935,7 @@ export function renderStaticSeoBody(pathname) {
   </header>
   <main class="static-seo-main">
     <h1>${escapeHtml(meta.heading || meta.title)}</h1>
-    ${basePath === '/' ? `<p>${escapeHtml(homeHero[locale].slogan)}</p>` : ''}
+    ${basePath === '/' ? `<p>${escapeHtml(`${homeHero[locale].headline} ${homeHero[locale].highlight}`)}</p>` : ''}
     <p>${escapeHtml(meta.description)}</p>
     ${extra}
     <nav class="static-seo-related" aria-label="${byLocale(locale, { en: 'Related pages', es: 'Páginas relacionadas', nl: 'Gerelateerde pagina’s' })}">

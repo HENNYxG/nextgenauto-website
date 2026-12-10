@@ -6140,9 +6140,12 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
 /* Phones: the homepage intro is shorter and starts higher, so the search box
    shows sooner. Tablets and computers keep the full intro. */
 .home-hero-intro-short { display:none; }
+/* Big homepage headline ("Land. Get your keys."): keep the first line on one line on tablets and desktops. */
+@media (min-width: 40rem) { .home-hero-title { font-size:3.25rem; line-height:1.05; width:max-content; max-width:calc(100vw - 3rem); } }
+@media (min-width: 64rem) { .home-hero-title { font-size:4rem; } }
 @media (max-width: 39.99rem) {
   .home-hero-inner { padding-top:2rem; }
-  .home-hero-title { margin-top:1rem; font-size:2.75rem; line-height:1.05; }
+  .home-hero-title { margin-top:1rem; font-size:2.5rem; line-height:1.08; }
   .home-hero-intro-short { display:block; margin-top:.75rem; }
   .home-hero-intro-long { display:none; }
 }
