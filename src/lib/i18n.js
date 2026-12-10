@@ -1417,6 +1417,8 @@ serviceTranslations.push(...[
   ['Cancel for free up to 48 hours before pickup. After that, the fee is one day’s rental.', 'Puede cancelar gratis hasta 48 horas antes de la recogida. Después, el cargo equivale a un día de alquiler.', 'U kunt tot 48 uur vóór het ophalen gratis annuleren. Daarna betaalt u één dag huur.'],
   ['If you cancel or miss pickup, the fee is', 'Si cancela o no se presenta a recoger el vehículo, el cargo es de', 'Als u annuleert of de auto niet ophaalt, betaalt u'],
   ['After that, the fee is', 'Después, el cargo es de', 'Daarna betaalt u'],
+  ['Your pickup date is in the holiday season. The cancellation fee is', 'Su fecha de recogida está en la temporada festiva. El cargo por cancelación es de', 'Uw ophaaldatum valt in het feestdagenseizoen. De annuleringskosten bedragen'],
+  ['for any cancellation after your booking is confirmed.', 'por cualquier cancelación después de confirmada la reserva.', 'voor elke annulering nadat uw boeking is bevestigd.'],
   [', even if you miss pickup.', ', incluso si no se presenta a recoger el vehículo.', ', ook als u de auto niet ophaalt.'],
   ['Contact us on WhatsApp', 'Contáctenos por WhatsApp', 'Neem contact met ons op via WhatsApp'],
   [
