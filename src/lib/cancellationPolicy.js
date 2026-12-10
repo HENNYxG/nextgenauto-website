@@ -24,3 +24,11 @@ export function cancellationTerms({ pickupDate, pickupTime = '08:00', bookedAt =
     lateCancellationCharge: 'pickup-day-vehicle-rate-before-referral-discounts-plus-tax',
   }
 }
+
+// Holiday season: pickups from December 15 through January 31 (any year) pay a
+// flat US$150 fee for any cancellation after the booking is confirmed.
+export const holidayCancellationFee = 150
+export function isHolidayPickup(pickupDate) {
+  const monthDay = String(pickupDate || '').slice(5, 10)
+  return /^\d{2}-\d{2}$/.test(monthDay) && (monthDay >= '12-15' || monthDay <= '01-31')
+}
