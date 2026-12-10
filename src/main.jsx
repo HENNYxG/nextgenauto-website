@@ -747,18 +747,18 @@ function eligiblePickupTimeOptions(pickupDate, afterHoursPickup, now = new Date(
   return options.filter((option) => hasMinimumPickupLeadTime(pickupDate, option.value, now))
 }
 
-// Contact buttons wherever a customer sees our number: WhatsApp, optional email, and a call link.
+// Contact buttons wherever a customer sees our number, in Mina's order: WhatsApp, call, then email (optional).
 function PhoneActions({ phone, whatsappHref, email, source }) {
   return <div className="phone-actions mt-3 flex flex-wrap gap-3">
     <a className="booking-availability-whatsapp" style={{ marginTop: 0 }} href={whatsappHref} target="_blank" rel="noreferrer" onClick={() => trackContactIntent('whatsapp', source)}>
       <WhatsAppIcon aria-hidden="true" className="h-5 w-5" /> <span>Message us on WhatsApp</span>
     </a>
-    {email && <a className="contact-reservation-call" href={`mailto:${email}`} onClick={() => trackContactIntent('email', source)}>
-      <Mail aria-hidden="true" className="h-5 w-5" /> <span>Email us</span>
-    </a>}
     <a className="contact-reservation-call" href={`tel:+${onlyDigits(phone)}`} onClick={() => trackContactIntent('phone', source)}>
       <Phone aria-hidden="true" className="h-5 w-5" /> <span>Call us</span> <span className="font-normal">{phone}</span>
     </a>
+    {email && <a className="contact-reservation-call" href={`mailto:${email}`} onClick={() => trackContactIntent('email', source)}>
+      <Mail aria-hidden="true" className="h-5 w-5" /> <span>Email us</span>
+    </a>}
   </div>
 }
 
@@ -6064,8 +6064,8 @@ function FaqPage() {
                       <a href={cancellationWhatsappHref} target="_blank" rel="noreferrer" className="booking-availability-whatsapp" onClick={() => trackContactIntent('whatsapp', 'faq_cancellation')}>
                         <WhatsAppIcon className="h-5 w-5" /> <span>Message us on WhatsApp</span>
                       </a>
-                      <p className="mt-3"><span>Email</span> <a href={`mailto:${reservationsEmail}`} className="faq-reservations-link font-semibold text-foreground" onClick={() => trackContactIntent('email', 'faq_cancellation')}>{reservationsEmail}</a></p>
-                      <p className="mt-1"><span>Call us</span> <a href={`tel:+${onlyDigits(reservationsPhone)}`} className="faq-reservations-link font-semibold text-foreground" onClick={() => trackContactIntent('phone', 'faq_cancellation')}>{reservationsPhone}</a></p>
+                      <p className="mt-3"><span>Call us</span> <a href={`tel:+${onlyDigits(reservationsPhone)}`} className="faq-reservations-link font-semibold text-foreground" onClick={() => trackContactIntent('phone', 'faq_cancellation')}>{reservationsPhone}</a></p>
+                      <p className="mt-1"><span>Email</span> <a href={`mailto:${reservationsEmail}`} className="faq-reservations-link font-semibold text-foreground" onClick={() => trackContactIntent('email', 'faq_cancellation')}>{reservationsEmail}</a></p>
                     </div>
                   ) : <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.answer}</p>}
                 </article>
