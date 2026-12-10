@@ -42,6 +42,7 @@ import { applySeo, carIdFromRoute, carPath, carSlugById, fleetCategoryLinks, get
 import { carPricesBySlug } from './lib/liveCarPrices.js'
 import { AIRPORT_PAGE_PATH, getAirportPageContent } from './airportPageContent.js'
 import { LONG_TERM_PAGE_PATH, getLongTermPageContent } from './longTermPageContent.js'
+import { DRIVING_GUIDE_PATH, getDrivingGuideContent } from './drivingGuideContent.js'
 import {
   Armchair,
   ArrowDown,
@@ -116,7 +117,7 @@ const aboutTeamSizes = '(min-width: 1280px) 1216px, (min-width: 1024px) calc(100
 const googleMapsShortUrl = 'https://maps.app.goo.gl/CD1mBsPLgDf1HXNW7'
 const googleMapsUrl = 'https://www.google.com/maps/place/Next+Gen+Car+Rental+Aruba/@12.5213419,-69.9998143,1155m/data=!3m2!1e3!4b1!4m6!3m5!1s0x8e85399119ca114f:0x7e62ccbf3ff011c2!8m2!3d12.5213419!4d-69.9998143!16s%2Fg%2F11xdl_h9nb?entry=tts'
 const googleMapsEmbedUrl = 'https://www.google.com/maps?q=Next%20Gen%20Car%20Rental%20Aruba%2C%20Hooiberg%2026C%2C%20Santa%20Cruz%2C%20Aruba&output=embed'
-const companyEmail = 'office@carsnextgen.com'
+const companyEmail = 'reservations@carsnextgen.com'
 const companyAddress = 'Hooiberg 26C, Santa Cruz, Aruba'
 const companyPhone = '+297 7428545'
 const pickupPhone = '+297 5614064'
@@ -296,7 +297,7 @@ const faqItems = [
   },
   {
     question: 'Can I drive anywhere in Aruba?',
-    answer: 'The vehicle must stay on public, paved roads and be used according to Aruban traffic laws. Beach driving, sand dunes, off-road driving, racing, towing, and restricted areas are not allowed.',
+    answer: 'The vehicle must stay on public, paved roads and be used according to Aruban traffic laws. Driving in Arikok National Park, beach driving, sand dunes, off-road driving, racing, towing, and restricted areas are not allowed.',
   },
   {
     id: 'change-or-cancel',
@@ -323,7 +324,7 @@ const rentalTerms = [
   {
     icon: Car,
     title: 'Vehicle use',
-    body: 'Vehicles may be used only on public, paved roads in Aruba. Off-road driving, beach or sand driving, racing, towing, reckless driving, driving under the influence, and use by unauthorized drivers are not permitted.',
+    body: 'Vehicles may be used only on public, paved roads in Aruba. Driving in Arikok National Park, off-road driving, beach or sand driving, racing, towing, reckless driving, driving under the influence, and use by unauthorized drivers are not permitted.',
   },
   {
     icon: Sparkles,
@@ -2237,6 +2238,7 @@ function Footer({ settings }) {
               <li><Link to="/faqs" className="inline-block py-1 hover:text-foreground">FAQs</Link></li>
               <li><Link to={AIRPORT_PAGE_PATH} className="inline-block py-1 hover:text-foreground">Airport car rental</Link></li>
               <li><Link to={LONG_TERM_PAGE_PATH} className="inline-block py-1 hover:text-foreground">Long-term car rental</Link></li>
+              <li><Link to={DRIVING_GUIDE_PATH} className="inline-block py-1 hover:text-foreground">Driving in Aruba</Link></li>
               <li><Link to="/rental-terms" className="inline-block py-1 hover:text-foreground">Rental Terms</Link></li>
               <li><Link to="/privacy-policy" className="inline-block py-1 hover:text-foreground">Privacy Policy</Link></li>
             </ul>
@@ -2325,6 +2327,7 @@ function PublicRoutes({ location, data }) {
   if (pathname === '/faqs') return <FaqPage />
   if (pathname === AIRPORT_PAGE_PATH) return <AirportCarRentalPage data={data} />
   if (pathname === LONG_TERM_PAGE_PATH) return <LongTermCarRentalPage data={data} />
+  if (pathname === DRIVING_GUIDE_PATH) return <DrivingGuidePage />
   if (pathname === '/rental-terms') return <RentalTermsPage />
   if (pathname === '/privacy-policy') return <PrivacyPolicyPage />
   return <NotFound />
@@ -5818,6 +5821,95 @@ function LongTermCarRentalPage({ data }) {
           <Link to="/contact" className="inline-flex">
             <Button className="rounded-full font-semibold">{content.contactLabel} <ArrowRight className="ml-1 h-4 w-4" /></Button>
           </Link>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function DrivingGuidePage() {
+  const { whatsappHref } = useSiteContact()
+  const locale = localeFromPath(window.location.pathname)
+  const content = getDrivingGuideContent(locale)
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <div className="max-w-3xl">
+        <span className="inline-flex items-center gap-2 rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary-foreground">
+          <Navigation className="h-4 w-4" aria-hidden="true" /> {content.eyebrow}
+        </span>
+        <h1 className="mt-6 text-4xl font-bold tracking-tight sm:text-6xl">{content.heading}</h1>
+        <p className="mt-5 text-lg leading-8 text-muted-foreground">{content.intro}</p>
+      </div>
+
+      <nav className="mt-10 max-w-3xl rounded-3xl border border-border bg-card p-6" aria-labelledby="driving-toc-title">
+        <h2 id="driving-toc-title" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{content.tocTitle}</h2>
+        <ol className="mt-3 space-y-2">
+          {content.sections.map((section, index) => (
+            <li key={section.id}>
+              <a href={`#${section.id}`} className="font-medium hover:underline">{index + 1}. {section.title}</a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      <div className="mt-6 max-w-3xl">
+        {content.sections.map((section) => (
+          <section
+            key={section.id}
+            id={section.id}
+            className={classNames('mt-12', section.warning && 'rounded-3xl border-2 border-primary bg-primary/10 p-6 sm:p-8')}
+            style={{ scrollMarginTop: '6rem' }}
+            aria-labelledby={`${section.id}-title`}
+          >
+            <h2 id={`${section.id}-title`} className="flex items-start gap-3 text-2xl font-bold tracking-tight sm:text-3xl">
+              {section.warning && <CircleAlert className="mt-1 h-7 w-7 shrink-0" aria-hidden="true" />}
+              <span>{section.title}</span>
+            </h2>
+            {(section.paragraphs || []).map((text) => <p key={text} className="mt-4 leading-7 text-muted-foreground">{text}</p>)}
+            {section.tips && (
+              <ul className="mt-5 space-y-3">
+                {section.tips.map((tip) => (
+                  <li key={tip} className="flex items-start gap-3 leading-7">
+                    <Check className="mt-1.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" /> <span>{tip}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {section.note && (
+              <p className="mt-5 flex items-start gap-3 rounded-2xl border border-border bg-card p-4 text-sm leading-6">
+                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" /> <span>{section.note}</span>
+              </p>
+            )}
+          </section>
+        ))}
+      </div>
+
+      <section className="mt-14" aria-labelledby="driving-faq-title">
+        <h2 id="driving-faq-title" className="text-3xl font-bold tracking-tight">{content.faqTitle}</h2>
+        <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          {content.faq.map(([question, answer]) => (
+            <article key={question} className="rounded-3xl border border-border bg-card p-6">
+              <h3 className="text-lg font-bold">{question}</h3>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">{answer}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="faq-contact-card mt-14">
+        <div className="faq-contact-icon"><Car className="h-7 w-7" /></div>
+        <div className="faq-contact-copy">
+          <h2 className="text-xl font-bold">{content.ctaTitle}</h2>
+          <p className="mt-1 text-sm text-white/70">{content.ctaText}</p>
+        </div>
+        <div className="faq-contact-actions">
+          <Link to="/booking" className="inline-flex">
+            <Button className="rounded-full font-semibold">{content.bookLabel} <ArrowRight className="ml-1 h-4 w-4" /></Button>
+          </Link>
+          <a href={whatsappHref} target="_blank" rel="noreferrer" className="faq-contact-whatsapp" onClick={() => trackContactIntent('whatsapp', 'driving_guide_cta')}>
+            <WhatsAppIcon className="h-5 w-5" /> WhatsApp
+          </a>
         </div>
       </section>
     </div>
