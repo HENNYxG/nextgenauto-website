@@ -5912,9 +5912,14 @@ function DrivingGuidePage() {
                   <ShieldCheck className="mt-0.5 h-6 w-6 shrink-0" aria-hidden="true" /> <span>{section.help.title}</span>
                 </h3>
                 {section.help.paragraphs.map((text) => <p key={text} className="mt-3 leading-7 text-muted-foreground">{withRoadServiceLink(text, 'driving_guide_road_service')}</p>)}
-                <a className="contact-reservation-call mt-4" href={`tel:+${onlyDigits(ROAD_SERVICE_PHONE)}`} onClick={() => trackContactIntent('phone', 'driving_guide_road_service')}>
-                  <Phone aria-hidden="true" className="h-5 w-5" /> <span>{section.help.roadServiceLabel}</span> <span className="whitespace-nowrap font-normal">{ROAD_SERVICE_PHONE}</span>
-                </a>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <a className="booking-availability-whatsapp" style={{ marginTop: 0 }} href={`https://wa.me/${onlyDigits(ROAD_SERVICE_PHONE)}`} target="_blank" rel="noreferrer" onClick={() => trackContactIntent('whatsapp', 'driving_guide_road_service')}>
+                    <WhatsAppIcon aria-hidden="true" className="h-5 w-5" /> <span>{section.help.roadServiceWhatsappLabel}</span>
+                  </a>
+                  <a className="contact-reservation-call" href={`tel:+${onlyDigits(ROAD_SERVICE_PHONE)}`} onClick={() => trackContactIntent('phone', 'driving_guide_road_service')}>
+                    <Phone aria-hidden="true" className="h-5 w-5" /> <span>{section.help.roadServiceLabel}</span> <span className="whitespace-nowrap font-normal">{ROAD_SERVICE_PHONE}</span>
+                  </a>
+                </div>
                 <p className="mt-5 text-sm leading-6">{section.help.otherHelp}</p>
                 <PhoneActions phone={phone} whatsappHref={whatsappHref} source="driving_guide_flat_tire" />
               </div>
