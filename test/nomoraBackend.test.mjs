@@ -323,7 +323,7 @@ test('availability: before the times are known, free units are checked for the n
   assert.equal(answer.window, 'dates')
   assert.deepEqual(answer.cars, [
     { id: 'c1', dailyRate: 55, soldOut: true }, // the class has cars, none free
-    { id: 'c2', dailyRate: 55, soldOut: false },
+    { id: 'c2', dailyRate: 55, soldOut: false }, // 2 of 2 free: not scarce
     { id: 'c3', dailyRate: null, soldOut: false }, // not listed by Nomora: requestable
   ])
   assert.equal(nomora.count('vehicle-classes'), 1)
@@ -1476,4 +1476,22 @@ test('Nomora minimum: the booking carries no "Minimum rental charge" add-on, and
     ['Vehicle rental (3 days × $55)', 165],
     ['Minimum charge adjustment (to $185)', 20],
   ])
+})
+
+test('availability: a class with only 1 or 2 of several cars free says how many are left', async () => {
+  const nomora = fakeNomora({
+    'vehicle-classes': () => ({ success: true, data: [{ ...vehicleClasses[0], availableCount: 1, totalCount: 28 }, { ...vehicleClasses[1], availableCount: 2, totalCount: 24 }] }),
+    'pricing-quote': () => threeDays,
+  })
+  const { backend } = backendWith({ nomora })
+  const answer = await backend.availability({ pickup: '2026-12-02', ret: '2026-12-05' })
+  assert.deepEqual(answer.cars.map((car) => [car.id, car.fewLeft]), [['c1', 1], ['c2', 2], ['c3', undefined]])
+
+  const plenty = fakeNomora({
+    'vehicle-classes': () => ({ success: true, data: [{ ...vehicleClasses[0], availableCount: 3, totalCount: 28 }, { ...vehicleClasses[1], availableCount: 1, totalCount: 1 }] }),
+    'pricing-quote': () => threeDays,
+  })
+  const other = await backendWith({ nomora: plenty }).backend.availability({ pickup: '2026-12-02', ret: '2026-12-05' })
+  // Three free is not scarce, and a one-car class is never shown as scarce.
+  assert.deepEqual(other.cars.map((car) => car.fewLeft), [undefined, undefined, undefined])
 })
