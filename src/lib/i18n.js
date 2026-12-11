@@ -1321,6 +1321,8 @@ const serviceTranslations = [
 serviceTranslations.push(['For luggage that will not fit comfortably in your rental car. Select transfer at pickup, at return, or both.', 'Para el equipaje que no quepa cómodamente en el vehículo de alquiler. Selecciona el traslado al recoger, al devolver o en ambos trayectos.', 'Voor bagage die niet goed in uw huurauto past. Kies vervoer bij ophalen, bij inleveren of beide.'])
 serviceTranslations.push(['Select vehicle', 'Elegir vehículo', 'Kies voertuig'], ['Selected', 'Seleccionado', 'Geselecteerd'])
 serviceTranslations.push(['Unavailable', 'No disponible', 'Niet beschikbaar'])
+serviceTranslations.push(['Only 1 left', 'Solo queda 1', 'Nog maar 1 over'], ['Only 2 left', 'Solo quedan 2', 'Nog maar 2 over'])
+serviceTranslations.push(['Your car', 'Tu vehículo', 'Uw auto'], ['Change car', 'Cambiar vehículo', 'Andere auto kiezen'])
 serviceTranslations.push(['on WhatsApp', 'por WhatsApp', 'via WhatsApp'])
 serviceTranslations.push(['Both ways', 'Ambos trayectos', 'Heen en terug'], ['Save', 'Ahorra', 'Bespaar'], ['Round trip', 'Ida y vuelta', 'Heen en terug'])
 serviceTranslations.push(['View breakdown', 'Ver desglose', 'Prijsopbouw bekijken'], ['Price breakdown', 'Desglose del precio', 'Prijsopbouw'], ['Review request', 'Revisar solicitud', 'Aanvraag controleren'], ['Estimate updates as you choose trip services and extras.', 'El presupuesto se actualiza al elegir servicios y extras.', 'De prijsindicatie wordt bijgewerkt wanneer u diensten en extra’s kiest.'])

@@ -42,3 +42,15 @@ test('booking page main title translates', () => {
   assert.equal(translateText('Book your Aruba car rental', 'es'), 'Reserva tu alquiler de auto en Aruba')
   assert.equal(translateText('Book your Aruba car rental', 'nl'), 'Boek uw autohuur op Aruba')
 })
+
+test('trip step chosen car strip translates', () => {
+  assert.equal(translateText('Your car', 'es'), 'Tu vehículo')
+  assert.equal(translateText('Change car', 'es'), 'Cambiar vehículo')
+  assert.equal(translateText('Your car', 'nl'), 'Uw auto')
+  assert.equal(translateText('Change car', 'nl'), 'Andere auto kiezen')
+})
+
+test('few left badge translates', () => {
+  assert.equal(translateText('Only 1 left', 'es'), 'Solo queda 1')
+  assert.equal(translateText('Only 2 left', 'nl'), 'Nog maar 2 over')
+})

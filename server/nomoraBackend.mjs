@@ -418,9 +418,20 @@ export function createNomoraBackend({
           // Sold out means the class has cars and none is free. A class
           // Nomora does not list has no cars yet and stays requestable.
           soldOut: Boolean(listed) && Number(listed.totalCount) > 0 && (listed.isAvailable === false || Number(listed.availableCount) <= 0),
+          ...fewLeft(listed),
         }
       }),
     }
+  }
+
+  // "Only 1 left" / "Only 2 left" on the vehicle step: only for a class with
+  // more cars than that, so a one-car class is not always shown as scarce,
+  // and never the full count, which stays private.
+  function fewLeft(listed) {
+    const free = Number(listed?.availableCount)
+    const total = Number(listed?.totalCount)
+    if (!listed || listed.isAvailable === false || !Number.isInteger(free) || free < 1 || free > 2 || !(total > free)) return {}
+    return { fewLeft: free }
   }
 
   // ── Quote ──────────────────────────────────────────────────────────────

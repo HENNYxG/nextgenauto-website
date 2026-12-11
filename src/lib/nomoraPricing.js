@@ -98,6 +98,7 @@ export function carsWithRemoteAvailability(cars = [], availability = null) {
       ...car,
       soldOut: entry?.soldOut === true,
       remoteDailyRate: Number.isFinite(Number(entry?.dailyRate)) && Number(entry?.dailyRate) > 0 ? Number(entry.dailyRate) : null,
+      fewLeft: entry?.soldOut !== true && (entry?.fewLeft === 1 || entry?.fewLeft === 2) ? entry.fewLeft : null,
     }
   })
 }

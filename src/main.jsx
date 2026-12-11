@@ -3666,6 +3666,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         setCarSelectionPulse((current) => (current === nextId ? '' : current))
       }, 520)
     })
+    // Tapping a car is the choice: go straight on to the trip step instead of
+    // waiting for a separate Next tap.
+    continueFromCars(car)
   }
 
   function focusFirstBookingError() {
@@ -4122,12 +4125,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     }
   }
 
-  function continueFromCars() {
-    if (!selectedCar || (selectedCar.soldOut && !keepsPickedCar) || availabilityBlocked || availabilityPending || !validateDriverAge()) return
-    trackEvent('booking_trip_step_reached', { vehicle_id: selectedCar.id, value: grandTotal, currency: 'USD' })
+  // Called with the car just tapped (its state update has not landed yet) or,
+  // from the Next buttons, with the car already picked.
+  function continueFromCars(car = selectedCar) {
+    if (!car || (car.soldOut && !keepsPickedCar) || availabilityBlocked || availabilityPending || !validateDriverAge()) return
+    trackEvent('booking_trip_step_reached', { vehicle_id: car.id, value: car.id === selectedCar?.id ? grandTotal : undefined, currency: 'USD' })
     trackStepCompleted(2, {
-      vehicle_id: selectedCar?.id,
-      vehicle_category: selectedCar?.category,
+      vehicle_id: car.id,
+      vehicle_category: car.category,
       available_count: available.length,
     })
     goToStep(3)
@@ -4161,7 +4166,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
 
   const stepNavigation = {
     1: { showBack: false, onNext: continueFromDates, nextDisabled: days < 1 },
-    2: { onBack: () => setStep(1), onNext: continueFromCars, nextDisabled: !carId || availabilityBlocked || availabilityPending },
+    2: { onBack: () => setStep(1), onNext: () => continueFromCars(), nextDisabled: !carId || availabilityBlocked || availabilityPending },
     3: { onBack: () => setStep(2), onNext: continueFromTrip },
     4: { onBack: () => setStep(3), onNext: continueFromAddons },
     5: { onBack: () => setStep(4), onNext: reviewBooking, nextLabel: submitting ? 'Sending...' : 'Review request', nextDisabled: submitting, icon: Check },
@@ -4189,14 +4194,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       </section>)
 
   return (
-    <div ref={bookingShellRef} className={classNames('booking-flow mx-auto max-w-7xl px-4 sm:px-6 lg:px-8', selectedCar && step >= 2 && 'has-visible-estimate', embedded ? 'py-16' : 'py-12')}>
+    <div ref={bookingShellRef} className={classNames('booking-flow mx-auto max-w-7xl px-4 sm:px-6 lg:px-8', selectedCar && step >= 3 && 'has-visible-estimate', embedded ? 'py-16' : 'py-12')}>
       {/* The booking page's main title for search engines and screen readers.
           Not on the homepage, which embeds this form under its own title. */}
       {!embedded && <h1 className="sr-only">Book your Aruba car rental</h1>}
       {import.meta.env.VITE_BOOKING_PREVIEW === 'true' && <div className="booking-preview-notice">Local test preview · Requests are saved locally and emails are not sent.</div>}
       <StepIndicator step={step} maxStepReached={maxStepReached} onStepClick={(nextStep) => { if (nextStep === 1 || validateDriverAge()) setStep(nextStep) }} />
       <BookingNav {...stepNavigation} top step={step} />
-      <div className={selectedCar && step >= 2 ? 'booking-estimate-layout' : undefined}>
+      <div className={selectedCar && step >= 3 ? 'booking-estimate-layout' : undefined}>
       <div className="booking-estimate-main">
 
       {step === 1 && (
@@ -4262,6 +4267,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                 <div className={classNames('car-select-image w-full overflow-hidden rounded-2xl bg-secondary', framedPhoto ? 'car-select-framed fleet-ad' : 'p-2', fleetPhoto && `fleet-ad--${fleetPhoto[1]}`, captivaPhoto && 'fleet-ad--captiva')}>
                   <img src={fleetPhoto ? `/assets/${fleetPhoto[0]}` : car.image} alt={car.name} decoding="async" className={framedPhoto ? 'fleet-card-image' : 'h-full w-full object-contain'} />
                   {fleetPhoto && fleetPhoto[1] !== 'studio' && <img src="/assets/next-gen-logo-clean.png" alt="" className="fleet-ad-logo" />}
+                  {!car.soldOut && car.fewLeft && <span className="car-select-few-left-badge">{car.fewLeft === 1 ? 'Only 1 left' : 'Only 2 left'}</span>}
                   {car.soldOut && <span className="car-select-unavailable-badge"><span className="car-select-badge-long">Unavailable for your dates</span><span className="car-select-badge-short">Unavailable</span></span>}
                 </div>
                 <div className="flex-1">
@@ -4298,7 +4304,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             })}
             {!availabilityBlocked && !availabilityPending && selectionCars.length === 0 && <p className="col-span-full py-12 text-center text-muted-foreground">No cars available for the selected dates.</p>}
           </div>
-          <BookingNav onBack={() => setStep(1)} onNext={continueFromCars} nextDisabled={!carId || availabilityBlocked || availabilityPending} />
+          <BookingNav onBack={() => setStep(1)} onNext={() => continueFromCars()} nextDisabled={!carId || availabilityBlocked || availabilityPending} />
         </section>
       )}
       {step === 4 && (
@@ -4489,6 +4495,11 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           <div className="space-y-6">
             <div className="space-y-6">
               <div className="rounded-3xl border border-border bg-card p-8">
+                <div className="booking-chosen-car">
+                  <span className="booking-chosen-car-label">Your car</span>
+                  <strong className="booking-chosen-car-name">{selectedCar.name}</strong>
+                  <button type="button" className="booking-chosen-car-change" onClick={() => setStep(2)}>Change car</button>
+                </div>
                 <h2 className="text-2xl font-bold">Trip details</h2>
                 <div className="booking-trip-details-grid mt-6 grid gap-4 sm:grid-cols-2">
                   <Field label="Pickup date *" error={tripErrors.pickupDate}><DateInput value={trip.pickupDate} min={earliestPickupDate()} aria-invalid={!!tripErrors.pickupDate} style={fieldErrorStyle(tripErrors.pickupDate)} onChange={(event) => {
@@ -4648,7 +4659,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         </section>
       )}
       </div>
-      {selectedCar && step >= 2 && (
+      {selectedCar && step >= 3 && (
         <div className="booking-estimate-sidebar space-y-4">
           <Field label="Payment method">
             <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip((current) => ({ ...current, paymentMethod }))} />
@@ -4659,7 +4670,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         </div>
       )}
       </div>
-      {selectedCar && step >= 2 && (
+      {selectedCar && step >= 3 && (
         <>
           <div className="booking-mobile-pricebar">
             <div>
