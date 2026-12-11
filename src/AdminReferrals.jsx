@@ -88,6 +88,11 @@ export default function AdminReferrals({ data, components }) {
     </div>
 
     {tab === 'partners' ? <>
+      {/* Since 2 Dec 2026 the booking page checks codes in Nomora, not in this list. */}
+      <div role="note" className="rounded-2xl border p-5 text-sm leading-6" style={{ borderColor: '#f59e0b', background: '#fffbeb' }}>
+        <p className="font-semibold">New partner codes must also be added in Nomora.</p>
+        <p>The booking page now checks codes in Nomora. A code added only here will be refused as invalid. In Nomora, add the partner under Referral partners, then add a promo code with exactly the same code and link it to that partner.</p>
+      </div>
       <div className="rounded-2xl border border-border bg-card p-5 text-sm leading-6">
         <p className="font-semibold">Discounts and referral commissions are separate.</p>
         <p>Customers can use partner codes with or without a discount. Turn off the customer discount during high season; referral tracking and commission continue. Commission is a percentage of the vehicle rental after discount, before tax, excluding all extras and fees.</p>

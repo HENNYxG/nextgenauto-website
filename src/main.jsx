@@ -4167,8 +4167,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           <h3 className="font-semibold">Have a promo or referral code?</h3>
         </div>
         <div className="mt-4 space-y-3">
-          <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-end">
-            <div className="min-w-0 flex-1"><Field label="Promo / referral code" error={referralError}><Input aria-label="Promo / referral code" value={referralDraft} disabled={referralValidating} maxLength="32" autoCapitalize="characters" onChange={(event) => { setReferralDraft(event.target.value.toUpperCase()); setReferralError('') }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); applyReferralCode() } }} /></Field></div>
+          {/* The panel often sits in a narrow column, so the code box always
+              gets its own full-width line and the buttons go underneath. */}
+          <Field label="Promo / referral code" error={referralError}><Input aria-label="Promo / referral code" value={referralDraft} disabled={referralValidating} maxLength="32" autoCapitalize="characters" onChange={(event) => { setReferralDraft(event.target.value.toUpperCase()); setReferralError('') }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); applyReferralCode() } }} /></Field>
+          <div className="flex flex-wrap gap-3">
             <Button type="button" disabled={referralValidating || !referralDraft.trim()} className="rounded-full" onClick={applyReferralCode}>{referralValidating ? 'Applying…' : 'Apply code'}</Button>
             {(referralPolicy || referralDraft) && <Button type="button" variant="outline" disabled={referralValidating} className="rounded-full" onClick={() => { setReferralPolicy(null); setReferralDraft(''); setReferralError('') }}>Remove code</Button>}
           </div>
