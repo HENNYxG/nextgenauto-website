@@ -860,31 +860,38 @@ function overlaps(start, end, otherStart, otherEnd) {
     (parseDateValue(otherStart) || new Date(otherStart)) < (parseDateValue(end) || new Date(end))
 }
 
+// Dates on the public site follow the page language (10 feb 2027 on /es and
+// /nl). The admin lives outside /es and /nl, so it keeps US English dates.
+const intlLocales = { en: 'en-US', es: 'es-ES', nl: 'nl-NL' }
+function uiDateLocale() {
+  return intlLocales[localeFromPath(typeof window === 'undefined' ? '/' : window.location.pathname)] || 'en-US'
+}
+
 function formatDate(date) {
   const parsedDate = parseDateValue(date) || (date ? new Date(date) : null)
   return parsedDate && !Number.isNaN(parsedDate.getTime())
-    ? parsedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    ? parsedDate.toLocaleDateString(uiDateLocale(), { month: 'short', day: 'numeric', year: 'numeric' })
     : '-'
 }
 
 function formatCompactDate(date) {
   const parsedDate = parseDateValue(date) || (date ? new Date(date) : null)
   return parsedDate && !Number.isNaN(parsedDate.getTime())
-    ? parsedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    ? parsedDate.toLocaleDateString(uiDateLocale(), { month: 'short', day: 'numeric' })
     : '-'
 }
 
 function formatCompactDateTime(value) {
   const date = value ? new Date(value) : null
   return date && !Number.isNaN(date.getTime())
-    ? date.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+    ? date.toLocaleString(uiDateLocale(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
     : '-'
 }
 
 function formatDateTime(value) {
   const date = value ? new Date(value) : null
   return date && !Number.isNaN(date.getTime())
-    ? date.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+    ? date.toLocaleString(uiDateLocale(), { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
     : '-'
 }
 
@@ -1105,16 +1112,23 @@ function addMonths(date, amount) {
   return new Date(date.getFullYear(), date.getMonth() + amount, 1)
 }
 
-const monthFormatter = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' })
-const dateInputFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-
 function monthName(date) {
-  return monthFormatter.format(date)
+  const label = new Intl.DateTimeFormat(uiDateLocale(), { month: 'long', year: 'numeric' }).format(date)
+  return label.charAt(0).toLocaleUpperCase() + label.slice(1)
+}
+
+// Sun–Sat headings of the date picker, in the page language.
+function weekdayNames() {
+  const sunday = new Date(2026, 0, 4)
+  return Array.from({ length: 7 }, (_, index) => {
+    const label = new Intl.DateTimeFormat(uiDateLocale(), { weekday: 'short' }).format(new Date(sunday.getFullYear(), 0, 4 + index)).replace('.', '')
+    return label.charAt(0).toLocaleUpperCase() + label.slice(1)
+  })
 }
 
 function formatDateValue(value) {
   const date = parseDateValue(value)
-  return date ? dateInputFormatter.format(date) : ''
+  return date ? new Intl.DateTimeFormat(uiDateLocale(), { month: 'short', day: 'numeric', year: 'numeric' }).format(date) : ''
 }
 
 function navigate(to, { localeAware = true, replace = false, scroll = true } = {}) {
@@ -1294,7 +1308,7 @@ function DateInput({ className = '', style, value, onChange, min, max, id, disab
             </button>
           </div>
           <div className="date-picker-weekdays">
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <span key={day}>{day}</span>)}
+            {weekdayNames().map((day) => <span key={day}>{day}</span>)}
           </div>
           <div className="date-picker-grid">
             {cells.map((cell, index) => {
@@ -1789,7 +1803,7 @@ function App() {
     <>
       {isAdmin ? <AdminApp location={location} data={data} /> : <PublicShell location={location} data={data} />}
       {!isAdmin && <CookieConsent locale={localeFromPath(location.pathname)} />}
-      <section aria-label="Notifications alt+T" tabIndex="-1" aria-live="polite" aria-relevant="additions text" aria-atomic="false" />
+      <section aria-label={translateText('Notifications alt+T', localeFromPath(window.location.pathname))} tabIndex="-1" aria-live="polite" aria-relevant="additions text" aria-atomic="false" />
       <div className="fixed right-4 top-4 z-[60] space-y-2">
         {toasts.map((toast) => (
           <div key={toast.id} className={classNames('rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-xl', toast.type === 'error' && 'border-red-200 text-red-900')}>
@@ -1834,7 +1848,7 @@ function PublicShell({ location, data }) {
   useLayoutEffect(() => {
     const root = shellRef.current
     if (!root || !['es', 'nl'].includes(locale)) return undefined
-    const observerOptions = { childList: true, subtree: true, characterData: true }
+    const observerOptions = { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-label', 'placeholder', 'title', 'alt'] }
     const observer = new MutationObserver((mutations) => {
       observer.disconnect()
       translatePublicMutations(root, mutations, locale)
@@ -2085,7 +2099,7 @@ function LanguageSwitch({ pathname }) {
   }
 
   return (
-    <div className="language-switch" role="group" aria-label="Language">
+    <div className="language-switch" role="group" aria-label="Language" translate="no">
       <a href={englishPath} hrefLang="en-AW" lang="en" className={classNames('language-switch-option', locale === 'en' && 'is-active')} aria-current={locale === 'en' ? 'page' : undefined} onClick={(event) => remember('en', englishPath, event)}>
         <span aria-hidden="true">🇺🇸</span><span>EN</span>
       </a>
@@ -3049,7 +3063,7 @@ function LastMinutePickupNotice({ className = '', placement = 'booking' }) {
         <p>Pickups less than two days away are not guaranteed. Message us on WhatsApp and we will confirm availability.</p>
       </div>
       <a
-        href={whatsappHrefFor(settings, 'Hi Next Gen, I would like to confirm a last-minute car rental.')}
+        href={whatsappHrefFor(settings, translateText('Hi Next Gen, I would like to confirm a last-minute car rental.', localeFromPath(window.location.pathname)))}
         target="_blank"
         rel="noreferrer"
         className="last-minute-pickup-action"
@@ -4645,7 +4659,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                 </div>
                 {quote.minimumChargeApplied && (
                   <BookingMinimumNotice className="mt-4">
-                    This {quote.actualRentalDays}-day request is priced at our {formatCurrency(quote.minimumChargeTotal ?? quote.minimumRentalCharge)} minimum vehicle charge.
+                    {`This ${quote.actualRentalDays}-day request is priced at our ${formatCurrency(quote.minimumChargeTotal ?? quote.minimumRentalCharge)} minimum vehicle charge.`}
                   </BookingMinimumNotice>
                 )}
                 {lastMinutePickup && <LastMinutePickupNotice className="mt-4" placement="booking_trip_last_minute" />}
@@ -4852,7 +4866,7 @@ function BookingNav({ onBack, onNext, nextDisabled, nextLabel = 'Continue', icon
   return (
     <div ref={navRef} className={classNames('booking-nav flex items-center justify-between', top ? 'booking-nav-top' : 'mt-8')} aria-label={top ? `Step ${step} navigation` : undefined}>
       {top && <span className="booking-nav-whatsapp-measure" aria-hidden="true">Message us</span>}
-      {top && <span className="booking-nav-step-label">Step {step} of 5</span>}
+      {top && <span className="booking-nav-step-label">{`Step ${step} of 5`}</span>}
       <div className={classNames('booking-nav-actions flex items-center gap-3', !top && 'w-full justify-between', !showBack && 'justify-end')}>
         {/* On booking pages WhatsApp sits in this bar instead of floating, so it never covers a button, price or field. */}
         {top && <a className={classNames('booking-nav-whatsapp', whatsappCompact && 'is-compact')} href={whatsappHref} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp" onClick={() => trackContactIntent('whatsapp', 'booking_nav')}><WhatsAppIcon className="h-5 w-5" /><span className="booking-nav-whatsapp-label">Message us</span></a>}
@@ -4955,12 +4969,12 @@ function BookingConfirmed({ location, data }) {
     <div className="booking-confirmed-page mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-3xl text-center">
         <div className="mx-auto inline-flex rounded-full bg-primary/20 p-4"><CircleCheck className="h-12 w-12 text-foreground" /></div>
-        <p className="mt-6 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Reservation #{reservationNumber}</p>
+        <p className="mt-6 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{`Reservation #${reservationNumber}`}</p>
         <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">BOOKING REQUEST RECEIVED</h1>
         <p className="mt-3 text-xl font-bold">THIS IS NOT A CONFIRMATION</p>
         {promisesRequestEmail(booking) ? (
           <p className="mt-4 text-muted-foreground sm:text-lg">
-            We sent a booking REQUEST confirmation to <span className="font-medium text-foreground">{booking.customerEmail}</span>.
+            <span>We sent a booking REQUEST confirmation to</span>{' '}<span className="font-medium text-foreground">{booking.customerEmail}</span>.
           </p>
         ) : (
           <p className="mt-4 text-muted-foreground sm:text-lg">We received your request. Our team will contact you to confirm availability.</p>
@@ -5473,9 +5487,9 @@ function ContactPage({ data }) {
             </span>
             <h2 className="contact-sent-title">Message sent</h2>
             <p className="contact-sent-copy">
-              Thanks — your message is on its way to our team in Santa Cruz. We reply to
+              <span>Thanks — your message is on its way to our team in Santa Cruz. We reply to</span>
               {' '}<strong>{sentTo}</strong>{' '}
-              within 24 hours, usually much sooner.
+              <span>within 24 hours, usually much sooner.</span>
             </p>
             <div className="contact-sent-actions">
               <a

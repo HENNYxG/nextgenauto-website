@@ -50,12 +50,12 @@ const spanishText = new Map([
   ['your way.', 'a tu manera.'],
   ["Aruba's modern car rental", 'Alquiler de autos moderno en Aruba'],
   ['Search cars', 'Buscar autos'],
-  ['Select country', 'Seleccione el país'],
-  ['Choose the country for this phone number.', 'Elija el país de este número de teléfono.'],
-  ['Select return location', 'Seleccione el lugar de devolución'],
-  ['Select pickup location', 'Seleccione el lugar de recogida'],
+  ['Select country', 'Selecciona el país'],
+  ['Choose the country for this phone number.', 'Elige el país de este número de teléfono.'],
+  ['Select return location', 'Selecciona el lugar de devolución'],
+  ['Select pickup location', 'Selecciona el lugar de recogida'],
   ['Search by hotel name or street address', 'Buscar por nombre del hotel o dirección'],
-  ['Search is unavailable. Enter the name and address below.', 'La búsqueda no está disponible. Introduzca el nombre y la dirección abajo.'],
+  ['Search is unavailable. Enter the name and address below.', 'La búsqueda no está disponible. Escribe el nombre y la dirección abajo.'],
   ['Pick-up location', 'Lugar de recogida'],
   ['Pick-up date', 'Fecha de recogida'],
   ['Return date', 'Fecha de devolución'],
@@ -375,13 +375,13 @@ const spanishText = new Map([
   ['Clean car, friendly handoff, and quick replies whenever we had a question. Excellent local rental company.', 'Auto limpio, entrega amable y respuestas rápidas cada vez que tuvimos una pregunta. Excelente empresa local.'],
   ['Google review', 'Reseña de Google'],
   ['Open on Google Maps', 'Abrir en Google Maps'],
-  ['Mon-Sun · 7:00 AM - 9:00 PM · After hours pickup/drop-off available', 'Lun-Dom · 7:00 a. m. - 9:00 p. m. · Recogida y devolución fuera de horario disponibles'],
+  ['Mon-Sun · 7:00 AM - 9:00 PM · After hours pickup/drop-off available', 'Lun–dom · 7:00–21:00 · Recogida/devolución fuera de horario disponible'],
   ['Is my booking confirmed as soon as I submit it?', '¿Mi reserva queda confirmada en cuanto envío la solicitud?'],
   ['Your request is received right away, then our team reviews vehicle availability and trip details. You will receive the official booking confirmation by email within 24 hours.', 'Recibimos tu solicitud de inmediato y nuestro equipo revisa la disponibilidad del vehículo y los detalles del viaje. Recibirás la confirmación oficial por correo dentro de 24 horas.'],
   ['Where can I pick up the car?', '¿Dónde puedo recoger el auto?'],
   ['You can choose Aruba Airport shuttle service, hotel or Airbnb drop-off, hotel or Airbnb pick-up to our office, or walk in at the Next Gen Rental Office.', 'Puedes elegir traslado desde el aeropuerto de Aruba, entrega en hotel o Airbnb, recogida en hotel o Airbnb para ir a nuestra oficina, o acudir a la oficina de Next Gen.'],
   ['What are the standard pickup and return hours?', '¿Cuál es el horario habitual de recogida y devolución?'],
-  ['Standard pickup and return times are available from 8:00 AM to 5:00 PM. Select the After Hours Pickup/Dropoff add-on if your trip needs a time outside that window.', 'El horario habitual de recogida y devolución es de 8:00 a. m. a 5:00 p. m. Selecciona el extra de recogida/devolución fuera de horario si necesitas otra hora.'],
+  ['Standard pickup and return times are available from 8:00 AM to 5:00 PM. Select the After Hours Pickup/Dropoff add-on if your trip needs a time outside that window.', 'El horario habitual de recogida y devolución es de 8:00 a 17:00. Selecciona el extra de recogida/devolución fuera de horario si necesitas otra hora.'],
   ['Do I need WhatsApp to book?', '¿Necesito WhatsApp para reservar?'],
   ['WhatsApp is the fastest way for us to coordinate arrivals, delivery, and quick questions. If you do not have WhatsApp, you can select that option and provide a regular phone number instead.', 'WhatsApp es la forma más rápida de coordinar llegadas, entregas y preguntas breves. Si no tienes WhatsApp, selecciona esa opción y proporciona un número de teléfono normal.'],
   ['What do I need at pickup?', '¿Qué necesito al recoger el auto?'],
@@ -453,7 +453,7 @@ const spanishText = new Map([
   ['Quantity', 'Cantidad'],
   ['Decrease quantity', 'Reducir cantidad'],
   ['Increase quantity', 'Aumentar cantidad'],
-  ['Unlock pickup or return times outside the standard 8:00 AM to 5:00 PM window.', 'Permite recoger o devolver fuera del horario habitual de 8:00 a. m. a 5:00 p. m.'],
+  ['Unlock pickup or return times outside the standard 8:00 AM to 5:00 PM window.', 'Permite recoger o devolver fuera del horario habitual de 8:00 a 17:00.'],
   ['Child Seat', 'Asiento infantil'],
   ['Forward-facing child seat for young passengers.', 'Asiento infantil orientado hacia adelante para pasajeros pequeños.'],
   ['Additional Driver', 'Conductor adicional'],
@@ -493,8 +493,8 @@ const spanishText = new Map([
   ['Return location *', 'Lugar de devolución *'],
   ['Pickup hotel name or Airbnb address *', 'Nombre del hotel o dirección del Airbnb de recogida *'],
   ['Return hotel name or Airbnb address *', 'Nombre del hotel o dirección del Airbnb de devolución *'],
-  ['Enter a hotel name or street address', 'Escriba el nombre del hotel o la dirección'],
-  ['Select the hotel from the suggestions or enter its street address.', 'Seleccione el hotel de la lista o escriba su dirección.'],
+  ['Enter a hotel name or street address', 'Escribe el nombre del hotel o la dirección'],
+  ['Select the hotel from the suggestions or enter its street address.', 'Selecciona el hotel de la lista o escribe su dirección.'],
   ['Pickup Hotel/Airbnb name *', 'Nombre del hotel/Airbnb de recogida *'],
   ['Pickup Hotel/Airbnb address *', 'Dirección del hotel/Airbnb de recogida *'],
   ['Pickup Hotel/Airbnb name and address are required.', 'El nombre y la dirección del hotel/Airbnb de recogida son obligatorios.'],
@@ -508,7 +508,7 @@ const spanishText = new Map([
   ['Anything else we should know about this rental?', '¿Hay algo más que debamos saber sobre este alquiler?'],
   ['Pickup time must be at or after the current time rounded up to the next half-hour.', 'La hora de recogida debe ser igual o posterior a la hora actual redondeada hacia arriba a la próxima media hora.'],
   ['No pickup times remaining for this date', 'No quedan horarios de recogida para esta fecha'],
-  ['Standard pickup and return times are available from 8:00 AM to 5:00 PM.', 'El horario habitual de recogida y devolución es de 8:00 a. m. a 5:00 p. m.'],
+  ['Standard pickup and return times are available from 8:00 AM to 5:00 PM.', 'El horario habitual de recogida y devolución es de 8:00 a 17:00.'],
   ['Last-minute request', 'Solicitud de última hora'],
   ['Pickups less than two days away are not guaranteed. Message us on WhatsApp and we will confirm availability.', 'Las recogidas con menos de dos días de antelación no están garantizadas. Escríbenos por WhatsApp y confirmaremos la disponibilidad.'],
   ['Credit card processing fee (3.5%)', 'Cargo por procesamiento de tarjeta de crédito (3,5 %)'],
@@ -555,7 +555,7 @@ const spanishText = new Map([
   ['Drive the full island', 'Recorre toda la isla'],
   ['From Oranjestad to the lighthouse and Arikok, most highlights are under an hour apart.', 'De Oranjestad al faro y a Arikok, casi todos los imprescindibles están a menos de una hora.'],
   ['Sunsets worth planning for', 'Atardeceres que vale la pena planear'],
-  ['Park up on the west coast by 6:30 PM and watch the sky turn gold over the water.', 'Estaciona en la costa oeste antes de las 6:30 p. m. y mira cómo el cielo se vuelve dorado sobre el agua.'],
+  ['Park up on the west coast by 6:30 PM and watch the sky turn gold over the water.', 'Estaciona en la costa oeste antes de las 18:30 y mira cómo el cielo se vuelve dorado sobre el agua.'],
   ['North coast, gravel and all', 'Costa norte, con grava incluida'],
   ['The lighthouse-to-Bushiribana loop is an easy adventure — ask us which cars handle the gravel best.', 'La ruta del faro a Bushiribana es una aventura sencilla; pregúntanos qué autos van mejor en la grava.'],
   ['Ready to explore Aruba?', '¿Listo para explorar Aruba?'],
@@ -584,7 +584,7 @@ const spanishPatterns = [
   [/^(\d+) of (\d+) cars available for your dates\.$/, (_, count, total) => `${count} de ${total} autos disponibles para tus fechas.`],
   [/^From \$(.+) per day$/, (_, price) => `Desde $${price} por día`],
   [/^Select (.+): (.+)$/, (_, car, model) => `Seleccionar ${car}: ${model.replace(' or similar', ' o similar')}`],
-  [/^View (.+)$/, (_, car) => `Ver ${car}`],
+  [/^View (.+)$/, (_, car) => `Ver ${spanishText.get(car) || car}`],
   [/^(.+) is sold out$/, (_, car) => `${car} está agotado`],
   [/^(.+) is unavailable for your dates$/, (_, car) => `${car} no está disponible para tus fechas`],
   [/^(\d+) hours × \$(.+) \(Daily maximum\)$/, (_, hours, price) => `${hours} horas × $${price} (máximo diario)`],
@@ -997,7 +997,7 @@ const dutchPatterns = [
   [/^(\d+) of (\d+) cars available for your dates\.$/, (_, count, total) => `${count} van ${total} auto’s beschikbaar voor uw datums.`],
   [/^From \$(.+) per day$/, (_, price) => `Vanaf $${price} per dag`],
   [/^Select (.+): (.+)$/, (_, car, model) => `Selecteer ${car}: ${model.replace(' or similar', ' of vergelijkbaar')}`],
-  [/^View (.+)$/, (_, car) => `${car} bekijken`],
+  [/^View (.+)$/, (_, car) => `${dutchText.get(car) || car} bekijken`],
   [/^(.+) is sold out$/, (_, car) => `${car} is uitverkocht`],
   [/^(.+) is unavailable for your dates$/, (_, car) => `${car} is niet beschikbaar voor jouw datums`],
   [/^(\d+) hours × \$(.+) \(Daily maximum\)$/, (_, hours, price) => `${hours} uur × $${price} (dagmaximum)`],
@@ -1359,27 +1359,27 @@ serviceTranslations.push(...[
   ['Not decided yet — customer will send details', 'Aún sin decidir — el cliente enviará los datos', 'Nog niet besloten — klant stuurt de gegevens'],
   [
     "Before you send your request",
-    "Antes de enviar su solicitud",
+    "Antes de enviar tu solicitud",
     "Voordat u uw aanvraag verstuurt"
   ],
   [
     "Your reservation is pending review.",
-    "Su reserva está pendiente de revisión.",
+    "Tu reserva está pendiente de revisión.",
     "Uw reservering wacht op beoordeling."
   ],
   [
     "We’ll email you within 24 hours after checking availability and your trip details.",
-    "Le enviaremos un correo en un plazo de 24 horas tras revisar la disponibilidad y los detalles de su viaje.",
+    "Te enviaremos un correo en un plazo de 24 horas, después de revisar la disponibilidad y los detalles de tu viaje.",
     "We mailen u binnen 24 uur nadat we de beschikbaarheid en uw reisgegevens hebben gecontroleerd."
   ],
   [
     "Your total",
-    "Su total",
+    "Tu total",
     "Uw totaal"
   ],
   [
     "Your total includes the services and extras selected above.",
-    "Su total incluye los servicios y extras seleccionados arriba.",
+    "Tu total incluye los servicios y extras seleccionados arriba.",
     "Uw totaal omvat de hierboven gekozen diensten en extra’s."
   ],
   [
@@ -1407,14 +1407,14 @@ serviceTranslations.push(...[
     "La tarjeta debe estar a nombre de la persona de la reserva.",
     "De kaart moet op dezelfde naam staan als de reservering."
   ],
-  ['Contact us on WhatsApp with your reservation number.', 'Contáctenos por WhatsApp con su número de reserva.', 'Neem via WhatsApp contact met ons op en vermeld uw reserveringsnummer.'],
+  ['Contact us on WhatsApp with your reservation number.', 'Contáctanos por WhatsApp con tu número de reserva.', 'Neem via WhatsApp contact met ons op en vermeld uw reserveringsnummer.'],
   ['Open WhatsApp', 'Abrir WhatsApp', 'Open WhatsApp'],
   ['Or email', 'O envíenos un correo a', 'Of mail naar'],
   ['How to cancel', 'Cómo cancelar', 'Hoe kunt u annuleren?'],
-  ['Have your reservation number ready when you contact us.', 'Tenga a mano su número de reserva cuando se comunique con nosotros.', 'Houd uw reserveringsnummer bij de hand als u contact met ons opneemt.'],
-  ['e.g. AA1234, so we can track your landing', 'p. ej. AA1234, para seguir su aterrizaje', 'bijv. AA1234, zodat we uw landing kunnen volgen'],
+  ['Have your reservation number ready when you contact us.', 'Ten a mano tu número de reserva cuando nos contactes.', 'Houd uw reserveringsnummer bij de hand als u contact met ons opneemt.'],
+  ['e.g. AA1234, so we can track your landing', 'p. ej. AA1234, para seguir tu aterrizaje', 'bijv. AA1234, zodat we uw landing kunnen volgen'],
   ['e.g. American Airlines', 'p. ej. American Airlines', 'bijv. American Airlines'],
-  ["Add your flight so we're waiting for you when you land.", 'Agregue su vuelo para que lo estemos esperando cuando aterrice.', 'Voeg uw vlucht toe, dan staan we klaar wanneer u landt.'],
+  ["Add your flight so we're waiting for you when you land.", 'Añade tu vuelo para que te estemos esperando cuando aterrices.', 'Voeg uw vlucht toe, dan staan we klaar wanneer u landt.'],
   ['Pickup location is required.', 'Selecciona el lugar de recogida.', 'Kies de ophaallocatie.'],
   ['Return location is required.', 'Selecciona el lugar de devolución.', 'Kies de inleverlocatie.'],
   ['Passenger count must be at least 1.', 'Debe haber al menos un pasajero.', 'Er moet minimaal één passagier zijn.'],
@@ -1424,13 +1424,13 @@ serviceTranslations.push(...[
   ['Call us', 'Llámenos', 'Bel ons'],
   ['Change or cancel this request', 'Cambiar o cancelar esta solicitud', 'Dit verzoek wijzigen of annuleren'],
   ['Different country? Tap the flag.', '¿Otro país? Toca la bandera.', 'Ander land? Tik op de vlag.'],
-  ['Cancel for free up to 48 hours before pickup. After that, the fee is one day’s rental.', 'Puede cancelar gratis hasta 48 horas antes de la recogida. Después, el cargo equivale a un día de alquiler.', 'U kunt tot 48 uur vóór het ophalen gratis annuleren. Daarna betaalt u één dag huur.'],
+  ['Cancel for free up to 48 hours before pickup. After that, the fee is one day’s rental.', 'Puedes cancelar gratis hasta 48 horas antes de la recogida. Después, el cargo equivale a un día de alquiler.', 'U kunt tot 48 uur vóór het ophalen gratis annuleren. Daarna betaalt u één dag huur.'],
   ['If you cancel or miss pickup, the fee is', 'Si cancela o no se presenta a recoger el vehículo, el cargo es de', 'Als u annuleert of de auto niet ophaalt, betaalt u'],
   ['After that, the fee is', 'Después, el cargo es de', 'Daarna betaalt u'],
-  ['Your pickup date is in the holiday season. The cancellation fee is', 'Su fecha de recogida está en la temporada festiva. El cargo por cancelación es de', 'Uw ophaaldatum valt in het feestdagenseizoen. De annuleringskosten bedragen'],
+  ['Your pickup date is in the holiday season. The cancellation fee is', 'Tu fecha de recogida está en la temporada festiva. El cargo por cancelación es de', 'Uw ophaaldatum valt in het feestdagenseizoen. De annuleringskosten bedragen'],
   ['for any cancellation after your booking is confirmed.', 'por cualquier cancelación después de confirmada la reserva.', 'voor elke annulering nadat uw boeking is bevestigd.'],
   [', even if you miss pickup.', ', incluso si no se presenta a recoger el vehículo.', ', ook als u de auto niet ophaalt.'],
-  ['Contact us on WhatsApp', 'Contáctenos por WhatsApp', 'Neem contact met ons op via WhatsApp'],
+  ['Contact us on WhatsApp', 'Contáctanos por WhatsApp', 'Neem contact met ons op via WhatsApp'],
   [
     "Cancellation for this request",
     "Cancelación de esta solicitud",
@@ -1468,12 +1468,12 @@ serviceTranslations.push(...[
   ],
   [
     "To cancel or change your request, contact us on WhatsApp at",
-    "Para cancelar o cambiar su solicitud, contáctenos por WhatsApp al",
+    "Para cancelar o cambiar tu solicitud, contáctanos por WhatsApp al",
     "Neem voor annulering of wijziging via WhatsApp contact op met"
   ],
   [
     "with your reservation number.",
-    "con su número de reserva.",
+    "con tu número de reserva.",
     "en vermeld uw reserveringsnummer."
   ],
   [
@@ -1548,7 +1548,7 @@ serviceTranslations.push(...[
   ],
   [
     "See cancellation deadlines",
-    "Consulte los plazos de cancelación",
+    "Consulta los plazos de cancelación",
     "Bekijk de annuleringsdeadlines"
   ],
   [
@@ -1582,7 +1582,7 @@ serviceTranslations.push(...[
   ],
   [
     "Your return accommodation",
-    "Su alojamiento para la devolución",
+    "Tu alojamiento para la devolución",
     "Uw accommodatie bij het inleveren"
   ],
   [
@@ -1612,12 +1612,12 @@ serviceTranslations.push(...[
   ],
   [
     "Return Hotel/Airbnb name is required.",
-    "Introduzca el nombre del hotel/Airbnb de devolución.",
+    "Escribe el nombre del hotel/Airbnb de devolución.",
     "Vul de naam van uw hotel/Airbnb bij inleveren in."
   ],
   [
     "Return Hotel/Airbnb address is required.",
-    "Introduzca la dirección del hotel/Airbnb de devolución.",
+    "Escribe la dirección del hotel/Airbnb de devolución.",
     "Vul het adres van uw hotel/Airbnb bij inleveren in."
   ],
   [
@@ -1627,7 +1627,7 @@ serviceTranslations.push(...[
   ],
   [
     "You will receive these pickup instructions via WhatsApp and email two days before your pickup.",
-    "Recibirá estas instrucciones de recogida por WhatsApp y correo electrónico dos días antes de su recogida.",
+    "Recibirás estas instrucciones de recogida por WhatsApp y correo electrónico dos días antes de tu recogida.",
     "U ontvangt deze ophaalinstructies twee dagen vóór het ophalen via WhatsApp en e-mail."
   ],
   [
@@ -1637,7 +1637,7 @@ serviceTranslations.push(...[
   ],
   [
     "Standard pickup and return times are available from 8:00 AM to 5:00 PM. Choose your pickup and return times directly; the configured after-hours fee is automatically included for each time outside that window.",
-    "El horario habitual es de 8:00 a 17:00. Elija sus horas de recogida y devolución; el cargo fuera de horario se incluye automáticamente para cada servicio fuera de ese horario.",
+    "El horario habitual es de 8:00 a 17:00. Elige tus horas de recogida y devolución; el cargo fuera de horario se incluye automáticamente para cada servicio fuera de ese horario.",
     "De standaardtijden zijn van 08.00 tot 17.00 uur. Kies direct uw ophaal- en inlevertijden; de ingestelde toeslag wordt automatisch toegevoegd voor elke dienst buiten deze tijden."
   ],
   [
@@ -1652,7 +1652,7 @@ serviceTranslations.push(...[
   ]
 ])
 serviceTranslations.push(["Bookings made more than 7 days before pickup: free cancellation at least 72 hours before pickup. Bookings made more than 72 hours and up to 7 days before pickup: free cancellation at least 48 hours before pickup. Bookings made within 72 hours of pickup, and cancellations after the applicable deadline: one day’s rental plus tax.", "Reservas realizadas más de 7 días antes de la recogida: cancelación gratuita con al menos 72 horas de antelación. Reservas realizadas más de 72 horas y hasta 7 días antes de la recogida: cancelación gratuita con al menos 48 horas de antelación. Reservas realizadas dentro de las 72 horas anteriores a la recogida y cancelaciones después del plazo correspondiente: se cobra un día de alquiler más impuestos.", "Boekingen meer dan 7 dagen vóór ophalen: gratis annuleren tot uiterlijk 72 uur vóór ophalen. Boekingen meer dan 72 uur en tot 7 dagen vóór ophalen: gratis annuleren tot uiterlijk 48 uur vóór ophalen. Boekingen binnen 72 uur vóór ophalen en annuleringen na de toepasselijke deadline: één dag huur plus belasting."])
-serviceTranslations.push(...[["Taxes (7%)", "Impuestos (7%)", "Belastingen (7%)"], ["Your total updates when you change your trip services or extras.", "Su total se actualiza cuando cambia los servicios o extras de su viaje.", "Uw totaal wordt bijgewerkt wanneer u uw reisdiensten of extra’s wijzigt."]])
+serviceTranslations.push(...[["Taxes (7%)", "Impuestos (7%)", "Belastingen (7%)"], ["Your total updates when you change your trip services or extras.", "Tu total se actualiza cuando cambias los servicios o extras de tu viaje.", "Uw totaal wordt bijgewerkt wanneer u uw reisdiensten of extra’s wijzigt."]])
 // Strings of the mode where the rental system Nomora prices and stores bookings.
 serviceTranslations.push(...[
   ["Updating price…", "Actualizando precio…", "Prijs wordt bijgewerkt…"],
@@ -1702,8 +1702,98 @@ serviceTranslations.push(...[
 ])
 serviceTranslations.forEach(([english, spanish, dutch]) => { spanishText.set(english, spanish); dutchText.set(english, dutch) })
 
+
+// Texts that were still English on /es and /nl (Dec 2026 audit): the date
+// picker, form messages, the booking confirmation, the contact form's thank
+// you, image descriptions, and car and add-on names that come from Nomora.
+const localizationGapFixes = [
+  ['Select date', 'Elegir fecha', 'Kies een datum'],
+  ['Choose date', 'Elige una fecha', 'Kies een datum'],
+  ['Previous month', 'Mes anterior', 'Vorige maand'],
+  ['Next month', 'Mes siguiente', 'Volgende maand'],
+  ['Select', 'Seleccionar', 'Selecteer'],
+  ['Country code', 'Código de país', 'Landcode'],
+  ['Search country or code', 'Busca un país o código', 'Zoek een land of code'],
+  ['No countries found.', 'No se encontraron países.', 'Geen landen gevonden.'],
+  ['Dutch', 'Neerlandés', 'Nederlands'],
+  ['Next Gen Auto home', 'Next Gen Auto: inicio', 'Next Gen Auto: home'],
+  ['Notifications alt+T', 'Notificaciones alt+T', 'Meldingen alt+T'],
+  ['Aruba car rental actions', 'Opciones de alquiler de autos en Aruba', 'Opties voor autohuur op Aruba'],
+  ['Driving on Aruba coast', 'Conduciendo por la costa de Aruba', 'Rijden langs de kust van Aruba'],
+  ['Next Gen team handing over keys in Aruba', 'El equipo de Next Gen entregando las llaves en Aruba', 'Het Next Gen-team overhandigt de sleutels op Aruba'],
+  ['Map of Aruba marking the California Lighthouse, Palm Beach, Bushiribana Ruins, Eagle Beach, Oranjestad, Flamingo Island, Arikok National Park, and Baby Beach', 'Mapa de Aruba con el faro California, Palm Beach, las ruinas de Bushiribana, Eagle Beach, Oranjestad, Flamingo Island, el Parque Nacional Arikok y Baby Beach', 'Kaart van Aruba met de California-vuurtoren, Palm Beach, de Bushiribana-ruïnes, Eagle Beach, Oranjestad, Flamingo Island, Nationaal Park Arikok en Baby Beach'],
+  ['Bushiribana Ruins', 'Ruinas de Bushiribana', 'Bushiribana-ruïnes'],
+  ['Arikok Park', 'Parque Arikok', 'Park Arikok'],
+  ['Flamingo Island', 'Flamingo Island', 'Flamingo Island'],
+  ['Page not found', 'Página no encontrada', 'Pagina niet gevonden'],
+  ['Hi Next Gen, I would like to confirm a last-minute car rental.', '¡Hola, Next Gen! Quisiera confirmar un alquiler de auto de último momento.', 'Hallo Next Gen, ik wil graag een last-minute autohuur bevestigen.'],
+  ['No cars match your filters.', 'Ningún auto coincide con tus filtros.', 'Er zijn geen auto’s die aan uw filters voldoen.'],
+  ['No cars available for the selected dates.', 'No hay autos disponibles para las fechas seleccionadas.', 'Er zijn geen auto’s beschikbaar voor de gekozen datums.'],
+  ['Select a return date at least 1 day after pickup.', 'Elige una fecha de devolución al menos 1 día después de la recogida.', 'Kies een inleverdatum minstens 1 dag na het ophalen.'],
+  ['Pickup date is required.', 'La fecha de recogida es obligatoria.', 'De ophaaldatum is verplicht.'],
+  ['Pickup time is required.', 'La hora de recogida es obligatoria.', 'De ophaaltijd is verplicht.'],
+  ['Return date is required.', 'La fecha de devolución es obligatoria.', 'De inleverdatum is verplicht.'],
+  ['Return time is required.', 'La hora de devolución es obligatoria.', 'De inlevertijd is verplicht.'],
+  ['Required fields and invalid contact details are marked below.', 'Abajo están marcados los campos obligatorios y los datos de contacto no válidos.', 'Verplichte velden en ongeldige contactgegevens zijn hieronder gemarkeerd.'],
+  ['Phone number *', 'Número de teléfono *', 'Telefoonnummer *'],
+  ['Share any additional rental details, accessibility needs, luggage notes, or special requests.', 'Cuéntanos cualquier otro detalle del alquiler, necesidades de accesibilidad, notas sobre el equipaje o peticiones especiales.', 'Deel eventuele extra details over de huur, toegankelijkheidswensen, opmerkingen over bagage of speciale verzoeken.'],
+  ['We could not send the booking request. Please try again.', 'No pudimos enviar la solicitud de reserva. Inténtalo de nuevo.', 'We konden de boekingsaanvraag niet versturen. Probeer het opnieuw.'],
+  ['We sent a booking REQUEST confirmation to', 'Enviamos un comprobante de la SOLICITUD de reserva a', 'We hebben een bevestiging van uw boekings-AANVRAAG gestuurd naar'],
+  ['Selected vehicle', 'Vehículo seleccionado', 'Gekozen voertuig'],
+  ['Hotel/Airbnb details', 'Datos del hotel/Airbnb', 'Gegevens hotel/Airbnb'],
+  ['Pickup name', 'Nombre del lugar de recogida', 'Naam ophaallocatie'],
+  ['Pickup address', 'Dirección de recogida', 'Ophaaladres'],
+  ['Return name', 'Nombre del lugar de devolución', 'Naam inleverlocatie'],
+  ['Return address', 'Dirección de devolución', 'Inleveradres'],
+  ['Phone', 'Teléfono', 'Telefoon'],
+  ['Not provided', 'No indicado', 'Niet opgegeven'],
+  ['Message sent', 'Mensaje enviado', 'Bericht verzonden'],
+  ['Thanks — your message is on its way to our team in Santa Cruz. We reply to', 'Gracias, tu mensaje ya va de camino a nuestro equipo en Santa Cruz. Te responderemos a', 'Bedankt, uw bericht is onderweg naar ons team in Santa Cruz. We antwoorden naar'],
+  ['within 24 hours, usually much sooner.', 'en un plazo de 24 horas, normalmente mucho antes.', 'binnen 24 uur, meestal veel sneller.'],
+  ['Need a faster reply?', '¿Necesitas una respuesta más rápida?', 'Sneller antwoord nodig?'],
+  ['Send another message', 'Enviar otro mensaje', 'Nog een bericht sturen'],
+  ['Maps unavailable', 'Mapas no disponibles', 'Kaarten niet beschikbaar'],
+  ['Airport shuttle, hotel, Airbnb, and office options for an easier arrival.', 'Traslado desde el aeropuerto, hotel, Airbnb u oficina para una llegada más fácil.', 'Shuttle vanaf de luchthaven, hotel, Airbnb of kantoor voor een makkelijke aankomst.'],
+  // Car and add-on names as Nomora sends them.
+  ['SUV 5 Passenger', 'SUV de 5 pasajeros', 'SUV voor 5 personen'],
+  ['Mini-Van 8 Passenger', 'Minivan de 8 pasajeros', 'Minivan voor 8 personen'],
+  ['Toyota 4Runner 7 passenger', 'Toyota 4Runner de 7 pasajeros', 'Toyota 4Runner voor 7 personen'],
+  ['Child Seat (Subject To Availability)', 'Asiento infantil (sujeto a disponibilidad)', 'Kinderzitje (onder voorbehoud van beschikbaarheid)'],
+  ['Forward-facing child seat for young passengers. Please contact us to confirm availability before pickup.', 'Asiento infantil orientado hacia adelante para pasajeros pequeños. Contáctanos antes de la recogida para confirmar la disponibilidad.', 'Kinderzitje in rijrichting voor jonge passagiers. Neem vóór het ophalen contact met ons op om de beschikbaarheid te bevestigen.'],
+  ['2x Beach Chairs & 1x cooler, delivered with your rental!', '2 sillas de playa y 1 nevera, ¡entregadas con tu alquiler!', '2 strandstoelen en 1 koelbox, geleverd bij uw huurauto!'],
+  ['Insulated cooler for beach days.', 'Nevera térmica para tus días de playa.', 'Geïsoleerde koelbox voor stranddagen.'],
+  ['Add beach chairs to your rental.', 'Añade sillas de playa a tu alquiler.', 'Voeg strandstoelen toe aan uw huur.'],
+  ['Add a second authorized driver at no charge.', 'Añade un segundo conductor autorizado sin costo.', 'Voeg kosteloos een tweede bevoegde bestuurder toe.'],
+  ['A comfortable 7-seat SUV with automatic transmission and air conditioning, ideal for exploring Aruba with family or friends.', 'Una SUV cómoda de 7 asientos, con transmisión automática y aire acondicionado, ideal para recorrer Aruba en familia o con amigos.', 'Een comfortabele 7-zits SUV met automaat en airco, ideaal om Aruba te verkennen met familie of vrienden.'],
+  ['Important Rental Notice: This vehicle must remain on paved roads. Driving in Arikok National Park, to the Natural Bridge, or in any off-road or unpaved area is strictly prohibited. The vehicle is equipped with GPS tracking, and a security deposit of $750 is required.', 'Aviso importante: este vehículo debe circular solo por carreteras pavimentadas. Está estrictamente prohibido conducir en el Parque Nacional Arikok, hasta el Puente Natural o por cualquier zona sin pavimentar o fuera de carretera. El vehículo tiene rastreo GPS y requiere un depósito de garantía de $750.', 'Belangrijke huurinformatie: dit voertuig moet op verharde wegen blijven. Rijden in Nationaal Park Arikok, naar de Natural Bridge of in onverharde of offroadgebieden is strikt verboden. Het voertuig heeft een gps-tracker en er is een borg van $750 vereist.'],
+  ['Important information: Please keep this vehicle on paved roads. Arikok National Park, Natural Bridge, and other off-road or unpaved areas are not permitted. For safety and fleet protection, this vehicle includes GPS tracking. A 3-day minimum rental applies. A $750 refundable security deposit is required.', 'Información importante: mantén este vehículo en carreteras pavimentadas. No está permitido entrar en el Parque Nacional Arikok, el Puente Natural ni otras zonas sin pavimentar o fuera de carretera. Por seguridad y para proteger la flota, este vehículo tiene rastreo GPS. El alquiler mínimo es de 3 días. Se requiere un depósito de garantía reembolsable de $750.', 'Belangrijke informatie: blijf met dit voertuig op verharde wegen. Nationaal Park Arikok, de Natural Bridge en andere onverharde of offroadgebieden zijn niet toegestaan. Voor de veiligheid en ter bescherming van de vloot heeft dit voertuig een gps-tracker. Er geldt een minimale huurperiode van 3 dagen. Er is een terugbetaalbare borg van $750 vereist.'],
+]
+localizationGapFixes.forEach(([english, spanish, dutch]) => { spanishText.set(english, spanish); dutchText.set(english, dutch) })
+
+// 8:00 AM -> 8:00 (es) / 08.00 (nl): both languages use the 24-hour clock.
+function clock24(hour, minute, meridiem, locale) {
+  const value = (Number(hour) % 12) + (meridiem.toUpperCase() === 'PM' ? 12 : 0)
+  return locale === 'nl' ? `${String(value).padStart(2, '0')}.${minute}` : `${value}:${minute}`
+}
+const clockPattern = /\b(\d{1,2})(?::(\d{2}))? ?(AM|PM)\b/gi
+const localizeClock = (text, locale) => text.replace(clockPattern, (_, hour, minute = '00', meridiem) => clock24(hour, minute, meridiem, locale))
+function sharedPatterns(locale) {
+  const words = locale === 'es'
+    ? { similar: 'o similar', example: 'Ejemplo', step: (n) => `Paso ${n} de 5`, stepNav: (n) => `Navegación del paso ${n}`, days: 'Lun–dom', afterHours: 'Recogida/devolución fuera de horario disponible' }
+    : { similar: 'of vergelijkbaar', example: 'Voorbeeld', step: (n) => `Stap ${n} van 5`, stepNav: (n) => `Navigatie stap ${n}`, days: 'Ma–zo', afterHours: 'Ophalen/inleveren buiten openingstijden mogelijk' }
+  return [
+    [/^(\d{1,2})(?::(\d{2}))? (AM|PM)$/i, (_, hour, minute = '00', meridiem) => clock24(hour, minute, meridiem, locale)],
+    [/^Mon\s*[-–]\s*Sun · (.+?) [-–] (.+?) · After hours pickup\/drop-off available$/, (_, from, to) => `${words.days} · ${localizeClock(from, locale)}–${localizeClock(to, locale)} · ${words.afterHours}`],
+    [/^(.+) or similar$/, (_, models) => `${models} ${words.similar}`],
+    [/^Example: (.+)$/, (_, example) => `${words.example}: ${example}`],
+    [/^Step (\d) of 5$/, (_, step) => words.step(step)],
+    [/^Step (\d) navigation$/, (_, step) => words.stepNav(step)],
+    [/^(.+) (\d+) [Pp]assenger$/, (_, name, count) => (locale === 'es' ? `${name} de ${count} pasajeros` : `${name} voor ${count} personen`)],
+  ]
+}
+
 const localizedText = { es: spanishText, nl: dutchText }
-const localizedPatterns = { es: spanishPatterns, nl: dutchPatterns }
+const localizedPatterns = { es: [...spanishPatterns, ...sharedPatterns('es')], nl: [...dutchPatterns, ...sharedPatterns('nl')] }
 
 // The add-on name inside a row of a Nomora-priced quote. Nomora's names can
 // carry an operator's note in brackets, which the name's own entry lacks.
@@ -1801,7 +1891,7 @@ export function translatePublicDom(root, locale = 'en') {
     return
   }
   const translateElement = (element) => {
-    for (const attribute of ['aria-label', 'placeholder', 'title']) {
+    for (const attribute of ['aria-label', 'placeholder', 'title', 'alt']) {
       if (!element.hasAttribute?.(attribute)) continue
       const value = element.getAttribute(attribute)
       const translated = translateText(value, locale)
@@ -1824,6 +1914,14 @@ export function translatePublicDom(root, locale = 'en') {
 export function translatePublicMutations(root, mutations, locale = 'en') {
   const candidates = new Set()
   for (const mutation of mutations) {
+    // A re-rendered label (the booking bar's "Step 2 navigation") changes only
+    // its attribute: translate that attribute, not the element's whole subtree.
+    if (mutation.type === 'attributes' && root.contains(mutation.target)) {
+      const value = mutation.target.getAttribute(mutation.attributeName)
+      const translated = value == null ? value : translateText(value, locale)
+      if (translated !== value) mutation.target.setAttribute(mutation.attributeName, translated)
+      continue
+    }
     if (mutation.type === 'characterData') candidates.add(mutation.target)
     if (mutation.type === 'childList') {
       for (const node of mutation.addedNodes) candidates.add(node)

@@ -722,8 +722,15 @@ async function withRuntimePhoneText(response, env, headers = {}) {
   })
 }
 
+// /es/... and /nl/... get the not-found page in their own language.
+function notFoundPagePath(pathname) {
+  if (pathname === '/es' || pathname.startsWith('/es/')) return '/404-es.html'
+  if (pathname === '/nl' || pathname.startsWith('/nl/')) return '/404-nl.html'
+  return '/404.html'
+}
+
 async function serve404(request, env) {
-  const notFoundUrl = new URL('/404.html', request.url)
+  const notFoundUrl = new URL(notFoundPagePath(new URL(request.url).pathname), request.url)
   const response = await env.ASSETS.fetch(new Request(notFoundUrl, request))
   return withNoindexHeaders(response, {
     'X-Robots-Tag': 'noindex, nofollow',

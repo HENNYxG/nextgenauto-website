@@ -12,7 +12,7 @@ test('car card select action translates', () => {
 test('unavailable car card copy translates', () => {
   assert.equal(translateText('Unavailable', 'es'), 'No disponible')
   assert.equal(translateText('Unavailable', 'nl'), 'Niet beschikbaar')
-  assert.equal(translateText('Contact us on WhatsApp', 'es'), 'Contáctenos por WhatsApp')
+  assert.equal(translateText('Contact us on WhatsApp', 'es'), 'Contáctanos por WhatsApp')
   assert.equal(translateText('Contact us on WhatsApp', 'nl'), 'Neem contact met ons op via WhatsApp')
   assert.equal(translateText('Contact us', 'es'), 'Contáctanos')
   assert.equal(translateText('Contact us', 'nl'), 'Neem contact op')

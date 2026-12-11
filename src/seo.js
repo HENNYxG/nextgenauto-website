@@ -826,6 +826,10 @@ export function getSeoHead(pathname, settings = {}) {
     description: meta.description,
     canonical,
     language: localeInfo[locale].htmlLanguage,
+    // Spanish and Dutch pages are already translated by hand. Browser
+    // auto-translate (Chrome on an English phone) turned them back into
+    // half-English, and the ES/EN switcher into "IS/IN", so it is turned off.
+    translate: locale === 'en',
     alternates: {
       en: englishUrl,
       'en-AW': englishUrl,
@@ -973,6 +977,10 @@ export function applySeo(pathname, settings = {}, carPrices = null) {
   const head = getSeoHead(pathname, settings)
 
   document.documentElement.lang = head.language
+  if (head.translate) document.documentElement.removeAttribute('translate')
+  else document.documentElement.setAttribute('translate', 'no')
+  if (head.translate) document.head.querySelector('meta[name="google"]')?.remove()
+  else setMeta('google', 'notranslate')
   document.title = head.title
   setMeta('description', head.description)
   setMeta('robots', head.robots)
