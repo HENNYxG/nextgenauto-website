@@ -17,6 +17,10 @@
 // Product rules L02/L03: public paved roads only; no sand, beach or off-road.
 // Roadside help (24/7, included: flat tire, dead battery, keys locked in)
 // confirmed by the owner 2026-12-09.
+// Flat tire help: Mina approved 2026-12-11 that renters call the road service
+// partner (+297 568 6464) themselves, then get the flat fixed at a tire shop
+// (about $10-15) and bring the receipt and repaired tire back.
+export const ROAD_SERVICE_PHONE = '+297 568 6464'
 
 export const DRIVING_GUIDE_PATH = '/driving-in-aruba'
 
@@ -66,7 +70,15 @@ export const drivingGuideContent = {
           'Take potholes and speed bumps slowly, and do not scrape curbs when parking.',
           'If the car pulls to one side or a tire looks low, stop somewhere safe and message us.',
         ],
-        note: 'If something does happen, our 24/7 roadside help is included in your rental and covers a flat tire, a dead battery or keys locked in the car. Just call or message us on WhatsApp.',
+        help: {
+          title: 'Flat tire? Help is one call away.',
+          paragraphs: [
+            'Pull over somewhere safe and call our 24/7 road service partner at +297 568 6464. They come to you, day or night, and put on your spare tire so you can keep driving. This is usually the fastest way to get back on the road.',
+            'Once the spare is on, any tire shop on the island can fix the flat in a few minutes for about $10–15. Keep the receipt and bring the repaired tire back with the car.',
+          ],
+          roadServiceLabel: 'Call road service',
+          otherHelp: 'For anything other than a flat, a dead battery or keys locked in, call or WhatsApp us.',
+        },
       },
       {
         id: 'arikok',
@@ -95,7 +107,7 @@ export const drivingGuideContent = {
       ['Who has right of way on a roundabout in Aruba?', 'Cars already on the roundabout. Slow down, look to your left and enter only when there is a gap. On the bigger roundabouts, follow the painted lane arrows to your exit.'],
       ['Are there a lot of speed bumps in Aruba?', 'Yes. They are common in neighborhoods, near schools and on smaller roads, and some are not painted or signposted. Drive slowly and watch the road ahead.'],
       ['Can I drive my rental car into Arikok National Park?', 'No. Next Gen rental cars, including the Jeep Wrangler, are not allowed in Arikok National Park. Our cars may only be driven on public paved roads. To see the park, book a guided jeep or UTV tour.'],
-      ['What should I do if I get a flat tire?', 'Stop somewhere safe and call or message us on WhatsApp. Our 24/7 roadside help is included in your rental and covers flat tires, dead batteries and keys locked in the car.'],
+      ['What should I do if I get a flat tire?', 'Pull over somewhere safe and call our 24/7 road service partner at +297 568 6464. They come to you and put on your spare tire. Afterwards, any tire shop on the island can fix the flat for about $10–15. Keep the receipt and bring the repaired tire back with the car.'],
       ['Do I pump my own gas in Aruba?', 'Usually not. At most gas stations an attendant fills the tank. At self-service stations you pay first and then pump.'],
     ],
     ctaTitle: 'Ready to explore Aruba?',
@@ -148,7 +160,15 @@ export const drivingGuideContent = {
           'Pasa baches y reductores despacio, y no roces los bordillos al estacionar.',
           'Si el auto se va hacia un lado o una llanta se ve baja, detente en un lugar seguro y escríbenos.',
         ],
-        note: 'Si pasa algo, nuestra asistencia en carretera 24/7 está incluida en tu alquiler y cubre llantas pinchadas, baterías descargadas y llaves dentro del auto. Solo llámanos o escríbenos por WhatsApp.',
+        help: {
+          title: '¿Llanta pinchada? La ayuda está a una llamada.',
+          paragraphs: [
+            'Detente en un lugar seguro y llama a nuestro servicio de asistencia en carretera 24/7 al +297 568 6464. Van a donde estés, de día o de noche, y te ponen la llanta de repuesto para que sigas tu camino. Normalmente es la forma más rápida de volver a la carretera.',
+            'Con la llanta de repuesto puesta, cualquier taller de llantas de la isla puede reparar la pinchada en pocos minutos por unos $10–15. Guarda el recibo y devuelve la llanta reparada junto con el auto.',
+          ],
+          roadServiceLabel: 'Llamar a asistencia',
+          otherHelp: 'Para cualquier otra cosa que no sea una llanta pinchada, una batería descargada o llaves dentro del auto, llámanos o escríbenos por WhatsApp.',
+        },
       },
       {
         id: 'arikok',
@@ -177,7 +197,7 @@ export const drivingGuideContent = {
       ['¿Quién tiene preferencia en una rotonda en Aruba?', 'Los autos que ya están en la rotonda. Reduce la velocidad, mira a tu izquierda y entra solo cuando haya espacio. En las rotondas grandes, sigue las flechas pintadas hacia tu salida.'],
       ['¿Hay muchos reductores de velocidad en Aruba?', 'Sí. Son comunes en barrios, cerca de escuelas y en calles pequeñas, y algunos no están pintados ni señalizados. Conduce despacio y mira el camino.'],
       ['¿Puedo entrar al Parque Nacional Arikok con mi auto de alquiler?', 'No. Los autos de alquiler de Next Gen, incluido el Jeep Wrangler, no están permitidos en el Parque Nacional Arikok. Nuestros autos solo pueden circular por vías públicas pavimentadas. Para conocer el parque, reserva un tour guiado en jeep o UTV.'],
-      ['¿Qué hago si se me pincha una llanta?', 'Detente en un lugar seguro y llámanos o escríbenos por WhatsApp. Nuestra asistencia en carretera 24/7 está incluida en tu alquiler y cubre llantas pinchadas, baterías descargadas y llaves dentro del auto.'],
+      ['¿Qué hago si se me pincha una llanta?', 'Detente en un lugar seguro y llama a nuestro servicio de asistencia en carretera 24/7 al +297 568 6464. Van a donde estés y te ponen la llanta de repuesto. Después, cualquier taller de llantas de la isla puede repararla por unos $10–15. Guarda el recibo y devuelve la llanta reparada junto con el auto.'],
       ['¿Tengo que cargar la gasolina yo mismo en Aruba?', 'Normalmente no. En la mayoría de las estaciones un empleado llena el tanque. En las de autoservicio pagas primero y luego cargas.'],
     ],
     ctaTitle: '¿Listo para recorrer Aruba?',
@@ -230,7 +250,15 @@ export const drivingGuideContent = {
           'Neem gaten en drempels langzaam en raak geen stoepranden bij het parkeren.',
           'Trekt de auto naar één kant of ziet een band er zacht uit? Stop op een veilige plek en stuur ons een bericht.',
         ],
-        note: 'Gebeurt er toch iets, dan is onze 24/7 pechhulp bij uw huur inbegrepen voor een lekke band, een lege accu of sleutels in de auto. Bel of WhatsApp ons gewoon.',
+        help: {
+          title: 'Lekke band? Hulp is één telefoontje weg.',
+          paragraphs: [
+            'Stop op een veilige plek en bel onze 24/7 wegenservice op +297 568 6464. Zij komen naar u toe, dag en nacht, en zetten het reservewiel erop zodat u verder kunt rijden. Dit is meestal de snelste manier om weer op weg te gaan.',
+            'Zit het reservewiel erop, dan kan elke bandenzaak op het eiland de lekke band in een paar minuten repareren voor ongeveer $10–15. Bewaar het bonnetje en lever de gerepareerde band samen met de auto in.',
+          ],
+          roadServiceLabel: 'Bel de wegenservice',
+          otherHelp: 'Voor alles behalve een lekke band, een lege accu of sleutels in de auto: bel of WhatsApp ons.',
+        },
       },
       {
         id: 'arikok',
@@ -259,7 +287,7 @@ export const drivingGuideContent = {
       ['Wie heeft voorrang op een rotonde op Aruba?', 'Auto’s die al op de rotonde rijden. Rem af, kijk naar links en rij pas op als er ruimte is. Volg op de grotere rotondes de pijlen op het wegdek naar uw afslag.'],
       ['Zijn er veel verkeersdrempels op Aruba?', 'Ja. Ze liggen vaak in woonwijken, bij scholen en op kleinere wegen, en sommige zijn niet geverfd of aangegeven. Rij rustig en let op de weg.'],
       ['Mag ik met mijn huurauto Nationaal Park Arikok in?', 'Nee. Huurauto’s van Next Gen, ook de Jeep Wrangler, mogen Nationaal Park Arikok niet in. Onze auto’s mogen alleen op openbare, verharde wegen rijden. Boek voor het park een rondleiding per jeep of UTV.'],
-      ['Wat doe ik bij een lekke band?', 'Stop op een veilige plek en bel of WhatsApp ons. Onze 24/7 pechhulp is bij uw huur inbegrepen en helpt bij een lekke band, een lege accu of sleutels in de auto.'],
+      ['Wat doe ik bij een lekke band?', 'Stop op een veilige plek en bel onze 24/7 wegenservice op +297 568 6464. Zij komen naar u toe en zetten het reservewiel erop. Daarna kan elke bandenzaak op het eiland de band repareren voor ongeveer $10–15. Bewaar het bonnetje en lever de gerepareerde band samen met de auto in.'],
       ['Moet ik op Aruba zelf tanken?', 'Meestal niet. Bij de meeste tankstations tankt een medewerker voor u. Bij selfservicestations betaalt u eerst en tankt u daarna.'],
     ],
     ctaTitle: 'Klaar om Aruba te ontdekken?',

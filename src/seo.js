@@ -1086,7 +1086,8 @@ function staticRouteContent(basePath, meta, locale) {
       ${content.sections.map((section) => `<h2 id="${section.id}">${escapeHtml(section.title)}</h2>
       ${(section.paragraphs || []).map((text) => `<p>${escapeHtml(text)}</p>`).join('')}
       ${section.tips ? `<ul>${section.tips.map((tip) => `<li>${escapeHtml(tip)}</li>`).join('')}</ul>` : ''}
-      ${section.note ? `<p>${escapeHtml(section.note)}</p>` : ''}`).join('')}
+      ${section.note ? `<p>${escapeHtml(section.note)}</p>` : ''}
+      ${section.help ? `<h3>${escapeHtml(section.help.title)}</h3>${section.help.paragraphs.map((text) => `<p>${escapeHtml(text)}</p>`).join('')}<p>${escapeHtml(section.help.otherHelp)}</p>` : ''}`).join('')}
       <a href="${pathFor('/booking')}">${escapeHtml(content.bookLabel)}</a>
       <h2>${escapeHtml(content.faqTitle)}</h2>
       ${content.faq.map(([question, answer]) => `<article><h3>${escapeHtml(question)}</h3><p>${escapeHtml(answer)}</p></article>`).join('')}

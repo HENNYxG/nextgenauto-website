@@ -42,7 +42,7 @@ import { applySeo, carIdFromRoute, carPath, carSlugById, fleetCategoryLinks, get
 import { carPricesBySlug } from './lib/liveCarPrices.js'
 import { AIRPORT_PAGE_PATH, getAirportPageContent } from './airportPageContent.js'
 import { LONG_TERM_PAGE_PATH, getLongTermPageContent } from './longTermPageContent.js'
-import { DRIVING_GUIDE_PATH, getDrivingGuideContent } from './drivingGuideContent.js'
+import { DRIVING_GUIDE_PATH, ROAD_SERVICE_PHONE, getDrivingGuideContent } from './drivingGuideContent.js'
 import {
   Armchair,
   ArrowDown,
@@ -5847,8 +5847,18 @@ function LongTermCarRentalPage({ data }) {
   )
 }
 
+// Turns the road service number inside guide text into a tap-to-call link.
+function withRoadServiceLink(text, source) {
+  const parts = text.split(ROAD_SERVICE_PHONE)
+  if (parts.length === 1) return text
+  return parts.flatMap((part, index) => index === 0 ? [part] : [
+    <a key={index} className="whitespace-nowrap font-semibold text-foreground underline" href={`tel:+${onlyDigits(ROAD_SERVICE_PHONE)}`} onClick={() => trackContactIntent('phone', source)}>{ROAD_SERVICE_PHONE}</a>,
+    part,
+  ])
+}
+
 function DrivingGuidePage() {
-  const { whatsappHref } = useSiteContact()
+  const { phone, whatsappHref } = useSiteContact()
   const locale = localeFromPath(window.location.pathname)
   const content = getDrivingGuideContent(locale)
 
@@ -5896,6 +5906,19 @@ function DrivingGuidePage() {
                 ))}
               </ul>
             )}
+            {section.help && (
+              <div id={`${section.id}-help`} className="mt-6 rounded-3xl border-2 border-primary bg-card p-6">
+                <h3 className="flex items-start gap-3 text-xl font-bold">
+                  <ShieldCheck className="mt-0.5 h-6 w-6 shrink-0" aria-hidden="true" /> <span>{section.help.title}</span>
+                </h3>
+                {section.help.paragraphs.map((text) => <p key={text} className="mt-3 leading-7 text-muted-foreground">{withRoadServiceLink(text, 'driving_guide_road_service')}</p>)}
+                <a className="contact-reservation-call mt-4" href={`tel:+${onlyDigits(ROAD_SERVICE_PHONE)}`} onClick={() => trackContactIntent('phone', 'driving_guide_road_service')}>
+                  <Phone aria-hidden="true" className="h-5 w-5" /> <span>{section.help.roadServiceLabel}</span> <span className="whitespace-nowrap font-normal">{ROAD_SERVICE_PHONE}</span>
+                </a>
+                <p className="mt-5 text-sm leading-6">{section.help.otherHelp}</p>
+                <PhoneActions phone={phone} whatsappHref={whatsappHref} source="driving_guide_flat_tire" />
+              </div>
+            )}
             {section.note && (
               <p className="mt-5 flex items-start gap-3 rounded-2xl border border-border bg-card p-4 text-sm leading-6">
                 <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" /> <span>{section.note}</span>
@@ -5911,7 +5934,7 @@ function DrivingGuidePage() {
           {content.faq.map(([question, answer]) => (
             <article key={question} className="rounded-3xl border border-border bg-card p-6">
               <h3 className="text-lg font-bold">{question}</h3>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">{answer}</p>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">{withRoadServiceLink(answer, 'driving_guide_faq_road_service')}</p>
             </article>
           ))}
         </div>
