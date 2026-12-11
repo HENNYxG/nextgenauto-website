@@ -4267,7 +4267,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                 <div className={classNames('car-select-image w-full overflow-hidden rounded-2xl bg-secondary', framedPhoto ? 'car-select-framed fleet-ad' : 'p-2', fleetPhoto && `fleet-ad--${fleetPhoto[1]}`, captivaPhoto && 'fleet-ad--captiva')}>
                   <img src={fleetPhoto ? `/assets/${fleetPhoto[0]}` : car.image} alt={car.name} decoding="async" className={framedPhoto ? 'fleet-card-image' : 'h-full w-full object-contain'} />
                   {fleetPhoto && fleetPhoto[1] !== 'studio' && <img src="/assets/next-gen-logo-clean.png" alt="" className="fleet-ad-logo" />}
-                  {!car.soldOut && car.fewLeft && <span className="car-select-unavailable-badge car-select-few-left-badge">{car.fewLeft === 1 ? 'Only 1 left' : 'Only 2 left'}</span>}
+                  {!car.soldOut && car.fewLeft && <span className="car-select-few-left-badge">{car.fewLeft === 1 ? 'Only 1 left' : 'Only 2 left'}</span>}
                   {car.soldOut && <span className="car-select-unavailable-badge"><span className="car-select-badge-long">Unavailable for your dates</span><span className="car-select-badge-short">Unavailable</span></span>}
                 </div>
                 <div className="flex-1">
