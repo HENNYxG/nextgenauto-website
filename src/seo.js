@@ -645,6 +645,7 @@ const faqSchemaItems = {
     ['What do I need at pickup?', 'Bring a valid driver license, matching ID or passport, and a payment method for the rental balance and security hold.'],
     ['Is insurance included?', 'Basic Third-Party Liability is included. Optional coverage upgrades may be available at pickup.'],
     ['Is there a holiday season cancellation policy?', 'Yes. For rentals with pickup between December 15 and January 31, a US$150 fee applies to any cancellation after your booking is confirmed. Free cancellation is not available for these dates.'],
+    ['What should I do if I get a flat tire?', 'Pull over somewhere safe and contact our 24/7 road service partner at +297 737 7773. They come to you, day or night, and put on your spare tire. Afterwards, any tire shop on the island can fix the flat for about $10–15. Keep the receipt and bring the repaired tire back with the car.'],
   ],
   es: [
     ['¿Mi reserva queda confirmada al enviar la solicitud?', 'No. Recibimos la solicitud de inmediato y revisamos la disponibilidad y los detalles del viaje. Recibirás una respuesta dentro de 24 horas.'],
@@ -653,6 +654,7 @@ const faqSchemaItems = {
     ['¿Qué necesito al recoger el auto?', 'Trae una licencia de conducir válida, documento de identidad o pasaporte y un método de pago para el saldo y la garantía.'],
     ['¿El seguro está incluido?', 'La responsabilidad civil básica está incluida. Puede haber coberturas opcionales disponibles al recoger el vehículo.'],
     ['¿Hay una política de cancelación para la temporada festiva?', 'Sí. Para alquileres con recogida entre el 15 de diciembre y el 31 de enero, se cobra un cargo de US$150 por cualquier cancelación después de confirmada la reserva. La cancelación gratuita no aplica para estas fechas.'],
+    ['¿Qué hago si se me pincha una llanta?', 'Detente en un lugar seguro y contacta a nuestro servicio de asistencia en carretera 24/7 al +297 737 7773. Van a donde estés, de día o de noche, y te ponen la llanta de repuesto. Después, cualquier taller de llantas de la isla puede repararla por unos $10–15. Guarda el recibo y devuelve la llanta reparada junto con el auto.'],
   ],
   nl: [
     ['Is mijn boeking bevestigd zodra ik de aanvraag verstuur?', 'Nee. We ontvangen uw aanvraag direct en controleren de beschikbaarheid en reisgegevens. U ontvangt binnen 24 uur antwoord.'],
@@ -661,6 +663,7 @@ const faqSchemaItems = {
     ['Wat heb ik nodig bij het ophalen?', 'Neem een geldig rijbewijs, een bijpassend identiteitsbewijs of paspoort en een betaalmiddel voor het huurbedrag en de borg mee.'],
     ['Is de verzekering inbegrepen?', 'Een basis WA-verzekering is inbegrepen. Bij het ophalen kunnen optionele dekkingen beschikbaar zijn.'],
     ['Is er een annuleringsbeleid voor het feestdagenseizoen?', 'Ja. Voor huur met een ophaaldatum tussen 15 december en 31 januari geldt US$150 annuleringskosten voor elke annulering nadat uw boeking is bevestigd. Gratis annuleren is voor deze data niet mogelijk.'],
+    ['Wat doe ik bij een lekke band?', 'Stop op een veilige plek en neem contact op met onze 24/7 wegenservice op +297 737 7773. Zij komen naar u toe, dag en nacht, en zetten het reservewiel erop. Daarna kan elke bandenzaak op het eiland de band repareren voor ongeveer $10–15. Bewaar het bonnetje en lever de gerepareerde band samen met de auto in.'],
   ],
 }
 

@@ -300,6 +300,11 @@ const faqItems = [
     answer: 'The vehicle must stay on public, paved roads and be used according to Aruban traffic laws. Driving in Arikok National Park, beach driving, sand dunes, off-road driving, racing, towing, and restricted areas are not allowed.',
   },
   {
+    id: 'flat-tire',
+    question: 'What should I do if I get a flat tire?',
+    answer: 'Pull over somewhere safe and contact our 24/7 road service partner with the buttons below. They come to you, day or night, and put on your spare tire. Afterwards, any tire shop on the island can fix the flat for about $10–15. Keep the receipt and bring the repaired tire back with the car.',
+  },
+  {
     id: 'change-or-cancel',
     question: 'Can I change or cancel my reservation?',
   },
@@ -6095,6 +6100,18 @@ function FaqPage() {
                       </a>
                       <p className="mt-3"><span>Call us</span> <a href={`tel:+${onlyDigits(reservationsPhone)}`} className="faq-reservations-link font-semibold text-foreground" onClick={() => trackContactIntent('phone', 'faq_cancellation')}>{reservationsPhone}</a></p>
                       <p className="mt-1"><span>Email</span> <a href={`mailto:${reservationsEmail}`} className="faq-reservations-link font-semibold text-foreground" onClick={() => trackContactIntent('email', 'faq_cancellation')}>{reservationsEmail}</a></p>
+                    </div>
+                  ) : item.id === 'flat-tire' ? (
+                    <div className="mt-3 text-sm leading-6 text-muted-foreground">
+                      <p>{item.answer}</p>
+                      <div className="mt-3 flex flex-wrap gap-3">
+                        <a href={`https://wa.me/${onlyDigits(ROAD_SERVICE_PHONE)}`} target="_blank" rel="noreferrer" className="booking-availability-whatsapp" style={{ marginTop: 0 }} onClick={() => trackContactIntent('whatsapp', 'faq_road_service')}>
+                          <WhatsAppIcon className="h-5 w-5" /> <span>WhatsApp road service</span>
+                        </a>
+                        <a href={`tel:+${onlyDigits(ROAD_SERVICE_PHONE)}`} className="contact-reservation-call" onClick={() => trackContactIntent('phone', 'faq_road_service')}>
+                          <Phone aria-hidden="true" className="h-5 w-5" /> <span>Call road service</span> <span className="whitespace-nowrap font-normal">{ROAD_SERVICE_PHONE}</span>
+                        </a>
+                      </div>
                     </div>
                   ) : <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.answer}</p>}
                 </article>
