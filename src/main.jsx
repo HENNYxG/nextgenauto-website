@@ -42,7 +42,7 @@ import { applySeo, carIdFromRoute, carPath, carSlugById, fleetCategoryLinks, get
 import { carPricesBySlug } from './lib/liveCarPrices.js'
 import { AIRPORT_PAGE_PATH, getAirportPageContent } from './airportPageContent.js'
 import { LONG_TERM_PAGE_PATH, getLongTermPageContent } from './longTermPageContent.js'
-import { DRIVING_GUIDE_PATH, getDrivingGuideContent } from './drivingGuideContent.js'
+import { DRIVING_GUIDE_PATH, ROAD_SERVICE_PHONE, getDrivingGuideContent } from './drivingGuideContent.js'
 import {
   Armchair,
   ArrowDown,
@@ -298,6 +298,11 @@ const faqItems = [
   {
     question: 'Can I drive anywhere in Aruba?',
     answer: 'The vehicle must stay on public, paved roads and be used according to Aruban traffic laws. Driving in Arikok National Park, beach driving, sand dunes, off-road driving, racing, towing, and restricted areas are not allowed.',
+  },
+  {
+    id: 'flat-tire',
+    question: 'What should I do if I get a flat tire?',
+    answer: 'Pull over somewhere safe and contact our 24/7 road service partner with the buttons below. They come to you, day or night, and put on your spare tire. Afterwards, any tire shop on the island can fix the flat for about $10–15. Keep the receipt and bring the repaired tire back with the car.',
   },
   {
     id: 'change-or-cancel',
@@ -5847,8 +5852,18 @@ function LongTermCarRentalPage({ data }) {
   )
 }
 
+// Turns the road service number inside guide text into a tap-to-call link.
+function withRoadServiceLink(text, source) {
+  const parts = text.split(ROAD_SERVICE_PHONE)
+  if (parts.length === 1) return text
+  return parts.flatMap((part, index) => index === 0 ? [part] : [
+    <a key={index} className="whitespace-nowrap font-semibold text-foreground underline" href={`tel:+${onlyDigits(ROAD_SERVICE_PHONE)}`} onClick={() => trackContactIntent('phone', source)}>{ROAD_SERVICE_PHONE}</a>,
+    part,
+  ])
+}
+
 function DrivingGuidePage() {
-  const { whatsappHref } = useSiteContact()
+  const { phone, whatsappHref } = useSiteContact()
   const locale = localeFromPath(window.location.pathname)
   const content = getDrivingGuideContent(locale)
 
@@ -5896,6 +5911,24 @@ function DrivingGuidePage() {
                 ))}
               </ul>
             )}
+            {section.help && (
+              <div id={`${section.id}-help`} className="mt-6 rounded-3xl border-2 border-primary bg-card p-6">
+                <h3 className="flex items-start gap-3 text-xl font-bold">
+                  <ShieldCheck className="mt-0.5 h-6 w-6 shrink-0" aria-hidden="true" /> <span>{section.help.title}</span>
+                </h3>
+                {section.help.paragraphs.map((text) => <p key={text} className="mt-3 leading-7 text-muted-foreground">{withRoadServiceLink(text, 'driving_guide_road_service')}</p>)}
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <a className="booking-availability-whatsapp" style={{ marginTop: 0 }} href={`https://wa.me/${onlyDigits(ROAD_SERVICE_PHONE)}`} target="_blank" rel="noreferrer" onClick={() => trackContactIntent('whatsapp', 'driving_guide_road_service')}>
+                    <WhatsAppIcon aria-hidden="true" className="h-5 w-5" /> <span>{section.help.roadServiceWhatsappLabel}</span>
+                  </a>
+                  <a className="contact-reservation-call" href={`tel:+${onlyDigits(ROAD_SERVICE_PHONE)}`} onClick={() => trackContactIntent('phone', 'driving_guide_road_service')}>
+                    <Phone aria-hidden="true" className="h-5 w-5" /> <span>{section.help.roadServiceLabel}</span> <span className="whitespace-nowrap font-normal">{ROAD_SERVICE_PHONE}</span>
+                  </a>
+                </div>
+                <p className="mt-5 text-sm leading-6">{section.help.otherHelp}</p>
+                <PhoneActions phone={phone} whatsappHref={whatsappHref} source="driving_guide_flat_tire" />
+              </div>
+            )}
             {section.note && (
               <p className="mt-5 flex items-start gap-3 rounded-2xl border border-border bg-card p-4 text-sm leading-6">
                 <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" /> <span>{section.note}</span>
@@ -5911,7 +5944,7 @@ function DrivingGuidePage() {
           {content.faq.map(([question, answer]) => (
             <article key={question} className="rounded-3xl border border-border bg-card p-6">
               <h3 className="text-lg font-bold">{question}</h3>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">{answer}</p>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">{withRoadServiceLink(answer, 'driving_guide_faq_road_service')}</p>
             </article>
           ))}
         </div>
@@ -6067,6 +6100,18 @@ function FaqPage() {
                       </a>
                       <p className="mt-3"><span>Call us</span> <a href={`tel:+${onlyDigits(reservationsPhone)}`} className="faq-reservations-link font-semibold text-foreground" onClick={() => trackContactIntent('phone', 'faq_cancellation')}>{reservationsPhone}</a></p>
                       <p className="mt-1"><span>Email</span> <a href={`mailto:${reservationsEmail}`} className="faq-reservations-link font-semibold text-foreground" onClick={() => trackContactIntent('email', 'faq_cancellation')}>{reservationsEmail}</a></p>
+                    </div>
+                  ) : item.id === 'flat-tire' ? (
+                    <div className="mt-3 text-sm leading-6 text-muted-foreground">
+                      <p>{item.answer}</p>
+                      <div className="mt-3 flex flex-wrap gap-3">
+                        <a href={`https://wa.me/${onlyDigits(ROAD_SERVICE_PHONE)}`} target="_blank" rel="noreferrer" className="booking-availability-whatsapp" style={{ marginTop: 0 }} onClick={() => trackContactIntent('whatsapp', 'faq_road_service')}>
+                          <WhatsAppIcon className="h-5 w-5" /> <span>WhatsApp road service</span>
+                        </a>
+                        <a href={`tel:+${onlyDigits(ROAD_SERVICE_PHONE)}`} className="contact-reservation-call" onClick={() => trackContactIntent('phone', 'faq_road_service')}>
+                          <Phone aria-hidden="true" className="h-5 w-5" /> <span>Call road service</span> <span className="whitespace-nowrap font-normal">{ROAD_SERVICE_PHONE}</span>
+                        </a>
+                      </div>
                     </div>
                   ) : <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.answer}</p>}
                 </article>
