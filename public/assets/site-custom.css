@@ -6298,3 +6298,10 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
     display: none;
   }
 }
+
+/* Trip step: the car picked on the previous step, with a way back to change it. */
+.booking-chosen-car { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; margin-bottom: 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); font-size: .95rem; }
+.booking-chosen-car-label { color: var(--muted-foreground); font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.booking-chosen-car-change { margin-left: auto; min-height: 2.75rem; padding: 0 .25rem; color: var(--foreground); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; cursor: pointer; }
+/* "Only 1 left" uses the Unavailable badge's shape in a calmer green, so the two never look alike. */
+.car-select-few-left-badge{border-color:rgba(21,128,61,.25);background:#e8f7ee;color:#14532d}
