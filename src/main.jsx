@@ -5601,7 +5601,7 @@ function ContactPage({ data }) {
           <div className="overflow-hidden rounded-3xl border border-border bg-card">
             <iframe
               title="Directions to Next Gen Car Rental Aruba"
-              src={googleMapsEmbedUrl}
+              src={`${googleMapsEmbedUrl}&hl=${localeFromPath(window.location.pathname)}`}
               className="aspect-video w-full"
               style={{ border: 0, minHeight: 320 }}
               loading="lazy"
