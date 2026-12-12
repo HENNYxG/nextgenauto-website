@@ -4544,6 +4544,11 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                         <option value="" hidden>Please select</option>
                         {returnTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </Select>
+                      {/* Right under the box so it is read while choosing the time. */}
+                      <div className="booking-time-notice mt-3" role="note">
+                        <CircleAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
+                        <span>{trip.returnLocation === CRUISE_TERMINAL ? 'Please give the time you will return the car, NOT your ship departure time.' : 'Please give the time you will return the car, NOT your flight departure time.'}</span>
+                      </div>
                       <div className="mt-3 text-sm" role="status">
                         <p className="text-muted-foreground">Standard return hours: 8 AM–5 PM.</p>
                         <p className="mt-1 text-xs text-muted-foreground"><span>Return before 8 AM or after 5 PM adds</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}.</p>
@@ -4551,10 +4556,6 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       </div>
                     </div>
                   </Field>
-                  <div className="booking-return-time-notice sm:col-span-2" role="note">
-                    <CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{trip.returnLocation === CRUISE_TERMINAL ? 'Please give the time you will return the car, NOT your ship departure time.' : 'Please give the time you will return the car, NOT your flight departure time.'}</span>
-                  </div>
                   <div className="booking-trip-location-field">
                   <Field label="Pickup location *" error={tripErrors.pickupLocation}>
                     <Select icon={MapPin} aria-invalid={!!tripErrors.pickupLocation} style={fieldErrorStyle(tripErrors.pickupLocation)} value={trip.pickupLocation} onChange={(event) => { setTripField({ pickupLocation: event.target.value }); setPickupLocation(event.target.value) }} className="h-11 w-full rounded-xl">
@@ -4607,6 +4608,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                           <option value="">Select time</option>
                           {flightTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                         </Select>
+                        <div className="booking-time-notice mt-3" role="note">
+                          <CircleAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
+                          <span>Please enter your correct flight arrival time. We use it to track your flight and be there when you land, so nobody has to wait.</span>
+                        </div>
                       </Field>
                       <div role="group" aria-label="Flight details" className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
                         {airportPickup && <div className="sm:col-span-2">
