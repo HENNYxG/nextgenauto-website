@@ -623,7 +623,7 @@ const bookingCountryOptions = [
 ]
 const rentalTimeOptions = buildTimeOptions(8, 17, 30)
 const allDayTimeOptions = buildTimeOptions(0, 23, 30, true)
-// Clock order (12 AM → 11:30 PM). The trip starts at 08:00, so the menu opens on 8 AM
+// Clock order (12 AM → 11:30 PM). Nothing is chosen at first, so the menu opens on 8 AM
 // and early-morning times sit right above it instead of at the very bottom.
 const bookingTimeOptions = allDayTimeOptions
 const flightTimeOptions = flightArrivalTimeOptions
@@ -1351,7 +1351,7 @@ function Label({ className = '', ...props }) {
   return <label className={classNames('text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70', className)} {...props} />
 }
 
-function Select({ className = '', children, icon: Icon, style, value, onChange, disabled, id, ...props }) {
+function Select({ className = '', children, icon: Icon, style, value, onChange, disabled, id, scrollToValue = '', ...props }) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef(null)
   const options = useMemo(() => React.Children.toArray(children)
@@ -1360,15 +1360,19 @@ function Select({ className = '', children, icon: Icon, style, value, onChange, 
       value: child.props.value ?? String(child.props.children ?? ''),
       label: child.props.children,
       disabled: child.props.disabled,
+      // A hidden option is a placeholder ("Please select"): it labels the
+      // button while nothing is chosen but is not offered in the list.
+      hidden: Boolean(child.props.hidden),
     })), [children])
   const selected = options.find((option) => option.value === value) || options[0]
+  const placeholderShown = Boolean(selected?.hidden)
   const popoverRef = useRef(null)
 
   // Open the list on the chosen option (e.g. 8:00 AM), with two earlier options
   // peeking above it so people can see they can scroll up for earlier times.
   useLayoutEffect(() => {
     const list = popoverRef.current
-    const current = list?.querySelector('[aria-selected="true"]')
+    const current = list?.querySelector('[aria-selected="true"]') || (scrollToValue && list?.querySelector(`[data-value="${scrollToValue}"]`))
     if (!list || !current) return
     list.scrollTop = Math.max(0, current.offsetTop - current.offsetHeight * 2)
   }, [open])
@@ -1413,17 +1417,18 @@ function Select({ className = '', children, icon: Icon, style, value, onChange, 
         }}
         {...props}
       >
-        <span className="select-trigger-label">{selected?.label ?? 'Select'}</span>
+        <span className={classNames('select-trigger-label', placeholderShown && 'is-placeholder')}>{selected?.label ?? 'Select'}</span>
       </button>
       <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       {open && (
         <div ref={popoverRef} className="select-popover" role="listbox" aria-labelledby={id}>
-          {options.map((option) => {
+          {options.filter((option) => !option.hidden).map((option) => {
             const active = option.value === value
             return (
               <button
                 key={`${option.value}-${option.label}`}
                 type="button"
+                data-value={option.value}
                 role="option"
                 aria-selected={active}
                 disabled={option.disabled}
@@ -3421,12 +3426,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const [tripErrors, setTripErrors] = useState({})
   const [trip, setTrip] = useState({
     pickupDate: initialDates.pickup,
-    pickupTime: '08:00',
+    // Left empty on purpose: customers must pick a time themselves (Mina, Dec
+    // 2026: too many requests came in at the old 8 AM default by accident).
+    pickupTime: '',
     afterHoursPickup: false,
     luggageTransferPickup: false,
     luggageTransferReturn: false,
     returnDate: initialDates.ret,
-    returnTime: '08:00',
+    returnTime: '',
     afterHoursDropoff: false,
     pickupLocation: initialLocation,
     returnLocation: dropoffLocationOptions[0],
@@ -3819,9 +3826,11 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     setTrip((current) => ({
       ...current,
       pickupDate: pickup,
+      // A chosen time that is no longer possible on the new date is cleared,
+      // never swapped for another time the customer did not pick.
       pickupTime: eligiblePickupTimeOptions(pickup, current.afterHoursPickup).some((option) => option.value === current.pickupTime)
         ? current.pickupTime
-        : eligiblePickupTimeOptions(pickup, current.afterHoursPickup)[0]?.value || '',
+        : '',
       returnDate: ret,
       pickupLocation,
       flightArrivalDate: current.flightArrivalDate || pickup,
@@ -3894,12 +3903,12 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   function validateTripDetails() {
     const errors = { ...returnAccommodationErrors(trip) }
     if (!trip.pickupDate) errors.pickupDate = 'Pickup date is required.'
-    if (!trip.pickupTime) errors.pickupTime = 'Pickup time is required.'
+    if (!trip.pickupTime) errors.pickupTime = 'Please select a pickup time.'
     if (trip.pickupDate && trip.pickupTime && !hasMinimumPickupLeadTime(trip.pickupDate, trip.pickupTime)) {
       errors.pickupTime = 'Pickup time must be at or after the current time rounded up to the next half-hour.'
     }
     if (!trip.returnDate) errors.returnDate = 'Return date is required.'
-    if (!trip.returnTime) errors.returnTime = 'Return time is required.'
+    if (!trip.returnTime) errors.returnTime = 'Please select a return time.'
     if (!trip.pickupLocation) errors.pickupLocation = 'Pickup location is required.'
     if (!trip.returnLocation) errors.returnLocation = 'Return location is required.'
     if (trip.pickupDate && trip.returnDate && !validateRentalDates(trip.pickupDate, trip.returnDate).valid) {
@@ -3933,6 +3942,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       return false
     }
     return true
+  }
+
+  function editReferralCode(event) {
+    const draft = event.target.value.toUpperCase()
+    setReferralDraft(draft)
+    setReferralError('')
+    // The applied policy drives both the quote and the booking payload.
+    if (referralPolicy && normalizeReferralCode(draft) !== referralPolicy.code) setReferralPolicy(null)
   }
 
   async function applyReferralCode() {
@@ -4186,6 +4203,11 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     5: { onBack: () => setStep(4), onNext: reviewBooking, nextLabel: submitting ? 'Sending...' : 'Review request', nextDisabled: submitting, icon: Check },
   }[step]
 
+  const trackingOnly = nomoraPricing && referralPolicy && !referralPolicy.discountEnabled
+  // Keep the full rejected value readable when it scrolls past the input edge.
+  const codeError = referralError && referralDraft.length > 20
+    ? <>{referralError}<span className="block text-xs text-muted-foreground" style={{ overflowWrap: 'anywhere' }}>{referralDraft}</span></>
+    : referralError
   const promoCodePanel = (<section className="booking-referral-panel rounded-2xl border border-border bg-card p-5">
         <div className="flex items-center justify-between gap-3">
           <h3 className="font-semibold">Have a promo or referral code?</h3>
@@ -4193,16 +4215,22 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         <div className="mt-4 space-y-3">
           {/* The panel often sits in a narrow column, so the code box always
               gets its own full-width line and the buttons go underneath. */}
-          <Field label="Promo / referral code" error={referralError}><Input aria-label="Promo / referral code" value={referralDraft} disabled={referralValidating} maxLength="32" autoCapitalize="characters" onChange={(event) => { setReferralDraft(event.target.value.toUpperCase()); setReferralError('') }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); applyReferralCode() } }} /></Field>
+          <Field label="Promo / referral code" error={codeError}><Input aria-label="Promo / referral code" value={referralDraft} disabled={referralValidating} maxLength={nomoraPricing ? 50 : 32} autoCapitalize="characters" onChange={editReferralCode} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); applyReferralCode() } }} /></Field>
           <div className="flex flex-wrap gap-3">
             <Button type="button" disabled={referralValidating || !referralDraft.trim()} className="rounded-full" onClick={applyReferralCode}>{referralValidating ? 'Applying…' : 'Apply code'}</Button>
             {(referralPolicy || referralDraft) && <Button type="button" variant="outline" disabled={referralValidating} className="rounded-full" onClick={() => { setReferralPolicy(null); setReferralDraft(''); setReferralError('') }}>Remove code</Button>}
           </div>
           {referralPolicy && <div className="rounded-xl bg-secondary/60 p-3 text-sm leading-6" role="status">
-            <p className="font-semibold">{referralPolicy.name} · {referralPolicy.code}</p>
-            <p>Referral recorded.</p>
-            {priceUpdating ? <p>Updating price…</p> : quote.vehicleDiscount > 0 ? <p><span>Vehicle rental savings:</span> <strong>{formatCurrency(quote.vehicleDiscount)}</strong></p> : <p>{referralPolicy.discountEnabled ? quote.referralDiscountEligible ? 'Your vehicle rental is at the minimum charge; no discount applies.' : 'No customer discount applies to these pickup dates. Your referral is still recorded.' : 'This code tracks your referral without a customer discount.'}</p>}
-            {!priceUpdating && quote.vehicleDiscount > 0 && quote.referralDiscountLimitedByMinimum && <p>Discount limited to preserve the minimum vehicle charge.</p>}
+            <p className="font-semibold" style={{ overflowWrap: 'anywhere' }}>
+              {referralPolicy.name}{!trackingOnly && ` · ${referralPolicy.code}`}
+            </p>
+            {priceStatus ? <p>{priceStatus}</p> : trackingOnly ? (
+              <p>Referral applied. No rental discount.</p>
+            ) : <>
+              <p>{nomoraPricing ? 'Code applied.' : 'Referral recorded.'}</p>
+              {quote.vehicleDiscount > 0 ? <p><span>Vehicle rental savings:</span> <strong>{formatCurrency(quote.vehicleDiscount)}</strong></p> : <p>{referralPolicy.discountEnabled ? quote.referralDiscountEligible ? 'Your vehicle rental is at the minimum charge; no discount applies.' : 'No customer discount applies to these pickup dates. Your referral is still recorded.' : 'This code tracks your referral without a customer discount.'}</p>}
+            </>}
+            {!priceStatus && quote.vehicleDiscount > 0 && quote.referralDiscountLimitedByMinimum && <p>Discount limited to preserve the minimum vehicle charge.</p>}
           </div>}
         </div>
       </section>)
@@ -4521,7 +4549,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     const nextPickupTimes = eligiblePickupTimeOptions(normalized.pickup, trip.afterHoursPickup)
                     const pickupTime = nextPickupTimes.some((option) => option.value === trip.pickupTime)
                       ? trip.pickupTime
-                      : nextPickupTimes[0]?.value || ''
+                      : ''
                     setTrip({ ...trip, pickupDate: normalized.pickup, pickupTime, returnDate: normalized.ret, flightArrivalDate: trip.flightArrivalDate || normalized.pickup })
                     setTripErrors((current) => ({ ...current, pickupDate: undefined, returnDate: undefined }))
                     setPickup(normalized.pickup)
@@ -4529,8 +4557,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   }} className="h-11 rounded-xl" /></Field>
                   <Field label="Pickup time *" error={tripErrors.pickupTime}>
                     <div>
-                      <Select icon={Clock} aria-label="Pickup time *" aria-invalid={!!tripErrors.pickupTime} style={fieldErrorStyle(tripErrors.pickupTime)} value={trip.pickupTime} onChange={(event) => setTripField({ pickupTime: event.target.value })} className="h-11 w-full rounded-xl">
-                        {pickupTimeOptions.length === 0 && <option value="">No pickup times remaining for this date</option>}
+                      <Select icon={Clock} aria-label="Pickup time *" scrollToValue="08:00" aria-invalid={!!tripErrors.pickupTime} style={fieldErrorStyle(tripErrors.pickupTime)} value={trip.pickupTime} onChange={(event) => setTripField({ pickupTime: event.target.value })} className="h-11 w-full rounded-xl">
+                        {pickupTimeOptions.length === 0
+                          ? <option value="" hidden>No pickup times remaining for this date</option>
+                          : <option value="" hidden>Please select</option>}
                         {pickupTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </Select>
                       <div className="mt-3 text-sm" role="status">
@@ -4543,9 +4573,15 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   <Field label="Return date *" error={tripErrors.returnDate}><DateInput value={trip.returnDate} min={minimumReturnDate(trip.pickupDate)} aria-invalid={!!tripErrors.returnDate} style={fieldErrorStyle(tripErrors.returnDate)} onChange={(event) => { setTripField({ returnDate: event.target.value }); setRet(event.target.value) }} className="h-11 rounded-xl" /></Field>
                   <Field label="Return time *" error={tripErrors.returnTime}>
                     <div>
-                      <Select icon={Clock} aria-label="Return time *" aria-invalid={!!tripErrors.returnTime} style={fieldErrorStyle(tripErrors.returnTime)} value={trip.returnTime} onChange={(event) => setTripField({ returnTime: event.target.value })} className="h-11 w-full rounded-xl">
+                      <Select icon={Clock} aria-label="Return time *" scrollToValue="08:00" aria-invalid={!!tripErrors.returnTime} style={fieldErrorStyle(tripErrors.returnTime)} value={trip.returnTime} onChange={(event) => setTripField({ returnTime: event.target.value })} className="h-11 w-full rounded-xl">
+                        <option value="" hidden>Please select</option>
                         {returnTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </Select>
+                      {/* Right under the box so it is read while choosing the time. */}
+                      <div className="booking-time-notice mt-3" role="note">
+                        <CircleAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
+                        <span>{trip.returnLocation === CRUISE_TERMINAL ? 'Please give the time you will return the car, NOT your ship departure time.' : 'Please give the time you will return the car, NOT your flight departure time.'}</span>
+                      </div>
                       <div className="mt-3 text-sm" role="status">
                         <p className="text-muted-foreground">Standard return hours: 8 AM–5 PM.</p>
                         <p className="mt-1 text-xs text-muted-foreground"><span>Return before 8 AM or after 5 PM adds</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}.</p>
@@ -4553,10 +4589,6 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       </div>
                     </div>
                   </Field>
-                  <div className="booking-return-time-notice sm:col-span-2" role="note">
-                    <CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{trip.returnLocation === CRUISE_TERMINAL ? 'Please give the time you will return the car, NOT your ship departure time.' : 'Please give the time you will return the car, NOT your flight departure time.'}</span>
-                  </div>
                   <div className="booking-trip-location-field">
                   <Field label="Pickup location *" error={tripErrors.pickupLocation}>
                     <Select icon={MapPin} aria-invalid={!!tripErrors.pickupLocation} style={fieldErrorStyle(tripErrors.pickupLocation)} value={trip.pickupLocation} onChange={(event) => { setTripField({ pickupLocation: event.target.value }); setPickupLocation(event.target.value) }} className="h-11 w-full rounded-xl">
@@ -4609,6 +4641,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                           <option value="">Select time</option>
                           {flightTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                         </Select>
+                        <div className="booking-time-notice mt-3" role="note">
+                          <CircleAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
+                          <span>Please enter your correct flight arrival time. We use it to track your flight and be there when you land, so nobody has to wait.</span>
+                        </div>
                       </Field>
                       <div role="group" aria-label="Flight details" className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
                         {airportPickup && <div className="sm:col-span-2">

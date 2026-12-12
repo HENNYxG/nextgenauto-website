@@ -542,6 +542,24 @@ test('promo: the quote carries the discount and the promo id goes on the booking
   assert.equal(answer.referral.discountApplies, true)
 })
 
+test('promo: a 50-character Nomora code needs no local partner and reaches the booking by id', async () => {
+  const code = 'SUMMER'.padEnd(50, 'X')
+  const promoCodeId = '22222222-2222-4222-8222-222222222222'
+  const nomora = fakeNomora({
+    'promo/validate': (call) => {
+      assert.equal(call.body.code, code)
+      return { valid: true, promoCodeId, code, discountType: 'percentage', discountValue: 10, discountAmount: 16.5, rentalOnly: true }
+    },
+  })
+  const { backend } = backendWith({ nomora })
+  const { referral } = await backend.validateReferral({ code: code.toLowerCase(), trip })
+  assert.equal(referral.code, code)
+  const { quote } = await backend.quote({ trip: { ...trip, referralCode: referral.code } })
+  assert.equal(quote.vehicleDiscount, 16.5)
+  await backend.createBooking({ booking: { ...bookingInput, referralCode: referral.code, quotedVehicleDiscount: quote.vehicleDiscount, totalPrice: quote.total } })
+  assert.equal(nomora.calls.find((call) => call.path === 'class-booking').body.promoCodeId, promoCodeId)
+})
+
 test('promo: a code Nomora refuses is an error on the panel and a plain quote', async () => {
   const nomora = fakeNomora({ 'promo/validate': () => ({ status: 404, body: { valid: false, error: 'Promo code not found' } }) })
   const { backend } = backendWith({ nomora })

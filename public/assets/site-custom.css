@@ -1070,6 +1070,11 @@
   white-space: nowrap;
 }
 
+/* "Please select": nothing chosen yet. */
+.select-trigger-label.is-placeholder {
+  color: var(--muted-foreground);
+}
+
 .select-popover {
   position: absolute;
   left: 0;
@@ -3051,21 +3056,22 @@ button.admin-calendar-agenda-item:hover {
   max-width: 100%;
 }
 
-.booking-return-time-notice {
+/* Return time / flight arrival time warnings: must not be missed. */
+.booking-time-notice {
   display: flex;
   align-items: flex-start;
   gap: 0.6rem;
-  border: 1px solid #fde68a;
+  border: 2px solid #f59e0b;
   border-radius: 0.9rem;
-  background: #fffbeb;
-  padding: 0.8rem 0.9rem;
+  background: #fef3c7;
+  padding: 0.75rem 0.85rem;
   color: #78350f;
-  font-size: 0.78rem;
+  font-size: 0.9rem;
   font-weight: 700;
-  line-height: 1.45;
+  line-height: 1.4;
 }
 
-.booking-return-time-notice svg {
+.booking-time-notice svg {
   margin-top: 0.08rem;
   color: #b45309;
 }
@@ -6198,7 +6204,19 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
 .home-search-grid{grid-template-columns:minmax(0,1fr)}
 .home-search-grid>*{min-width:0}
 @media (min-width: 640px){.home-search-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (min-width: 1024px){.home-search-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+/* The pickup location has the longest text. On large screens it gets the
+   widest column; below that the search sits on two rows and a long place name
+   wraps onto a second line instead of being cut off with "...". */
+@media (min-width: 1024px) and (max-width: 1279px){.home-search-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width: 1280px){.home-search-grid{grid-template-columns:minmax(0,2.2fr) repeat(4,minmax(0,1fr))}}
+@media (max-width: 1279px){
+  .home-search-grid .select-trigger{height:auto;min-height:3rem;padding-top:0.6rem;padding-bottom:0.6rem}
+  .home-search-grid .select-trigger-label{white-space:normal;overflow:visible}
+}
+/* Booking steps: the same for the pickup and return choices, on every screen,
+   so a long place name ("Oficina → traslado al aeropuerto") is never cut off. */
+.booking-flow .select-trigger{height:auto;min-height:2.75rem;padding-top:0.55rem;padding-bottom:0.55rem}
+.booking-flow .select-trigger-label{white-space:normal;overflow:visible}
 
 /* Booking pages: WhatsApp sits inside the step bar at the top instead of
    floating, so it can never cover a button, price or form field on any screen. */
