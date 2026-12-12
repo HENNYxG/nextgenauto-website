@@ -79,8 +79,8 @@ test('long-lead and non-airport requests can still submit without flight details
 })
 
 test('Spanish form explains optional flight fields and missing locations', () => {
-  assert.equal(translateText('e.g. AA1234, so we can track your landing', 'es'), 'p. ej. AA1234, para seguir su aterrizaje')
-  assert.equal(translateText("Add your flight so we're waiting for you when you land.", 'es'), 'Agregue su vuelo para que lo estemos esperando cuando aterrice.')
+  assert.equal(translateText('e.g. AA1234, so we can track your landing', 'es'), 'p. ej. AA1234, para seguir tu aterrizaje')
+  assert.equal(translateText("Add your flight so we're waiting for you when you land.", 'es'), 'Añade tu vuelo para que te estemos esperando cuando aterrices.')
   assert.equal(translateText('Pickup location is required.', 'es'), 'Selecciona el lugar de recogida.')
   assert.equal(translateText('Return location is required.', 'es'), 'Selecciona el lugar de devolución.')
 })

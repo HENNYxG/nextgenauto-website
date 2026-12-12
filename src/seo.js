@@ -205,7 +205,7 @@ const carLocalGuidance = {
 
 const sharedRentalGuidance = {
   en: 'Next Gen offers airport shuttle pickup, hotel or Airbnb delivery, and office pickup in Aruba. Booking requests start with a one-day selectable rental period; minimum charges and any optional delivery or after-hours costs are shown before the request is submitted. Basic Third-Party Liability, unlimited island mileage, and roadside help are described in the rental information. Availability is reviewed by the local team, and a request becomes a reservation only after a confirmation email is sent.',
-  es: 'Next Gen ofrece recogida con traslado desde el aeropuerto, entrega en hotel o Airbnb y recogida en la oficina en Aruba. Las solicitudes permiten seleccionar desde un día; los cargos mínimos y los costos opcionales de entrega u horario especial se muestran antes de enviar. La información del alquiler explica la responsabilidad civil básica, el kilometraje ilimitado en la isla y la asistencia en carretera. La reserva queda confirmada únicamente después de recibir el correo de confirmación.',
+  es: 'Next Gen ofrece recogida con traslado desde el aeropuerto, entrega en hotel o Airbnb y recogida en la oficina en Aruba. Las solicitudes permiten seleccionar desde un día; los cargos mínimos y los costos opcionales de entrega u horario especial se muestran antes de enviar. La información del alquiler explica el seguro a terceros básico, el kilometraje ilimitado en la isla y la asistencia en carretera. La reserva queda confirmada únicamente después de recibir el correo de confirmación.',
   nl: 'Next Gen biedt op Aruba een shuttleservice vanaf de luchthaven, bezorging bij uw hotel of Airbnb en ophalen bij het kantoor. U kunt een huurperiode vanaf één dag aanvragen; minimumtarieven en eventuele kosten voor bezorging of ophalen buiten openingstijden worden vóór het versturen getoond. De huurinformatie beschrijft de basis WA-verzekering, onbeperkte kilometers op het eiland en pechhulp. Een aanvraag wordt pas een reservering nadat de bevestigingsmail is verstuurd.',
 }
 
@@ -531,7 +531,7 @@ const routeMeta = {
     [AIRPORT_PAGE_PATH]: {
       title: 'Alquiler de Autos Aeropuerto de Aruba (AUA) | Next Gen',
       heading: getAirportPageContent('es').heading,
-      description: 'Alquila un auto en el Aeropuerto de Aruba (AUA) con traslado gratis. Kilometraje ilimitado, asistencia 24 h, responsabilidad civil y cancelación gratis.',
+      description: 'Alquila un auto en el Aeropuerto de Aruba (AUA) con traslado gratis. Kilometraje ilimitado, asistencia 24 h, seguro a terceros y cancelación gratis.',
       breadcrumbs: [['Inicio', '/'], ['Alquiler en el aeropuerto de Aruba', AIRPORT_PAGE_PATH]],
       faq: true,
       faqItems: getAirportPageContent('es').faq,
@@ -539,7 +539,7 @@ const routeMeta = {
     [LONG_TERM_PAGE_PATH]: {
       title: 'Alquiler de Autos a Largo Plazo en Aruba | Next Gen',
       heading: getLongTermPageContent('es').heading,
-      description: 'Alquiler de autos por mes en Aruba para estadías de 3+ meses. Paga mes a mes, kilometraje ilimitado y responsabilidad civil incluida. Pide tu cotización.',
+      description: 'Alquiler de autos por mes en Aruba para estadías de 3+ meses. Paga mes a mes, kilometraje ilimitado y seguro a terceros incluido. Pide tu cotización.',
       breadcrumbs: [['Inicio', '/'], ['Alquiler a largo plazo', LONG_TERM_PAGE_PATH]],
       faq: true,
       faqItems: getLongTermPageContent('es').faq,
@@ -652,7 +652,7 @@ const faqSchemaItems = {
     ['¿Dónde puedo recoger el auto?', 'Puedes elegir traslado desde el aeropuerto de Aruba, entrega o devolución en hotel o Airbnb, o la oficina de Next Gen. Para la recogida en el aeropuerto, gira a la derecha al salir, camina hacia el Hotel Hyatt Place Airport y reúnete con Brandon en la entrada de Aeromall. No tenemos una oficina dentro del aeropuerto.'],
     ['¿Cuál es el horario habitual de recogida y devolución?', 'El horario habitual es de 8:00 a. m. a 5:00 p. m. Hay un extra disponible para horarios fuera de ese período.'],
     ['¿Qué necesito al recoger el auto?', 'Trae una licencia de conducir válida, documento de identidad o pasaporte y un método de pago para el saldo y la garantía.'],
-    ['¿El seguro está incluido?', 'La responsabilidad civil básica está incluida. Puede haber coberturas opcionales disponibles al recoger el vehículo.'],
+    ['¿El seguro está incluido?', 'El seguro a terceros básico está incluido. Puede haber coberturas opcionales disponibles al recoger el vehículo.'],
     ['¿Hay una política de cancelación para la temporada festiva?', 'Sí. Para alquileres con recogida entre el 15 de diciembre y el 31 de enero, se cobra un cargo de US$150 por cualquier cancelación después de confirmada la reserva. La cancelación gratuita no aplica para estas fechas.'],
     ['¿Qué hago si se me pincha una llanta?', 'Detente en un lugar seguro y contacta a nuestro servicio de asistencia en carretera 24/7 al +297 737 7773. Van a donde estés, de día o de noche, y te ponen la llanta de repuesto. Después, cualquier taller de llantas de la isla puede repararla por unos $10–15. Guarda el recibo y devuelve la llanta reparada junto con el auto.'],
   ],
@@ -826,6 +826,10 @@ export function getSeoHead(pathname, settings = {}) {
     description: meta.description,
     canonical,
     language: localeInfo[locale].htmlLanguage,
+    // Spanish and Dutch pages are already translated by hand. Browser
+    // auto-translate (Chrome on an English phone) turned them back into
+    // half-English, and the ES/EN switcher into "IS/IN", so it is turned off.
+    translate: locale === 'en',
     alternates: {
       en: englishUrl,
       'en-AW': englishUrl,
@@ -973,6 +977,10 @@ export function applySeo(pathname, settings = {}, carPrices = null) {
   const head = getSeoHead(pathname, settings)
 
   document.documentElement.lang = head.language
+  if (head.translate) document.documentElement.removeAttribute('translate')
+  else document.documentElement.setAttribute('translate', 'no')
+  if (head.translate) document.head.querySelector('meta[name="google"]')?.remove()
+  else setMeta('google', 'notranslate')
   document.title = head.title
   setMeta('description', head.description)
   setMeta('robots', head.robots)
@@ -1135,7 +1143,7 @@ function staticRouteContent(basePath, meta, locale) {
         paragraphs: [
           `Los alquileres son ofrecidos por ${legalBusinessName}. El conductor principal debe tener al menos 21 años, presentar una licencia de conducir válida y una identificación correspondiente. Los conductores adicionales deben figurar en el contrato firmado.`,
           'Los vehículos solo pueden circular por vías públicas y pavimentadas de Aruba, y no se permite conducir en el Parque Nacional Arikok. La política de combustible es lleno a lleno, no se permite fumar y el arrendatario responde por multas, artículos faltantes, limpieza extraordinaria y daños no cubiertos por la protección elegida.',
-          `La Responsabilidad Civil Básica está incluida. Puede haber coberturas opcionales al recoger el vehículo. ${translateText(cancellationPolicySummary, locale)} El contrato firmado establece las condiciones finales.`,
+          `El seguro a terceros básico está incluido. Puede haber coberturas opcionales al recoger el vehículo. ${translateText(cancellationPolicySummary, locale)} El contrato firmado establece las condiciones finales.`,
         ],
       },
       nl: {
@@ -1190,7 +1198,7 @@ function staticRouteContent(basePath, meta, locale) {
         heading: 'Elige el auto de alquiler ideal para Aruba',
         paragraphs: [
           'Next Gen ofrece autos compactos, medianos y grandes, SUV, minivanes y vans de pasajeros para parejas, familias y grupos que visitan Aruba. Las tarifas diarias y los detalles del vehículo se muestran antes de enviar la solicitud.',
-          'Elige traslado desde el aeropuerto, entrega en hotel o Airbnb, transporte desde tu alojamiento hasta nuestra oficina o recogida directa en la oficina. La Responsabilidad Civil Básica, el kilometraje ilimitado en la isla y la asistencia en carretera están incluidos o se explican antes de la recogida.',
+          'Elige traslado desde el aeropuerto, entrega en hotel o Airbnb, transporte desde tu alojamiento hasta nuestra oficina o recogida directa en la oficina. El seguro a terceros básico, el kilometraje ilimitado en la isla y la asistencia en carretera están incluidos o se explican antes de la recogida.',
           'El equipo local revisa cada solicitud para confirmar la disponibilidad y los detalles del viaje. La reserva solo queda confirmada cuando Next Gen envía el correo oficial, normalmente dentro de 24 horas.',
         ],
       },

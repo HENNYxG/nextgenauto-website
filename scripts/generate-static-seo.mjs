@@ -62,7 +62,8 @@ function renderRouteHtml(template, routePath) {
   let html = template
 
   html = renderLcpPreload(html, routePath)
-  html = html.replace(/<html lang="[^"]*">/, `<html lang="${escapeAttribute(head.language)}">`)
+  html = html.replace(/<html lang="[^"]*">/, `<html lang="${escapeAttribute(head.language)}"${head.translate ? '' : ' translate="no"'}>`)
+  if (!head.translate) html = upsertMetaName(html, 'google', 'notranslate')
   html = replaceOrInsert(html, /<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(head.title)}</title>`)
   html = upsertMetaName(html, 'description', head.description)
   html = upsertMetaName(html, 'robots', head.robots)
