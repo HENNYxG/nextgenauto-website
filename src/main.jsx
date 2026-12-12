@@ -3263,8 +3263,7 @@ function CarDetailBlock({ car, data, heading, headingLevel = 'h1', first = false
     { icon: Users, label: `${car.seats} seats` },
     { icon: Cog, label: car.transmission },
     { icon: DoorOpen, label: `${car.doors} doors` },
-    // The model list is long, so it gets a full-width tile of its own.
-    car.similarModels && { icon: Car, label: car.similarModels, wide: true },
+    car.similarModels && { icon: Car, label: car.similarModels },
   ].filter(Boolean)
   return (
     <div className={classNames('grid gap-10 lg:grid-cols-5', headingLevel === 'h1' || first ? 'mt-6' : 'car-collection-item mt-12 border-t border-border pt-12')}>
@@ -3283,7 +3282,7 @@ function CarDetailBlock({ car, data, heading, headingLevel = 'h1', first = false
         <p className="mt-4 text-muted-foreground">{car.description}</p>
         <div className="mt-8 grid grid-cols-2 gap-4">
           {details.map((detail) => (
-            <div key={detail.label} className={classNames('flex items-center gap-3 rounded-2xl border border-border bg-card p-4', detail.wide && 'car-detail-wide')}>
+            <div key={detail.label} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4">
               <div className="rounded-xl bg-primary/15 p-2"><detail.icon className="h-4 w-4" /></div>
               <span className="text-sm font-medium">{detail.label}</span>
             </div>
