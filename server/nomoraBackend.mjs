@@ -54,7 +54,6 @@ export const NOMORA_MESSAGES = {
   addonOutOfStock: 'One of the selected extras is not available on these dates. Please remove it or contact us.',
   refused: 'We could not send this request online. Please contact us and we will help you.',
   discountChanged: 'The discount has changed. Please apply your code again and review the updated total.',
-  promoMinimum: 'This code cannot be combined with the minimum rental charge online. Please contact our office.',
   // Worded apart from the stored-booking path's "Selected vehicle is not
   // available.", so its translations touch only this mode.
   vehicleUnavailable: 'This vehicle cannot be requested online right now. Please choose another one.',
@@ -461,9 +460,9 @@ export function createNomoraBackend({
     return trip
   }
 
-  // `maxDiscount` is the quote's cap under a minimum rental charge Nomora
-  // applies itself (null under the site's own minimum): promo/validate stops
-  // the discount there, as class-booking will.
+  // `maxDiscount` is the quote's cap under the class's minimum rental charge
+  // (null for a class without one): promo/validate stops the discount there,
+  // as class-booking will.
   async function resolvePromo({ trip, vehicleClass, start, end, vehicleCharge, fullTotal, maxDiscount = null, partners, fresh = false }) {
     const typed = trip.referralCode
     const partner = normalizePartners(partners).find((item) => item.code === typed) || null
@@ -558,16 +557,9 @@ export function createNomoraBackend({
       }
       if (resolved.error) referralError = resolved.error
       else {
-        const discounted = composeNomoraQuote({ ...base, promo: resolved.promo })
-        // Under the site's own minimum, a code that leaves the minimum rental
-        // charge out of reach is not usable here: the trip keeps its price
-        // without it, and the customer is told to contact the office. Under
-        // Nomora's minimum the code just takes off less, or nothing.
-        if (discounted.promoUnusable) referralError = NOMORA_MESSAGES.promoMinimum
-        else {
-          composed = discounted
-          referral = resolved.promo
-        }
+        // Under Nomora's minimum the code just takes off less, or nothing.
+        composed = composeNomoraQuote({ ...base, promo: resolved.promo })
+        referral = resolved.promo
       }
     }
     if (composed.missingItems.length) logError('nomora_rule_item_missing', { vehicleClass, items: composed.missingItems })

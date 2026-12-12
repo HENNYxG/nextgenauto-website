@@ -11,6 +11,13 @@ const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/nomora/${n
 const bookingConfig = fixture('booking-config-compact')
 const equipment = bookingConfig.data.equipment
 const threeDays = fixture('pricing-quote-compact-3-days')
+// pricing-quote once the Compact class has Nomora's $185 minimum, as every
+// Next Gen class does: 165 of day charges, a 20 top-up inside the vehicle
+// charge. The fake Nomora below answers with it unless a test says otherwise.
+const threeDaysWithMinimum = {
+  ...threeDays,
+  quote: { ...threeDays.quote, minimumRentalCharge: 185, minimumChargeTopUp: 20, vehicleBaseCharge: 185, subtotal: 185, totalPrice: 185 },
+}
 const itemId = (name) => findNomoraItem(equipment, name).id
 
 const cardFee = {
@@ -71,7 +78,7 @@ function fakeNomora(overrides = {}) {
   const routes = {
     'vehicle-classes': () => ({ success: true, data: vehicleClasses }),
     'booking-config': () => bookingConfig,
-    'pricing-quote': () => ({ ...threeDays, optionalFees: [cardFee] }),
+    'pricing-quote': () => ({ ...threeDaysWithMinimum, optionalFees: [cardFee] }),
     'promo/validate': () => ({ valid: true, promoCodeId: '11111111-1111-4111-8111-111111111111', code: 'HOTELX', discountType: 'percentage', discountValue: 10, discountAmount: 16.5, rentalOnly: true }),
     // The answer of the route as deployed today: no totalPrice, no fees.
     'class-booking': () => ({ status: 201, body: { success: true, bookingId: 'b0000000-0000-4000-8000-000000000001', bookingReference: 'KQ7M2XPA', kind: 'request', isInquiry: true } }),
@@ -89,6 +96,9 @@ function fakeNomora(overrides = {}) {
   }
   return { fetch, calls, count: (path) => calls.filter((call) => call.path === path).length }
 }
+
+// A fake Nomora whose Compact class has no minimum rental charge.
+const withoutMinimum = (overrides = {}) => fakeNomora({ 'pricing-quote': () => ({ ...threeDays, optionalFees: [cardFee] }), ...overrides })
 
 function backendWith({ nomora = fakeNomora(), env = {}, siteData = storedSiteData(), clock = { at: Date.parse('2026-11-30T12:00:00.000Z') }, analytics = null } = {}) {
   const config = nomoraConfigFromEnv({ NOMORA_BACKEND: 'on', NOMORA_API_KEY: 'nmr_live_test', NOMORA_OPERATOR_SLUG: 'next-gen-test', ...env })
@@ -476,7 +486,7 @@ test('quote: prices the trip from Nomora with wall-clock times and the mapped lo
     pickupLocationSlug: 'hotel-airbnb-drop-off',
     returnLocationSlug: 'hotel-airbnb-pick-up-2',
   })
-  // 165 + minimum 20 + collection 20 + under-25 54 + chairs 30 = 289; 7% tax.
+  // 165 + Nomora's minimum top-up 20 + collection 20 + under-25 54 + chairs 30 = 289; 7% tax.
   assert.equal(answer.quote.subtotal, 289)
   assert.equal(answer.quote.estimatedTax, 20.23)
   assert.equal(answer.quote.total, 309.23)
@@ -517,16 +527,17 @@ test('quote: Nomora down is a clear 502, never a made-up price', async () => {
 // ── Promo codes ──────────────────────────────────────────────────────────
 
 test('promo: the code is validated by Nomora against the vehicle charge and the dates', async () => {
-  const { backend, nomora } = backendWith()
+  const { backend, nomora } = backendWith({ nomora: withoutMinimum() })
   const answer = await backend.validateReferral({ code: ' hotelx ', trip })
 
   assert.deepEqual(answer.referral, { code: 'HOTELX', name: 'Hotel X', discountEnabled: true, discountType: 'percent', discountValue: 10, discountApplies: true, discountAmount: 16.5 })
   const promoCall = nomora.calls.find((call) => call.path === 'promo/validate')
   assert.equal(promoCall.method, 'POST')
+  // A class without a minimum in Nomora: no maxDiscount goes with the code.
   assert.deepEqual(promoCall.body, {
     code: 'HOTELX',
     classSlug: 'Compact',
-    subtotal: 185, // vehicle 165 plus the minimum top-up, before the discount
+    subtotal: 165, // the whole quote total, before the discount
     rentalSubtotal: 165,
     bookingStart: '2026-12-02T10:00:00.000Z',
     bookingEnd: '2026-12-05T10:00:00.000Z',
@@ -534,10 +545,10 @@ test('promo: the code is validated by Nomora against the vehicle charge and the 
 })
 
 test('promo: the quote carries the discount and the promo id goes on the booking', async () => {
-  const { backend } = backendWith()
+  const { backend } = backendWith({ nomora: withoutMinimum() })
   const answer = await backend.quote({ trip: { ...trip, referralCode: 'HOTELX' } })
   assert.equal(answer.quote.vehicleDiscount, 16.5)
-  assert.equal(answer.quote.total, 198.49)
+  assert.equal(answer.quote.total, 158.9)
   assert.equal(answer.referral.code, 'HOTELX')
   assert.equal(answer.referral.discountApplies, true)
 })
@@ -569,25 +580,35 @@ test('promo: a code Nomora refuses is an error on the panel and a plain quote', 
   await assert.rejects(backendWith().backend.validateReferral({ code: 'HOTELX' }), (error) => error.statusCode === 400)
 })
 
-test('promo: a code that makes the minimum rental charge unreachable is not usable, and says so', async () => {
-  const everything = { valid: true, promoCodeId: '33333333-3333-4333-8333-333333333333', code: 'FREE100', discountType: 'percentage', discountValue: 100, discountAmount: 185, rentalOnly: false }
-  const { backend, nomora } = backendWith({ nomora: fakeNomora({ 'promo/validate': () => everything }) })
-
-  await assert.rejects(backend.validateReferral({ code: 'FREE100', trip }), (error) => {
-    assert.deepEqual([error.statusCode, error.publicCode, error.message], [400, 'PROMO_INVALID', NOMORA_MESSAGES.promoMinimum])
-    return true
+test('promo: a class without a minimum in Nomora has no minimum line, no add-on and no cap, whatever the site setting says', async () => {
+  const everything = { valid: true, promoCodeId: '33333333-3333-4333-8333-333333333333', code: 'FREE100', discountType: 'percentage', discountValue: 100, discountAmount: 165, rentalOnly: false }
+  const nomora = withoutMinimum({
+    'promo/validate': () => everything,
+    'class-booking': () => ({ status: 201, body: { success: true, bookingId: 'b7', bookingReference: 'FREE0001', kind: 'request', isInquiry: true, totalPrice: 0, fees: [] } }),
   })
-  assert.match(NOMORA_MESSAGES.promoMinimum, /cannot be combined with the minimum rental charge online/)
+  const { backend, siteData } = backendWith({ nomora })
+  assert.equal(siteData.settings.minimumRentalCharge, 185, 'the site\'s own setting is there, and plays no part')
 
-  // The trip keeps its price without the code; nothing is quoted at $0.
-  const answer = await backend.quote({ trip: { ...trip, referralCode: 'FREE100' } })
-  assert.equal(answer.referralError, NOMORA_MESSAGES.promoMinimum)
-  assert.equal(answer.referral, null)
-  assert.equal(answer.quote.vehicleDiscount, 0)
-  assert.equal(answer.quote.total, 197.95)
+  const plain = await backend.quote({ trip })
+  assert.equal(plain.quote.lineItems.some((line) => line.type === 'minimum_charge'), false)
+  assert.equal(plain.quote.minimumChargeAdjustment, 0)
+  assert.equal(plain.quote.total, 176.55)
 
-  await assert.rejects(backend.createBooking({ booking: { ...bookingInput, referralCode: 'FREE100' } }), (error) => error.statusCode === 409 && error.message === NOMORA_MESSAGES.promoMinimum)
-  assert.equal(nomora.count('class-booking'), 0)
+  // A 100% code is used as Nomora gives it, not refused.
+  const answer = await backend.validateReferral({ code: 'FREE100', trip })
+  assert.equal(answer.referral.discountAmount, 165)
+  assert.equal('maxDiscount' in nomora.calls.find((call) => call.path === 'promo/validate').body, false)
+  const quoted = await backend.quote({ trip: { ...trip, referralCode: 'FREE100' } })
+  assert.equal(quoted.referralError, undefined)
+  assert.equal(quoted.quote.vehicleDiscount, 165)
+  assert.equal(quoted.quote.total, 0)
+
+  const booking = await backend.createBooking({ booking: { ...bookingInput, referralCode: 'FREE100', quotedVehicleDiscount: 165, totalPrice: 0 } })
+  const body = nomora.calls.find((call) => call.path === 'class-booking').body
+  assert.deepEqual(body.addons, [], 'no "Minimum rental charge" add-on')
+  assert.equal(body.promoCodeId, '33333333-3333-4333-8333-333333333333')
+  assert.equal(body.expectedTotal, 0)
+  assert.equal(booking.minimumChargeAdjustment, 0)
 })
 
 test('promo: on a partner blackout date the zero-discount twin code is sent', async () => {
@@ -636,7 +657,8 @@ test('booking: the request goes to class-booking with the mapped body and both h
     startTime: '10:00',
     endDate: '2026-12-05',
     endTime: '10:00',
-    addons: [{ itemId: itemId('Minimum rental charge'), quantity: 20 }],
+    // Nomora's own minimum tops the rental up: no add-on carries it.
+    addons: [],
     customer: {
       firstName: 'Jane',
       lastName: 'Traveler',
@@ -689,13 +711,14 @@ test('booking: the request goes to class-booking with the mapped body and both h
 })
 
 test('booking: site rules, add-ons, promo, card fee, hotel addresses and Spanish all reach Nomora', async () => {
-  const nomora = fakeNomora({
-    'class-booking': () => ({ status: 201, body: { success: true, bookingId: 'b2', bookingReference: 'ZZ99ZZ99', kind: 'request', isInquiry: true, totalPrice: 430.4, fees: [{ feeId: cardFee.feeId, description: 'Card fee (3.5%)', amount: 13.63 }] } }),
+  // A class without a minimum, so the code takes its full 10% off.
+  const nomora = withoutMinimum({
+    'class-booking': () => ({ status: 201, body: { success: true, bookingId: 'b2', bookingReference: 'ZZ99ZZ99', kind: 'request', isInquiry: true, totalPrice: 389.52, fees: [{ feeId: cardFee.feeId, description: 'Card fee (3.5%)', amount: 12.34 }] } }),
   })
   const { backend } = backendWith({ nomora, env: { NOMORA_CARD_FEE_ID: cardFee.feeId } })
   const input = {
     ...bookingInput,
-    totalPrice: 430.4,
+    totalPrice: 389.52,
     pickupTime: '07:00',
     returnTime: '07:00',
     pickupLocation: 'Hotel/Airbnb Drop Off',
@@ -731,7 +754,6 @@ test('booking: site rules, add-ons, promo, card fee, hotel addresses and Spanish
     [itemId('Child Seat')]: 1,
     [itemId('Beach Chairs')]: 2,
     [itemId('Luggage Transfer (round trip)')]: 1,
-    [itemId('Minimum rental charge')]: 37,
   })
   assert.equal(body.promoCodeId, '11111111-1111-4111-8111-111111111111')
   assert.deepEqual(body.feeIds, [cardFee.feeId])
@@ -746,16 +768,16 @@ test('booking: site rules, add-ons, promo, card fee, hotel addresses and Spanish
   assert.equal(body.customFields[NOMORA_BOOKING_FIELDS.driverAge], 22)
   assert.equal(body.customFields[NOMORA_BOOKING_FIELDS.paymentMethod], 'Credit')
 
-  // 165 - 16.50 + 37 min + 54 under-25 + 50 after hours + 20 collection + 15 seat + 30 chairs + 35 luggage = 389.50,
-  // tax 27.27, card fee 3.5% of 389.50 = 13.63.
-  assert.equal(booking.subtotalPrice, 389.5)
-  assert.equal(booking.estimatedTax, 27.27)
-  assert.equal(booking.totalPrice, 430.4)
+  // 165 - 16.50 + 54 under-25 + 50 after hours + 20 collection + 15 seat + 30 chairs + 35 luggage = 352.50,
+  // tax 24.68, card fee 3.5% of 352.50 = 12.34.
+  assert.equal(booking.subtotalPrice, 352.5)
+  assert.equal(booking.estimatedTax, 24.68)
+  assert.equal(booking.totalPrice, 389.52)
   assert.equal(booking.referral.code, 'HOTELX')
   assert.equal(booking.referral.partnerName, 'Hotel X')
   assert.equal(booking.referral.discountAmount, 16.5)
   assert.equal(booking.vehicleDiscount, 16.5)
-  assert.equal(booking.creditCardFee, 13.63, 'the fee line Nomora saved')
+  assert.equal(booking.creditCardFee, 12.34, 'the fee line Nomora saved')
   assert.deepEqual(booking.addons, ['after-hours', 'child-seat', 'beach-chairs', 'a1788481865272'])
   assert.equal(booking.afterHoursPickup, true)
   assert.equal(booking.returnAccommodationName, 'Sunset Suites')
@@ -888,7 +910,7 @@ test('booking: the customer must have approved the price; if it moved, nothing i
 })
 
 test('booking: every price input is read fresh at submission, with no cached quote, add-on list or promo answer', async () => {
-  const { backend, nomora } = backendWith()
+  const { backend, nomora } = backendWith({ nomora: withoutMinimum() })
   const quoted = { ...trip, pickupLocation: bookingInput.pickupLocation, returnLocation: bookingInput.returnLocation, driverAge: '34', referralCode: 'HOTELX' }
   // The form quoted this trip a moment ago: everything is in the cache.
   const shown = await backend.quote({ trip: quoted })
@@ -922,7 +944,12 @@ test('booking: a submission does not fall back to an older add-on list when Nomo
 test('booking: Nomora\'s own STALE_PRICING refusal reprices once, fresh, and answers the form like the Worker\'s check', async () => {
   // The price moves after the Worker priced the trip and before Nomora saved it.
   let rate = 55
-  const pricingFor = () => ({ ...threeDays, quote: { ...threeDays.quote, vehicleBaseCharge: rate * 3, subtotal: rate * 3, totalPrice: rate * 3, perUnitBreakdown: threeDays.quote.perUnitBreakdown.map((entry) => ({ ...entry, effectiveRate: rate })) } })
+  // Nomora's $185 minimum tops up the 165 at 55 a day; 210 at 70 needs none.
+  const pricingFor = () => {
+    const topUp = Math.max(0, 185 - rate * 3)
+    const charge = rate * 3 + topUp
+    return { ...threeDays, quote: { ...threeDays.quote, minimumRentalCharge: 185, ...(topUp > 0 ? { minimumChargeTopUp: topUp } : {}), vehicleBaseCharge: charge, subtotal: charge, totalPrice: charge, perUnitBreakdown: threeDays.quote.perUnitBreakdown.map((entry) => ({ ...entry, effectiveRate: rate })) } }
+  }
   const nomora = fakeNomora({
     'pricing-quote': () => pricingFor(),
     'class-booking': (call) => {
@@ -1404,18 +1431,13 @@ test('booking: the receipt carries the tax rate of the quote', async () => {
   assert.equal(booking.taxRatePercent, 7)
   assert.equal(booking.pricingSource, 'nomora')
 
-  const sixPercent = fakeNomora({ 'pricing-quote': () => ({ ...threeDays, vatOnTop: { ratePercent: 6, vatAmount: 9.9, grossTotal: 174.9 } }) })
+  const sixPercent = fakeNomora({ 'pricing-quote': () => ({ ...threeDaysWithMinimum, vatOnTop: { ratePercent: 6, vatAmount: 9.9, grossTotal: 174.9 } }) })
   const other = await backendWith({ nomora: sixPercent }).backend.createBooking({ booking: { ...bookingInput, totalPrice: 196.1 } })
   assert.deepEqual([other.taxRatePercent, other.subtotalPrice, other.estimatedTax, other.totalPrice], [6, 185, 11.1, 196.1])
 })
 
 // ── The minimum rental charge Nomora applies itself ──
-// pricing-quote once the Compact class has Nomora's $185 minimum: 165 of day
-// charges, a 20 top-up inside the vehicle charge.
-const threeDaysWithMinimum = {
-  ...threeDays,
-  quote: { ...threeDays.quote, minimumRentalCharge: 185, minimumChargeTopUp: 20, vehicleBaseCharge: 185, subtotal: 185, totalPrice: 185 },
-}
+// (threeDaysWithMinimum, at the top, is the pricing-quote answer.)
 
 test('Nomora minimum: promo/validate gets the cap as maxDiscount, and the code takes nothing off a topped-up trip', async () => {
   const nomora = fakeNomora({
@@ -1443,7 +1465,7 @@ test('Nomora minimum: promo/validate gets the cap as maxDiscount, and the code t
   assert.equal(quoted.quote.total, 197.95)
 })
 
-test('Nomora minimum: a 100% code is no longer refused; it is booked at the minimum', async () => {
+test('Nomora minimum: a 100% code is not refused; it is booked at the minimum', async () => {
   const nomora = fakeNomora({
     'pricing-quote': () => threeDaysWithMinimum,
     'promo/validate': () => ({ valid: true, promoCodeId: '33333333-3333-4333-8333-333333333333', code: 'FREE100', discountType: 'percentage', discountValue: 100, discountAmount: 0, rentalOnly: false }),
