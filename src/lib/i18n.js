@@ -1347,6 +1347,8 @@ serviceTranslations.push(
   ["Apply code", "Aplicar código", "Code toepassen"],
   ["Applying…", "Aplicando…", "Toepassen…"],
   ["Remove code", "Quitar código", "Code verwijderen"],
+  ["Referral applied. No rental discount.", "Referencia aplicada sin descuento.", "Verwijzing toegepast zonder korting."],
+  ["Code applied.", "Código aplicado.", "Code toegepast."],
   ["Referral recorded.", "Referencia registrada.", "Verwijzing geregistreerd."],
   ["Vehicle rental savings:", "Ahorro en el alquiler del vehículo:", "Besparing op de autohuur:"],
   ["Referral discount", "Descuento por código", "Korting via code"],
