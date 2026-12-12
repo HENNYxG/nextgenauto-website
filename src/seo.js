@@ -3,6 +3,7 @@ import { localeFromPath, localizedPath, stripLocalePath, translateText } from '.
 import { AIRPORT_PAGE_PATH, getAirportPageContent } from './airportPageContent.js'
 import { LONG_TERM_PAGE_PATH, getLongTermPageContent } from './longTermPageContent.js'
 import { DRIVING_GUIDE_PATH, getDrivingGuideContent } from './drivingGuideContent.js'
+import { SPANISH_INSURANCE_LOCALE, SPANISH_INSURANCE_PATH, isSpanishOnlyPath, spanishInsuranceContent } from './spanishInsuranceContent.js'
 import { withLiveOfferPrices } from './lib/liveCarPrices.js'
 
 const canonicalOrigin = 'https://carsnextgen.com'
@@ -552,6 +553,15 @@ const routeMeta = {
       faq: true,
       faqItems: getDrivingGuideContent('es').faq,
     },
+    // Spanish only: no English or Dutch version of this page exists.
+    [SPANISH_INSURANCE_PATH]: {
+      title: 'Seguro de Auto de Alquiler en Aruba: Qué Incluye | Next Gen',
+      heading: spanishInsuranceContent.heading,
+      description: 'Seguro a terceros incluido en cada alquiler en Aruba. Qué cubre, qué no cubre, la cobertura opcional CDW y si tu tarjeta de crédito cubre el auto.',
+      breadcrumbs: [['Inicio', '/'], ['Seguro del auto', SPANISH_INSURANCE_PATH]],
+      faq: true,
+      faqItems: spanishInsuranceContent.faq,
+    },
   },
   nl: {
     '/': {
@@ -687,6 +697,7 @@ export const indexedSeoPaths = [
   ...baseIndexedPaths.map((entry) => ({ ...entry, locale: 'en' })),
   ...baseIndexedPaths.map((entry) => ({ ...entry, path: localizedPath(entry.path, 'es'), locale: 'es' })),
   ...baseIndexedPaths.map((entry) => ({ ...entry, path: localizedPath(entry.path, 'nl'), locale: 'nl' })),
+  { path: localizedPath(SPANISH_INSURANCE_PATH, SPANISH_INSURANCE_LOCALE), priority: '0.7', locale: SPANISH_INSURANCE_LOCALE, singleLocale: true },
 ]
 
 const normalizePath = (pathname = '/') => {
@@ -785,7 +796,7 @@ export function getSeoMeta(pathname) {
       ],
     }
   }
-  const route = routeMeta[locale][basePath]
+  const route = (!isSpanishOnlyPath(basePath) || locale === SPANISH_INSURANCE_LOCALE) && routeMeta[locale][basePath]
   if (route) {
     return {
       locale,
@@ -830,7 +841,11 @@ export function getSeoHead(pathname, settings = {}) {
     // auto-translate (Chrome on an English phone) turned them back into
     // half-English, and the ES/EN switcher into "IS/IN", so it is turned off.
     translate: locale === 'en',
-    alternates: {
+    // A Spanish-only page lists only itself: there is no other language version.
+    alternates: isSpanishOnlyPath(basePath) && locale === SPANISH_INSURANCE_LOCALE && !meta.robots ? {
+      es: spanishUrl,
+      'es-AW': spanishUrl,
+    } : {
       en: englishUrl,
       'en-AW': englishUrl,
       es: spanishUrl,
@@ -893,13 +908,7 @@ function renderSitemapXml(paths, lastmod) {
     <loc>${head.canonical}</loc>
 ${lastmod ? `    <lastmod>${lastmod}</lastmod>\n` : ''}    <changefreq>weekly</changefreq>
     <priority>${priority}</priority>
-    <xhtml:link rel="alternate" hreflang="en" href="${head.alternates.en}" />
-    <xhtml:link rel="alternate" hreflang="en-AW" href="${head.alternates['en-AW']}" />
-    <xhtml:link rel="alternate" hreflang="es" href="${head.alternates.es}" />
-    <xhtml:link rel="alternate" hreflang="es-AW" href="${head.alternates['es-AW']}" />
-    <xhtml:link rel="alternate" hreflang="nl" href="${head.alternates.nl}" />
-    <xhtml:link rel="alternate" hreflang="nl-AW" href="${head.alternates['nl-AW']}" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="${head.alternates['x-default']}" />
+${['en', 'en-AW', 'es', 'es-AW', 'nl', 'nl-AW', 'x-default'].filter((language) => head.alternates[language]).map((language) => `    <xhtml:link rel="alternate" hreflang="${language}" href="${head.alternates[language]}" />`).join('\n')}
 ${imageBlock}
   </url>`
   }).join('\n')
@@ -935,9 +944,9 @@ export function renderStaticSeoBody(pathname) {
       <a href="${pathFor('/booking')}">${escapeHtml(nav.booking)}</a>
     </nav>
     <nav class="static-seo-language" aria-label="${byLocale(locale, { en: 'Language', es: 'Idioma', nl: 'Taal' })}">
-      <a href="${localizedPath(basePath, 'en')}" hreflang="en-AW" lang="en">English</a>
+      <a href="${isSpanishOnlyPath(basePath) ? '/rental-terms#insurance' : localizedPath(basePath, 'en')}" hreflang="en-AW" lang="en">English</a>
       <a href="${localizedPath(basePath, 'es')}" hreflang="es-AW" lang="es">Español</a>
-      <a href="${localizedPath(basePath, 'nl')}" hreflang="nl-AW" lang="nl">Nederlands</a>
+      <a href="${isSpanishOnlyPath(basePath) ? '/nl/rental-terms#insurance' : localizedPath(basePath, 'nl')}" hreflang="nl-AW" lang="nl">Nederlands</a>
     </nav>
   </header>
   <main class="static-seo-main">
@@ -954,6 +963,7 @@ export function renderStaticSeoBody(pathname) {
       <a href="${pathFor(LONG_TERM_PAGE_PATH)}">${escapeHtml(byLocale(locale, { en: 'Long-term car rental', es: 'Alquiler a largo plazo', nl: 'Langdurige autohuur' }))}</a>
       <a href="${pathFor(DRIVING_GUIDE_PATH)}">${escapeHtml(byLocale(locale, { en: 'Driving in Aruba', es: 'Conducir en Aruba', nl: 'Autorijden op Aruba' }))}</a>
       <a href="${pathFor('/rental-terms')}">${escapeHtml(nav.terms)}</a>
+      ${locale === SPANISH_INSURANCE_LOCALE ? `<a href="${pathFor(SPANISH_INSURANCE_PATH)}">${escapeHtml(spanishInsuranceContent.footerLabel)}</a>` : ''}
       <a href="${pathFor('/contact')}">${escapeHtml(nav.contact)}</a>
       <h3>${byLocale(locale, { en: 'Vehicle categories', es: 'Categorías de vehículos', nl: 'Voertuigcategorieën' })}</h3>
       ${fleetLinks}
@@ -985,6 +995,9 @@ export function applySeo(pathname, settings = {}, carPrices = null) {
   setMeta('description', head.description)
   setMeta('robots', head.robots)
   setLink('canonical', head.canonical)
+  document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach((tag) => {
+    if (!head.alternates[tag.getAttribute('hreflang')]) tag.remove()
+  })
   Object.entries(head.alternates).forEach(([language, href]) => setAlternate(language, href))
   setMetaProperty('og:type', head.openGraph.type)
   setMetaProperty('og:site_name', head.openGraph.siteName)
@@ -1088,6 +1101,24 @@ function staticRouteContent(basePath, meta, locale) {
       <p>${escapeHtml(content.returnText)}</p>
       <h2>${escapeHtml(content.faqTitle)}</h2>
       ${content.faq.map(([question, answer]) => `<article><h3>${escapeHtml(question)}</h3><p>${escapeHtml(answer)}</p></article>`).join('')}
+    </section>`
+  }
+  if (isSpanishOnlyPath(basePath) && locale === SPANISH_INSURANCE_LOCALE) {
+    const content = spanishInsuranceContent
+    return `<section>
+      <p>${escapeHtml(content.intro)}</p>
+      <h2>${escapeHtml(content.summaryTitle)}</h2>
+      <ul>${content.summary.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
+      ${content.sections.map((section) => `<h2 id="${section.id}">${escapeHtml(section.title)}</h2>
+      ${(section.paragraphs || []).map((text) => `<p>${escapeHtml(text)}</p>`).join('')}
+      ${section.table ? `<table><thead><tr><th>${escapeHtml(section.tableHeading[0])}</th><th>${escapeHtml(section.tableHeading[1])}</th></tr></thead><tbody>${section.table.map(([vehicle, amount]) => `<tr><td>${escapeHtml(vehicle)}</td><td>${escapeHtml(amount)}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${section.excluded ? `<ul>${section.excluded.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}
+      ${section.tips ? `<ul>${section.tips.map((tip) => `<li>${escapeHtml(tip)}</li>`).join('')}</ul>` : ''}
+      ${section.note ? `<p>${escapeHtml(section.note)}</p>` : ''}`).join('')}
+      <h2>${escapeHtml(content.faqTitle)}</h2>
+      ${content.faq.map(([question, answer]) => `<article><h3>${escapeHtml(question)}</h3><p>${escapeHtml(answer)}</p></article>`).join('')}
+      <p>${escapeHtml(content.finalNote)} <a href="${pathFor('/rental-terms')}">${escapeHtml(content.termsLinkLabel)}</a></p>
+      <a href="${pathFor('/booking')}">${escapeHtml(content.bookLabel)}</a>
     </section>`
   }
   if (basePath === DRIVING_GUIDE_PATH) {

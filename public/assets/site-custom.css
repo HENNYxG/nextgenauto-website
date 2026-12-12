@@ -6307,3 +6307,66 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
    corner, kept small and high on phones so it stays clear of the car. */
 .car-select-few-left-badge{position:absolute;top:6px;left:6px;z-index:1;border-radius:999px;background:var(--primary);color:#111827;box-shadow:0 2px 6px rgba(0,0,0,.15);padding:3px 9px;font-size:12px;font-weight:700;line-height:1.2;white-space:nowrap}
 @media (max-width:640px){.car-select-few-left-badge{top:4px;left:4px;padding:2px 7px;font-size:10.5px}}
+
+/* Spanish-only insurance guide (/es/seguro) and the link card to it on
+   Spanish FAQ and rental terms pages. */
+.spanish-insurance-teaser {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem 1rem;
+  align-items: center;
+  margin-bottom: 1.25rem;
+  padding: 1.1rem 1.25rem;
+  border: 2px solid var(--primary);
+  border-radius: 1.5rem;
+  background: color-mix(in srgb, var(--primary) 12%, #fff);
+  color: inherit;
+  text-decoration: none;
+}
+.spanish-insurance-teaser:hover { box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08); }
+.spanish-insurance-teaser-icon {
+  display: inline-flex;
+  padding: 0.65rem;
+  border-radius: 1rem;
+  background: var(--primary);
+}
+.spanish-insurance-teaser-copy { display: grid; gap: 0.2rem; font-size: 0.875rem; line-height: 1.5rem; }
+.spanish-insurance-teaser-copy strong { font-size: 1.05rem; }
+.spanish-insurance-teaser-link {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: 700;
+  text-decoration: underline;
+}
+@media (min-width: 768px) {
+  .spanish-insurance-teaser { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .spanish-insurance-teaser-link { grid-column: auto; white-space: nowrap; }
+}
+.spanish-insurance-table {
+  overflow: hidden;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 1.25rem;
+  background: #fff;
+}
+.spanish-insurance-table dl { margin: 0; }
+.spanish-insurance-table-head,
+.spanish-insurance-table-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.85rem 1.1rem;
+}
+.spanish-insurance-table-head {
+  background: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.spanish-insurance-table-head span:last-child { text-align: right; }
+.spanish-insurance-table-row + .spanish-insurance-table-row { border-top: 1px solid rgba(15, 23, 42, 0.08); }
+.spanish-insurance-table-row dt { font-weight: 600; }
+.spanish-insurance-table-row dd { margin: 0; font-size: 1.15rem; font-weight: 800; white-space: nowrap; }

@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const distDir = path.join(root, 'dist')
 const requiredSchemaTypes = new Set(['LocalBusiness', 'AutoRental', 'Organization', 'WebSite', 'WebPage'])
+// Pages that exist in one language only list just their own hreflang.
+const singleLocaleRoutes = new Set(['/es/seguro'])
 const vehicleRoutePattern = /^(?:\/(?:es|nl))?\/cars\/[^/]+$/
 
 const htmlFiles = await findHtmlFiles(distDir)
@@ -58,16 +60,21 @@ for (const file of htmlFiles) {
   if (description && descriptionOwners.has(description)) problems.push(`${route}: duplicate description also used by ${descriptionOwners.get(description)}`)
   else if (description) descriptionOwners.set(description, route)
   if (!canonical) problems.push(`${route}: missing canonical link`)
-  if (!hreflangEnAw) problems.push(`${route}: missing en-AW hreflang`)
+  const singleLocale = singleLocaleRoutes.has(route)
+  if (singleLocale) {
+    if (hreflangEnAw || hreflangNlAw || hreflangDefault) problems.push(`${route}: Spanish-only page must not list other languages`)
+    if (hreflangEsAw !== `https://carsnextgen.com${route}`) problems.push(`${route}: incorrect es-AW hreflang`)
+  }
+  if (!singleLocale && !hreflangEnAw) problems.push(`${route}: missing en-AW hreflang`)
   if (!hreflangEsAw) problems.push(`${route}: missing es-AW hreflang`)
-  if (!hreflangNlAw) problems.push(`${route}: missing nl-AW hreflang`)
-  if (!hreflangDefault) problems.push(`${route}: missing x-default hreflang`)
+  if (!singleLocale && !hreflangNlAw) problems.push(`${route}: missing nl-AW hreflang`)
+  if (!singleLocale && !hreflangDefault) problems.push(`${route}: missing x-default hreflang`)
   const baseRoute = route.startsWith('/es') || route.startsWith('/nl') ? route.slice(3) || '/' : route
   const expectedEnglishUrl = `https://carsnextgen.com${baseRoute}`
   const expectedSpanishUrl = `https://carsnextgen${baseRoute === '/' ? '.com/es' : `.com/es${baseRoute}`}`
   const expectedDutchUrl = `https://carsnextgen${baseRoute === '/' ? '.com/nl' : `.com/nl${baseRoute}`}`
-  if (hreflangEnAw && hreflangEnAw !== expectedEnglishUrl) problems.push(`${route}: incorrect en-AW hreflang`)
-  if (hreflangEsAw && hreflangEsAw !== expectedSpanishUrl) problems.push(`${route}: incorrect es-AW hreflang`)
+  if (!singleLocale && hreflangEnAw && hreflangEnAw !== expectedEnglishUrl) problems.push(`${route}: incorrect en-AW hreflang`)
+  if (!singleLocale && hreflangEsAw && hreflangEsAw !== expectedSpanishUrl) problems.push(`${route}: incorrect es-AW hreflang`)
   if (hreflangNlAw && hreflangNlAw !== expectedDutchUrl) problems.push(`${route}: incorrect nl-AW hreflang`)
   if (hreflangDefault && hreflangDefault !== expectedEnglishUrl) problems.push(`${route}: incorrect x-default hreflang`)
   const expectedHtmlLanguage = route.startsWith('/es') ? 'es-AW' : route.startsWith('/nl') ? 'nl-AW' : 'en-AW'

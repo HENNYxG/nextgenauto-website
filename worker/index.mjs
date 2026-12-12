@@ -416,6 +416,8 @@ const publicPaths = new Set([
   ...basePublicPaths,
   ...basePublicPaths.map((path) => path === '/' ? '/es' : `/es${path}`),
   ...basePublicPaths.map((path) => path === '/' ? '/nl' : `/nl${path}`),
+  // Spanish-only insurance guide (src/spanishInsuranceContent.js).
+  '/es/seguro',
 ])
 const noindexPaths = ['/admin', '/booking/confirmed', '/es/booking/confirmed', '/nl/booking/confirmed']
 const publicStaticSeoFiles = new Set([

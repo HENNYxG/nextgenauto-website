@@ -1,0 +1,138 @@
+// Spanish-only insurance page (/es/seguro).
+// Mina asked 2026-12-11 for a whole insurance section for Spanish-speaking
+// customers, on the Spanish site only. English and Dutch visitors keep the
+// insurance part of the rental terms page; this route does not exist in /en or /nl.
+//
+// Mina's wording: third-party liability is "seguro a terceros" (never
+// "responsabilidad civil"). Spanish copy uses tú.
+//
+// Every fact here comes from the published rental terms (src/main.jsx
+// insuranceTerms / rentalTerms, product rules L02/L03): basic third-party
+// cover included, possible US $250 deductible, optional CDW at pickup with
+// US $1,000 / $1,500 / $3,000 responsibility, the CDW exclusions, uncovered
+// items, credit card coverage, police/Forensys reporting. Do not add prices for
+// CDW or coverage limits here unless Mina confirms them.
+// Shared by the React page (src/main.jsx) and the static SEO body (src/seo.js).
+
+export const SPANISH_INSURANCE_PATH = '/seguro'
+export const SPANISH_INSURANCE_LOCALE = 'es'
+
+export const spanishInsuranceContent = {
+  eyebrow: 'Seguro de tu auto',
+  heading: 'Seguro para tu auto de alquiler en Aruba: qué incluye y qué no',
+  intro: 'Muchos clientes nos preguntan si el auto viene “con seguro”. Sí: cada alquiler en Next Gen incluye seguro a terceros básico. Pero el seguro a terceros no es lo mismo que un seguro “todo riesgo”. Aquí te explicamos, en palabras claras, qué cubre, qué no cubre y qué opciones tienes antes de recoger el auto.',
+  summaryTitle: 'En resumen',
+  summary: [
+    'El seguro a terceros básico está incluido en cada alquiler, sin costo extra.',
+    'Cubre los daños o lesiones que causes a otras personas. No cubre el auto que alquilas.',
+    'Al recoger el auto puede haber una cobertura opcional (CDW) que limita lo que pagas si el auto sufre daños.',
+    'Ninguna cobertura vale si no informas el accidente a la policía o a Forensys.',
+  ],
+  tocTitle: 'En esta página',
+  sections: [
+    {
+      id: 'seguro-a-terceros',
+      title: 'Seguro a terceros: incluido en cada alquiler',
+      paragraphs: [
+        'Todos nuestros autos incluyen seguro a terceros básico. Está pensado para cubrir los daños o lesiones que causes a otras personas, a sus autos o a su propiedad, dentro de los límites de la póliza, la ley de Aruba y el contrato de alquiler que firmas.',
+        'El seguro a terceros básico puede tener un deducible de US $250.',
+      ],
+    },
+    {
+      id: 'no-es-todo-riesgo',
+      title: 'Seguro a terceros no es “todo riesgo”',
+      warning: true,
+      paragraphs: [
+        'El seguro a terceros no cubre los daños al auto que alquilas. Si el auto sufre un daño y no aceptaste una cobertura adicional, tú respondes por el costo total de la pérdida.',
+        'Por eso, antes de salir con el auto, decide si quieres agregar la cobertura opcional que te explicamos abajo.',
+      ],
+    },
+    {
+      id: 'cobertura-opcional',
+      title: 'Cobertura opcional por daños al auto (CDW)',
+      paragraphs: [
+        'Al recoger el auto puede estar disponible una exención opcional de daños por colisión (CDW, por sus siglas en inglés). Si la aceptas, lo máximo que pagas por daños al auto alquilado es:',
+      ],
+      table: [
+        ['Autos', 'US $1.000'],
+        ['SUV y vans', 'US $1.500'],
+        ['Jeeps y vehículos especiales (si se ofrecen)', 'US $3.000'],
+      ],
+      tableHeading: ['Tipo de vehículo', 'Lo máximo que pagas con CDW'],
+      note: 'La CDW no es una cobertura ilimitada y solo es válida si el accidente se informa a la policía o a Forensys.',
+    },
+    {
+      id: 'que-no-cubre',
+      title: 'Lo que no cubre ninguna cobertura',
+      paragraphs: [
+        'Ni el seguro a terceros ni la CDW cubren estos casos. Si ocurren, el costo es tuyo:',
+      ],
+      excluded: [
+        'Accidentes de un solo vehículo (por ejemplo, chocar contra un poste o una pared)',
+        'Conducir bajo los efectos del alcohol o de drogas',
+        'Exceso de velocidad o conducción imprudente',
+        'Golpes con rocas o piedras',
+        'Daños en estacionamientos',
+        'Conducir fuera de carretera, en la playa o en la arena',
+        'Cristales, llantas y rines',
+        'Daños en el interior del auto, llaves perdidas y pertenencias personales',
+        'Accesorios opcionales y daños por agua',
+        'Daños por negligencia grave',
+        'Daños a terceros por encima de los límites de la póliza',
+      ],
+    },
+    {
+      id: 'si-no-fue-tu-culpa',
+      title: 'Si alguien te choca y no fue tu culpa',
+      paragraphs: [
+        'Si el auto sufre daños en un choque que no fue culpa tuya, la responsabilidad depende del seguro del otro conductor. Si esa persona no tiene seguro o no se le puede responsabilizar, puedes tener que pagar los daños del auto o el deducible de la cobertura que elegiste.',
+        'Por eso es tan importante quedarte en el lugar y pedir el informe de la policía o de Forensys.',
+      ],
+    },
+    {
+      id: 'tarjeta-de-credito',
+      title: '¿Tu tarjeta de crédito cubre el auto?',
+      paragraphs: [
+        'Algunas tarjetas de crédito o seguros de viaje cubren daños al auto alquilado en Aruba, pero normalmente no sustituyen el seguro a terceros local.',
+        'Si piensas usar esa cobertura, trae un comprobante escrito de tu tarjeta o aseguradora. Ten en cuenta que los daños pueden cobrarse primero y luego tú pides el reembolso a tu tarjeta o aseguradora.',
+      ],
+    },
+    {
+      id: 'para-que-valga',
+      title: 'Para que tu cobertura sea válida',
+      paragraphs: [
+        'El seguro y la CDW solo valen si el auto se usa según la ley y el contrato de alquiler. Sigue estas reglas:',
+      ],
+      tips: [
+        'Solo maneja el auto quien aparece en el contrato. Si conduce otra persona, el seguro puede quedar sin validez.',
+        'Maneja solo por carreteras pavimentadas. No se permite la playa, la arena, fuera de carretera ni el Parque Nacional Arikok.',
+        'No manejes bajo los efectos del alcohol o de drogas.',
+        'Ante cualquier accidente, daño, robo o vandalismo, avísanos de inmediato.',
+        'Si hay un choque, quédate en el lugar y pide el informe de la policía o de Forensys.',
+      ],
+    },
+  ],
+  faqTitle: 'Preguntas frecuentes sobre el seguro',
+  faq: [
+    ['¿El seguro está incluido en el precio?', 'Sí. El seguro a terceros básico está incluido en cada alquiler. La cobertura opcional por daños al auto (CDW) es aparte y se ofrece al recoger el auto.'],
+    ['¿El seguro a terceros cubre el auto que alquilo?', 'No. Cubre los daños o lesiones que causes a otras personas. Los daños al auto alquilado no están cubiertos, salvo que aceptes la CDW, y aun así pagas hasta el monto máximo de tu tipo de vehículo.'],
+    ['¿Cuánto pago si choco con la CDW?', 'Con la CDW, lo máximo que pagas por daños al auto es US $1.000 en autos, US $1.500 en SUV y vans y US $3.000 en jeeps o vehículos especiales, si el accidente se informó a la policía o a Forensys y no es uno de los casos excluidos.'],
+    ['¿Puedo usar el seguro de mi tarjeta de crédito?', 'Algunas tarjetas cubren daños al auto alquilado, pero normalmente no sustituyen el seguro a terceros local. Trae un comprobante escrito y ten en cuenta que los daños pueden cobrarse primero mientras pides el reembolso.'],
+    ['¿Qué hago si tengo un accidente?', 'Quédate en el lugar, llama a la policía o a Forensys para el informe y avísanos de inmediato. Sin ese informe, ni el seguro ni la CDW son válidos.'],
+  ],
+  finalNote: 'Esta página resume nuestros términos para que sean fáciles de entender. El contrato de alquiler firmado, la cobertura que elijas, el tipo de vehículo y los documentos de recogida son los que establecen las condiciones finales.',
+  termsLinkLabel: 'Ver todos los términos de alquiler',
+  ctaTitle: '¿Tienes dudas sobre el seguro?',
+  ctaText: 'Escríbenos por WhatsApp antes de reservar y te lo explicamos.',
+  whatsappMessage: '¡Hola Next Gen! Tengo una pregunta sobre el seguro del auto.',
+  bookLabel: 'Reservar ahora',
+  // Short link block shown on other Spanish pages (FAQ, rental terms).
+  teaserTitle: '¿Qué cubre el seguro?',
+  teaserText: 'Te explicamos en español qué incluye el seguro a terceros, qué no cubre y cómo funciona la cobertura opcional.',
+  teaserLink: 'Leer la guía del seguro',
+  footerLabel: 'Seguro del auto',
+}
+
+export function isSpanishOnlyPath(basePath) {
+  return basePath === SPANISH_INSURANCE_PATH
+}
