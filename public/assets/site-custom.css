@@ -6204,7 +6204,19 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
 .home-search-grid{grid-template-columns:minmax(0,1fr)}
 .home-search-grid>*{min-width:0}
 @media (min-width: 640px){.home-search-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (min-width: 1024px){.home-search-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+/* The pickup location has the longest text. On large screens it gets the
+   widest column; below that the search sits on two rows and a long place name
+   wraps onto a second line instead of being cut off with "...". */
+@media (min-width: 1024px) and (max-width: 1279px){.home-search-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width: 1280px){.home-search-grid{grid-template-columns:minmax(0,2.2fr) repeat(4,minmax(0,1fr))}}
+@media (max-width: 1279px){
+  .home-search-grid .select-trigger{height:auto;min-height:3rem;padding-top:0.6rem;padding-bottom:0.6rem}
+  .home-search-grid .select-trigger-label{white-space:normal;overflow:visible}
+}
+/* Booking steps: the same for the pickup and return choices, on every screen,
+   so a long place name ("Oficina → traslado al aeropuerto") is never cut off. */
+.booking-flow .select-trigger{height:auto;min-height:2.75rem;padding-top:0.55rem;padding-bottom:0.55rem}
+.booking-flow .select-trigger-label{white-space:normal;overflow:visible}
 
 /* Booking pages: WhatsApp sits inside the step bar at the top instead of
    floating, so it can never cover a button, price or form field on any screen. */
