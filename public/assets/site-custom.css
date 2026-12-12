@@ -1070,6 +1070,11 @@
   white-space: nowrap;
 }
 
+/* "Please select": nothing chosen yet. */
+.select-trigger-label.is-placeholder {
+  color: var(--muted-foreground);
+}
+
 .select-popover {
   position: absolute;
   left: 0;
