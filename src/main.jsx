@@ -3930,6 +3930,14 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     return true
   }
 
+  function editReferralCode(event) {
+    const draft = event.target.value.toUpperCase()
+    setReferralDraft(draft)
+    setReferralError('')
+    // The applied policy drives both the quote and the booking payload.
+    if (referralPolicy && normalizeReferralCode(draft) !== referralPolicy.code) setReferralPolicy(null)
+  }
+
   async function applyReferralCode() {
     setReferralValidating(true); setReferralError('')
     try {
@@ -4188,16 +4196,16 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         <div className="mt-4 space-y-3">
           {/* The panel often sits in a narrow column, so the code box always
               gets its own full-width line and the buttons go underneath. */}
-          <Field label="Promo / referral code" error={referralError}><Input aria-label="Promo / referral code" value={referralDraft} disabled={referralValidating} maxLength="32" autoCapitalize="characters" onChange={(event) => { setReferralDraft(event.target.value.toUpperCase()); setReferralError('') }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); applyReferralCode() } }} /></Field>
+          <Field label="Promo / referral code" error={referralError}><Input aria-label="Promo / referral code" value={referralDraft} disabled={referralValidating} maxLength={nomoraPricing ? 50 : 32} autoCapitalize="characters" onChange={editReferralCode} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); applyReferralCode() } }} /></Field>
           <div className="flex flex-wrap gap-3">
             <Button type="button" disabled={referralValidating || !referralDraft.trim()} className="rounded-full" onClick={applyReferralCode}>{referralValidating ? 'Applying…' : 'Apply code'}</Button>
             {(referralPolicy || referralDraft) && <Button type="button" variant="outline" disabled={referralValidating} className="rounded-full" onClick={() => { setReferralPolicy(null); setReferralDraft(''); setReferralError('') }}>Remove code</Button>}
           </div>
           {referralPolicy && <div className="rounded-xl bg-secondary/60 p-3 text-sm leading-6" role="status">
-            <p className="font-semibold">{referralPolicy.name} · {referralPolicy.code}</p>
-            <p>Referral recorded.</p>
-            {priceUpdating ? <p>Updating price…</p> : quote.vehicleDiscount > 0 ? <p><span>Vehicle rental savings:</span> <strong>{formatCurrency(quote.vehicleDiscount)}</strong></p> : <p>{referralPolicy.discountEnabled ? quote.referralDiscountEligible ? 'Your vehicle rental is at the minimum charge; no discount applies.' : 'No customer discount applies to these pickup dates. Your referral is still recorded.' : 'This code tracks your referral without a customer discount.'}</p>}
-            {!priceUpdating && quote.vehicleDiscount > 0 && quote.referralDiscountLimitedByMinimum && <p>Discount limited to preserve the minimum vehicle charge.</p>}
+            <p className="font-semibold" style={{ overflowWrap: "anywhere" }}>{referralPolicy.name} · {referralPolicy.code}</p>
+            <p>{nomoraPricing ? 'Code applied.' : 'Referral recorded.'}</p>
+            {priceStatus ? <p>{priceStatus}</p> : quote.vehicleDiscount > 0 ? <p><span>Vehicle rental savings:</span> <strong>{formatCurrency(quote.vehicleDiscount)}</strong></p> : <p>{referralPolicy.discountEnabled ? quote.referralDiscountEligible ? 'Your vehicle rental is at the minimum charge; no discount applies.' : 'No customer discount applies to these pickup dates. Your referral is still recorded.' : 'This code tracks your referral without a customer discount.'}</p>}
+            {!priceStatus && quote.vehicleDiscount > 0 && quote.referralDiscountLimitedByMinimum && <p>Discount limited to preserve the minimum vehicle charge.</p>}
           </div>}
         </div>
       </section>)

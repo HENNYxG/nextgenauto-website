@@ -175,7 +175,7 @@ test('reports use rental return dates, separate expected/review/approved/paid, a
 
 test('discount lines and code messages are localized without exposing private commission terms', () => {
   for (const [locale, language] of [['es', 'Spanish'], ['nl', 'Dutch']]) {
-    for (const text of ['Referral discount (TOPTIER)', 'Have a promo or referral code?', 'Apply code', 'Referral recorded.']) assert.notEqual(translateText(text, locale), text)
+    for (const text of ['Referral discount (TOPTIER)', 'Have a promo or referral code?', 'Apply code', 'Code applied.', 'Referral recorded.']) assert.notEqual(translateText(text, locale), text)
     const quote = calculateRentalQuote(quoteInput)
     const email = renderBookingReceivedCustomerEmail({ ...bookingInput, preferredLanguage: language, pricingLineItems: quote.lineItems, subtotalPrice: quote.subtotal, estimatedTax: quote.estimatedTax, totalPrice: quote.total, referral: createReferralSnapshot(partner, quote, '') })
     assert.ok(email.text.includes('-$50'))
