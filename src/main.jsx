@@ -4192,7 +4192,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const trackingOnly = nomoraPricing && referralPolicy && !referralPolicy.discountEnabled
   // Keep the full rejected value readable when it scrolls past the input edge.
   const codeError = referralError && referralDraft.length > 20
-    ? <><span style={{ display: 'block', overflowWrap: 'anywhere' }}>{referralDraft}</span>{referralError}</>
+    ? <>{referralError}<span className="block text-xs text-muted-foreground" style={{ overflowWrap: 'anywhere' }}>{referralDraft}</span></>
     : referralError
   const promoCodePanel = (<section className="booking-referral-panel rounded-2xl border border-border bg-card p-5">
         <div className="flex items-center justify-between gap-3">
