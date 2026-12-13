@@ -1,0 +1,17 @@
+[
+  {
+    "id": "phone-calendar-sticks-out-right",
+    "note": "On phones the date calendars are wider than the space to the right of the date field, so their right edge (and the next-month arrow) runs off the screen by 3px on the homepage and 11px in the booking steps. Already live on Dec 13 2026.",
+    "match": { "device": "phone", "kind": "off-screen", "detail": "sticks out of the screen on the right" }
+  },
+  {
+    "id": "phone-home-search-under-price-bar",
+    "note": "Homepage on phones, after Search cars: the search box calendars and location list open under the fixed 'Your total / Continue' bar at the bottom. The booking-step popups open above that bar. Already live on Dec 13 2026.",
+    "match": { "scenario": "home-booking", "device": "phone", "kind": "covered", "detail": "booking-mobile-pricebar" }
+  },
+  {
+    "id": "phone-contact-country-list-cut",
+    "note": "Contact page on phones: the WhatsApp country code list is 5px wider than the form box, so its right edge is cut off. Already live on Dec 13 2026.",
+    "match": { "scenario": "contact", "device": "phone", "kind": "cut-off", "detail": "contact-form-shell" }
+  }
+]

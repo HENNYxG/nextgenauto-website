@@ -1,0 +1,114 @@
+name: Visual check
+
+# Opens every calendar, dropdown and popup on phone and desktop in English,
+# Spanish and Dutch, and fails when something is covered, cut off or off the
+# screen. Posts one titled sheet of pictures on the pull request.
+# Same check runs again in "Deploy to Cloudflare" before anything goes live.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write        # save the sheet on the pr-assets branch
+  pull-requests: write   # post it on the pull request
+
+concurrency:
+  group: visual-check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visual-check:
+    name: Open every popup and look
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VITE_GOOGLE_PLACES_KEY: ${{ secrets.VITE_GOOGLE_PLACES_KEY }}
+      VITE_GOOGLE_SITE_VERIFICATION: ${{ vars.VITE_GOOGLE_SITE_VERIFICATION }}
+      # No GA measurement id: the check must never count as a visit.
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Use npm 11
+        run: npm install -g npm@11
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        run: npm run build
+
+      - name: Visual check
+        id: check
+        run: |
+          set +e
+          npm run visual-check
+          code=$?
+          # 2 = a page could not be reached (e.g. live prices slow): try once more
+          if [ "$code" = "2" ]; then npm run visual-check; code=$?; fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          cat visual-check-output/report.md >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-check
+          path: visual-check-output/
+          retention-days: 30
+
+      - name: Post the sheet on the pull request
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -e
+          file="visual-check/pr-$PR/sheet-${SHA:0:7}.jpg"
+          git config --global user.name "visual-check"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --depth=1 origin pr-assets
+          git worktree add /tmp/pr-assets FETCH_HEAD
+          mkdir -p "/tmp/pr-assets/$(dirname "$file")"
+          cp visual-check-output/sheet.jpg "/tmp/pr-assets/$file"
+          cd /tmp/pr-assets
+          git add "$file"
+          git commit -m "Visual check sheet for PR #$PR (${SHA:0:7})"
+          for i in 1 2 3; do git push origin HEAD:pr-assets && break; git pull --rebase origin pr-assets; done
+          cd -
+          url="https://github.com/${GITHUB_REPOSITORY}/blob/pr-assets/$file?raw=true"
+          {
+            echo "<!-- visual-check -->"
+            echo "## Visual check (commit ${SHA:0:7})"
+            echo
+            sed '1,2d' visual-check-output/report.md
+            echo
+            echo "[![Visual check sheet]($url)]($url)"
+            echo
+            echo "_Every calendar, list and popup on phone (iPhone 13) and desktop (1440x900), in English, Spanish and Dutch. Full-size pictures: the **visual-check** artifact of [this run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})._"
+          } > /tmp/comment.md
+          existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues/$PR/comments?per_page=100" --jq '[.[] | select(.body | startswith("<!-- visual-check -->"))][0].id // empty')
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/$existing" -F body=@/tmp/comment.md > /dev/null
+          else
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/$PR/comments" -F body=@/tmp/comment.md > /dev/null
+          fi
+
+      - name: Fail when something new is covered or cut off
+        run: |
+          case "${{ steps.check.outputs.code }}" in
+            0) echo "No new problems." ;;
+            1) echo "::error::Visual check found new problems. See the sheet on the pull request or the visual-check artifact."; exit 1 ;;
+            *) echo "::error::Visual check could not finish (some pages were not reached)."; exit 1 ;;
+          esac
