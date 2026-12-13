@@ -38,7 +38,8 @@ test('the insurance guide uses Mina\'s wording and the published terms', () => {
 
 test('the crawlable page carries the guide text and links back to the rental terms', () => {
   const body = renderStaticSeoBody('/es/seguro')
-  assert.match(body, /Seguro a terceros no es “todo riesgo”/)
+  assert.match(body, /¿Puedo elegir un seguro mejor\?/)
+  assert.match(body, /no existe un seguro “todo riesgo”/)
   assert.match(body, /href="\/es\/rental-terms"/)
   assert.match(body, /href="\/rental-terms#insurance"[^>]*hreflang="en-AW"/)
   // Every Spanish page links to the guide; English pages do not.
@@ -50,4 +51,17 @@ test('the worker serves /es/seguro but not /seguro or /nl/seguro', async () => {
   const source = await readFile(new URL('../worker/index.mjs', import.meta.url), 'utf8')
   assert.match(source, /'\/es\/seguro'/)
   assert.doesNotMatch(source, /'\/seguro'|'\/nl\/seguro'/)
+})
+
+test('the page answers "can I get better insurance?" first, honestly', () => {
+  const [first] = spanishInsuranceContent.sections
+  assert.equal(first.id, 'seguro-mejor')
+  const text = JSON.stringify(first)
+  // CDW is offered at pickup, not online (rental terms).
+  assert.match(text, /al recoger el auto, no en la web/)
+  // Exclusions Mina named: single-vehicle and parking-lot damage.
+  assert.match(text, /un solo vehículo/)
+  assert.match(text, /estacionamientos/)
+  // Still says what CDW does protect against.
+  assert.match(first.after, /pagas el costo total/)
 })

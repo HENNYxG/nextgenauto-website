@@ -6125,6 +6125,17 @@ function SpanishInsurancePage() {
                 </dl>
               </div>
             )}
+            {section.points && (
+              <ul className="mt-5 space-y-3">
+                {section.points.map(([lead, text]) => (
+                  <li key={lead} className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 leading-7">
+                    <CircleAlert className="mt-1.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span><strong>{lead}</strong> {text}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {section.after && <p className="mt-5 font-semibold leading-7">{section.after}</p>}
             {section.excluded && (
               <ul className="mt-5 grid gap-3 sm:grid-cols-2">
                 {section.excluded.map((item) => (

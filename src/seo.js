@@ -1112,6 +1112,8 @@ function staticRouteContent(basePath, meta, locale) {
       ${content.sections.map((section) => `<h2 id="${section.id}">${escapeHtml(section.title)}</h2>
       ${(section.paragraphs || []).map((text) => `<p>${escapeHtml(text)}</p>`).join('')}
       ${section.table ? `<table><thead><tr><th>${escapeHtml(section.tableHeading[0])}</th><th>${escapeHtml(section.tableHeading[1])}</th></tr></thead><tbody>${section.table.map(([vehicle, amount]) => `<tr><td>${escapeHtml(vehicle)}</td><td>${escapeHtml(amount)}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${section.points ? `<ul>${section.points.map(([lead, text]) => `<li><strong>${escapeHtml(lead)}</strong> ${escapeHtml(text)}</li>`).join('')}</ul>` : ''}
+      ${section.after ? `<p>${escapeHtml(section.after)}</p>` : ''}
       ${section.excluded ? `<ul>${section.excluded.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}
       ${section.tips ? `<ul>${section.tips.map((tip) => `<li>${escapeHtml(tip)}</li>`).join('')}</ul>` : ''}
       ${section.note ? `<p>${escapeHtml(section.note)}</p>` : ''}`).join('')}
