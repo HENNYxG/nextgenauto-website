@@ -4,9 +4,9 @@ import { cancellationPolicySummary, cancellationTerms, customerPolicyText, isHol
 import { localeFromPath, localizedPath, translateText } from './lib/i18n.js'
 import { AIRPORT_SHUTTLE_PICKUP } from './lib/airportFlight.js'
 
-export function AirportMeetingButton() {
+export function AirportMeetingButton({ compact = false }) {
   const locale = localeFromPath(window.location.pathname)
-  return <a className="airport-meeting-button" target="_blank" rel="noreferrer" href={`${localizedPath('/faqs', locale)}#pickup-instructions`}><MapPin aria-hidden="true" /><span>Where to meet for airport pickup</span><ArrowUpRight aria-hidden="true" /></a>
+  return <a className={compact ? 'airport-meeting-button airport-meeting-button--compact' : 'airport-meeting-button'} target="_blank" rel="noreferrer" href={`${localizedPath('/faqs', locale)}#pickup-instructions`}><MapPin aria-hidden="true" /><span>Where to meet for airport pickup</span><ArrowUpRight aria-hidden="true" /></a>
 }
 
 export function CancellationPolicyDetails() {
