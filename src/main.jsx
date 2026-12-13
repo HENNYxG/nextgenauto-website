@@ -357,7 +357,7 @@ const insuranceTerms = [
   {
     icon: Car,
     title: 'Collision Damage Waiver',
-    body: 'Optional Collision Damage Waiver may be available at pickup. If accepted, renter responsibility for damage to the rental vehicle is US $1,000 for cars, US $1,500 for SUVs and vans, and US $3,000 for jeeps or specialty vehicles if offered. CDW is not unlimited coverage and is valid only with proper police and/or Forensys reporting.',
+    body: 'Optional Collision Damage Waiver may be available at pickup. If accepted, renter responsibility for damage to the rental vehicle is US $1,500 for cars and US $3,000 for SUVs, vans, jeeps, and specialty vehicles if offered. CDW is not unlimited coverage and is valid only with proper police and/or Forensys reporting.',
   },
   {
     icon: BadgeCheck,
