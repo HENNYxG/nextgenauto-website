@@ -9,7 +9,7 @@
 // Every fact here comes from the published rental terms (src/main.jsx
 // insuranceTerms / rentalTerms, product rules L02/L03): basic third-party
 // cover included, possible US $250 deductible, optional CDW at pickup with
-// US $1,000 / $1,500 / $3,000 responsibility, the CDW exclusions, uncovered
+// US $1,500 (cars) / $3,000 (SUVs, vans, jeeps) responsibility (Mina, 2026-12-13), the CDW exclusions, uncovered
 // items, credit card coverage, police/Forensys reporting. Do not add prices for
 // CDW or coverage limits here unless Mina confirms them.
 // Mina, 2026-12-13: Spanish-speaking customers keep asking why the site only
@@ -45,7 +45,7 @@ export const spanishInsuranceContent = {
         'Antes de decidir, debes saber algo importante: no existe un seguro “todo riesgo” que cubra cualquier cosa. Incluso con la CDW:',
       ],
       points: [
-        ['Los daños pequeños los pagas igual.', 'Con la CDW pagas hasta US $1.000 en autos, US $1.500 en SUV y vans y US $3.000 en jeeps. La mayoría de los daños que vemos son pequeños y cuestan menos que ese monto, así que los pagas con o sin CDW.'],
+        ['Los daños pequeños los pagas igual.', 'Con la CDW pagas hasta US $1.500 en autos y US $3.000 en SUV, vans y jeeps. La mayoría de los daños que vemos son pequeños y cuestan menos que ese monto, así que los pagas con o sin CDW.'],
         ['Muchos casos no están cubiertos.', 'Accidentes de un solo vehículo, daños en estacionamientos, golpes con rocas, cristales, llantas y rines, la playa o la arena, entre otros. Abajo tienes la lista completa.'],
         ['Sin informe no hay cobertura.', 'Si no informas el accidente a la policía o a Forensys, la CDW no es válida.'],
       ],
@@ -67,9 +67,8 @@ export const spanishInsuranceContent = {
         'Al recoger el auto puede estar disponible una exención opcional de daños por colisión (CDW, por sus siglas en inglés). Si la aceptas, lo máximo que pagas por daños al auto alquilado es:',
       ],
       table: [
-        ['Autos', 'US $1.000'],
-        ['SUV y vans', 'US $1.500'],
-        ['Jeeps y vehículos especiales (si se ofrecen)', 'US $3.000'],
+        ['Autos', 'US $1.500'],
+        ['SUV, vans, jeeps y vehículos especiales (si se ofrecen)', 'US $3.000'],
       ],
       tableHeading: ['Tipo de vehículo', 'Lo máximo que pagas con CDW'],
       note: 'La CDW no es una cobertura ilimitada y solo es válida si el accidente se informa a la policía o a Forensys.',
@@ -130,7 +129,7 @@ export const spanishInsuranceContent = {
     ['¿Por qué la web solo me ofrece seguro a terceros?', 'Porque es el seguro que viene incluido en cada alquiler. La cobertura opcional por daños al auto (CDW) no se elige en la web: te la ofrecemos al recoger el auto.'],
     ['¿El seguro está incluido en el precio?', 'Sí. El seguro a terceros básico está incluido en cada alquiler. La cobertura opcional por daños al auto (CDW) es aparte y se ofrece al recoger el auto.'],
     ['¿El seguro a terceros cubre el auto que alquilo?', 'No. Cubre los daños o lesiones que causes a otras personas. Los daños al auto alquilado no están cubiertos, salvo que aceptes la CDW, y aun así pagas hasta el monto máximo de tu tipo de vehículo.'],
-    ['¿Cuánto pago si choco con la CDW?', 'Con la CDW, lo máximo que pagas por daños al auto es US $1.000 en autos, US $1.500 en SUV y vans y US $3.000 en jeeps o vehículos especiales, si el accidente se informó a la policía o a Forensys y no es uno de los casos excluidos.'],
+    ['¿Cuánto pago si choco con la CDW?', 'Con la CDW, lo máximo que pagas por daños al auto es US $1.500 en autos y US $3.000 en SUV, vans, jeeps o vehículos especiales, si el accidente se informó a la policía o a Forensys y no es uno de los casos excluidos.'],
     ['¿Puedo usar el seguro de mi tarjeta de crédito?', 'Algunas tarjetas cubren daños al auto alquilado, pero normalmente no sustituyen el seguro a terceros local. Trae un comprobante escrito y ten en cuenta que los daños pueden cobrarse primero mientras pides el reembolso.'],
     ['¿Qué hago si tengo un accidente?', 'Quédate en el lugar, llama a la policía o a Forensys para el informe y avísanos de inmediato. Sin ese informe, ni el seguro ni la CDW son válidos.'],
   ],

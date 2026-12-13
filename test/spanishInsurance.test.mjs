@@ -32,7 +32,7 @@ test('the insurance guide uses Mina\'s wording and the published terms', () => {
   assert.doesNotMatch(text, /responsabilidad civil/i)
   assert.doesNotMatch(text, /\busted\b/i, 'Spanish copy speaks as tú')
   // Amounts must match the rental terms (src/main.jsx insuranceTerms).
-  for (const amount of ['US $250', 'US $1.000', 'US $1.500', 'US $3.000']) assert.ok(text.includes(amount), amount)
+  for (const amount of ['US $250', 'US $1.500', 'US $3.000']) assert.ok(text.includes(amount), amount)
   assert.match(text, /Forensys/)
 })
 
@@ -64,4 +64,12 @@ test('the page answers "can I get better insurance?" first, honestly', () => {
   assert.match(text, /estacionamientos/)
   // Still says what CDW does protect against.
   assert.match(first.after, /pagas el costo total/)
+})
+
+test('CDW amounts are the same on every page and language (Mina, 13 Dec 2026: $1,500 cars, $3,000 SUVs, vans, jeeps)', async () => {
+  const files = ['../src/main.jsx', '../src/lib/i18n.js', '../src/spanishInsuranceContent.js']
+  for (const file of files) {
+    const source = await readFile(new URL(file, import.meta.url), 'utf8')
+    assert.doesNotMatch(source, /US \$1[.,]000/, `${file} still has the old $1,000 amount`)
+  }
 })
