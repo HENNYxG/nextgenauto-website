@@ -2521,7 +2521,7 @@ function HomeSearch({ toast, featuredCount, onSearch }) {
   }
 
   return (
-    <div className="mt-10 rounded-3xl border border-border bg-card/95 p-6 shadow-2xl shadow-primary/10 backdrop-blur-xl lg:p-8">
+    <div className="home-search-card mt-10 rounded-3xl border border-border bg-card/95 p-6 shadow-2xl shadow-primary/10 backdrop-blur-xl lg:p-8">
       <div className="home-search-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Field label="Pick-up location" id="loc" error={showLocationError && !location && 'Select pickup location'}>
           <Select id="loc" icon={MapPin} value={location} onChange={(event) => setLocation(event.target.value)} className="h-12 w-full rounded-xl">
