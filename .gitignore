@@ -23,3 +23,6 @@ data/
 /docs/deployment-2026-10-21.md
 /docs/performance-audit-2026-10-21.md
 /docs/agent-discovery-fix-2026-10-21.md
+
+# Visual check output (scripts/visual-check.mjs)
+/visual-check-output/

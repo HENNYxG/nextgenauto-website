@@ -50,6 +50,23 @@ jobs:
       - name: Verify SEO output
         run: npm run verify:seo
 
+      # Opens every calendar, dropdown and popup on phone and desktop in
+      # EN/ES/NL. Stops the deploy if something new is covered or cut off.
+      # Known problems are listed in scripts/visual-check-known.json.
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Visual check
+        run: npm run visual-check || { code=$?; [ "$code" = "2" ] && npm run visual-check; }
+
+      - name: Keep the visual check pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-check
+          path: visual-check-output/
+          retention-days: 30
+
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@v3
         with:
