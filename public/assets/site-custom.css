@@ -3659,13 +3659,6 @@ button.admin-calendar-agenda-item:hover {
   z-index: 30;
 }
 
-/* On phones the booking steps add a fixed "Your total / Continue" bar
-   (z-index 35). While a calendar or the location list is open, lift the
-   search box above that bar too (still under the site header, z-40). */
-.home-search-card:has(.date-picker-popover),
-.home-search-card:has(.select-popover) {
-  z-index: 38;
-}
 
 .date-picker-header {
   display: flex;
@@ -5987,6 +5980,18 @@ button.admin-calendar-agenda-item:hover {
   box-shadow: 0 -6px 22px rgba(15, 23, 42, 0.07);
 }
 .booking-mobile-pricebar > div { min-width: 0; font-size: 0.75rem; }
+/* While a calendar or a dropdown list is open, slide the total bar down out
+   of the way so it never covers the list; it comes back once a choice is
+   made (the total usually changes with the new date or time anyway). */
+.booking-mobile-pricebar { transition: transform 200ms ease; }
+body:has(.date-picker-popover) .booking-mobile-pricebar,
+body:has(.select-popover) .booking-mobile-pricebar {
+  transform: translateY(110%);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .booking-mobile-pricebar { transition: none; }
+}
 .booking-mobile-pricebar strong { display: block; font-size: 1.25rem; line-height: 1.4; }
 .booking-preview-notice {
   margin-bottom: 1rem;
