@@ -3659,6 +3659,14 @@ button.admin-calendar-agenda-item:hover {
   z-index: 30;
 }
 
+/* On phones the booking steps add a fixed "Your total / Continue" bar
+   (z-index 35). While a calendar or the location list is open, lift the
+   search box above that bar too (still under the site header, z-40). */
+.home-search-card:has(.date-picker-popover),
+.home-search-card:has(.select-popover) {
+  z-index: 38;
+}
+
 .date-picker-header {
   display: flex;
   align-items: center;
