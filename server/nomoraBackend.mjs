@@ -5,7 +5,7 @@
 import { accommodationDetails } from '../src/lib/accommodationDetails.js'
 import { isLuggageTransferAddon } from '../src/lib/addonPricing.js'
 import { CRUISE_TERMINAL, hasCruiseTerminal } from '../src/lib/bookingLocations.js'
-import { cancellationTerms } from '../src/lib/cancellationPolicy.js'
+import { cancellationTerms, isHolidayPickup } from '../src/lib/cancellationPolicy.js'
 import { hasLuggageCount } from '../src/lib/luggageRequirements.js'
 import { normalizePartners, normalizeReferralCode } from '../src/lib/referrals.js'
 import { isAfterHoursTime, validateRentalDates } from '../src/lib/rentalPricing.js'
@@ -659,6 +659,10 @@ export function createNomoraBackend({
     if (!pickupSlug) add('Pickup option', input.pickupLocation)
     if (!returnSlug) add('Return option', input.returnLocation)
     if (input.preferredLanguage === 'Dutch') lines.push('Preferred language: Dutch')
+    // The customer ticked the cancellation policy box on the website.
+    if (input.cancellationPolicyAccepted === true) {
+      lines.push(isHolidayPickup(input.pickupDate) ? 'Cancellation policy agreed online: holiday US$150 fee' : 'Cancellation policy agreed online: free up to 48h before pickup')
+    }
     if (!input.customerWhatsapp && input.customerPhone) lines.push('Contact: phone, no WhatsApp')
     if (composed.missingItems.length) add('Not charged online, item missing in Nomora', composed.missingItems.join(', '))
     // Luggage transfer the customer asked for that is not among the charged

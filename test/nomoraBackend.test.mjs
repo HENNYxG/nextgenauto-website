@@ -1513,3 +1513,10 @@ test('availability: a class with only 1 or 2 of several cars free says how many 
   // Three free is not scarce, and a one-car class is never shown as scarce.
   assert.deepEqual(other.cars.map((car) => car.fewLeft), [undefined, undefined, undefined])
 })
+
+test('booking: a ticked cancellation policy box is written in the notes for the staff', async () => {
+  const { backend, nomora } = backendWith()
+  await backend.createBooking({ booking: { ...bookingInput, cancellationPolicyAccepted: true } })
+  const body = nomora.calls.find((entry) => entry.path === 'class-booking').body
+  assert.match(body.customer.notes, /Cancellation policy agreed online: free up to 48h before pickup/)
+})

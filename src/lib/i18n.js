@@ -1717,6 +1717,12 @@ serviceTranslations.forEach(([english, spanish, dutch]) => { spanishText.set(eng
 // picker, form messages, the booking confirmation, the contact form's thank
 // you, image descriptions, and car and add-on names that come from Nomora.
 const localizationGapFixes = [
+  ['I agree to the cancellation policy.', 'Acepto la política de cancelación.', 'Ik ga akkoord met het annuleringsbeleid.'],
+  ['My pickup is in the holiday season (December 15 to January 31), so the cancellation fee is', 'Mi recogida es en la temporada festiva (del 15 de diciembre al 31 de enero), por lo que el cargo por cancelación es de', 'Mijn ophaaldatum valt in het feestdagenseizoen (15 december t/m 31 januari), dus de annuleringskosten bedragen'],
+  ['for any cancellation after my booking is confirmed.', 'por cualquier cancelación después de confirmada mi reserva.', 'voor elke annulering nadat mijn boeking is bevestigd.'],
+  ['Free cancellation up to 48 hours before pickup. After that, the fee is one day’s rental.', 'Cancelación gratuita hasta 48 horas antes de la recogida. Después, el cargo equivale a un día de alquiler.', 'Gratis annuleren tot 48 uur vóór het ophalen. Daarna betaalt u één dag huur.'],
+  ['Read the full cancellation policy', 'Leer la política de cancelación completa', 'Lees het volledige annuleringsbeleid'],
+  ['Please tick the box to agree to the cancellation policy.', 'Marca la casilla para aceptar la política de cancelación.', 'Vink het vakje aan om akkoord te gaan met het annuleringsbeleid.'],
   ['Select date', 'Elegir fecha', 'Kies een datum'],
   ['Choose date', 'Elige una fecha', 'Kies een datum'],
   ['Previous month', 'Mes anterior', 'Vorige maand'],
