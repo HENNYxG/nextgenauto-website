@@ -449,7 +449,7 @@ const routeMeta = {
     [AIRPORT_PAGE_PATH]: {
       title: 'Aruba Airport Car Rental (AUA) | Free Shuttle | Next Gen',
       heading: getAirportPageContent('en').heading,
-      description: 'Rent a car at Aruba Airport (AUA) with a free 2-minute shuttle. Unlimited mileage, 24h roadside help, liability included, free cancellation up to 48h.',
+      description: 'Rent a car at Aruba Airport (AUA) with a free 2-minute shuttle. Unlimited mileage, 24h roadside help, liability included, free cancellation.',
       breadcrumbs: [['Home', '/'], ['Aruba Airport Car Rental', AIRPORT_PAGE_PATH]],
       faq: true,
       faqItems: getAirportPageContent('en').faq,
@@ -613,7 +613,7 @@ const routeMeta = {
     [AIRPORT_PAGE_PATH]: {
       title: 'Auto huren luchthaven Aruba (AUA) | Gratis shuttle | Next Gen',
       heading: getAirportPageContent('nl').heading,
-      description: 'Huur een auto op de luchthaven van Aruba (AUA) met gratis shuttle. Onbeperkt kilometers, 24-uurs pechhulp, WA inbegrepen en gratis annuleren tot 48 uur.',
+      description: 'Huur een auto op de luchthaven van Aruba (AUA) met gratis shuttle. Onbeperkt kilometers, 24-uurs pechhulp, WA inbegrepen en gratis annuleren.',
       breadcrumbs: [['Home', '/'], ['Auto huren luchthaven Aruba', AIRPORT_PAGE_PATH]],
       faq: true,
       faqItems: getAirportPageContent('nl').faq,

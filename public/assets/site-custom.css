@@ -6348,3 +6348,49 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
    corner, kept small and high on phones so it stays clear of the car. */
 .car-select-few-left-badge{position:absolute;top:6px;left:6px;z-index:1;border-radius:999px;background:var(--primary);color:#111827;box-shadow:0 2px 6px rgba(0,0,0,.15);padding:3px 9px;font-size:12px;font-weight:700;line-height:1.2;white-space:nowrap}
 @media (max-width:640px){.car-select-few-left-badge{top:4px;left:4px;padding:2px 7px;font-size:10.5px}}
+
+/* Review window: required cancellation policy tick box (Dec 2026). */
+.booking-policy-agree {
+  border: 2px solid var(--border);
+  border-radius: 1rem;
+  padding: 1rem;
+  background: var(--card);
+}
+.booking-policy-agree.is-holiday {
+  border-color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 15%, transparent);
+}
+.booking-policy-agree.has-error {
+  border-color: #dc2626;
+}
+.booking-policy-agree-link {
+  display: inline-block;
+  margin-top: 0.5rem;
+  margin-left: 2.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.booking-policy-agree-error {
+  margin-top: 0.5rem;
+  margin-left: 2.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #dc2626;
+}
+#booking-policy-agree {
+  accent-color: #111;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.booking-policy-agree.is-free {
+  border-color: #16a34a;
+  background: #f0fdf4;
+}
+.booking-policy-agree.is-free .booking-policy-agree-link {
+  margin-left: 0;
+}
+.booking-policy-deadline {
+  white-space: nowrap;
+}
