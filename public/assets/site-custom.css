@@ -3650,6 +3650,16 @@ button.admin-calendar-agenda-item:hover {
   box-shadow: 0 24px 70px rgba(15, 23, 42, 0.16);
 }
 
+/* The home search box has a backdrop blur, which makes it its own layer.
+   Without a z-index, the booking steps shown under the hero (the "Step 3 of 5"
+   bar and its buttons) paint on top of the open calendar. Lift the whole box
+   above the page content, but keep it under the sticky site header (z-40). */
+.home-search-card {
+  position: relative;
+  z-index: 30;
+}
+
+
 .date-picker-header {
   display: flex;
   align-items: center;
@@ -5970,6 +5980,18 @@ button.admin-calendar-agenda-item:hover {
   box-shadow: 0 -6px 22px rgba(15, 23, 42, 0.07);
 }
 .booking-mobile-pricebar > div { min-width: 0; font-size: 0.75rem; }
+/* While a calendar or a dropdown list is open, slide the total bar down out
+   of the way so it never covers the list; it comes back once a choice is
+   made (the total usually changes with the new date or time anyway). */
+.booking-mobile-pricebar { transition: transform 200ms ease; }
+body:has(.date-picker-popover) .booking-mobile-pricebar,
+body:has(.select-popover) .booking-mobile-pricebar {
+  transform: translateY(110%);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .booking-mobile-pricebar { transition: none; }
+}
 .booking-mobile-pricebar strong { display: block; font-size: 1.25rem; line-height: 1.4; }
 .booking-preview-notice {
   margin-bottom: 1rem;
@@ -6209,10 +6231,11 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
    wraps onto a second line instead of being cut off with "...". */
 @media (min-width: 1024px) and (max-width: 1279px){.home-search-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (min-width: 1280px){.home-search-grid{grid-template-columns:minmax(0,2.2fr) repeat(4,minmax(0,1fr))}}
-@media (max-width: 1279px){
-  .home-search-grid .select-trigger{height:auto;min-height:3rem;padding-top:0.6rem;padding-bottom:0.6rem}
-  .home-search-grid .select-trigger-label{white-space:normal;overflow:visible}
-}
+/* On every screen width: on most computers the name fits on one line on
+   large screens, but with wider system fonts (e.g. Linux) the Spanish
+   "Aeropuerto de Aruba (AUA) (traslado)" was cut off with "..." on desktop. */
+.home-search-grid .select-trigger{height:auto;min-height:3rem;padding-top:0.6rem;padding-bottom:0.6rem}
+.home-search-grid .select-trigger-label{white-space:normal;overflow:visible}
 /* Booking steps: the same for the pickup and return choices, on every screen,
    so a long place name ("Oficina → traslado al aeropuerto") is never cut off. */
 .booking-flow .select-trigger{height:auto;min-height:2.75rem;padding-top:0.55rem;padding-bottom:0.55rem}

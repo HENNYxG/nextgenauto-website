@@ -164,8 +164,20 @@ const bookingInput = {
 
 // ── Catalogue ────────────────────────────────────────────────────────────
 
+// A quote whose days carry the class's base daily rate.
+const quoteWithBaseRate = (baseRate) => ({
+  ...threeDays,
+  quote: { ...threeDays.quote, perUnitBreakdown: threeDays.quote.perUnitBreakdown.map((entry) => ({ ...entry, baseRate, effectiveRate: baseRate * 1.35 })) },
+})
+const baseRates = { Compact: 50, 'Mid-Size': 59.5 }
+
 test('site data: Nomora cars, add-ons and service prices are laid over the stored content', async () => {
-  const { backend, siteData, nomora } = backendWith()
+  // minPricePerDay is the cheapest long-rental tier; the cards show the
+  // regular one-day price, the quote's base rate.
+  const { backend, siteData, nomora } = backendWith({ nomora: fakeNomora({
+    'vehicle-classes': () => ({ success: true, data: vehicleClasses.map((entry) => ({ ...entry, minPricePerDay: 25 })) }),
+    'pricing-quote': (call) => quoteWithBaseRate(baseRates[call.query.vehicleClass]),
+  }) })
   const overlaid = await backend.publicSiteData(sanitizeSiteData(siteData), siteData)
 
   assert.equal(overlaid.pricingSource, 'nomora')
@@ -191,7 +203,7 @@ test('site data: Nomora cars, add-ons and service prices are laid over the store
   assert.equal(midSize.description, 'Stored mid-size description.', 'an empty Nomora text keeps the stored one')
   assert.equal(midSize.image, '/assets/fleet-mid-size.webp', 'no Nomora image keeps the stored one')
   assert.equal(midSize.seats, '5-7')
-  assert.equal(midSize.pricePerDay, 60)
+  assert.equal(midSize.pricePerDay, 60, 'a base rate with cents is shown in whole dollars, as Nomora bills it')
 
   // A class Nomora does not list (no cars yet) stays, with its stored content.
   const fullSize = overlaid.cars.find((car) => car.id === 'c3')
@@ -229,6 +241,21 @@ test('site data: Nomora cars, add-ons and service prices are laid over the store
   assert.equal(nomora.count('vehicle-classes'), 1)
   assert.equal(nomora.count('booking-config'), 1)
   assert.equal(nomora.calls.find((call) => call.path === 'booking-config').query.vehicleClass, 'Compact')
+})
+
+test('site data: a class whose base rate cannot be read keeps its stored price, never the long-rental tier', async () => {
+  const { backend, siteData, nomora } = backendWith({ nomora: fakeNomora({
+    'vehicle-classes': () => ({ success: true, data: vehicleClasses.map((entry) => ({ ...entry, minPricePerDay: 25 })) }),
+    'pricing-quote': (call) => (call.query.vehicleClass === 'Compact' ? quoteWithBaseRate(50) : { status: 500, body: { error: 'down' } }),
+  }) })
+  const overlaid = await backend.publicSiteData(sanitizeSiteData(siteData), siteData)
+  assert.equal(overlaid.cars.find((car) => car.id === 'c1').pricePerDay, 50)
+  const storedMidSize = siteData.cars.find((car) => car.id === 'c2').pricePerDay
+  assert.equal(overlaid.cars.find((car) => car.id === 'c2').pricePerDay, storedMidSize)
+  // The quote asks for the class's minimum rental, 30 days ahead.
+  const compactQuote = nomora.calls.find((call) => call.path === 'pricing-quote' && call.query.vehicleClass === 'Compact')
+  assert.equal(compactQuote.query.startDate, '2026-12-30T10:00:00.000Z')
+  assert.equal(compactQuote.query.endDate, '2026-12-31T10:00:00.000Z')
 })
 
 test('site data: Nomora reads are cached for a few minutes, then refreshed', async () => {

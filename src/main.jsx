@@ -357,7 +357,7 @@ const insuranceTerms = [
   {
     icon: Car,
     title: 'Collision Damage Waiver',
-    body: 'Optional Collision Damage Waiver may be available at pickup. If accepted, renter responsibility for damage to the rental vehicle is US $1,000 for cars, US $1,500 for SUVs and vans, and US $3,000 for jeeps or specialty vehicles if offered. CDW is not unlimited coverage and is valid only with proper police and/or Forensys reporting.',
+    body: 'Optional Collision Damage Waiver may be available at pickup. If accepted, renter responsibility for damage to the rental vehicle is US $1,500 for cars and US $3,000 for SUVs, vans, jeeps, and specialty vehicles if offered. CDW is not unlimited coverage and is valid only with proper police and/or Forensys reporting.',
   },
   {
     icon: BadgeCheck,
@@ -1244,6 +1244,8 @@ function DateInput({ className = '', style, value, onChange, min, max, id, disab
   const selectedDate = parseDateValue(value)
   const [viewDate, setViewDate] = useState(selectedDate || parseDateValue(min) || new Date())
   const rootRef = useRef(null)
+  const popoverRef = useRef(null)
+  const [popoverShift, setPopoverShift] = useState(0)
   const firstOfMonth = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1)
   const startOffset = firstOfMonth.getDay()
   const daysInView = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0).getDate()
@@ -1269,6 +1271,24 @@ function DateInput({ className = '', style, value, onChange, min, max, id, disab
       document.removeEventListener('keydown', closeOnEscape)
     }
   }, [open, value, min])
+
+  // The calendar is wider than a phone date field. Slide it left just enough
+  // to stay inside the screen, so the next-month arrow is never cut off.
+  useLayoutEffect(() => {
+    if (!open) {
+      setPopoverShift(0)
+      return
+    }
+    const popover = popoverRef.current
+    if (!popover) return
+    const margin = 8
+    const viewportWidth = document.documentElement.clientWidth
+    const rect = popover.getBoundingClientRect()
+    const left = rect.left - popoverShift
+    const overflow = left + rect.width - (viewportWidth - margin)
+    const nextShift = overflow > 0 ? -Math.min(overflow, Math.max(0, left - margin)) : 0
+    if (nextShift !== popoverShift) setPopoverShift(nextShift)
+  }, [open, popoverShift])
 
   function selectDate(nextDate) {
     const nextValue = dateValue(nextDate)
@@ -1297,7 +1317,7 @@ function DateInput({ className = '', style, value, onChange, min, max, id, disab
         <span>{selectedDate ? formatDateValue(value) : 'Select date'}</span>
       </button>
       {open && (
-        <div className="date-picker-popover" role="dialog" aria-label="Choose date">
+        <div ref={popoverRef} className="date-picker-popover" role="dialog" aria-label="Choose date" style={popoverShift ? { left: `${popoverShift}px` } : undefined}>
           <div className="date-picker-header">
             <button type="button" aria-label="Previous month" onClick={() => setViewDate((current) => addMonths(current, -1))}>
               <ArrowLeft className="h-4 w-4" />
@@ -2521,7 +2541,7 @@ function HomeSearch({ toast, featuredCount, onSearch }) {
   }
 
   return (
-    <div className="mt-10 rounded-3xl border border-border bg-card/95 p-6 shadow-2xl shadow-primary/10 backdrop-blur-xl lg:p-8">
+    <div className="home-search-card mt-10 rounded-3xl border border-border bg-card/95 p-6 shadow-2xl shadow-primary/10 backdrop-blur-xl lg:p-8">
       <div className="home-search-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Field label="Pick-up location" id="loc" error={showLocationError && !location && 'Select pickup location'}>
           <Select id="loc" icon={MapPin} value={location} onChange={(event) => setLocation(event.target.value)} className="h-12 w-full rounded-xl">

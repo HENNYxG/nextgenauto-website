@@ -12,7 +12,8 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test",
     "test:emails": "node scripts/resend-booking-flow.mjs",
-    "verify:seo": "node scripts/verify-static-seo.mjs"
+    "verify:seo": "node scripts/verify-static-seo.mjs",
+    "visual-check": "node scripts/visual-check.mjs"
   },
   "dependencies": {
     "@block65/webcrypto-web-push": "2.0.0",
@@ -27,6 +28,7 @@
   "devDependencies": {
     "@emnapi/core": "^1.11.2",
     "@emnapi/runtime": "^1.11.2",
+    "playwright": "^1.63.0",
     "wrangler": "^4.107.0"
   }
 }
