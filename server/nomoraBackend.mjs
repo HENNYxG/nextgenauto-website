@@ -274,7 +274,9 @@ export function createNomoraBackend({
         const pricing = await readPricing({ vehicleClass, start: wallClock(pickup, '10:00'), end: wallClock(ret, '10:00'), pickupSlug: '', returnSlug: '' }, { ttlMs: CATALOGUE_TTL_MS })
         const firstDay = (pricing?.quote?.perUnitBreakdown || []).find((entry) => entry?.date !== 'hourly')
         const base = Number(firstDay?.baseRate)
-        if (Number.isFinite(base) && base > 0) rates.set(vehicleClass, round2(base))
+        // Nomora rounds a day's price to whole dollars ("whole" rounding):
+        // the Jeep's $212.50 three-day rate is billed as $213 a day.
+        if (Number.isFinite(base) && base > 0) rates.set(vehicleClass, Math.round(base))
       } catch (error) {
         logError('nomora_regular_rate_unavailable', { vehicleClass, reason: error?.message, status: error?.status })
       }
