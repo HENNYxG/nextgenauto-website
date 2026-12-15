@@ -4848,7 +4848,7 @@ function CancellationPolicyAgreement({ pickupDate, pickupTime, fee, checked, err
         <label htmlFor="booking-policy-agree" className="cursor-pointer text-sm leading-6">
           <strong>I agree to the cancellation policy.</strong>{' '}
           {holiday
-            ? <><span>This is a last-minute booking in high season (December 15 to January 31): my pickup is within 7 days, so free cancellation is not available. If I cancel or miss pickup, the fee is</span> <strong>US$150</strong>.</>
+            ? <><span>This is a last-minute booking in high season (December 15 to January 31). My pickup is within 7 days, so free cancellation is not available. If I cancel or miss pickup, the fee is</span> <strong>US$150</strong>.</>
             : <><span>My pickup is within 7 days, so free cancellation is not available. If I cancel or miss pickup, the fee is</span> {feeText}{feeNote}.</>}
         </label>
       </div>
