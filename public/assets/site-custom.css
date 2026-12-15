@@ -6356,3 +6356,48 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
 @media (hover: hover) { .airport-meeting-button--compact:hover { background: #f5ce24; } }
 .airport-meeting-button--compact svg { width: 16px; height: 16px; }
 @media (max-width: 480px) { .airport-meeting-button--compact { gap: 6px; padding: 8px 12px; font-size: 13px; } }
+/* Review window: required cancellation policy tick box (Dec 2026). */
+.booking-policy-agree {
+  border: 2px solid var(--border);
+  border-radius: 1rem;
+  padding: 1rem;
+  background: var(--card);
+}
+.booking-policy-agree.is-holiday {
+  border-color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 15%, transparent);
+}
+.booking-policy-agree.has-error {
+  border-color: #dc2626;
+}
+.booking-policy-agree-link {
+  display: inline-block;
+  margin-top: 0.5rem;
+  margin-left: 2.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.booking-policy-agree-error {
+  margin-top: 0.5rem;
+  margin-left: 2.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #dc2626;
+}
+#booking-policy-agree {
+  accent-color: #111;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.booking-policy-agree.is-free {
+  border-color: #16a34a;
+  background: #f0fdf4;
+}
+.booking-policy-agree.is-free .booking-policy-agree-link {
+  margin-left: 0;
+}
+.booking-policy-deadline {
+  white-space: nowrap;
+}
