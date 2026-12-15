@@ -6349,6 +6349,13 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
 .car-select-few-left-badge{position:absolute;top:6px;left:6px;z-index:1;border-radius:999px;background:var(--primary);color:#111827;box-shadow:0 2px 6px rgba(0,0,0,.15);padding:3px 9px;font-size:12px;font-weight:700;line-height:1.2;white-space:nowrap}
 @media (max-width:640px){.car-select-few-left-badge{top:4px;left:4px;padding:2px 7px;font-size:10.5px}}
 
+/* Booking Trip details: pickup + return location as one stacked, full-width block (like the dates). */
+.booking-trip-details-grid .booking-trip-locations { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+/* Smaller airport meeting link under the location pair, so it no longer splits the two fields. */
+.airport-meeting-button--compact { display: inline-flex; align-self: flex-start; gap: 8px; padding: 8px 14px; min-height: 40px; border-radius: 12px; font-size: 14px; font-weight: 700; background: #ffdb3d; border: 0; }
+@media (hover: hover) { .airport-meeting-button--compact:hover { background: #f5ce24; } }
+.airport-meeting-button--compact svg { width: 16px; height: 16px; }
+@media (max-width: 480px) { .airport-meeting-button--compact { gap: 6px; padding: 8px 12px; font-size: 13px; } }
 /* Review window: required cancellation policy tick box (Dec 2026). */
 .booking-policy-agree {
   border: 2px solid var(--border);

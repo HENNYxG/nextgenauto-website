@@ -4627,21 +4627,22 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       </div>
                     </div>
                   </Field>
-                  <div className="booking-trip-location-field">
+                  {/* Pickup and return location stacked as one block (like the dates), with the airport meeting link under the pair. */}
+                  <div className="booking-trip-locations">
                   <Field label="Pickup location *" error={tripErrors.pickupLocation}>
                     <Select icon={MapPin} aria-invalid={!!tripErrors.pickupLocation} style={fieldErrorStyle(tripErrors.pickupLocation)} value={trip.pickupLocation} onChange={(event) => { setTripField({ pickupLocation: event.target.value }); setPickupLocation(event.target.value) }} className="h-11 w-full rounded-xl">
                       <option value="" disabled>Select pickup location</option>
                       {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', data.settings, trip.pickupDate)}</option>)}
                     </Select>
                   </Field>
-                  {airportPickup && <div className="mt-3 text-sm"><AirportMeetingButton /></div>}
-                  </div>
-                  <Field label="Return location *" error={tripErrors.returnLocation} className="booking-trip-location-field">
+                  <Field label="Return location *" error={tripErrors.returnLocation}>
                     <Select icon={MapPin} aria-invalid={!!tripErrors.returnLocation} style={fieldErrorStyle(tripErrors.returnLocation)} value={trip.returnLocation} onChange={(event) => setTripField({ returnLocation: event.target.value })} className="h-11 w-full rounded-xl">
                       <option value="" disabled>Select return location</option>
                       {dropoffLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'return', data.settings, trip.returnDate)}</option>)}
                     </Select>
                   </Field>
+                  {airportPickup && <AirportMeetingButton compact />}
+                  </div>
                   {needsPickupAccommodation && (
                       <Field full label="Pickup hotel name or Airbnb address *" error={tripErrors.pickupAccommodationName}
                         hint={trip.pickupAccommodationAddress && trip.pickupAccommodationAddress !== trip.pickupAccommodationName.trim() ? trip.pickupAccommodationAddress : undefined}>
