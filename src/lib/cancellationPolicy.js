@@ -3,7 +3,8 @@
 // tick the policy box before sending.
 export const cancellationPolicyVersion = '2026-12-15'
 export const freeCancellationDays = 7
-export const cancellationPolicySummary = 'Free cancellation until 7 days before pickup. After that, or if you book within 7 days of pickup, the fee is one day’s rental.'
+const sevenDayDayRateSummary = 'Free cancellation until 7 days before pickup. After that, or if you book within 7 days of pickup, the fee is one day’s rental.'
+export const cancellationPolicySummary = 'Free cancellation until 7 days before pickup. After that, or if you book within 7 days of pickup, the fee is one day’s rental (US$150 for pickups December 15 to January 31).'
 const fortyEightHourSummary = 'Cancel for free up to 48 hours before pickup. After that, the fee is one day’s rental.'
 const previousPolicySummary = 'Bookings made more than 7 days before pickup: free cancellation at least 72 hours before pickup. Bookings made more than 72 hours and up to 7 days before pickup: free cancellation at least 48 hours before pickup. Bookings made within 72 hours of pickup, and cancellations after the applicable deadline: one day’s rental plus tax.'
 
@@ -12,6 +13,7 @@ export function customerPolicyText(policies, localizedSummary = cancellationPoli
     .replace(/ *If already paid, the remaining amount is refunded\./g, '')
     .replace(previousPolicySummary, cancellationPolicySummary)
     .replace(fortyEightHourSummary, cancellationPolicySummary)
+    .replace(sevenDayDayRateSummary, cancellationPolicySummary)
     .replace('Free cancellation up to 48 hours before pickup. After that, the fee is one day’s rental.', cancellationPolicySummary)
     .replace('Free cancellation up to 48 hours before pickup.', cancellationPolicySummary)
     .replace(cancellationPolicySummary, localizedSummary)
