@@ -2328,7 +2328,7 @@ function Footer({ settings }) {
             </li>
             <li className="flex items-start gap-2">
               <Mail className="mt-0.5 h-4 w-4 shrink-0" />
-              <a href={`mailto:${settings.email}`} className="inline-block py-1 hover:text-foreground" onClick={() => trackContactIntent('email', 'footer')}>{settings.email}</a>
+              <a href={`mailto:${settings.email}`} className="inline-block py-1 hover:text-foreground" onClick={() => trackContactIntent('email', 'footer')}>{/* Lets a long address wrap after the @ on narrow footer columns (1024-wide laptops) instead of sticking out. */}{String(settings.email || '').split('@').map((part, index) => index === 0 ? part : <React.Fragment key={index}>@<wbr />{part}</React.Fragment>)}</a>
             </li>
           </ul>
         </div>
@@ -4647,7 +4647,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       <Field full label="Pickup hotel name or Airbnb address *" error={tripErrors.pickupAccommodationName}
                         hint={trip.pickupAccommodationAddress && trip.pickupAccommodationAddress !== trip.pickupAccommodationName.trim() ? trip.pickupAccommodationAddress : undefined}>
                         <AccommodationSearch inputComponent={Input} value={trip.pickupAccommodationName}
-                          placeholder="Enter a hotel name or street address"
+                          placeholder="Hotel name or street address"
                           onChange={text => setTripField({ pickupAccommodationName: text, pickupAccommodationAddress: typedStreetAddress(text) })}
                           onSelect={(name, address) => setTripField({ pickupAccommodationName: name, pickupAccommodationAddress: address })}
                           style={fieldErrorStyle(tripErrors.pickupAccommodationName)} />
@@ -4664,7 +4664,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       <Field full label="Return hotel name or Airbnb address *" error={tripErrors.returnAccommodationName}
                         hint={trip.returnAccommodationAddress && trip.returnAccommodationAddress !== trip.returnAccommodationName.trim() ? trip.returnAccommodationAddress : undefined}>
                         <AccommodationSearch inputComponent={Input} value={trip.returnAccommodationName}
-                          placeholder="Enter a hotel name or street address"
+                          placeholder="Hotel name or street address"
                           onChange={text => setTripField({ returnAccommodationName: text, returnAccommodationAddress: typedStreetAddress(text) })}
                           onSelect={(name, address) => setTripField({ returnAccommodationName: name, returnAccommodationAddress: address })}
                           style={fieldErrorStyle(tripErrors.returnAccommodationName)} />
