@@ -3,7 +3,7 @@
 // FAQ schema (src/seo.js), so crawlers and visitors read the same words.
 // Claims stay within the published benefits: free pickup options,
 // unlimited island mileage, 24-hour roadside assistance, Basic
-// Third-Party Liability and free cancellation up to 48 hours.
+// Third-Party Liability and free cancellation until 7 days before pickup.
 
 export const AIRPORT_PAGE_PATH = '/aruba-airport-car-rental'
 
@@ -20,7 +20,7 @@ export const airportPageContent = {
       { key: 'mileage', title: 'Unlimited mileage', desc: 'Drive from the airport to Eagle Beach, Arikok and the lighthouse without watching the odometer.' },
       { key: 'roadside', title: '24-hour roadside assistance', desc: 'Support is a message away if something unexpected happens on the road.' },
       { key: 'liability', title: 'Third-Party Liability included', desc: 'Basic Third-Party Liability comes with every booking.' },
-      { key: 'cancel', title: 'Free cancellation', desc: 'Cancel for free up to 48 hours before pickup.' },
+      { key: 'cancel', title: 'Free cancellation', desc: 'Cancel for free until 7 days before pickup.' },
       { key: 'family', title: 'Family-owned service', desc: 'A local Aruba team, fast replies and a real person waiting for you.' },
     ],
     stepsTitle: 'How airport pickup works',
@@ -51,7 +51,7 @@ export const airportPageContent = {
       ['What do I need to bring to pick up the car?', 'A valid driver’s license, matching ID or passport, and a payment method for the rental balance and security hold. The primary driver must be at least 21.'],
       ['Is mileage unlimited?', 'Yes. Every rental includes unlimited island mileage, plus 24-hour roadside assistance.'],
       ['Is insurance included?', 'Basic Third-Party Liability is included with every booking. Optional coverage to reduce your responsibility for damage to the rental car may be available at pickup.'],
-      ['Can I cancel my airport rental?', 'Yes. Cancel for free up to 48 hours before pickup. After that, the fee is one day’s rental.'],
+      ['Can I cancel my airport rental?', 'Yes. Cancel for free until 7 days before pickup. After that, or if you book within 7 days of pickup, the fee is one day’s rental.'],
     ],
     ctaTitle: 'Ready when you land',
     ctaText: 'Send your request in a few minutes. We confirm by email within 24 hours.',
@@ -68,7 +68,7 @@ export const airportPageContent = {
       { key: 'mileage', title: 'Kilometraje ilimitado', desc: 'Conduce del aeropuerto a Eagle Beach, Arikok y el faro sin mirar el odómetro.' },
       { key: 'roadside', title: 'Asistencia en carretera 24 horas', desc: 'Si algo inesperado ocurre en el camino, la ayuda está a un mensaje de distancia.' },
       { key: 'liability', title: 'Seguro a terceros incluido', desc: 'El seguro a terceros básico está incluido en cada reserva.' },
-      { key: 'cancel', title: 'Cancelación gratuita', desc: 'Cancela gratis hasta 48 horas antes de la recogida.' },
+      { key: 'cancel', title: 'Cancelación gratuita', desc: 'Cancela gratis hasta 7 días antes de la recogida.' },
       { key: 'family', title: 'Servicio familiar', desc: 'Un equipo local de Aruba, respuestas rápidas y una persona real esperándote.' },
     ],
     stepsTitle: 'Cómo funciona la recogida en el aeropuerto',
@@ -99,7 +99,7 @@ export const airportPageContent = {
       ['¿Qué necesito para recoger el auto?', 'Una licencia de conducir válida, documento de identidad o pasaporte y un método de pago para el saldo y la garantía. El conductor principal debe tener al menos 21 años.'],
       ['¿El kilometraje es ilimitado?', 'Sí. Cada alquiler incluye kilometraje ilimitado en la isla y asistencia en carretera 24 horas.'],
       ['¿El seguro está incluido?', 'El seguro a terceros básico está incluido en cada reserva. Al recoger el auto puede haber coberturas opcionales para reducir tu responsabilidad por daños al vehículo.'],
-      ['¿Puedo cancelar mi alquiler?', 'Sí. Cancela gratis hasta 48 horas antes de la recogida. Después, el cargo es de un día de alquiler.'],
+      ['¿Puedo cancelar mi alquiler?', 'Sí. Cancela gratis hasta 7 días antes de la recogida. Después, o si reservas con menos de 7 días de antelación, el cargo es de un día de alquiler.'],
     ],
     ctaTitle: 'Listo cuando aterrices',
     ctaText: 'Envía tu solicitud en pocos minutos. Te confirmamos por correo dentro de 24 horas.',
@@ -116,7 +116,7 @@ export const airportPageContent = {
       { key: 'mileage', title: 'Onbeperkt kilometers', desc: 'Rijd van de luchthaven naar Eagle Beach, Arikok en de vuurtoren zonder op de kilometerteller te letten.' },
       { key: 'roadside', title: '24-uurs pechhulp', desc: 'Gebeurt er onderweg iets onverwachts, dan is hulp één bericht ver weg.' },
       { key: 'liability', title: 'WA-verzekering inbegrepen', desc: 'Een basis WA-verzekering is bij elke boeking inbegrepen.' },
-      { key: 'cancel', title: 'Gratis annuleren', desc: 'Annuleer gratis tot 48 uur voor het ophalen.' },
+      { key: 'cancel', title: 'Gratis annuleren', desc: 'Annuleer gratis tot 7 dagen voor het ophalen.' },
       { key: 'family', title: 'Familiebedrijf', desc: 'Een lokaal team op Aruba, snelle antwoorden en een echt persoon die op u wacht.' },
     ],
     stepsTitle: 'Zo werkt ophalen op de luchthaven',
@@ -147,7 +147,7 @@ export const airportPageContent = {
       ['Wat heb ik nodig om de auto op te halen?', 'Een geldig rijbewijs, een bijpassend identiteitsbewijs of paspoort en een betaalmiddel voor het huurbedrag en de borg. De hoofdbestuurder moet minimaal 21 jaar zijn.'],
       ['Zijn de kilometers onbeperkt?', 'Ja. Elke huur is inclusief onbeperkt kilometers op het eiland en 24-uurs pechhulp.'],
       ['Is de verzekering inbegrepen?', 'Een basis WA-verzekering is bij elke boeking inbegrepen. Bij het ophalen kan een optionele dekking beschikbaar zijn om uw eigen risico voor schade aan de huurauto te verlagen.'],
-      ['Kan ik mijn huur annuleren?', 'Ja. Annuleer gratis tot 48 uur voor het ophalen. Daarna bedragen de kosten één huurdag.'],
+      ['Kan ik mijn huur annuleren?', 'Ja. Annuleer gratis tot 7 dagen voor het ophalen. Daarna, of als u binnen 7 dagen voor het ophalen boekt, bedragen de kosten één huurdag.'],
     ],
     ctaTitle: 'Klaar wanneer u landt',
     ctaText: 'Verstuur uw aanvraag in een paar minuten. We bevestigen binnen 24 uur per e-mail.',

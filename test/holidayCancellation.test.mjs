@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isHolidayPickup } from '../src/lib/cancellationPolicy.js'
+import { isHolidayPickup, needsPolicyAgreement } from '../src/lib/cancellationPolicy.js'
 
 test('holiday cancellation window is pickups Dec 15 through Jan 31', () => {
   for (const date of ['2026-12-15', '2026-12-23', '2026-12-31', '2027-01-01', '2027-01-31']) assert.equal(isHolidayPickup(date), true, date)
@@ -10,7 +10,15 @@ test('holiday cancellation window is pickups Dec 15 through Jan 31', () => {
 test('the booking form makes the customer tick the cancellation policy before sending', async () => {
   const { readFile } = await import('node:fs/promises')
   const source = await readFile(new URL('../src/main.jsx', import.meta.url), 'utf8')
-  assert.match(source, /<CancellationPolicyAgreement pickupDate=\{trip\.pickupDate\}/)
-  assert.match(source, /if \(!policyAgreed\) \{\s*setPolicyError\(true\)/)
-  assert.match(source, /cancellationPolicyAccepted: true/)
+  assert.match(source, /<CancellationPolicyAgreement pickupDate=\{trip\.pickupDate\} pickupTime=\{trip\.pickupTime\}/)
+  assert.match(source, /if \(policyRequired && !policyAgreed\) \{\s*setPolicyError\(true\)/)
+  assert.match(source, /cancellationPolicyAccepted: policyRequired \? true : undefined/)
+})
+
+test('the tick box is required for holiday pickups and for bookings made within 7 days of pickup', () => {
+  const bookedAt = new Date('2027-02-03T12:00:00-04:00')
+  assert.equal(needsPolicyAgreement({ pickupDate: '2027-02-08', pickupTime: '10:00', bookedAt }), true)
+  assert.equal(needsPolicyAgreement({ pickupDate: '2027-02-10', pickupTime: '12:00', bookedAt }), false)
+  assert.equal(needsPolicyAgreement({ pickupDate: '2027-02-20', pickupTime: '10:00', bookedAt }), false)
+  assert.equal(needsPolicyAgreement({ pickupDate: '2027-01-20', pickupTime: '10:00', bookedAt: new Date('2026-12-15T12:00:00-04:00') }), true)
 })

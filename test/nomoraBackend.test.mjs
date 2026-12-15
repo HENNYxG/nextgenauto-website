@@ -1518,5 +1518,5 @@ test('booking: a ticked cancellation policy box is written in the notes for the 
   const { backend, nomora } = backendWith()
   await backend.createBooking({ booking: { ...bookingInput, cancellationPolicyAccepted: true } })
   const body = nomora.calls.find((entry) => entry.path === 'class-booking').body
-  assert.match(body.customer.notes, /Cancellation policy agreed online: free up to 48h before pickup/)
+  assert.match(body.customer.notes, /Cancellation policy agreed online: booked within 7 days/)
 })

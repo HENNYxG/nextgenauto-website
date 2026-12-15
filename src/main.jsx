@@ -1,9 +1,9 @@
 import WhatsAppIcon from './WhatsAppIcon.jsx'
 import BookingAlerts from './BookingAlerts.jsx'
 import { availabilityWhatsappMessage } from './lib/availabilityContact.js'
-import BookingInformation, { AirportMeetingButton, CancellationPolicyDetails } from './BookingInformation.jsx'
+import BookingInformation, { AirportMeetingButton, CancellationPolicyDetails, freeCancellationDeadline } from './BookingInformation.jsx'
 import { accommodationDetails, typedStreetAddress, returnAccommodationErrors } from './lib/accommodationDetails.js'
-import { cancellationPolicySummary, isHolidayPickup } from './lib/cancellationPolicy.js'
+import { cancellationPolicySummary, isHolidayPickup, needsPolicyAgreement } from './lib/cancellationPolicy.js'
 import AccommodationSearch from './AccommodationSearch.jsx'
 import { tripUsesPassengerShuttle, OFFICE_RETURN, CRUISE_TERMINAL, pickupLocationOptions, dropoffLocationOptions, hasCruiseTerminal } from './lib/bookingLocations.js'
 import { luggageCountError } from './lib/luggageRequirements.js'
@@ -4039,7 +4039,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   async function confirmBooking() {
     if (!selectedCar) return
     if (!validateAppliedReferral() || !validateDriverAge() || !validateTripDetails() || !validateCustomerDetails() || !validateCurrentPrice()) return
-    if (!policyAgreed) {
+    const policyRequired = needsPolicyAgreement({ pickupDate: trip.pickupDate, pickupTime: trip.pickupTime })
+    if (policyRequired && !policyAgreed) {
       setPolicyError(true)
       // On phones the box can sit below the fold of the review window: bring
       // it into view so the red message is seen.
@@ -4106,7 +4107,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       paymentMethod: trip.paymentMethod,
       preferredLanguage: trip.preferredLanguage,
       notes: trip.notes.trim() || undefined,
-      cancellationPolicyAccepted: true,
+      cancellationPolicyAccepted: policyRequired ? true : undefined,
       pickupAccommodationName: needsPickupAccommodation ? trip.pickupAccommodationName || undefined : undefined,
       pickupAccommodationAddress: needsPickupAccommodation ? trip.pickupAccommodationAddress || undefined : undefined,
       ...accommodationDetails(trip),
@@ -4803,7 +4804,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               <span className="text-xl font-bold">{formatCurrency(grandTotal)}</span>
             </div>
           </div>
-          <CancellationPolicyAgreement pickupDate={trip.pickupDate} checked={policyAgreed} error={policyError} onChange={(checked) => { setPolicyAgreed(checked); if (checked) setPolicyError(false) }} />
+          <CancellationPolicyAgreement pickupDate={trip.pickupDate} pickupTime={trip.pickupTime} fee={quote.cancellationCharge ? formatCurrency(quote.cancellationCharge.total) : ''} checked={policyAgreed} error={policyError} onChange={(checked) => { setPolicyAgreed(checked); if (checked) setPolicyError(false) }} />
           <div className="booking-review-actions">
             <Button type="button" variant="outline" className="booking-review-back pill-button justify-start rounded-full" onClick={() => setReviewOpen(false)}>
               <ArrowLeft className="h-4 w-4" /> Review details
@@ -4819,23 +4820,37 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   )
 }
 
-// Required tick box in the review window: the customer agrees to the
-// cancellation policy that applies to their pickup date before sending.
-function CancellationPolicyAgreement({ pickupDate, checked, error, onChange }) {
+// Review window, just above Send. When there is no free cancellation (holiday
+// pickups, and bookings made within 7 days of pickup) the customer must tick
+// the box. Otherwise it shows the date until which they can cancel for free.
+function CancellationPolicyAgreement({ pickupDate, pickupTime, fee, checked, error, onChange }) {
   const holiday = isHolidayPickup(pickupDate)
+  const required = needsPolicyAgreement({ pickupDate, pickupTime })
   const locale = localeFromPath(window.location.pathname)
+  const deadline = freeCancellationDeadline({ pickupDate, pickupTime, locale })
+  const feeText = fee ? <strong>{fee}</strong> : <span>one day’s rental</span>
+  const policyLink = <a className="booking-policy-agree-link" href={`${localizedPath('/faqs', locale)}#cancellation-policy`} target="_blank" rel="noreferrer">Read the full cancellation policy</a>
+  if (!required) {
+    return (
+      <div className="booking-policy-agree is-free">
+        <p className="text-sm leading-6"><strong>Free cancellation until</strong> <strong className="booking-policy-deadline">{deadline}</strong> <span>(Aruba time)</span>.</p>
+        <p className="text-sm leading-6"><span>After that, the fee is</span> {feeText}{fee ? <span> (one day’s rental)</span> : null}.</p>
+        {policyLink}
+      </div>
+    )
+  }
   return (
-    <div className={classNames('booking-policy-agree', holiday && 'is-holiday', error && 'has-error')}>
+    <div className={classNames('booking-policy-agree', 'is-holiday', error && 'has-error')}>
       <div className="flex items-start gap-3">
         <input id="booking-policy-agree" type="checkbox" checked={checked} aria-invalid={error} aria-describedby={error ? 'booking-policy-agree-error' : undefined} onChange={(event) => onChange(event.target.checked)} className="mt-0.5 shrink-0 cursor-pointer accent-primary" />
         <label htmlFor="booking-policy-agree" className="cursor-pointer text-sm leading-6">
           <strong>I agree to the cancellation policy.</strong>{' '}
           {holiday
             ? <><span>My pickup is in the holiday season (December 15 to January 31), so the cancellation fee is</span> <strong>US$150</strong> <span>for any cancellation after my booking is confirmed.</span></>
-            : <span>Free cancellation up to 48 hours before pickup. After that, the fee is one day’s rental.</span>}
+            : <><span>My pickup is within 7 days, so free cancellation is not available. If I cancel or miss pickup, the fee is</span> {feeText}{fee ? <span> (one day’s rental)</span> : null}.</>}
         </label>
       </div>
-      <a className="booking-policy-agree-link" href={`${localizedPath('/faqs', locale)}#cancellation-policy`} target="_blank" rel="noreferrer">Read the full cancellation policy</a>
+      {policyLink}
       {error && <p id="booking-policy-agree-error" role="alert" className="booking-policy-agree-error">Please tick the box to agree to the cancellation policy.</p>}
     </div>
   )

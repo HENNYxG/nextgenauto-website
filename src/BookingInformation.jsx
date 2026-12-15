@@ -23,6 +23,14 @@ export function HolidayCancellationNotice({ className = '' }) {
   </div>
 }
 
+// "Jan 3, 2027, 10:00 AM" in the page's language, Aruba time; '' when there
+// is no free cancellation.
+export function freeCancellationDeadline({ pickupDate, pickupTime, locale }) {
+  const terms = cancellationTerms({ pickupDate, pickupTime: pickupTime || '08:00' })
+  if (!terms?.freeCancellationUntil) return ''
+  return new Intl.DateTimeFormat({ en: 'en-US', es: 'es-ES', nl: 'nl-NL' }[locale] || 'en-US', { timeZone: 'America/Aruba', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(terms.freeCancellationUntil))
+}
+
 export default function BookingInformation({ trip, settings, quote }) {
   const locale = localeFromPath(window.location.pathname)
   const t = value => translateText(value, locale)
@@ -38,15 +46,18 @@ export default function BookingInformation({ trip, settings, quote }) {
       <div className="rounded-2xl border border-border p-4"><h4 className="font-semibold">Security deposit</h4><p className="mt-2 text-sm leading-6"><strong className="rounded bg-primary/20 px-1">US$350</strong> <span>security deposit, always on a</span> <strong>credit card</strong>.</p><p className="mt-2 text-sm text-muted-foreground">The card must match the name on the reservation.</p></div>
     </div>
     {holiday && <HolidayCancellationNotice className="mt-4" />}
-    <details className="mt-4 border-t border-border pt-4 text-sm">
-      <summary className="cursor-pointer font-semibold">{t('Cancellation policy')}</summary>
+    {/* Shown open (not folded away), so the free-cancellation date is seen. */}
+    <div className="booking-cancellation-terms mt-4 border-t border-border pt-4 text-sm">
+      <h4 className="font-semibold">{t('Cancellation policy')}</h4>
       {holiday ? <p className="mt-2 leading-6">{t('Your pickup date is in the holiday season. The cancellation fee is')} <strong>US$150</strong> {t('for any cancellation after your booking is confirmed.')}</p> : <>
-      {deadline && <p className="mt-2 leading-6">{t('Cancel for free until')} <strong>{deadline}</strong> {t('(Aruba time)')}.</p>}
+      {deadline
+        ? <p className="mt-2 leading-6">{t('Cancel for free until')} <strong className="booking-policy-deadline">{deadline}</strong> {t('(Aruba time)')}.</p>
+        : <p className="mt-2 leading-6"><strong>Your pickup is within 7 days, so free cancellation is not available.</strong></p>}
       {fee && <p className="mt-2 leading-6">
         {t(deadline ? 'After that, the fee is' : 'If you cancel or miss pickup, the fee is')} <strong>{fee}</strong>{deadline ? t(', even if you miss pickup.') : '.'}
       </p>}
       </>}
-    </details>
+    </div>
     {trip.pickupLocation === AIRPORT_SHUTTLE_PICKUP && <div className="mt-5 text-sm font-semibold">
       <AirportMeetingButton />
     </div>}

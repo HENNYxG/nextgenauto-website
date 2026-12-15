@@ -661,7 +661,10 @@ export function createNomoraBackend({
     if (input.preferredLanguage === 'Dutch') lines.push('Preferred language: Dutch')
     // The customer ticked the cancellation policy box on the website.
     if (input.cancellationPolicyAccepted === true) {
-      lines.push(isHolidayPickup(input.pickupDate) ? 'Cancellation policy agreed online: holiday US$150 fee' : 'Cancellation policy agreed online: free up to 48h before pickup')
+      const terms = cancellationTerms({ pickupDate: input.pickupDate, pickupTime: input.pickupTime, bookedAt: now() })
+      lines.push(isHolidayPickup(input.pickupDate) ? 'Cancellation policy agreed online: holiday US$150 fee'
+        : terms?.cutoffHours === null ? 'Cancellation policy agreed online: booked within 7 days, no free cancellation (one day’s rental fee)'
+          : 'Cancellation policy agreed online: free until 7 days before pickup')
     }
     if (!input.customerWhatsapp && input.customerPhone) lines.push('Contact: phone, no WhatsApp')
     if (composed.missingItems.length) add('Not charged online, item missing in Nomora', composed.missingItems.join(', '))
