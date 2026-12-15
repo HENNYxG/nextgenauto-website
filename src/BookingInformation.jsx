@@ -56,7 +56,7 @@ export default function BookingInformation({ trip, settings, quote }) {
         ? <p className="mt-2 leading-6">{t('Cancel for free until')} <strong className="booking-policy-deadline">{deadline}</strong> {t('(Aruba time)')}.</p>
         : <p className="mt-2 leading-6"><strong>{t(holiday ? 'This is a last-minute booking in high season. Your pickup is within 7 days, so free cancellation is not available.' : 'Your pickup is within 7 days, so free cancellation is not available.')}</strong></p>}
       {fee && <p className="mt-2 leading-6">
-        {t(deadline ? 'After that, the fee is' : 'If you cancel or miss pickup, the fee is')} <strong>{fee}</strong>{deadline ? t(', even if you miss pickup.') : '.'}
+        {t(deadline ? 'After that, the fee is' : 'If you cancel, the fee is')} <strong>{fee}</strong>.
       </p>}
     </div>
     {trip.pickupLocation === AIRPORT_SHUTTLE_PICKUP && <div className="mt-5 text-sm font-semibold">
