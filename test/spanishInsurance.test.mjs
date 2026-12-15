@@ -26,7 +26,7 @@ test('the Spanish-only page lists only its own language in hreflang', () => {
   })
 })
 
-test('the insurance guide uses Mina\'s wording and the published terms', () => {
+test('the insurance guide uses the owner\'s wording and the published terms', () => {
   const text = JSON.stringify(spanishInsuranceContent)
   assert.match(text, /seguro a terceros/)
   assert.doesNotMatch(text, /responsabilidad civil/i)
@@ -59,14 +59,14 @@ test('the page answers "can I get better insurance?" first, honestly', () => {
   const text = JSON.stringify(first)
   // CDW is offered at pickup, not online (rental terms).
   assert.match(text, /al recoger el auto, no en la web/)
-  // Exclusions Mina named: single-vehicle and parking-lot damage.
+  // Exclusions the owner named: single-vehicle and parking-lot damage.
   assert.match(text, /un solo vehículo/)
   assert.match(text, /estacionamientos/)
   // Still says what CDW does protect against.
   assert.match(first.after, /pagas el costo total/)
 })
 
-test('CDW amounts are the same on every page and language (Mina, 13 Dec 2026: $1,500 cars, $3,000 SUVs, vans, jeeps)', async () => {
+test('CDW amounts are the same on every page and language (13 Dec 2026: $1,500 cars, $3,000 SUVs, vans, jeeps)', async () => {
   const files = ['../src/main.jsx', '../src/lib/i18n.js', '../src/spanishInsuranceContent.js']
   for (const file of files) {
     const source = await readFile(new URL(file, import.meta.url), 'utf8')

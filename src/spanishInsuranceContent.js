@@ -1,22 +1,22 @@
 // Spanish-only insurance page (/es/seguro).
-// Mina asked 2026-12-11 for a whole insurance section for Spanish-speaking
+// The owner asked 2026-12-11 for a whole insurance section for Spanish-speaking
 // customers, on the Spanish site only. English and Dutch visitors keep the
 // insurance part of the rental terms page; this route does not exist in /en or /nl.
 //
-// Mina's wording: third-party liability is "seguro a terceros" (never
+// The owner's wording: third-party liability is "seguro a terceros" (never
 // "responsabilidad civil"). Spanish copy uses tú.
 //
 // Every fact here comes from the published rental terms (src/main.jsx
 // insuranceTerms / rentalTerms, product rules L02/L03): basic third-party
 // cover included, possible US $250 deductible, optional CDW at pickup with
-// US $1,500 (cars) / $3,000 (SUVs, vans, jeeps) responsibility (Mina, 2026-12-13), the CDW exclusions, uncovered
+// US $1,500 (cars) / $3,000 (SUVs, vans, jeeps) responsibility (owner, 2026-12-13), the CDW exclusions, uncovered
 // items, credit card coverage, police/Forensys reporting. Do not add prices for
-// CDW or coverage limits here unless Mina confirms them.
-// Mina, 2026-12-13: Spanish-speaking customers keep asking why the site only
-// offers seguro a terceros and whether they can pick "better" insurance. She
+// CDW or coverage limits here unless the owner confirms them.
+// Owner, 2026-12-13: Spanish-speaking customers keep asking why the site only
+// offers seguro a terceros and whether they can pick "better" insurance. The owner
 // wants the page to say up front that no cover is "todo riesgo": even CDW has
 // many exclusions (single-vehicle and parking-lot damage, among others) and
-// most damage she sees is minor and below the CDW amount, so customers pay it
+// most damage the team sees is minor and below the CDW amount, so customers pay it
 // anyway. The page still says that without CDW a big loss is paid in full.
 // Shared by the React page (src/main.jsx) and the static SEO body (src/seo.js).
 
