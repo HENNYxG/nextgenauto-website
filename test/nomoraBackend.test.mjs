@@ -169,7 +169,7 @@ const quoteWithBaseRate = (baseRate) => ({
   ...threeDays,
   quote: { ...threeDays.quote, perUnitBreakdown: threeDays.quote.perUnitBreakdown.map((entry) => ({ ...entry, baseRate, effectiveRate: baseRate * 1.35 })) },
 })
-const baseRates = { Compact: 50, 'Mid-Size': 60 }
+const baseRates = { Compact: 50, 'Mid-Size': 59.5 }
 
 test('site data: Nomora cars, add-ons and service prices are laid over the stored content', async () => {
   // minPricePerDay is the cheapest long-rental tier; the cards show the
@@ -203,7 +203,7 @@ test('site data: Nomora cars, add-ons and service prices are laid over the store
   assert.equal(midSize.description, 'Stored mid-size description.', 'an empty Nomora text keeps the stored one')
   assert.equal(midSize.image, '/assets/fleet-mid-size.webp', 'no Nomora image keeps the stored one')
   assert.equal(midSize.seats, '5-7')
-  assert.equal(midSize.pricePerDay, 60)
+  assert.equal(midSize.pricePerDay, 60, 'a base rate with cents is shown in whole dollars, as Nomora bills it')
 
   // A class Nomora does not list (no cars yet) stays, with its stored content.
   const fullSize = overlaid.cars.find((car) => car.id === 'c3')
