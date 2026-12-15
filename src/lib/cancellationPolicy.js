@@ -29,12 +29,13 @@ export function cancellationTerms({ pickupDate, pickupTime = '08:00', bookedAt =
     bookedAt: new Date(bookingAt).toISOString(),
     cutoffHours,
     freeCancellationUntil: cutoffHours === null ? null : new Date(pickupAt - cutoffHours * 3600000).toISOString(),
-    lateCancellationCharge: 'pickup-day-vehicle-rate-before-referral-discounts-plus-tax',
+    lateCancellationCharge: isHolidayPickup(pickupDate) ? 'holiday-flat-usd-150' : 'pickup-day-vehicle-rate-before-referral-discounts-plus-tax',
   }
 }
 
-// Holiday season: pickups from December 15 through January 31 (any year) pay a
-// flat US$150 fee for any cancellation after the booking is confirmed.
+// High season: pickups from December 15 through January 31 (any year). Same
+// 7-day free window, but the fee is a flat US$150 instead of one day's rental
+// (Mina, Dec 15 2026).
 export const holidayCancellationFee = 150
 export function isHolidayPickup(pickupDate) {
   const monthDay = String(pickupDate || '').slice(5, 10)
@@ -42,9 +43,8 @@ export function isHolidayPickup(pickupDate) {
 }
 
 // The customer must tick the policy box when there is no free cancellation:
-// holiday pickups, and bookings made within 7 days of pickup.
+// bookings made within 7 days of pickup (in high season the fee is US$150).
 export function needsPolicyAgreement({ pickupDate, pickupTime, bookedAt = new Date() } = {}) {
-  if (isHolidayPickup(pickupDate)) return true
   const terms = cancellationTerms({ pickupDate, pickupTime: pickupTime || '08:00', bookedAt })
   return !!terms && terms.cutoffHours === null
 }

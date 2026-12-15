@@ -4828,13 +4828,15 @@ function CancellationPolicyAgreement({ pickupDate, pickupTime, fee, checked, err
   const required = needsPolicyAgreement({ pickupDate, pickupTime })
   const locale = localeFromPath(window.location.pathname)
   const deadline = freeCancellationDeadline({ pickupDate, pickupTime, locale })
-  const feeText = fee ? <strong>{fee}</strong> : <span>one day’s rental</span>
+  // High season (Dec 15 - Jan 31): a flat US$150 instead of one day's rental.
+  const feeText = holiday ? <strong>US$150</strong> : fee ? <strong>{fee}</strong> : <span>one day’s rental</span>
+  const feeNote = holiday ? <span> (high season fee)</span> : fee ? <span> (one day’s rental)</span> : null
   const policyLink = <a className="booking-policy-agree-link" href={`${localizedPath('/faqs', locale)}#cancellation-policy`} target="_blank" rel="noreferrer">Read the full cancellation policy</a>
   if (!required) {
     return (
       <div className="booking-policy-agree is-free">
         <p className="text-sm leading-6"><strong>Free cancellation until</strong> <strong className="booking-policy-deadline">{deadline}</strong> <span>(Aruba time)</span>.</p>
-        <p className="text-sm leading-6"><span>After that, the fee is</span> {feeText}{fee ? <span> (one day’s rental)</span> : null}.</p>
+        <p className="text-sm leading-6"><span>After that, the fee is</span> {feeText}{feeNote}.</p>
         {policyLink}
       </div>
     )
@@ -4846,8 +4848,8 @@ function CancellationPolicyAgreement({ pickupDate, pickupTime, fee, checked, err
         <label htmlFor="booking-policy-agree" className="cursor-pointer text-sm leading-6">
           <strong>I agree to the cancellation policy.</strong>{' '}
           {holiday
-            ? <><span>My pickup is in the holiday season (December 15 to January 31), so the cancellation fee is</span> <strong>US$150</strong> <span>for any cancellation after my booking is confirmed.</span></>
-            : <><span>My pickup is within 7 days, so free cancellation is not available. If I cancel or miss pickup, the fee is</span> {feeText}{fee ? <span> (one day’s rental)</span> : null}.</>}
+            ? <><span>This is a last-minute booking in high season (December 15 to January 31): my pickup is within 7 days, so free cancellation is not available. If I cancel or miss pickup, the fee is</span> <strong>US$150</strong>.</>
+            : <><span>My pickup is within 7 days, so free cancellation is not available. If I cancel or miss pickup, the fee is</span> {feeText}{feeNote}.</>}
         </label>
       </div>
       {policyLink}

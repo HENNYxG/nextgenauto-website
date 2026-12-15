@@ -1,6 +1,6 @@
 import React from 'react'
 import { MapPin, ArrowUpRight } from 'lucide-react'
-import { cancellationPolicySummary, cancellationTerms, customerPolicyText, isHolidayPickup } from './lib/cancellationPolicy.js'
+import { cancellationPolicySummary, cancellationTerms, customerPolicyText, holidayCancellationFee, isHolidayPickup } from './lib/cancellationPolicy.js'
 import { localeFromPath, localizedPath, translateText } from './lib/i18n.js'
 import { AIRPORT_SHUTTLE_PICKUP } from './lib/airportFlight.js'
 
@@ -19,7 +19,7 @@ export function CancellationPolicyDetails() {
 export function HolidayCancellationNotice({ className = '' }) {
   return <div className={'rounded-2xl border-2 border-primary bg-primary/15 p-4 text-sm leading-6 text-foreground ' + className}>
     <p className="text-xs font-bold uppercase tracking-wider">Holiday cancellation policy</p>
-    <p className="mt-1">For pickups between <strong>December 15 and January 31</strong>, the cancellation fee is <strong>US$150</strong> for any cancellation after your booking is confirmed. Free cancellation is not available for these dates.</p>
+    <p className="mt-1">For pickups between <strong>December 15 and January 31</strong>, the cancellation fee is <strong>US$150</strong> instead of one day’s rental. Free cancellation is available until 7 days before pickup. Bookings made within 7 days of pickup are last-minute bookings and pay the US$150 for any cancellation after the booking is confirmed.</p>
   </div>
 }
 
@@ -36,8 +36,9 @@ export default function BookingInformation({ trip, settings, quote }) {
   const t = value => translateText(value, locale)
   const terms = cancellationTerms({ pickupDate: trip.pickupDate, pickupTime: trip.pickupTime })
   const deadline = terms?.freeCancellationUntil && new Intl.DateTimeFormat({ en: 'en-US', es: 'es-ES', nl: 'nl-NL' }[locale], { timeZone: 'America/Aruba', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(terms.freeCancellationUntil))
-  const fee = quote.cancellationCharge && `US$${quote.cancellationCharge.total.toFixed(2)}`
   const holiday = isHolidayPickup(trip.pickupDate)
+  // High season (Dec 15 - Jan 31): a flat US$150 instead of one day's rental.
+  const fee = holiday ? `US$${holidayCancellationFee}` : quote.cancellationCharge && `US$${quote.cancellationCharge.total.toFixed(2)}`
   return <section className="rounded-3xl border border-border bg-card p-6 sm:p-8" aria-label={t('Before you send your request')}>
     <h3 className="text-xl font-bold">Before you send your request</h3>
     <p className="mt-3 text-sm leading-6"><strong>Your reservation is pending review.</strong> We’ll email you within 24 hours after checking availability and your trip details.</p>
@@ -49,14 +50,12 @@ export default function BookingInformation({ trip, settings, quote }) {
     {/* Shown open (not folded away), so the free-cancellation date is seen. */}
     <div className="booking-cancellation-terms mt-4 border-t border-border pt-4 text-sm">
       <h4 className="font-semibold">{t('Cancellation policy')}</h4>
-      {holiday ? <p className="mt-2 leading-6">{t('Your pickup date is in the holiday season. The cancellation fee is')} <strong>US$150</strong> {t('for any cancellation after your booking is confirmed.')}</p> : <>
       {deadline
         ? <p className="mt-2 leading-6">{t('Cancel for free until')} <strong className="booking-policy-deadline">{deadline}</strong> {t('(Aruba time)')}.</p>
-        : <p className="mt-2 leading-6"><strong>Your pickup is within 7 days, so free cancellation is not available.</strong></p>}
+        : <p className="mt-2 leading-6"><strong>{t(holiday ? 'This is a last-minute booking in high season: your pickup is within 7 days, so free cancellation is not available.' : 'Your pickup is within 7 days, so free cancellation is not available.')}</strong></p>}
       {fee && <p className="mt-2 leading-6">
         {t(deadline ? 'After that, the fee is' : 'If you cancel or miss pickup, the fee is')} <strong>{fee}</strong>{deadline ? t(', even if you miss pickup.') : '.'}
       </p>}
-      </>}
     </div>
     {trip.pickupLocation === AIRPORT_SHUTTLE_PICKUP && <div className="mt-5 text-sm font-semibold">
       <AirportMeetingButton />

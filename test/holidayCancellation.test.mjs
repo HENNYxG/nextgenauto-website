@@ -15,10 +15,12 @@ test('the booking form makes the customer tick the cancellation policy before se
   assert.match(source, /cancellationPolicyAccepted: policyRequired \? true : undefined/)
 })
 
-test('the tick box is required for holiday pickups and for bookings made within 7 days of pickup', () => {
+test('the tick box is required for bookings made within 7 days of pickup, high season included', () => {
   const bookedAt = new Date('2027-02-03T12:00:00-04:00')
   assert.equal(needsPolicyAgreement({ pickupDate: '2027-02-08', pickupTime: '10:00', bookedAt }), true)
   assert.equal(needsPolicyAgreement({ pickupDate: '2027-02-10', pickupTime: '12:00', bookedAt }), false)
   assert.equal(needsPolicyAgreement({ pickupDate: '2027-02-20', pickupTime: '10:00', bookedAt }), false)
-  assert.equal(needsPolicyAgreement({ pickupDate: '2027-01-20', pickupTime: '10:00', bookedAt: new Date('2026-12-15T12:00:00-04:00') }), true)
+  // High season: booked early gets the same 7-day free window; booked within 7 days must tick.
+  assert.equal(needsPolicyAgreement({ pickupDate: '2027-01-20', pickupTime: '10:00', bookedAt: new Date('2026-12-15T12:00:00-04:00') }), false)
+  assert.equal(needsPolicyAgreement({ pickupDate: '2026-12-20', pickupTime: '10:00', bookedAt: new Date('2026-12-15T12:00:00-04:00') }), true)
 })
