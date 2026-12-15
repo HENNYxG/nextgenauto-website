@@ -9,22 +9,24 @@ export function AirportMeetingButton({ compact = false }) {
   return <a className={compact ? 'airport-meeting-button airport-meeting-button--compact' : 'airport-meeting-button'} target="_blank" rel="noreferrer" href={`${localizedPath('/faqs', locale)}#pickup-instructions`}><MapPin aria-hidden="true" /><span>Where to meet for airport pickup</span><ArrowUpRight aria-hidden="true" /></a>
 }
 
+// The FAQ and Rental Terms text, with the key words in bold (Mina, Dec 15 2026).
+// Each piece is translated on its own (see i18n.js).
 export function CancellationPolicyDetails() {
   return <div className="space-y-4 text-sm leading-6">
-    <p>{translateText(cancellationPolicySummary, localeFromPath(window.location.pathname))}</p>
+    <p><span>Cancel for free until</span> <strong>7 days before pickup</strong>. <span>After that, or if you book within 7 days of pickup, the fee is</span> <strong>one day’s rental</strong> (<strong>US$150</strong> <span>for pickups December 15 to January 31).</span></p>
     <HolidayCancellationNotice />
   </div>
 }
 
+// High season box: last-minute bookings first, since most December bookings
+// are made within a week of pickup.
 export function HolidayCancellationNotice({ className = '' }) {
   return <div className={'rounded-2xl border-2 border-primary bg-primary/15 p-4 text-sm leading-6 text-foreground ' + className}>
-    <p className="text-xs font-bold uppercase tracking-wider">Holiday cancellation policy</p>
-    <p className="mt-1">For pickups between <strong>December 15 and January 31</strong>, the cancellation fee is <strong>US$150</strong> instead of one day’s rental. Free cancellation is available until 7 days before pickup. Bookings made within 7 days of pickup are last-minute bookings and pay the US$150 for any cancellation after the booking is confirmed.</p>
+    <p className="text-xs font-bold uppercase tracking-wider">High season: Dec 15 to Jan 31</p>
+    <p className="mt-1"><strong>Last-minute bookings</strong> <span>(made within 7 days of pickup) pay a</span> <strong>US$150</strong> <span>fee for any cancellation. Bookings made earlier cancel for free until 7 days before pickup, then the fee is</span> <strong>US$150</strong>.</p>
   </div>
 }
 
-// "Jan 3, 2027, 10:00 AM" in the page's language, Aruba time; '' when there
-// is no free cancellation.
 export function freeCancellationDeadline({ pickupDate, pickupTime, locale }) {
   const terms = cancellationTerms({ pickupDate, pickupTime: pickupTime || '08:00' })
   if (!terms?.freeCancellationUntil) return ''
@@ -54,7 +56,7 @@ export default function BookingInformation({ trip, settings, quote }) {
         ? <p className="mt-2 leading-6">{t('Cancel for free until')} <strong className="booking-policy-deadline">{deadline}</strong> {t('(Aruba time)')}.</p>
         : <p className="mt-2 leading-6"><strong>{t(holiday ? 'This is a last-minute booking in high season. Your pickup is within 7 days, so free cancellation is not available.' : 'Your pickup is within 7 days, so free cancellation is not available.')}</strong></p>}
       {fee && <p className="mt-2 leading-6">
-        {t(deadline ? 'After that, the fee is' : 'If you cancel or miss pickup, the fee is')} <strong>{fee}</strong>{deadline ? t(', even if you miss pickup.') : '.'}
+        {t(deadline ? 'After that, the fee is' : 'If you cancel, the fee is')} <strong>{fee}</strong>.
       </p>}
     </div>
     {trip.pickupLocation === AIRPORT_SHUTTLE_PICKUP && <div className="mt-5 text-sm font-semibold">
