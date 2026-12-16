@@ -101,7 +101,8 @@ import {
   Wifi,
   X,
 } from 'lucide-react'
-import { AsYouType, getCountries, getCountryCallingCode, getExampleNumber, isValidPhoneNumber, parsePhoneNumberFromString } from 'libphonenumber-js'
+import { AsYouType, getCountries, getCountryCallingCode, getExampleNumber } from 'libphonenumber-js/max'
+import { parseCustomerPhone, phoneDraft } from './lib/phone.js'
 import examples from 'libphonenumber-js/mobile/examples'
 import { heroJpg, heroJpgSrcSet, heroLandscapeMedia, heroLandscapeSizes, heroLandscapeSrcSet, heroPortraitMedia, heroPortraitSizes, heroPortraitSrcSet } from './heroImage.js'
 
@@ -788,6 +789,7 @@ function phoneExampleFor(country) {
 }
 
 function formatNationalPhone(country, value) {
+  if (!country || !/^[\d\s()./-]*$/.test(value) || onlyDigits(value).startsWith('00')) return value
   const digits = onlyDigits(value)
   if (!digits) return ''
   try {
@@ -800,20 +802,6 @@ function formatNationalPhone(country, value) {
 
 function countryNameFor(country) {
   return countryOption(country)?.name || country
-}
-
-function fullPhone(code, number) {
-  const digits = onlyDigits(number)
-  return digits ? `${code} ${digits}` : ''
-}
-
-function fullPhoneForCountry(country, number) {
-  return fullPhone(countryOption(country)?.callingCode || '', number)
-}
-
-function isValidNationalPhone(value, country) {
-  const digits = onlyDigits(value)
-  return digits.length > 0 && isValidPhoneNumber(digits, country)
 }
 
 function fieldErrorStyle(error) {
@@ -1485,11 +1473,11 @@ function CountryCodePicker({ value, onChange, disabled, error, options = country
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
       }}
-      style={{ width: 210 }}
+      style={{ width: 100, flexShrink: 0 }}
     >
       <button
         type="button"
-        aria-label={label}
+        aria-label={selected ? `${label}: ${selected.name} ${selected.callingCode}` : label}
         aria-expanded={open}
         disabled={disabled}
         onClick={() => {
@@ -1498,19 +1486,19 @@ function CountryCodePicker({ value, onChange, disabled, error, options = country
             setQuery('')
           }
         }}
-        className="flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-input bg-background px-3 py-2 text-left text-sm shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex h-11 w-full items-center justify-between gap-1 rounded-xl border border-input bg-background px-2 py-2 text-left text-sm shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
         style={error ? { borderColor: '#ef4444' } : undefined}
       >
-        <span className="flex min-w-0 items-center gap-2">
+        <span className="flex min-w-0 items-center gap-1">
           {selected && <span style={{ fontSize: 18 }}>{countryFlag(selected.country)}</span>}
-          <span className="truncate font-medium">{selected?.callingCode || 'Select country'}</span>
+          <span className="truncate font-medium">{selected?.callingCode || '🌐 +'}</span>
         </span>
         <span className="text-muted-foreground">⌄</span>
       </button>
       {open && (
-        <div className="absolute left-0 z-50 mt-2 w-full overflow-hidden rounded-2xl border border-border bg-card shadow-xl" style={{ width: 330, maxWidth: 'calc(100vw - 2rem)' }}>
+        <div className="absolute left-0 z-50 mt-2 w-full overflow-hidden rounded-2xl border border-border bg-card shadow-xl" style={{ width: 330, maxWidth: 'calc(100vw - 6rem)' }}>
           <div className="border-b border-border p-3">
-            <div className="flex items-center gap-2 rounded-xl border border-input bg-background px-3 py-2">
+            <div className="flex items-center gap-1 rounded-xl border border-input bg-background px-2 py-2">
               <Search className="h-4 w-4 text-muted-foreground" />
               <input
                 autoFocus
@@ -3435,10 +3423,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     firstName: '',
     lastName: '',
     email: '',
-    whatsappCountry: 'US',
+    whatsappCountry: '',
     whatsappPhone: '',
     noWhatsapp: false,
-    phoneCountry: 'US',
+    phoneCountry: '',
     phone: '',
     driverAge: params.get('driverAge') || '',
   })
@@ -3727,33 +3715,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   function setBookingPhone(field, countryField, value) {
-    if (value.trimStart().startsWith('+')) {
-      const parser = new AsYouType()
-      parser.input(value)
-      const parsed = parser.getNumber()
-      if (parsed?.country && parsed.isPossible() && parsed.number === '+' + onlyDigits(value)) {
-        setCustomerField({ [countryField]: parsed.country, [field]: parsed.nationalNumber })
-        return
-      }
-      setCustomerField({ [field]: value.trimStart() })
-      return
-    }
-    setCustomerField({ [field]: onlyDigits(value) })
-  }
-
-  function pasteBookingPhone(event, field, countryField) {
-    const text = event.clipboardData.getData('text').trim()
-    const input = event.currentTarget
-    if (input.value && (input.selectionStart !== 0 || input.selectionEnd !== input.value.length)) return
-    if (!text || /[^+()0-9.\s-]/.test(text)) return
-    const digits = onlyDigits(text)
-    const national = parsePhoneNumberFromString(digits, customer[countryField])
-    if (!text.startsWith('+') && national?.isValid() && national.nationalNumber === digits) return
-    const international = parsePhoneNumberFromString('+' + digits)
-    if (international?.country && international.isValid() && international.number === '+' + digits) {
-      event.preventDefault()
-      setCustomerField({ [countryField]: international.country, [field]: international.nationalNumber })
-    }
+    const draft = phoneDraft(value)
+    setCustomerField({ [field]: draft.value, ...(draft.country && { [countryField]: draft.country }) })
   }
 
   function setCustomerField(patch, clearKeys = Object.keys(patch)) {
@@ -3891,7 +3854,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         errors.whatsappPhone = 'WhatsApp phone is required.'
       } else if (!whatsappCountry) {
         errors.whatsappPhone = 'Choose the country for this phone number.'
-      } else if (customer.whatsappPhone.startsWith('+') || !isValidNationalPhone(customer.whatsappPhone, whatsappCountry)) {
+      } else if (!parseCustomerPhone(customer.whatsappPhone, whatsappCountry)) {
         errors.whatsappPhone = `Enter a valid WhatsApp number for ${countryNameFor(whatsappCountry)}${whatsappExample ? `, for example ${whatsappExample}` : ''}.`
       }
     }
@@ -3900,7 +3863,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         errors.phone = 'Phone number is required when WhatsApp is not available.'
       } else if (!phoneCountry) {
         errors.phone = 'Choose the country for this phone number.'
-      } else if (customer.phone.startsWith('+') || !isValidNationalPhone(customer.phone, phoneCountry)) {
+      } else if (!parseCustomerPhone(customer.phone, phoneCountry)) {
         errors.phone = `Enter a valid phone number for ${countryNameFor(phoneCountry)}${phoneExample ? `, for example ${phoneExample}` : ''}.`
       }
     }
@@ -4093,8 +4056,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       customerFirstName: customer.firstName,
       customerLastName: customer.lastName,
       customerEmail: customer.email,
-      customerWhatsapp: customer.noWhatsapp ? undefined : fullPhoneForCountry(whatsappCountry, customer.whatsappPhone),
-      customerPhone: customer.noWhatsapp ? fullPhoneForCountry(phoneCountry, customer.phone) : undefined,
+      customerWhatsapp: customer.noWhatsapp ? undefined : parseCustomerPhone(customer.whatsappPhone, whatsappCountry)?.number,
+      customerPhone: customer.noWhatsapp ? parseCustomerPhone(customer.phone, phoneCountry)?.number : undefined,
       driverAge: customer.driverAge || undefined,
       flightArrivalDate: trip.flightArrivalDate || undefined,
       flightArrivalTime: trip.flightArrivalTime || undefined,
@@ -4496,8 +4459,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   <Input type="email" value={customer.email} onChange={(event) => setCustomerField({ email: event.target.value })} maxLength="255" style={fieldErrorStyle(customerErrors.email)} />
                 </Field>
 
-                <Field label="WhatsApp phone *" full error={customerErrors.whatsappPhone} hint={customer.noWhatsapp ? undefined : 'Different country? Tap the flag.'}>
-                  <div className="flex flex-col gap-2 sm:flex-row">
+                <Field label="WhatsApp phone *" full error={customerErrors.whatsappPhone} hint={customer.noWhatsapp ? undefined : 'Choose a country or enter the full number starting with +.'}>
+                  <div className="flex gap-2">
                     <CountryCodePicker
                       options={bookingCountryOptions}
                       value={whatsappCountry}
@@ -4511,12 +4474,12 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     />
                     <Input
                       aria-label="WhatsApp phone number"
+                      type="tel"
                       inputMode="tel"
                       disabled={customer.noWhatsapp}
-                      value={!whatsappCountry || customer.whatsappPhone.startsWith('+') ? customer.whatsappPhone : formatNationalPhone(whatsappCountry, customer.whatsappPhone)}
-                      onPaste={(event) => pasteBookingPhone(event, 'whatsappPhone', 'whatsappCountry')}
+                      value={formatNationalPhone(whatsappCountry, customer.whatsappPhone)}
                       onChange={(event) => setBookingPhone('whatsappPhone', 'whatsappCountry', event.target.value)}
-                      className="h-11 rounded-xl"
+                      className="h-11 min-w-0 rounded-xl px-2"
                       placeholder={!whatsappCountry ? 'Phone number' : whatsappExample ? `Example: ${whatsappExample}` : `${whatsappDigits} digit number`}
                       style={fieldErrorStyle(customerErrors.whatsappPhone)}
                     />
@@ -4535,8 +4498,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     <span id="booking-no-whatsapp-label">I don't have WhatsApp</span>
                   </div>
                 </div>
-                <Field label={customer.noWhatsapp ? 'Phone number *' : 'Phone number'} full error={customerErrors.phone} hint={customer.noWhatsapp ? 'Different country? Tap the flag.' : 'Only required if you do not have WhatsApp.'}>
-                  <div className="flex flex-col gap-2 sm:flex-row">
+                <Field label={customer.noWhatsapp ? 'Phone number *' : 'Phone number'} full error={customerErrors.phone} hint={customer.noWhatsapp ? 'Choose a country or enter the full number starting with +.' : 'Only required if you do not have WhatsApp.'}>
+                  <div className="flex gap-2">
                     <CountryCodePicker
                       options={bookingCountryOptions}
                       value={phoneCountry}
@@ -4550,12 +4513,12 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     />
                     <Input
                       aria-label="Phone number"
+                      type="tel"
                       inputMode="tel"
                       disabled={!customer.noWhatsapp}
-                      value={!phoneCountry || customer.phone.startsWith('+') ? customer.phone : formatNationalPhone(phoneCountry, customer.phone)}
-                      onPaste={(event) => pasteBookingPhone(event, 'phone', 'phoneCountry')}
+                      value={formatNationalPhone(phoneCountry, customer.phone)}
                       onChange={(event) => setBookingPhone('phone', 'phoneCountry', event.target.value)}
-                      className="h-11 rounded-xl"
+                      className="h-11 min-w-0 rounded-xl px-2"
                       placeholder={!phoneCountry ? 'Phone number' : phoneExample ? `Example: ${phoneExample}` : `${phoneDigits} digit number`}
                       style={fieldErrorStyle(customerErrors.phone)}
                     />
@@ -5525,10 +5488,10 @@ function ContactPage({ data }) {
   const { phone: publicPhone, whatsappHref } = useSiteContact()
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
-  const [whatsappCountry, setWhatsappCountry] = useState('US')
+  const [whatsappCountry, setWhatsappCountry] = useState('')
   const [whatsappPhone, setWhatsappPhone] = useState('')
   const [noWhatsapp, setNoWhatsapp] = useState(false)
-  const [phoneCountry, setPhoneCountry] = useState('US')
+  const [phoneCountry, setPhoneCountry] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
@@ -5537,10 +5500,11 @@ function ContactPage({ data }) {
   const [sentTo, setSentTo] = useState('')
   async function submit(event) {
     event.preventDefault()
-    const contactNumber = noWhatsapp
-      ? fullPhoneForCountry(phoneCountry, phone)
-      : fullPhoneForCountry(whatsappCountry, whatsappPhone)
-    if (!firstName || !lastName || !contactNumber || !email || !message) {
+    const contactNumber = parseCustomerPhone(
+      noWhatsapp ? phone : whatsappPhone,
+      noWhatsapp ? phoneCountry : whatsappCountry,
+    )?.number
+    if (!firstName || !lastName || !(noWhatsapp ? phone : whatsappPhone) || !email || !message) {
       data.toast('Please fill in all fields.', 'error')
       return
     }
@@ -5548,7 +5512,7 @@ function ContactPage({ data }) {
       data.toast('Please enter a valid email address.', 'error')
       return
     }
-    if (!isValidNationalPhone(noWhatsapp ? phone : whatsappPhone, noWhatsapp ? phoneCountry : whatsappCountry)) {
+    if (!contactNumber) {
       data.toast('Please enter a valid phone number.', 'error')
       return
     }
@@ -5628,23 +5592,24 @@ function ContactPage({ data }) {
             <Field label="Last name" id="last-name"><Input id="last-name" value={lastName} onChange={(event) => setLastName(event.target.value)} maxLength="80" /></Field>
           </div>
           <Field label="WhatsApp number">
-            <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="flex gap-2">
               <CountryCodePicker
                 value={whatsappCountry}
                 disabled={noWhatsapp}
                 label="WhatsApp country code"
-                onChange={(country) => {
-                  setWhatsappCountry(country)
-                  setWhatsappPhone((value) => onlyDigits(value).slice(0, phoneDigitsFor(country)))
-                }}
+                onChange={setWhatsappCountry}
               />
               <Input
-                inputMode="tel"
+                type="tel" inputMode="tel"
                 disabled={noWhatsapp}
                 aria-label="WhatsApp number"
                 value={formatNationalPhone(whatsappCountry, whatsappPhone)}
-                onChange={(event) => setWhatsappPhone(onlyDigits(event.target.value).slice(0, phoneDigitsFor(whatsappCountry)))}
-                placeholder={phoneExampleFor(whatsappCountry)}
+                onChange={(event) => {
+                  const draft = phoneDraft(event.target.value)
+                  if (draft.country) setWhatsappCountry(draft.country)
+                  setWhatsappPhone(draft.value)
+                }}
+                placeholder={whatsappCountry ? phoneExampleFor(whatsappCountry) : 'Phone number'}
                 className="h-11 rounded-xl"
               />
             </div>
@@ -5655,21 +5620,22 @@ function ContactPage({ data }) {
           </div>
           {noWhatsapp && (
             <Field label="Phone number">
-              <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="flex gap-2">
                 <CountryCodePicker
                   value={phoneCountry}
                   label="Phone country code"
-                  onChange={(country) => {
-                    setPhoneCountry(country)
-                    setPhone((value) => onlyDigits(value).slice(0, phoneDigitsFor(country)))
-                  }}
+                  onChange={setPhoneCountry}
                 />
                 <Input
-                  inputMode="tel"
+                  type="tel" inputMode="tel"
                   aria-label="Phone number"
                   value={formatNationalPhone(phoneCountry, phone)}
-                  onChange={(event) => setPhone(onlyDigits(event.target.value).slice(0, phoneDigitsFor(phoneCountry)))}
-                  placeholder={phoneExampleFor(phoneCountry)}
+                  onChange={(event) => {
+                    const draft = phoneDraft(event.target.value)
+                    if (draft.country) setPhoneCountry(draft.country)
+                    setPhone(draft.value)
+                  }}
+                  placeholder={phoneCountry ? phoneExampleFor(phoneCountry) : 'Phone number'}
                   className="h-11 rounded-xl"
                 />
               </div>

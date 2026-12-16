@@ -142,7 +142,7 @@ const bookingInput = {
   customerFirstName: 'Jane',
   customerLastName: 'Traveler',
   customerEmail: 'jane@example.com',
-  customerWhatsapp: '+1 555 123 4567',
+  customerWhatsapp: '+1 202 555 0174',
   driverAge: '34',
   flightArrivalDate: '2026-12-02',
   flightArrivalTime: '09:15',
@@ -686,7 +686,7 @@ test('booking: the request goes to class-booking with the mapped body and both h
       firstName: 'Jane',
       lastName: 'Traveler',
       email: 'jane@example.com',
-      phone: '+1 555 123 4567',
+      phone: '+12025550174',
       notes: [
         'Airline: American Airlines',
         'We travel with a toddler.',
@@ -749,7 +749,7 @@ test('booking: site rules, add-ons, promo, card fee, hotel addresses and Spanish
     pickupAccommodationAddress: 'J.E. Irausquin Blvd 250, Noord',
     returnAccommodationSameAsPickup: true,
     customerWhatsapp: undefined,
-    customerPhone: '+297 555 0000',
+    customerPhone: '00297 560 0000',
     driverAge: '22',
     paymentMethod: 'Credit',
     preferredLanguage: 'Spanish',
@@ -785,7 +785,7 @@ test('booking: site rules, add-ons, promo, card fee, hotel addresses and Spanish
   assert.equal(body.pickupAddress, 'Sunset Suites, J.E. Irausquin Blvd 250, Noord')
   assert.equal(body.returnAddress, 'Sunset Suites, J.E. Irausquin Blvd 250, Noord')
   assert.equal(body.language, 'es')
-  assert.equal(body.customer.phone, '+297 555 0000')
+  assert.equal(body.customer.phone, '+2975600000')
   assert.equal('flightNumber' in body, false)
   assert.equal(body.customer.notes, 'Contact: phone, no WhatsApp')
   assert.equal(body.customFields[NOMORA_BOOKING_FIELDS.driverAge], 22)
@@ -1229,6 +1229,8 @@ test('booking: the form checks still apply before anything is sent', async () =>
   const { backend, nomora } = backendWith()
   await assert.rejects(backend.createBooking({ booking: { ...bookingInput, customerEmail: '' } }), (error) => error.statusCode === 400 && /customerEmail/.test(error.message))
   await assert.rejects(backend.createBooking({ booking: { ...bookingInput, pickupDate: '2026-11-29', returnDate: '2026-11-30' } }), (error) => error.statusCode === 400)
+  await assert.rejects(backend.createBooking({ booking: { ...bookingInput, customerWhatsapp: '+31 0612345678' } }), (error) => error.statusCode === 400)
+  await assert.rejects(backend.createBooking({ booking: { ...bookingInput, customerWhatsapp: '', customerPhone: '0612345678' } }), (error) => error.statusCode === 400)
   await assert.rejects(backend.createBooking({ booking: { ...bookingInput, customerWhatsapp: '', customerPhone: '' } }), (error) => error.statusCode === 400 && error.message === NOMORA_MESSAGES.phoneRequired)
   await assert.rejects(backend.createBooking({ booking: { ...bookingInput, customerFirstName: 'Cher', customerLastName: '', customerName: 'Cher' } }), (error) => error.statusCode === 400)
   await assert.rejects(backend.createBooking({ booking: { ...bookingInput, referralCode: 'HOTELX', quotedVehicleDiscount: 99 } }), (error) => error.statusCode === 409 && error.message === NOMORA_MESSAGES.discountChanged)

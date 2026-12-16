@@ -87,7 +87,7 @@ const bookingPayload = {
     customerFirstName: 'Jane',
     customerLastName: 'Traveler',
     customerEmail: 'jane@example.com',
-    customerWhatsapp: '+1 555 123 4567',
+    customerWhatsapp: '+1 202 555 0174',
     driverAge: '34',
     passengerCount: 2,
     paymentMethod: 'Cash',

@@ -2,6 +2,7 @@
 // availability and bookings. The Worker builds one of these per request when
 // the NOMORA_BACKEND switch is on; with the switch off none of this code runs.
 
+import { parseCustomerPhone } from '../src/lib/phone.js'
 import { accommodationDetails } from '../src/lib/accommodationDetails.js'
 import { isLuggageTransferAddon } from '../src/lib/addonPricing.js'
 import { CRUISE_TERMINAL, hasCruiseTerminal } from '../src/lib/bookingLocations.js'
@@ -722,8 +723,10 @@ export function createNomoraBackend({
     const firstName = cleanLine(input.customerFirstName, 120) || cleanLine(input.customerName, 240).split(' ')[0] || ''
     const lastName = cleanLine(input.customerLastName, 120) || cleanLine(input.customerName, 240).split(' ').slice(1).join(' ')
     if (!firstName || !lastName) throw fail('First name and last name are required.', 400)
-    const phone = cleanLine(input.customerWhatsapp || input.customerPhone, 40)
-    if (!phone) throw fail(NOMORA_MESSAGES.phoneRequired, 400)
+    const contact = input.customerWhatsapp || input.customerPhone
+    if (!contact) throw fail(NOMORA_MESSAGES.phoneRequired, 400)
+    const phone = parseCustomerPhone(contact)?.number
+    if (!phone) throw fail('Enter a valid phone number with its country code.', 400)
     const hotelPickup = /hotel\/airbnb/i.test(input.pickupLocation || '')
     const hotelReturn = /hotel\/airbnb/i.test(input.returnLocation || '')
     const pickupAddress = hotelPickup ? joinedAddress(input.pickupAccommodationName, input.pickupAccommodationAddress) : null
