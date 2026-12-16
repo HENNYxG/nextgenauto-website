@@ -1491,7 +1491,7 @@ function CountryCodePicker({ value, onChange, disabled, error, options = country
       >
         <span className="flex min-w-0 items-center gap-1">
           {selected && <span style={{ fontSize: 18 }}>{countryFlag(selected.country)}</span>}
-          <span className="truncate font-medium">{selected?.callingCode || '🌐 +'}</span>
+          <span className="truncate font-medium">{selected?.callingCode || 'Country'}</span>
         </span>
         <span className="text-muted-foreground">⌄</span>
       </button>

@@ -1747,6 +1747,7 @@ const localizationGapFixes = [
   ['Previous month', 'Mes anterior', 'Vorige maand'],
   ['Next month', 'Mes siguiente', 'Volgende maand'],
   ['Select', 'Seleccionar', 'Selecteer'],
+  ['Country', 'País', 'Land'],
   ['Country code', 'Código de país', 'Landcode'],
   ['Search country or code', 'Busca un país o código', 'Zoek een land of code'],
   ['No countries found.', 'No se encontraron países.', 'Geen landen gevonden.'],
