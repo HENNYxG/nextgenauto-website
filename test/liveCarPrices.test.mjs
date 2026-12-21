@@ -124,8 +124,10 @@ test('the Worker serves car pages with Nomora prices when Nomora prices the site
   globalThis.fetch = async (input) => {
     const url = new URL(typeof input === 'string' ? input : input.url)
     const body = url.pathname.endsWith('/vehicle-classes')
-      ? { success: true, data: [{ slug: 'Compact', name: 'Compact', description: 'From Nomora.', image: '', seatRange: '5', minPricePerDay: 57, availableCount: 2, totalCount: 2, isAvailable: true }] }
-      : { error: 'not mocked' }
+      ? { success: true, data: [{ slug: 'Compact', name: 'Compact', description: 'From Nomora.', image: '', seatRange: '5', minPricePerDay: 45, availableCount: 2, totalCount: 2, isAvailable: true }] }
+      : url.pathname.endsWith('/pricing-quote')
+        ? { success: true, quote: { billingUnit: 'daily', perUnitBreakdown: [{ date: '2027-01-01', baseRate: 57, effectiveRate: 77 }] } }
+        : { error: 'not mocked' }
     return new Response(JSON.stringify(body), { status: body.error ? 404 : 200, headers: { 'Content-Type': 'application/json' } })
   }
   resetSharedNomoraCache()

@@ -6231,10 +6231,11 @@ body:has(.booking-flow) .whatsapp-default-label { display: none; }
    wraps onto a second line instead of being cut off with "...". */
 @media (min-width: 1024px) and (max-width: 1279px){.home-search-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (min-width: 1280px){.home-search-grid{grid-template-columns:minmax(0,2.2fr) repeat(4,minmax(0,1fr))}}
-@media (max-width: 1279px){
-  .home-search-grid .select-trigger{height:auto;min-height:3rem;padding-top:0.6rem;padding-bottom:0.6rem}
-  .home-search-grid .select-trigger-label{white-space:normal;overflow:visible}
-}
+/* On every screen width: on most computers the name fits on one line on
+   large screens, but with wider system fonts (e.g. Linux) the Spanish
+   "Aeropuerto de Aruba (AUA) (traslado)" was cut off with "..." on desktop. */
+.home-search-grid .select-trigger{height:auto;min-height:3rem;padding-top:0.6rem;padding-bottom:0.6rem}
+.home-search-grid .select-trigger-label{white-space:normal;overflow:visible}
 /* Booking steps: the same for the pickup and return choices, on every screen,
    so a long place name ("Oficina → traslado al aeropuerto") is never cut off. */
 .booking-flow .select-trigger{height:auto;min-height:2.75rem;padding-top:0.55rem;padding-bottom:0.55rem}
@@ -6410,3 +6411,56 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
 .spanish-insurance-table-row + .spanish-insurance-table-row { border-top: 1px solid rgba(15, 23, 42, 0.08); }
 .spanish-insurance-table-row dt { font-weight: 600; }
 .spanish-insurance-table-row dd { margin: 0; font-size: 1.15rem; font-weight: 800; white-space: nowrap; }
+
+/* Booking Trip details: pickup + return location as one stacked, full-width block (like the dates). */
+.booking-trip-details-grid .booking-trip-locations { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+/* Smaller airport meeting link under the location pair, so it no longer splits the two fields. */
+.airport-meeting-button--compact { display: inline-flex; align-self: flex-start; gap: 8px; padding: 8px 14px; min-height: 40px; border-radius: 12px; font-size: 14px; font-weight: 700; background: #ffdb3d; border: 0; }
+@media (hover: hover) { .airport-meeting-button--compact:hover { background: #f5ce24; } }
+.airport-meeting-button--compact svg { width: 16px; height: 16px; }
+@media (max-width: 480px) { .airport-meeting-button--compact { gap: 6px; padding: 8px 12px; font-size: 13px; } }
+/* Review window: required cancellation policy tick box (Dec 2026). */
+.booking-policy-agree {
+  border: 2px solid var(--border);
+  border-radius: 1rem;
+  padding: 1rem;
+  background: var(--card);
+}
+.booking-policy-agree.is-holiday {
+  border-color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 15%, transparent);
+}
+.booking-policy-agree.has-error {
+  border-color: #dc2626;
+}
+.booking-policy-agree-link {
+  display: inline-block;
+  margin-top: 0.5rem;
+  margin-left: 2.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.booking-policy-agree-error {
+  margin-top: 0.5rem;
+  margin-left: 2.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #dc2626;
+}
+#booking-policy-agree {
+  accent-color: #111;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.booking-policy-agree.is-free {
+  border-color: #16a34a;
+  background: #f0fdf4;
+}
+.booking-policy-agree.is-free .booking-policy-agree-link {
+  margin-left: 0;
+}
+.booking-policy-deadline {
+  white-space: nowrap;
+}

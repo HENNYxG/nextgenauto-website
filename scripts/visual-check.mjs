@@ -260,8 +260,22 @@ async function startServer() {
   throw new Error('vite preview did not start. Run `npm run build` first.\n' + log)
 }
 
+// Text width depends on the computer's own fonts (the site uses the system
+// font). GitHub's Linux machines use DejaVu Sans, which is wider than most.
+// To see here what GitHub sees: VISUAL_CHECK_FONT="DejaVu Sans".
+const forcedFont = process.env.VISUAL_CHECK_FONT || ''
+
 async function preparePage(context) {
   const page = await context.newPage()
+  if (forcedFont) {
+    await page.addInitScript((font) => {
+      document.addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style')
+        style.textContent = `body, body * { font-family: "${font}", sans-serif !important; }`
+        document.head.append(style)
+      })
+    }, forcedFont)
+  }
   // Live prices and cars come from the real site. Nothing is ever sent: every
   // non-GET request (booking requests, analytics events) is dropped, and so
   // are Google/Meta tracking scripts, so the check never shows up in GA4.

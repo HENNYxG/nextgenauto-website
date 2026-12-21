@@ -5,7 +5,7 @@
 import { accommodationDetails } from '../src/lib/accommodationDetails.js'
 import { isLuggageTransferAddon } from '../src/lib/addonPricing.js'
 import { CRUISE_TERMINAL, hasCruiseTerminal } from '../src/lib/bookingLocations.js'
-import { cancellationTerms } from '../src/lib/cancellationPolicy.js'
+import { cancellationTerms, isHolidayPickup } from '../src/lib/cancellationPolicy.js'
 import { hasLuggageCount } from '../src/lib/luggageRequirements.js'
 import { normalizePartners, normalizeReferralCode } from '../src/lib/referrals.js'
 import { isAfterHoursTime, validateRentalDates } from '../src/lib/rentalPricing.js'
@@ -257,6 +257,33 @@ export function createNomoraBackend({
       .filter((entry) => entry.vehicleClass)
   }
 
+  // The base daily rate of each class, as Nomora's price quote reports it
+  // (`baseRate`: the class's own daily rate, before seasons, demand, weekday
+  // multipliers and duration tiers). A rental of the class's minimum length,
+  // 30 days ahead, is quoted; only its base rate is read. A class whose quote
+  // fails is left out.
+  async function readRegularDailyRates(vehicleClasses, classes) {
+    const rates = new Map()
+    const day = new Date(now().getTime() + 30 * 24 * 60 * 60 * 1000)
+    const pickup = day.toISOString().slice(0, 10)
+    await Promise.all([...new Set(vehicleClasses)].map(async (vehicleClass) => {
+      const listed = (classes || []).find((entry) => entry?.slug === vehicleClass)
+      const days = Math.max(1, Math.round(Number(listed?.minRentalDays)) || 1)
+      const ret = new Date(day.getTime() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+      try {
+        const pricing = await readPricing({ vehicleClass, start: wallClock(pickup, '10:00'), end: wallClock(ret, '10:00'), pickupSlug: '', returnSlug: '' }, { ttlMs: CATALOGUE_TTL_MS })
+        const firstDay = (pricing?.quote?.perUnitBreakdown || []).find((entry) => entry?.date !== 'hourly')
+        const base = Number(firstDay?.baseRate)
+        // Nomora rounds a day's price to whole dollars ("whole" rounding):
+        // the Jeep's $212.50 three-day rate is billed as $213 a day.
+        if (Number.isFinite(base) && base > 0) rates.set(vehicleClass, Math.round(base))
+      } catch (error) {
+        logError('nomora_regular_rate_unavailable', { vehicleClass, reason: error?.message, status: error?.status })
+      }
+    }))
+    return rates
+  }
+
   // ── Catalogue ──────────────────────────────────────────────────────────
   // Takes the public site data and lays Nomora's cars, add-ons and service
   // prices over it. Settings text and the fields Nomora lacks stay as stored.
@@ -282,11 +309,16 @@ export function createNomoraBackend({
       return item && Number.isFinite(price) ? round2(price) : null
     }
     const under25Price = priceOf(NOMORA_RULE_ITEMS.under25)
+    const regularRates = await readRegularDailyRates(cars.map((entry) => entry.vehicleClass), classes)
 
     const nextCars = publicData.cars.map((car) => {
       const vehicleClass = nomoraClassForCar(car, config.classByCarId)
       const listed = (classes || []).find((entry) => entry?.slug === vehicleClass)
-      const lowest = Number(listed?.minPricePerDay)
+      // The card shows the class's regular one-day price (Nomora's base daily
+      // rate), never the cheapest long-rental tier: Nomora's minPricePerDay is
+      // that tier (the 28+ day rate) and read as the normal price on the
+      // homepage. With no base rate known, the stored price stays.
+      const regular = regularRates.get(vehicleClass)
       return {
         ...car,
         // Availability and date prices come from Nomora per request.
@@ -299,7 +331,7 @@ export function createNomoraBackend({
           description: String(listed.description || '').trim() || car.description,
           image: String(listed.image || '').trim() || car.image,
           seats: seatsFrom(listed.seatRange, car.seats),
-          pricePerDay: Number.isFinite(lowest) && lowest > 0 ? lowest : car.pricePerDay,
+          pricePerDay: Number.isFinite(regular) && regular > 0 ? regular : car.pricePerDay,
         } : {}),
       }
     })
@@ -659,6 +691,14 @@ export function createNomoraBackend({
     if (!pickupSlug) add('Pickup option', input.pickupLocation)
     if (!returnSlug) add('Return option', input.returnLocation)
     if (input.preferredLanguage === 'Dutch') lines.push('Preferred language: Dutch')
+    // The customer ticked the cancellation policy box on the website.
+    if (input.cancellationPolicyAccepted === true) {
+      const terms = cancellationTerms({ pickupDate: input.pickupDate, pickupTime: input.pickupTime, bookedAt: now() })
+      const holiday = isHolidayPickup(input.pickupDate)
+      lines.push(terms?.cutoffHours === null
+        ? `Cancellation policy agreed online: booked within 7 days, no free cancellation (${holiday ? 'high season US$150 fee' : 'one day’s rental fee'})`
+        : 'Cancellation policy agreed online: free until 7 days before pickup')
+    }
     if (!input.customerWhatsapp && input.customerPhone) lines.push('Contact: phone, no WhatsApp')
     if (composed.missingItems.length) add('Not charged online, item missing in Nomora', composed.missingItems.join(', '))
     // Luggage transfer the customer asked for that is not among the charged
