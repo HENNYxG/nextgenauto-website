@@ -1274,21 +1274,17 @@ function DateInput({ className = '', style, value, onChange, min, max, id, disab
 
   // The calendar is wider than a phone date field. Slide it left just enough
   // to stay inside the screen, so the next-month arrow is never cut off.
+  // Measure once per opening, from the field, which does not move. Measuring the
+  // calendar again after each slide never settles on phones with a fractional
+  // pixel ratio or page zoom, and that endless loop blanks the whole page.
   useLayoutEffect(() => {
-    if (!open) {
-      setPopoverShift(0)
-      return
-    }
-    const popover = popoverRef.current
-    if (!popover) return
+    if (!open || !rootRef.current || !popoverRef.current) return
     const margin = 8
     const viewportWidth = document.documentElement.clientWidth
-    const rect = popover.getBoundingClientRect()
-    const left = rect.left - popoverShift
-    const overflow = left + rect.width - (viewportWidth - margin)
-    const nextShift = overflow > 0 ? -Math.min(overflow, Math.max(0, left - margin)) : 0
-    if (nextShift !== popoverShift) setPopoverShift(nextShift)
-  }, [open, popoverShift])
+    const left = rootRef.current.getBoundingClientRect().left
+    const overflow = left + popoverRef.current.offsetWidth - (viewportWidth - margin)
+    setPopoverShift(overflow > 0 ? -Math.ceil(Math.min(overflow, Math.max(0, left - margin))) : 0)
+  }, [open])
 
   function selectDate(nextDate) {
     const nextValue = dateValue(nextDate)
