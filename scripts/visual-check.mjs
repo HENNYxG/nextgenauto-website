@@ -243,6 +243,53 @@ function inspectTruncation(scope) {
   return { problems, marks }
 }
 
+// Phones with a fractional pixel ratio, or with the page zoomed. Positions are
+// not whole pixels there, and in Dec 2026 that sent the calendar into an endless
+// loop that blanked the page. Playwright's emulated devices round positions, so
+// this needs a real browser window with a real scale factor.
+const SCALED_PHONES = [
+  { scale: 2.75, width: 360 },
+  { scale: 2.625, width: 375 },
+  { scale: 3.75, width: 384 },
+  { scale: 1.15, width: 390 },
+]
+
+async function checkScaledPhones(results) {
+  const scenarios = SCENARIOS.filter((s) => ['home', 'booking-dates'].includes(s.key) && (!only.length || only.includes(s.key)))
+  if (!scenarios.length) return
+  await Promise.all(SCALED_PHONES.map(async ({ scale, width }) => {
+    const browser = await chromium.launch({ args: [`--force-device-scale-factor=${scale}`, `--window-size=${width},800`] })
+    try {
+      for (const scenario of scenarios) {
+        const context = await browser.newContext({ viewport: null })
+        const page = await preparePage(context)
+        const crashes = []
+        page.on('pageerror', (error) => crashes.push(error.message.split(';')[0]))
+        const problems = []
+        try {
+          await scenario.setup(page, LOCALES[0])
+          const calendars = page.locator('.date-picker-trigger')
+          const count = await calendars.count()
+          if (!count) throw new Error('no calendar on the page')
+          for (let index = 0; index < count; index++) {
+            await calendars.nth(index).click({ timeout: 5000 })
+            await page.locator('.date-picker-popover').waitFor({ timeout: 3000 })
+            const found = await page.locator('.date-picker-popover').evaluate(inspectPopup, width)
+            problems.push(...found.problems.filter((p) => p.kind === 'off-screen'))
+            await page.keyboard.press('Escape')
+          }
+        } catch (error) {
+          problems.push({ kind: 'error', detail: `calendar did not open at ${width}px, scale ${scale} (${crashes[0] || error.message.split('\n')[0]})` })
+        }
+        if (problems.length) results.push({ scenario, device: DEVICES[0], locale: LOCALES[0], index: -1, name: { label: 'Calendars on scaled or zoomed phones', kind: 'page' }, problems, shot: null })
+        await context.close()
+      }
+    } finally {
+      await browser.close()
+    }
+  }))
+}
+
 // -------------------------------------------------------------------- runner
 
 async function startServer() {
@@ -443,6 +490,7 @@ async function run() {
         }
       }
     }))
+    await checkScaledPhones(results)
     const order = (r) => [SCENARIOS.indexOf(r.scenario), DEVICES.indexOf(r.device), LOCALES.indexOf(r.locale), r.index]
     results.sort((x, y) => { const a = order(x); const b = order(y); for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0 })
     failures.sort()
