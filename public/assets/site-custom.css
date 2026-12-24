@@ -6009,6 +6009,7 @@ button.admin-calendar-agenda-item:hover {
 @media (max-width: 1023px) {
   .booking-request-problem-page { display: none; }
   .booking-mobile-pricebar:has(.booking-request-problem) { flex-wrap: wrap; }
+  .booking-mobile-pricebar:has(.booking-request-problem) > div { flex: 1 1 0; }
   .booking-mobile-pricebar > .booking-request-problem { flex: 0 0 100%; flex-wrap: wrap; align-items: flex-start; }
   .booking-mobile-pricebar > .booking-request-problem .last-minute-pickup-action { width: 100%; }
 }
