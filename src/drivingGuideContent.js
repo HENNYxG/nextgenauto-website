@@ -37,6 +37,19 @@ export const drivingGuideContent = {
         paragraphs: [
           'Aruba drives on the right, and instead of traffic lights most main roads meet at roundabouts. The rule is simple: cars already on the roundabout have right of way. Slow down as you arrive, look to your left, and only enter when there is a gap.',
         ],
+        diagram: {
+          title: 'How to drive a two-lane roundabout',
+          alt: 'Two-lane roundabout seen from above. You arrive from the bottom. Cars already on the roundabout come from your left and go first. Take the right lane to turn right or go straight, and the left lane to turn left.',
+          firstLabel: ['This car', 'goes first'],
+          youLabel: ['You arrive', 'here'],
+          yield: 'Look left and wait for the cars already on the roundabout. Then go when there is a gap.',
+          exits: [
+            ['Turn right:', 'use the right lane, take the 1st exit.'],
+            ['Go straight:', 'use the right lane, take the 2nd exit.'],
+            ['Turn left:', 'use the left lane, take the 3rd exit.'],
+          ],
+          note: 'This is a typical roundabout. Some are different, so always follow the arrows painted on the road.',
+        },
         tips: [
           'Choose your lane before you enter. The bigger roundabouts, like the ones by the airport and at Las Americas, have painted arrows on the road showing which lane goes to which exit.',
           'Count the exits from your right: the first exit is on your right, the second is straight ahead.',
@@ -128,6 +141,19 @@ export const drivingGuideContent = {
         paragraphs: [
           'En Aruba se conduce por la derecha, y en lugar de semáforos la mayoría de las vías principales se unen en rotondas. La regla es simple: los autos que ya están en la rotonda tienen la preferencia. Reduce la velocidad al llegar, mira a tu izquierda y entra solo cuando haya espacio.',
         ],
+        diagram: {
+          title: 'Cómo pasar una rotonda de dos carriles',
+          alt: 'Rotonda de dos carriles vista desde arriba. Tú llegas desde abajo. Los autos que ya están en la rotonda vienen por tu izquierda y pasan primero. Usa el carril derecho para girar a la derecha o seguir recto, y el carril izquierdo para girar a la izquierda.',
+          firstLabel: ['Este auto', 'pasa primero'],
+          youLabel: ['Tú llegas', 'aquí'],
+          yield: 'Mira a la izquierda y espera a los autos que ya están en la rotonda. Entra cuando haya espacio.',
+          exits: [
+            ['A la derecha:', 'usa el carril derecho y toma la 1.ª salida.'],
+            ['Recto:', 'usa el carril derecho y toma la 2.ª salida.'],
+            ['A la izquierda:', 'usa el carril izquierdo y toma la 3.ª salida.'],
+          ],
+          note: 'Esta es una rotonda típica. Algunas son diferentes, así que sigue siempre las flechas pintadas en el pavimento.',
+        },
         tips: [
           'Elige tu carril antes de entrar. Las rotondas más grandes, como las del aeropuerto y Las Americas, tienen flechas pintadas en el pavimento que indican qué carril va a cada salida.',
           'Cuenta las salidas desde tu derecha: la primera salida está a tu derecha y la segunda sigue recto.',
@@ -219,6 +245,19 @@ export const drivingGuideContent = {
         paragraphs: [
           'Op Aruba rijdt u rechts, en in plaats van verkeerslichten komen de meeste hoofdwegen samen op rotondes. De regel is eenvoudig: auto’s die al op de rotonde rijden, hebben voorrang. Rem af als u aankomt, kijk naar links en rij pas op als er ruimte is.',
         ],
+        diagram: {
+          title: 'Zo rijdt u over een rotonde met twee rijstroken',
+          alt: 'Rotonde met twee rijstroken van bovenaf gezien. U komt van onderen aan. Auto’s die al op de rotonde rijden, komen van links en gaan voor. Neem de rechterstrook om rechtsaf of rechtdoor te gaan en de linkerstrook om linksaf te gaan.',
+          firstLabel: ['Deze auto', 'gaat voor'],
+          youLabel: ['U komt', 'hier aan'],
+          yield: 'Kijk naar links en wacht op de auto’s die al op de rotonde rijden. Rij pas op als er ruimte is.',
+          exits: [
+            ['Rechtsaf:', 'neem de rechterstrook en de 1e afslag.'],
+            ['Rechtdoor:', 'neem de rechterstrook en de 2e afslag.'],
+            ['Linksaf:', 'neem de linkerstrook en de 3e afslag.'],
+          ],
+          note: 'Dit is een gewone rotonde. Sommige zijn anders, dus volg altijd de pijlen op het wegdek.',
+        },
         tips: [
           'Kies uw rijstrook vóór u de rotonde oprijdt. De grotere rotondes, zoals bij de luchthaven en bij Las Americas, hebben pijlen op het wegdek die aangeven welke strook naar welke afslag gaat.',
           'Tel de afslagen vanaf rechts: de eerste afslag is rechts, de tweede is rechtdoor.',

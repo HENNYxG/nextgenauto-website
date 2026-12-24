@@ -47,6 +47,7 @@ import { carPricesBySlug } from './lib/liveCarPrices.js'
 import { AIRPORT_PAGE_PATH, getAirportPageContent } from './airportPageContent.js'
 import { LONG_TERM_PAGE_PATH, getLongTermPageContent } from './longTermPageContent.js'
 import { DRIVING_GUIDE_PATH, ROAD_SERVICE_PHONE, getDrivingGuideContent } from './drivingGuideContent.js'
+import RoundaboutDiagram from './RoundaboutDiagram.jsx'
 import { SPANISH_INSURANCE_LOCALE, SPANISH_INSURANCE_PATH, isSpanishOnlyPath, spanishInsuranceContent } from './spanishInsuranceContent.js'
 import {
   Armchair,
@@ -6138,6 +6139,7 @@ function DrivingGuidePage() {
               <span>{section.title}</span>
             </h2>
             {(section.paragraphs || []).map((text) => <p key={text} className="mt-4 leading-7 text-muted-foreground">{text}</p>)}
+            {section.diagram && <RoundaboutDiagram content={section.diagram} />}
             {section.tips && (
               <ul className="mt-5 space-y-3">
                 {section.tips.map((tip) => (
