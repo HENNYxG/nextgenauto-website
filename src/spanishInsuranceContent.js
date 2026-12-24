@@ -10,8 +10,8 @@
 // insuranceTerms / rentalTerms, product rules L02/L03): basic third-party
 // cover included, possible US $250 deductible, optional CDW at pickup with
 // US $1,500 (cars) / $3,000 (SUVs, vans, jeeps) responsibility (owner, 2026-12-13), the CDW exclusions, uncovered
-// items, credit card coverage, police/Forensys reporting. Do not add prices for
-// CDW or coverage limits here unless the owner confirms them.
+// items, credit card coverage, police/Forensys reporting. CDW price US $25 per
+// day confirmed by the owner 2026-12-24. Do not add repair prices.
 // Owner, 2026-12-13: Spanish-speaking customers keep asking why the site only
 // offers seguro a terceros and whether they can pick "better" insurance. The owner
 // wants the page to say up front that no cover is "todo riesgo": even CDW has
@@ -46,7 +46,7 @@ export const spanishInsuranceContent = {
       title: '¿Puedo elegir un seguro mejor?',
       warning: true,
       paragraphs: [
-        'Al reservar en la web solo ves el seguro a terceros porque es el que viene incluido. La cobertura opcional por daños al auto (CDW) se ofrece al recoger el auto, no en la web.',
+        'Al reservar en la web solo ves el seguro a terceros porque es el que viene incluido. La cobertura opcional por daños al auto (CDW) cuesta US $25 por día y se ofrece al recoger el auto, no en la web.',
         'Antes de decidir, debes saber algo importante: no existe un seguro “todo riesgo” que cubra cualquier cosa. Incluso con la CDW:',
       ],
       points: [
@@ -54,7 +54,7 @@ export const spanishInsuranceContent = {
         ['Muchos casos no están cubiertos.', 'Accidentes de un solo vehículo, daños en estacionamientos, golpes con rocas, cristales, llantas y rines, la playa o la arena, entre otros. Abajo tienes la lista completa.'],
         ['Sin informe no hay cobertura.', 'Si no informas el accidente a la policía o a Forensys, la CDW no es válida.'],
       ],
-      after: 'Lo que sí hace la CDW es protegerte de un daño grande: sin ella, si el auto sufre un daño importante, pagas el costo total. Tú decides si la quieres; te la ofrecemos al recoger el auto.',
+      after: 'Por eso la mayoría de nuestros clientes reservan solo con el seguro a terceros incluido. Lo que sí hace la CDW es protegerte de un daño grande: sin ella, si el auto sufre un daño importante, pagas el costo total. Tú decides si la quieres; te la ofrecemos al recoger el auto.',
     },
     {
       id: 'ejemplos',
@@ -81,7 +81,7 @@ export const spanishInsuranceContent = {
       navLabel: 'Cobertura opcional (CDW)',
       title: 'Cobertura opcional por daños al auto (CDW)',
       paragraphs: [
-        'Al recoger el auto puede estar disponible una exención opcional de daños por colisión (CDW, por sus siglas en inglés). Si la aceptas, lo máximo que pagas por daños al auto alquilado es:',
+        'Al recoger el auto puede estar disponible una exención opcional de daños por colisión (CDW, por sus siglas en inglés). Cuesta US $25 por día. Si la aceptas, lo máximo que pagas por daños al auto alquilado es:',
       ],
       table: [
         ['Autos', 'US $1.500'],
@@ -165,8 +165,8 @@ export const spanishInsuranceContent = {
   forensysCallLabel: 'Llamar a Forensys',
   notifyUsLabel: 'Avísanos por WhatsApp',
   faq: [
-    ['¿Por qué la web solo me ofrece seguro a terceros?', 'Porque es el seguro que viene incluido en cada alquiler. La cobertura opcional por daños al auto (CDW) no se elige en la web: te la ofrecemos al recoger el auto.'],
-    ['¿El seguro está incluido en el precio?', 'Sí. El seguro a terceros básico está incluido en cada alquiler. La cobertura opcional por daños al auto (CDW) es aparte y se ofrece al recoger el auto.'],
+    ['¿Por qué la web solo me ofrece seguro a terceros?', 'Porque es el seguro que viene incluido en cada alquiler, y la mayoría de nuestros clientes no necesitan más. La cobertura opcional por daños al auto (CDW) cuesta US $25 por día y no se elige en la web: te la ofrecemos al recoger el auto.'],
+    ['¿El seguro está incluido en el precio?', 'Sí. El seguro a terceros básico está incluido en cada alquiler. La cobertura opcional por daños al auto (CDW) es aparte, cuesta US $25 por día y se ofrece al recoger el auto.'],
     ['¿El seguro a terceros cubre el auto que alquilo?', 'No. Cubre los daños o lesiones que causes a otras personas. Los daños al auto alquilado no están cubiertos, salvo que aceptes la CDW, y aun así pagas hasta el monto máximo de tu tipo de vehículo.'],
     ['¿Cuánto pago si choco con la CDW?', 'Con la CDW, lo máximo que pagas por daños al auto es US $1.500 en autos y US $3.000 en SUV, vans, jeeps o vehículos especiales, si el accidente se informó a la policía o a Forensys y no es uno de los casos excluidos.'],
     ['¿Puedo usar el seguro de mi tarjeta de crédito?', 'Algunas tarjetas cubren daños al auto alquilado, pero normalmente no sustituyen el seguro a terceros local. Trae un comprobante escrito y ten en cuenta que los daños pueden cobrarse primero mientras pides el reembolso.'],
