@@ -1,18 +1,15 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
-// A missing "}" silently switches off every style after it.
-test('site-custom.css has balanced braces', () => {
-  const css = readFileSync(new URL('../public/assets/site-custom.css', import.meta.url), 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ''))
+// A lost "}" makes browsers read every later rule as nested in the open one,
+// so those styles silently stop working (happened to the backup crash screen).
+test('site-custom.css closes every rule', async () => {
+  const css = (await readFile(new URL('../public/assets/site-custom.css', import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '')
   let depth = 0
-  css.split('\n').forEach((line, index) => {
-    for (const char of line) {
-      if (char === '{') depth += 1
-      if (char === '}') depth -= 1
-      assert.ok(depth >= 0, `extra } on line ${index + 1}`)
-    }
-  })
-  assert.equal(depth, 0, 'a { is never closed')
+  for (const [index, line] of css.split('\n').entries()) {
+    if (/^\.[\w-]/.test(line)) assert.equal(depth, 0, `unclosed rule before "${line}" (line ${index + 1} without comments)`)
+    depth += (line.match(/\{/g) || []).length - (line.match(/\}/g) || []).length
+  }
+  assert.equal(depth, 0)
 })
