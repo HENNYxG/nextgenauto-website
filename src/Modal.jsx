@@ -6,10 +6,13 @@ import { localeFromPath, translatePublicDom, translatePublicMutations } from './
 let openModalCount = 0
 let modalPreviousOverflow = ''
 
-export default function Modal({ open, onClose, title, children, className = '' }) {
+// `footer` holds the buttons that finish the task. They sit outside the part
+// that scrolls, so they are on screen at every window size.
+export default function Modal({ open, onClose, title, children, footer = null, className = '' }) {
   const titleId = React.useId()
   const dialogRef = useRef(null)
   const panelRef = useRef(null)
+  const bodyRef = useRef(null)
   const onCloseRef = useRef(onClose)
   useLayoutEffect(() => { onCloseRef.current = onClose }, [onClose])
   useLayoutEffect(() => {
@@ -20,6 +23,7 @@ export default function Modal({ open, onClose, title, children, className = '' }
     // outside the active focus scope and expose this state to assistive tools.
     dialog.showModal()
     panelRef.current.scrollTop = 0
+    if (bodyRef.current) bodyRef.current.scrollTop = 0
     if (openModalCount++ === 0) {
       modalPreviousOverflow = document.body.style.overflow
       document.body.style.overflow = 'hidden'
@@ -60,12 +64,15 @@ export default function Modal({ open, onClose, title, children, className = '' }
   return createPortal(
     <dialog ref={dialogRef} className="modal-backdrop fixed inset-0 z-50 bg-black/65 p-4 backdrop-blur-sm" style={{ width: '100%', height: '100%', maxWidth: 'none', maxHeight: 'none', margin: 0, border: 0 }} aria-modal="true" aria-labelledby={titleId} onCancel={event => { event.preventDefault(); onCloseRef.current() }} onMouseDown={event => { if (event.target === event.currentTarget) onCloseRef.current() }} onKeyDown={trapTab}>
       <div className="flex min-h-full items-center justify-center" onMouseDown={event => { if (event.target === event.currentTarget) onCloseRef.current() }}>
-        <div ref={panelRef} tabIndex={-1} className={['modal-panel max-h-[90vh] w-full max-w-lg overflow-auto rounded-3xl border border-border bg-card p-6 text-foreground shadow-xl', className].filter(Boolean).join(' ')} onMouseDown={event => event.stopPropagation()}>
+        <div ref={panelRef} tabIndex={-1} className={['modal-panel max-h-[90vh] w-full max-w-lg overflow-auto rounded-3xl border border-border bg-card p-6 text-foreground shadow-xl', footer && 'has-footer', className].filter(Boolean).join(' ')} onMouseDown={event => event.stopPropagation()}>
           <div className="modal-header mb-6 flex items-start justify-between gap-4">
             <div id={titleId} className="text-lg font-semibold leading-none">{title}</div>
             <button type="button" aria-label="Close" className="-mr-1 -mt-1 rounded-full p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground" onClick={onClose}><X className="h-4 w-4" /></button>
           </div>
-          {children}
+          {footer ? <>
+            <div ref={bodyRef} className="modal-body">{children}</div>
+            <div className="modal-footer">{footer}</div>
+          </> : children}
         </div>
       </div>
     </dialog>, document.body,

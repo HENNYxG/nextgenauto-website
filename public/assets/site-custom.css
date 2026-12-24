@@ -3435,7 +3435,7 @@ button.admin-calendar-agenda-item:hover {
 
 .booking-review-card .summary-row {
   display: grid;
-  grid-template-columns: minmax(6.5rem, 0.7fr) minmax(0, 1fr);
+  grid-template-columns: minmax(6.5rem, 1fr) minmax(0, auto);
 }
 
 .booking-review-card .summary-row dd {
@@ -3444,7 +3444,7 @@ button.admin-calendar-agenda-item:hover {
 
 .booking-review-actions {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 0.75rem;
   align-items: center;
 }
@@ -3458,7 +3458,7 @@ button.admin-calendar-agenda-item:hover {
 .booking-review-complete {
   justify-content: center;
   gap: 0.45rem;
-  min-width: 12.25rem;
+  min-width: 0;
 }
 
 .booking-review-complete svg {
@@ -3564,15 +3564,7 @@ button.admin-calendar-agenda-item:hover {
 
   .booking-summary-card .summary-row,
   .booking-review-card .summary-row {
-    grid-template-columns: minmax(4.75rem, 0.78fr) minmax(0, 1.22fr);
-  }
-
-  .booking-review-actions {
-    grid-template-columns: 1fr;
-  }
-
-  .booking-review-complete {
-    width: 100%;
+    grid-template-columns: minmax(4.75rem, 1fr) minmax(0, auto);
   }
 
   .last-minute-pickup-notice {
@@ -6332,19 +6324,53 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
 .fleet-page-title{text-wrap:balance}
 
 /* Responsive polish (Dec 2026 device check).
-   1. Review popup on short phones (iPhone SE): the "Send booking request" button
-      started below the bottom edge. Keep the two buttons pinned to the bottom of
-      the popup while the trip summary scrolls above them. */
+   1. Review popup: "Send booking request" started below the bottom edge on
+      laptops and on phones held sideways, with nothing showing that the popup
+      scrolls. The title and the buttons now stay put and only the trip summary
+      between them scrolls. */
+.modal-panel.has-footer {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+.modal-panel.has-footer .modal-header {
+  position: static;
+  flex: none;
+  align-items: center;
+  margin: 0;
+  padding: 0.85rem 1.25rem;
+}
+.modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem 1.25rem;
+}
+.modal-footer {
+  flex: none;
+  border-top: 1px solid var(--border);
+  background: var(--card);
+  padding: 0.75rem 1.25rem;
+  box-shadow: 0 -10px 18px -12px rgba(15, 23, 42, 0.28);
+}
 @media (max-width: 640px) {
-  .modal-panel .booking-review-actions {
-    position: sticky;
-    bottom: -1rem;
-    z-index: 1;
-    margin: 1rem -1rem -1rem;
-    padding: 0.85rem 1rem calc(1rem + env(safe-area-inset-bottom));
-    background: var(--card);
-    box-shadow: 0 -10px 18px -12px rgba(15, 23, 42, 0.28);
-  }
+  .modal-panel.has-footer .modal-header,
+  .modal-body,
+  .modal-footer { padding-inline: 1rem; }
+}
+/* Long translations wrap inside the button instead of running out of it. */
+.modal-footer .booking-review-actions .pill-button {
+  height: auto;
+  padding-inline: 1rem;
+  line-height: 1.2;
+  white-space: normal;
+}
+@media (max-height: 480px) {
+  .modal-panel.has-footer .modal-header { padding-block: 0.35rem; }
+  .modal-footer { padding-block: 0.5rem; }
 }
 
 /* 2. Contact page on the narrowest phones (Galaxy Z Fold front screen, 344px):
