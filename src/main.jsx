@@ -35,6 +35,7 @@ import {
 } from './lib/consent.js'
 import { createMetaEventId, getMetaTrackingSnapshot } from './lib/metaPixel.js'
 import { carSelectionLabel, getLocaleSuggestion, localeFromPath, localizedPath, shouldShowLocaleSuggestion, stripLocalePath, translatePublicDom, translatePublicMutations, translateText } from './lib/i18n.js'
+import { carriedPreferredLanguage, forgetKept, keepForLanguageSwitch, languageNames, takeAfterLanguageSwitch } from './lib/languageCarry.js'
 import { isCarAvailable, isCarSoldOut, validateSoldOutRanges } from './lib/availability.js'
 import { getAdminBookingStatusPresentation } from './lib/adminBookingPresentation.js'
 import { defaultPickupDate, defaultReturnDate, earliestPickupDate, flightArrivalTimeOptions, hasMinimumPickupLeadTime, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates, pickupInstructionsSendAt } from './lib/bookingDates.js'
@@ -648,6 +649,25 @@ function useStoredState(key, fallback) {
     }
   }, [key, value])
   return [value, setValue]
+}
+
+// Keeps a form's answers when the customer switches language (see
+// lib/languageCarry.js). `carried` is what the same form held in the previous
+// language, or null; useKeepForLanguage stores the current answers.
+function useLanguageCarry(name) {
+  const [page] = useState(() => ({ locale: localeFromPath(window.location.pathname), path: stripLocalePath(window.location.pathname) }))
+  const key = `${page.path}|${name}`
+  const [carried] = useState(() => takeAfterLanguageSwitch(key, page.locale))
+  // Leaving for another page, rather than another language, drops the copy.
+  useEffect(() => () => {
+    const { pathname } = window.location
+    if (stripLocalePath(pathname) !== page.path || localeFromPath(pathname) === page.locale) forgetKept(key)
+  }, [])
+  return { carried, locale: page.locale, key }
+}
+
+function useKeepForLanguage({ key, locale }, value) {
+  useEffect(() => { keepForLanguageSwitch(key, locale, value) })
 }
 
 // Nomora mode: asks /api/quote for the price of `trip`, a short while after the
@@ -1506,7 +1526,7 @@ function CountryCodePicker({ value, onChange, disabled, error, options = country
         <span className="text-muted-foreground">⌄</span>
       </button>
       {open && (
-        <div className="absolute left-0 z-50 mt-2 w-full overflow-hidden rounded-2xl border border-border bg-card shadow-xl" style={{ width: 330, maxWidth: 'calc(100vw - 2rem)' }}>
+        <div className="absolute left-0 z-50 mt-2 w-full overflow-hidden rounded-2xl border border-border bg-card shadow-xl" style={{ width: 330, maxWidth: 'calc(100vw - 4.5rem)' }}>
           <div className="border-b border-border p-3">
             <div className="flex items-center gap-2 rounded-xl border border-input bg-background px-3 py-2">
               <Search className="h-4 w-4 text-muted-foreground" />
@@ -1714,7 +1734,8 @@ function App() {
   function toast(message, type = 'success') {
     const id = crypto.randomUUID()
     setToasts((items) => [...items, { id, message: translateText(message, localeFromPath(window.location.pathname)), type }])
-    setTimeout(() => setToasts((items) => items.filter((item) => item.id !== id)), 2800)
+    // Errors explain what to do next, so they stay long enough to be read.
+    setTimeout(() => setToasts((items) => items.filter((item) => item.id !== id)), type === 'error' ? 6000 : 2800)
   }
 
   async function saveBookingRequest(booking, tracking = null) {
@@ -1828,7 +1849,7 @@ function App() {
       {isAdmin ? <AdminApp location={location} data={data} /> : <PublicShell location={location} data={data} />}
       {!isAdmin && <CookieConsent locale={localeFromPath(location.pathname)} />}
       <section aria-label={translateText('Notifications alt+T', localeFromPath(window.location.pathname))} tabIndex="-1" aria-live="polite" aria-relevant="additions text" aria-atomic="false" />
-      <div className="fixed right-4 top-4 z-[60] space-y-2">
+      <div className={classNames('fixed right-4 top-4 z-[60] space-y-2', !isAdmin && 'site-toasts')}>
         {toasts.map((toast) => (
           <div key={toast.id} className={classNames('rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-xl', toast.type === 'error' && 'border-red-200 text-red-900')}>
             {toast.message}
@@ -2398,7 +2419,9 @@ function PublicRoutes({ location, data }) {
 function Home({ data }) {
   const heroCopy = homeHero[localeFromPath(window.location.pathname)]
   const featured = data.cars.filter((car) => car.status === 'active' && car.featured)
-  const [searchQuery, setSearchQuery] = useState(null)
+  const languageCarry = useLanguageCarry('home-results')
+  const [searchQuery, setSearchQuery] = useState(languageCarry.carried)
+  useKeepForLanguage(languageCarry, searchQuery)
 
   return (
     <>
@@ -2500,11 +2523,14 @@ function Home({ data }) {
 // reconcile the fleet, reviews, and animated content below the search form.
 function HomeSearch({ toast, featuredCount, onSearch }) {
   const settings = React.useContext(SiteSettingsContext)
-  const [pickup, setPickup] = useState(defaultPickupDate())
-  const [ret, setRet] = useState(defaultReturnDate(defaultPickupDate()))
-  const [location, setLocation] = useState(AIRPORT_SHUTTLE_PICKUP)
+  const languageCarry = useLanguageCarry('home-search')
+  const { carried } = languageCarry
+  const [pickup, setPickup] = useState(carried?.pickup ?? defaultPickupDate())
+  const [ret, setRet] = useState(carried?.ret ?? defaultReturnDate(defaultPickupDate()))
+  const [location, setLocation] = useState(carried?.location ?? AIRPORT_SHUTTLE_PICKUP)
   const [showLocationError, setShowLocationError] = useState(false)
-  const [driverAge, setDriverAge] = useState('')
+  const [driverAge, setDriverAge] = useState(carried?.driverAge ?? '')
+  useKeepForLanguage(languageCarry, { pickup, ret, location, driverAge })
   const days = dayCount(pickup, ret)
   const lastMinutePickup = isShortLeadPickup(pickup) || isLastMinutePickup(pickup, '08:00', 16)
 
@@ -3414,6 +3440,8 @@ function FlightInput({ placeholder, ...props }) {
 
 function BookingPage({ location, data, startAtCars = false, embedded = false }) {
   const params = new URLSearchParams(location.search)
+  const languageCarry = useLanguageCarry(`booking${location.search}`)
+  const { carried } = languageCarry
   const initialDates = normalizeRentalDates({ pickup: params.get('pickup'), ret: params.get('return') })
   const addonOrder = { 'child-seat': 0, 'beach-package': 1, 'beach-cooler': 2, 'beach-chairs': 3 }
   const addonPosition = (addon) => addon.id === 'additional-driver' ? 6 : isLuggageTransferAddon(addon) ? 5 : addonOrder[addon.id] ?? 4
@@ -3421,16 +3449,16 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     .sort((a, b) => addonPosition(a) - addonPosition(b))
   const initialLocation = pickupLocationOptions.includes(params.get('location')) ? params.get('location') : AIRPORT_SHUTTLE_PICKUP
   const initialStep = startAtCars && initialLocation && !driverAgeValidationMessage(params.get('driverAge')) ? 2 : 1
-  const [step, setStep] = useState(initialStep)
-  const [maxStepReached, setMaxStepReached] = useState(initialStep)
-  const [pickup, setPickup] = useState(initialDates.pickup)
-  const [ret, setRet] = useState(initialDates.ret)
+  const [step, setStep] = useState(carried?.step ?? initialStep)
+  const [maxStepReached, setMaxStepReached] = useState(carried?.maxStepReached ?? initialStep)
+  const [pickup, setPickup] = useState(carried?.pickup ?? initialDates.pickup)
+  const [ret, setRet] = useState(carried?.ret ?? initialDates.ret)
   const nomoraPricing = usesNomoraPricing(data.pricingSource)
-  const [pickupLocation, setPickupLocation] = useState(initialLocation)
-  const [carId, setCarId] = useState(params.get('car') || null)
-  const [selectedAddons, setSelectedAddons] = useState([])
-  const [addonQuantities, setAddonQuantities] = useState({})
-  const [customer, setCustomer] = useState({
+  const [pickupLocation, setPickupLocation] = useState(carried?.pickupLocation ?? initialLocation)
+  const [carId, setCarId] = useState(carried ? carried.carId : params.get('car') || null)
+  const [selectedAddons, setSelectedAddons] = useState(carried?.selectedAddons ?? [])
+  const [addonQuantities, setAddonQuantities] = useState(carried?.addonQuantities ?? {})
+  const [customer, setCustomer] = useState(carried?.customer ?? {
     firstName: '',
     lastName: '',
     email: '',
@@ -3443,7 +3471,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   })
   const [customerErrors, setCustomerErrors] = useState({})
   const [tripErrors, setTripErrors] = useState({})
-  const [trip, setTrip] = useState({
+  const [trip, setTrip] = useState(carried ? {
+    ...carried.trip,
+    preferredLanguage: carriedPreferredLanguage(carried.trip.preferredLanguage, carried.locale, languageCarry.locale),
+  } : {
     pickupDate: initialDates.pickup,
     // Left empty on purpose: customers must pick a time themselves (Mina, Dec
     // 2026: too many requests came in at the old 8 AM default by accident).
@@ -3465,7 +3496,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     passengerCount: '1',
     luggageCount: '0',
     paymentMethod: 'Cash',
-    preferredLanguage: ({ es: 'Spanish', nl: 'Dutch' })[localeFromPath(window.location.pathname)] || 'English',
+    preferredLanguage: languageNames[languageCarry.locale],
     returnAccommodationSameAsPickup: true,
     pickupAccommodationName: '',
     pickupAccommodationAddress: '',
@@ -3473,8 +3504,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     returnAccommodationAddress: '',
     notes: '',
   })
-  const [referralDraft, setReferralDraft] = useState('')
-  const [referralPolicy, setReferralPolicy] = useState(null)
+  const [referralDraft, setReferralDraft] = useState(carried?.referralDraft ?? '')
+  const [referralPolicy, setReferralPolicy] = useState(carried?.referralPolicy ?? null)
+  useKeepForLanguage(languageCarry, { locale: languageCarry.locale, step, maxStepReached, pickup, ret, pickupLocation, carId, selectedAddons, addonQuantities, customer, trip, referralDraft, referralPolicy })
   const [referralError, setReferralError] = useState('')
   const [referralValidating, setReferralValidating] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -3488,7 +3520,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const [carSelectionPulse, setCarSelectionPulse] = useState('')
   const bookingShellRef = useRef(null)
   const lastCarSelection = useRef(null)
-  const formStartTrackedRef = useRef(false)
+  const formStartTrackedRef = useRef(Boolean(carried))
   const noVehicleTrackedKeyRef = useRef('')
   const bookingRequestRef = useRef(null)
   const days = validateRentalDates(pickup, ret).rentalDays
@@ -4222,6 +4254,11 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   const priceStatus = priceUpdating ? 'Updating price…' : priceError
+  // The Jeep has a 3-day minimum: a shorter trip is priced as 3 days, so say so
+  // next to the price instead of only on the car's own page.
+  const minimumDaysNote = quote.minimumDaysApplied
+    ? `This vehicle has a ${quote.minimumRentalDays}-day minimum rental, so your ${quote.requestedRentalDays}-day trip is charged as ${quote.minimumRentalDays} days.`
+    : ''
   const priceNotes = nomoraPricing ? [
     ...(remoteQuote.current ? [
       cardFeeNotice(quote),
@@ -4731,6 +4768,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     />
                   </Field>
                 </div>
+                {minimumDaysNote && <BookingMinimumNotice className="mt-4">{minimumDaysNote}</BookingMinimumNotice>}
                 {quote.minimumChargeApplied && (
                   <BookingMinimumNotice className="mt-4">
                     {`This ${quote.actualRentalDays}-day request is priced at our ${formatCurrency(quote.minimumChargeTotal ?? quote.minimumRentalCharge)} minimum vehicle charge.`}
@@ -4752,7 +4790,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           <Field label="Payment method">
             <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip((current) => ({ ...current, paymentMethod }))} />
           </Field>
-          <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupTime={timesKnown ? trip.pickupTime : ''} returnTime={timesKnown ? trip.returnTime : ''} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes priceStatus={priceStatus} priceNotes={priceNotes} />
+          <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupTime={timesKnown ? trip.pickupTime : ''} returnTime={timesKnown ? trip.returnTime : ''} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes priceStatus={priceStatus} priceNotes={minimumDaysNote ? [minimumDaysNote, ...priceNotes] : priceNotes} />
           {step === 5 && promoCodePanel}
           <p className="mt-3 text-sm text-muted-foreground">Your total updates when you change your trip services or extras.</p>
         </div>
@@ -4775,7 +4813,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <Field label="Payment method">
               <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip((current) => ({ ...current, paymentMethod }))} />
             </Field>
-            <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupTime={timesKnown ? trip.pickupTime : ''} returnTime={timesKnown ? trip.returnTime : ''} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes priceStatus={priceStatus} priceNotes={priceNotes} />
+            <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupTime={timesKnown ? trip.pickupTime : ''} returnTime={timesKnown ? trip.returnTime : ''} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes priceStatus={priceStatus} priceNotes={minimumDaysNote ? [minimumDaysNote, ...priceNotes] : priceNotes} />
           </Modal>
         </>
       )}
@@ -4790,8 +4828,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           <div className="booking-review-card rounded-2xl bg-secondary/50 p-4 text-sm">
             <SummaryRow k="Vehicle" v={selectedCar?.name || '-'} />
             {referralPolicy && <SummaryRow k="Promo / referral code" v={`${referralPolicy.name} · ${referralPolicy.code}`} />}
-            <SummaryRow k="Pickup" v={`${formatDate(trip.pickupDate)} · ${formatTime(trip.pickupTime)}`} />
-            <SummaryRow k="Return" v={`${formatDate(trip.returnDate)} · ${formatTime(trip.returnTime)}`} />
+            <SummaryRow k="Pickup" v={`${formatDate(trip.pickupDate)} · ${translateText(formatTime(trip.pickupTime), localeFromPath(window.location.pathname))}`} />
+            <SummaryRow k="Return" v={`${formatDate(trip.returnDate)} · ${translateText(formatTime(trip.returnTime), localeFromPath(window.location.pathname))}`} />
             {trip.notes.trim() && <SummaryRow k="Additional information" v={trip.notes.trim()} />}
             {withoutCreditCardFee(quote.lineItems).map((item, index) => <SummaryRow key={`${item.type}-${index}`} k={item.label} v={lineItemValue(item)} />)}
             <SummaryRow k="Subtotal" v={formatCurrency(total)} />
@@ -4804,6 +4842,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               <span className="text-xl font-bold">{formatCurrency(grandTotal)}</span>
             </div>
           </div>
+          {minimumDaysNote && <BookingMinimumNotice>{minimumDaysNote}</BookingMinimumNotice>}
           <CancellationPolicyAgreement pickupDate={trip.pickupDate} pickupTime={trip.pickupTime} fee={quote.cancellationCharge ? formatCurrency(quote.cancellationCharge.total) : ''} checked={policyAgreed} error={policyError} onChange={(checked) => { setPolicyAgreed(checked); if (checked) setPolicyError(false) }} />
           <div className="booking-review-actions">
             <Button type="button" variant="outline" className="booking-review-back pill-button justify-start rounded-full" onClick={() => setReviewOpen(false)}>
@@ -4860,6 +4899,7 @@ function CancellationPolicyAgreement({ pickupDate, pickupTime, fee, checked, err
 
 function BookingSummary({ selectedCar, quote, pickup, ret, pickupTime, returnTime, pickupLocation, returnLocation, showTaxes = true, priceStatus = '', priceNotes = [] }) {
   const finalTotal = showTaxes ? quote.total : quote.subtotal
+  const durationDays = quote.minimumDaysApplied ? quote.requestedRentalDays : quote.actualRentalDays
   return (
     <aside className="booking-summary-shell lg:sticky lg:top-24 lg:h-fit">
       <div className="booking-summary-card rounded-3xl border border-border bg-card p-6">
@@ -4877,7 +4917,7 @@ function BookingSummary({ selectedCar, quote, pickup, ret, pickupTime, returnTim
           <SummaryRow k="Return" v={<SummaryDateTime date={ret} time={returnTime} />} />
           <SummaryRow k="Pickup location" v={pickupLocation} />
           {returnLocation && <SummaryRow k="Return location" v={returnLocation} />}
-          <SummaryRow k="Duration" v={`${quote.actualRentalDays} days`} />
+          <SummaryRow k="Duration" v={durationDays === 1 ? '1 day' : `${durationDays} days`} />
         </dl>
         <div className="booking-price-list mt-5 text-sm">
           {withoutCreditCardFee(quote.lineItems).map((item, index) => <SummaryRow key={`${item.type}-${item.id || index}`} k={item.label} v={lineItemValue(item)} />)}
@@ -5324,9 +5364,9 @@ const aboutRentalStandard = [
 
 const aboutIslandTips = [
   { icon: Umbrella, title: 'Beaches for every mood', desc: 'Calm, shallow water on the west coast; wild, windswept views on the east.' },
-  { icon: Navigation, title: 'Drive the full island', desc: 'From Oranjestad to the lighthouse and Arikok, most highlights are under an hour apart.' },
+  { icon: Navigation, title: 'Drive the full island', desc: 'From Oranjestad to the lighthouse and Baby Beach, most highlights are under an hour apart.' },
   { icon: Sun, title: 'Sunsets worth planning for', desc: 'Park up on the west coast by 6:30 PM and watch the sky turn gold over the water.' },
-  { icon: Compass, title: 'North coast, gravel and all', desc: 'The lighthouse-to-Bushiribana loop is an easy adventure — ask us which cars handle the gravel best.' },
+  { icon: Compass, title: 'Paved roads only, please', desc: 'Our cars are not allowed on gravel, sand or in Arikok National Park. For those spots, book a guided jeep or UTV tour.' },
 ]
 
 function AboutTileGrid({ items }) {
