@@ -593,6 +593,16 @@ function adminRobotsResponse() {
   })
 }
 
+// How long a browser may keep a file from /assets/. The app's own script has a
+// new name in every build, so its copy never goes out of date. Pictures keep
+// their name when replaced, so those are only kept for a day. Stylesheets keep
+// theirs too and must match the page, so they are checked on every visit.
+function assetCacheControl(pathname) {
+  if (/^\/assets\/index-[\w-]{8}\.js$/.test(pathname)) return 'public, max-age=31536000, immutable'
+  if (/^\/assets\/[^/]+\.(?:webp|png|jpe?g|avif|svg)$/i.test(pathname)) return 'public, max-age=86400, stale-while-revalidate=86400'
+  return ''
+}
+
 function staticHeaders(pathname) {
   const headers = {
     'X-Content-Type-Options': 'nosniff',
@@ -797,6 +807,8 @@ export default {
       : request
     const response = await env.ASSETS.fetch(assetRequest)
     const headers = staticHeaders(path)
+    const cacheControl = response.ok || response.status === 304 ? assetCacheControl(url.pathname) : ''
+    if (cacheControl) headers['Cache-Control'] = cacheControl
     // The asset binding uses an SPA fallback for admin routes. Missing resource
     // files must not inherit that fallback: a 200 HTML response for a JSON URL
     // is mistaken for a published, malformed manifest by discovery clients.

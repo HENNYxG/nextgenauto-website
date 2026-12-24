@@ -102,7 +102,7 @@ function renderRouteHtml(template, routePath) {
   // The SEO document is what a non-scripting crawler reads. Browsers hide it via
   // the `js` class set in index.html and show this placeholder instead, so the
   // bare text version never flashes past before React mounts.
-  const appBoot = '<div class="app-boot" aria-hidden="true"><img src="/assets/next-gen-logo-mark.png" alt="" width="64" height="52" /></div>'
+  const appBoot = '<div class="app-boot" aria-hidden="true"><img src="/assets/next-gen-logo-mark.webp" alt="" width="64" height="52" /></div>'
   html = html.replace(
     /<div id="root"><\/div>/,
     `<div id="root">${renderStaticSeoBody(routePath)}${appBoot}</div>`,

@@ -25,6 +25,7 @@ import Modal from './Modal.jsx'
 import CrashBoundary from './CrashScreen.jsx'
 import { rememberCrashContact } from './lib/crashReport.js'
 import { CONNECTION_LOST_MESSAGE, adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, restoreBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchRentalQuote, fetchSiteData, fetchVehicleAvailability, validateReferralCode, updateReferralPayout, scheduleBookingPickupInstructions, sendBookingPickupInstructionsNow, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
+import { createAvailabilityPrefetch } from './lib/availabilityPrefetch.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import {
   consentChoiceFromPreferences,
@@ -108,9 +109,9 @@ import { AsYouType, getCountries, getCountryCallingCode, getExampleNumber, isVal
 import examples from 'libphonenumber-js/mobile/examples'
 import { heroJpg, heroJpgSrcSet, heroLandscapeMedia, heroLandscapeSizes, heroLandscapeSrcSet, heroPortraitMedia, heroPortraitSizes, heroPortraitSrcSet } from './heroImage.js'
 
-const logo = '/assets/next-gen-logo-clean.png'
-const logoMark = '/assets/next-gen-logo-mark.png'
-const logoWordmark = '/assets/next-gen-logo-wordmark.png'
+const logo = '/assets/next-gen-logo-clean.webp'
+const logoMark = '/assets/next-gen-logo-mark.webp'
+const logoWordmark = '/assets/next-gen-logo-wordmark.webp'
 const aboutTeam = '/assets/about-team-CZ2Waz1d.jpg'
 const aboutTeamWebp = '/assets/about-team-760.webp 760w, /assets/about-team-1280.webp 1280w'
 // Widths the team photo band actually renders at: max-w-7xl (80rem) minus the
@@ -720,6 +721,8 @@ function useRemoteQuote(trip) {
   }
 }
 
+const availabilityPrefetch = createAvailabilityPrefetch(fetchVehicleAvailability)
+
 // Nomora mode: which cars are free, and each car's day rate. `query` holds the
 // dates, and the times once the customer has seen the time pickers. An error
 // means no car can be offered until a retry succeeds.
@@ -727,19 +730,24 @@ function useVehicleAvailability(query) {
   const key = query ? JSON.stringify(query) : ''
   const [state, setState] = useState({ key: '', answer: null, error: '' })
   const [attempt, setAttempt] = useState(0)
+  // Only edits are debounced: the first lookup has nothing to wait for.
+  const askedBefore = useRef(false)
   useEffect(() => {
     if (!key) return undefined
     const controller = new AbortController()
     setState((current) => current.key === key && current.error ? { ...current, key: '' } : current)
     const timer = window.setTimeout(() => {
-      fetchVehicleAvailability(JSON.parse(key), controller.signal)
+      askedBefore.current = true
+      const ask = () => fetchVehicleAvailability(JSON.parse(key), controller.signal)
+      const started = availabilityPrefetch.take(JSON.parse(key))
+      ;(started ? started.catch(ask) : ask())
         .then((answer) => { if (!controller.signal.aborted) setState({ key, answer, error: '' }) })
         .catch((error) => {
           if (controller.signal.aborted) return
           console.warn('Vehicle availability unavailable:', error)
           setState({ key, answer: null, error: error.message || 'We could not check availability. Please try again.' })
         })
-    }, 200)
+    }, askedBefore.current ? 200 : 0)
     return () => { controller.abort(); window.clearTimeout(timer) }
   }, [key, attempt])
   const settled = Boolean(key) && state.key === key
@@ -2467,7 +2475,7 @@ function Home({ data }) {
               From weekend trips to monthly rentals; compact cars to 12-seater vans, our family-owned rental agency makes pickup fast, easy and FREE to help you start discovering Aruba as soon as you land! Message us directly on WhatsApp for special pricing.
             </p>
           </div>
-          <HomeSearch toast={data.toast} featuredCount={featured.length} onSearch={setSearchQuery} />
+          <HomeSearch toast={data.toast} cars={data.cars} nomoraPricing={usesNomoraPricing(data.pricingSource)} featuredCount={featured.length} onSearch={setSearchQuery} />
         </div>
       </section>
       {searchQuery && (
@@ -2538,7 +2546,7 @@ function Home({ data }) {
 
 // Keep date/location edits local so each keystroke or selection does not
 // reconcile the fleet, reviews, and animated content below the search form.
-function HomeSearch({ toast, featuredCount, onSearch }) {
+function HomeSearch({ toast, cars, nomoraPricing, featuredCount, onSearch }) {
   const settings = React.useContext(SiteSettingsContext)
   const languageCarry = useLanguageCarry('home-search')
   const { carried } = languageCarry
@@ -2550,6 +2558,14 @@ function HomeSearch({ toast, featuredCount, onSearch }) {
   useKeepForLanguage(languageCarry, { pickup, ret, location, driverAge })
   const days = dayCount(pickup, ret)
   const lastMinutePickup = isShortLeadPickup(pickup) || isLastMinutePickup(pickup, '08:00', 16)
+
+  // The customer is about to search: once the return date or the age is filled
+  // in, the cars are looked up and their photos loaded in the background.
+  function prepareCars(nextReturn = ret) {
+    if (!nomoraPricing || !validateRentalDates(pickup, nextReturn).valid) return
+    availabilityPrefetch.prefetch(availabilityQuery({ pickup, ret: nextReturn }))
+    preloadVehicleStepPhotos(cars)
+  }
 
   function searchCars() {
     if (!location) {
@@ -2599,10 +2615,10 @@ function HomeSearch({ toast, featuredCount, onSearch }) {
           }} className="h-12 rounded-xl" />
         </Field>
         <Field label="Return date" id="ret">
-          <DateInput id="ret" value={ret} min={minimumReturnDate(pickup)} onChange={(event) => setRet(event.target.value)} className="h-12 rounded-xl" />
+          <DateInput id="ret" value={ret} min={minimumReturnDate(pickup)} onChange={(event) => { setRet(event.target.value); prepareCars(event.target.value) }} className="h-12 rounded-xl" />
         </Field>
         <Field label="Driver age *" hint="Primary driver must be at least 21.">
-          <Input aria-label="Driver age" type="number" min="21" max="99" value={driverAge} onChange={(event) => setDriverAge(event.target.value)} className="h-12 rounded-xl" />
+          <Input aria-label="Driver age" type="number" min="21" max="99" value={driverAge} onChange={(event) => { setDriverAge(event.target.value); prepareCars() }} className="h-12 rounded-xl" />
         </Field>
         {/* An invisible label keeps the button level with the inputs when a
             field below a label also shows a hint or error. */}
@@ -3144,12 +3160,12 @@ function LastMinutePickupNotice({ className = '', placement = 'booking' }) {
 
 // Match individual uploads so a future dashboard photo takes effect automatically.
 const captivaUpload = 'K5dCw3vhnCVtKcoa2wvhnCVtrJAEwRplZ6xmyzP2sua9d380'
-const rioCardPhoto = ['car-ad-kia-rio.jpg', 'rio']
+const rioCardPhoto = ['car-ad-kia-rio.webp', 'rio']
 const fleetCardPhotos = {
   'fleet-mid-size.webp': rioCardPhoto,
-  K5dCw3vhnCVtvNpRRKXM8InCK1PcjftZhGi32UYk4dX5NF0A: ['car-ad-4runner.jpg', 'offroad'],
-  K5dCw3vhnCVtXMkIvae7VbTnWZ9qCryKmQEvgYchaz2wGAJL: ['car-ad-jeep.jpg', 'offroad'],
-  K5dCw3vhnCVt6Tn5HFJKRGWwQNaxInzJBks9CdZ10g5VU6EF: ['car-ad-compact.jpg', 'picanto'],
+  K5dCw3vhnCVtvNpRRKXM8InCK1PcjftZhGi32UYk4dX5NF0A: ['car-ad-4runner.webp', 'offroad'],
+  K5dCw3vhnCVtXMkIvae7VbTnWZ9qCryKmQEvgYchaz2wGAJL: ['car-ad-jeep.webp', 'offroad'],
+  K5dCw3vhnCVt6Tn5HFJKRGWwQNaxInzJBks9CdZ10g5VU6EF: ['car-ad-compact.webp', 'picanto'],
   K5dCw3vhnCVtvW114wFXM8InCK1PcjftZhGi32UYk4dX5NF0: rioCardPhoto,
   K5dCw3vhnCVtOAYTkr6dzFBf0kMUT7yLIc98eD5GV4mQWasP: ['fleet-suv.webp', 'vehicle'],
   K5dCw3vhnCVtTgT8GAZzoelWayKFOsc8vikY4Hx05fgI6MAJ: ['car-ad-full-size.webp', 'square'],
@@ -3165,13 +3181,26 @@ function SummaryCarPhoto({ car }) {
   return (
     <div className={classNames('summary-car-media car-detail-media fleet-card-media relative overflow-hidden rounded-2xl border border-border bg-secondary', photo && `fleet-ad fleet-ad--${photo[1]}`, captiva && 'fleet-ad fleet-ad--captiva')}>
       <img src={photo ? `/assets/${photo[0]}` : car.image} alt={car.name} decoding="async" className="fleet-card-image" />
-      {photo && photo[1] !== 'studio' && <img src="/assets/next-gen-logo-clean.png" alt="" className="fleet-ad-logo" />}
+      {photo && photo[1] !== 'studio' && <img src={logo} alt="" className="fleet-ad-logo" />}
     </div>
   )
 }
 
 function fleetCardPhoto(car) {
   return fleetCardPhotos[car.image?.split(/[?#]/)[0].split('/').pop()]
+}
+
+// Loads the vehicle step's photos while the customer is still on the dates, so
+// they are already there when the cars appear.
+let vehicleStepPhotosLoading = false
+function preloadVehicleStepPhotos(cars) {
+  if (vehicleStepPhotosLoading || navigator.connection?.saveData) return
+  vehicleStepPhotosLoading = true
+  const photos = cars.filter((car) => car.status === 'active').map((car) => {
+    const photo = fleetCardPhoto(car)
+    return photo ? `/assets/${photo[0]}` : car.image
+  })
+  for (const src of new Set([logo, ...photos].filter(Boolean))) new Image().src = src
 }
 
 function CarCard({ car, quote = null }) {
@@ -3204,7 +3233,7 @@ function CarCard({ car, quote = null }) {
     >
       <div className={classNames('fleet-card-media relative overflow-hidden bg-secondary', photo && `fleet-ad fleet-ad--${photo[1]}`, car.image?.split(/[?#]/)[0].endsWith('/' + captivaUpload) && 'fleet-ad fleet-ad--captiva')}>
         <img src={photo ? `/assets/${photo[0]}` : car.image} alt={car.name} loading="lazy" decoding="async" className="fleet-card-image transition-transform duration-500 group-hover:scale-105" />
-        {photo && photo[1] !== 'studio' && <img src="/assets/next-gen-logo-clean.png" alt="" className="fleet-ad-logo" />}
+        {photo && photo[1] !== 'studio' && <img src={logo} alt="" className="fleet-ad-logo" />}
         {car.soldOut && <span className="fleet-sold-out-badge">Sold out</span>}
         <span className="fleet-card-arrow absolute right-3 top-3 inline-flex items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm transition-colors group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
           <ArrowRight className="h-3.5 w-3.5 -rotate-45" />
@@ -3347,7 +3376,7 @@ function CarDetailBlock({ car, data, heading, headingLevel = 'h1', first = false
         {/* Same framed photo as the car's Fleet card, only bigger. */}
         <div className={classNames('car-detail-media fleet-card-media relative overflow-hidden rounded-3xl border border-border bg-secondary', photo && `fleet-ad fleet-ad--${photo[1]}`, !photo && car.image?.split(/[?#]/)[0].endsWith('/' + captivaUpload) && 'fleet-ad fleet-ad--captiva')}>
           <img src={photo ? `/assets/${photo[0]}` : car.image} alt={car.name} decoding="async" className="fleet-card-image" />
-          {photo && photo[1] !== 'studio' && <img src="/assets/next-gen-logo-clean.png" alt="" className="fleet-ad-logo" />}
+          {photo && photo[1] !== 'studio' && <img src={logo} alt="" className="fleet-ad-logo" />}
         </div>
       </div>
       <div className="lg:col-span-2">
@@ -3552,6 +3581,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     ? availabilityQuery({ pickup: availabilityPickup, ret: availabilityReturn, pickupTime: trip.pickupTime, returnTime: trip.returnTime, timesKnown })
     : null), [nomoraPricing, availabilityPickup, availabilityReturn, trip.pickupTime, trip.returnTime, timesKnown])
   const vehicleAvailability = useVehicleAvailability(availabilityRequest)
+  // The cars are known at this point (site data says Nomora is live), and the
+  // next screen shows their photos.
+  useEffect(() => { if (nomoraPricing) preloadVehicleStepPhotos(data.cars) }, [nomoraPricing, data.cars])
   // Nomora refused the availability read: no car can be offered. The same
   // holds while the answer is still on its way.
   const availabilityBlocked = nomoraPricing && Boolean(vehicleAvailability.error)
@@ -4399,7 +4431,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                 {/* Same framed photo as the Fleet page card, so the car fills the box. */}
                 <div className={classNames('car-select-image w-full overflow-hidden rounded-2xl bg-secondary', framedPhoto ? 'car-select-framed fleet-ad' : 'p-2', fleetPhoto && `fleet-ad--${fleetPhoto[1]}`, captivaPhoto && 'fleet-ad--captiva')}>
                   <img src={fleetPhoto ? `/assets/${fleetPhoto[0]}` : car.image} alt={car.name} decoding="async" className={framedPhoto ? 'fleet-card-image' : 'h-full w-full object-contain'} />
-                  {fleetPhoto && fleetPhoto[1] !== 'studio' && <img src="/assets/next-gen-logo-clean.png" alt="" className="fleet-ad-logo" />}
+                  {fleetPhoto && fleetPhoto[1] !== 'studio' && <img src={logo} alt="" className="fleet-ad-logo" />}
                   {!car.soldOut && car.fewLeft && <span className="car-select-few-left-badge">{car.fewLeft === 1 ? 'Only 1 left' : 'Only 2 left'}</span>}
                   {car.soldOut && <span className="car-select-unavailable-badge"><span className="car-select-badge-long">Unavailable for your dates</span><span className="car-select-badge-short">Unavailable</span></span>}
                 </div>
