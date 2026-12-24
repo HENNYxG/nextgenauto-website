@@ -8,9 +8,9 @@ const dayMs = 24 * 60 * 60 * 1000
 const maxAlertsPerDay = 8
 const maxRemembered = 40
 const maxReportBytes = 12000
-const botPattern = /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview/i
+export const botPattern = /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview/i
 
-function clean(value, max) {
+export function clean(value, max) {
   return String(value ?? '')
     .replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, ' ')
     // An error text can quote what someone typed.
@@ -62,26 +62,30 @@ function crashId(report) {
 // Decides whether this report deserves an alert: the first time a crash is
 // seen, then at most once a day while it keeps happening.
 export function recordCrash(state, report, now) {
-  const id = crashId(report)
+  const { state: next, entry, due } = recordAlert(state, crashId(report), now, maxAlertsPerDay)
+  return { state: next, crash: entry, due }
+}
+
+export function recordAlert(state, id, now, maxPerDay) {
   const crashes = { ...(state?.crashes || {}) }
   const alerts = (state?.alerts || []).filter((at) => now - at < dayMs)
   const previous = crashes[id]
-  const crash = { count: (previous?.count || 0) + 1, first: previous?.first || now, last: now, alertedAt: previous?.alertedAt || 0 }
-  const due = now - crash.alertedAt >= dayMs && alerts.length < maxAlertsPerDay
+  const entry = { count: (previous?.count || 0) + 1, first: previous?.first || now, last: now, alertedAt: previous?.alertedAt || 0 }
+  const due = now - entry.alertedAt >= dayMs && alerts.length < maxPerDay
   if (due) {
-    crash.alertedAt = now
+    entry.alertedAt = now
     alerts.push(now)
   }
-  crashes[id] = crash
+  crashes[id] = entry
   const kept = Object.entries(crashes).sort(([, a], [, b]) => b.last - a.last).slice(0, maxRemembered)
-  return { state: { crashes: Object.fromEntries(kept), alerts }, crash, due }
+  return { state: { crashes: Object.fromEntries(kept), alerts }, entry, due }
 }
 
-function arubaTime(at) {
+export function arubaTime(at) {
   return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Aruba', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(at))
 }
 
-const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+export const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
 export function renderCrashEmail(report, crash, host) {
   const facts = [
@@ -122,9 +126,9 @@ export async function readCrashReport(request) {
   return normalizeCrashReport(body, request.headers.get('User-Agent') || '')
 }
 
-async function loadState(db) {
+export async function loadAlertState(db, key) {
   try {
-    const row = await db.prepare('SELECT value FROM site_data WHERE key = ?').bind(stateKey).first()
+    const row = await db.prepare('SELECT value FROM site_data WHERE key = ?').bind(key).first()
     return row ? JSON.parse(row.value) : {}
   } catch (error) {
     // Better one alert too many than a crash nobody hears about.
@@ -133,14 +137,21 @@ async function loadState(db) {
   }
 }
 
+export async function saveAlertState(db, key, state, now) {
+  try {
+    await db.prepare('INSERT INTO site_data (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+      .bind(key, JSON.stringify(state), new Date(now).toISOString()).run()
+  } catch (error) {
+    console.error('crash_alert_state_unsaved', { reason: String(error?.message || error).slice(0, 200) })
+  }
+}
+
 export async function handleCrash(env, report, { emailer, host, now = Date.now() }) {
   // Always in the Worker logs, also when no alert goes out.
   console.error(JSON.stringify({ level: 'error', message: 'website_crash', ...report }))
   if (botPattern.test(report.userAgent)) return { alerted: false }
-  const { state, crash, due } = recordCrash(await loadState(env.DB), report, now)
-  await env.DB.prepare('INSERT INTO site_data (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
-    .bind(stateKey, JSON.stringify(state), new Date(now).toISOString()).run()
-    .catch((error) => console.error('crash_alert_state_unsaved', { reason: String(error?.message || error).slice(0, 200) }))
+  const { state, crash, due } = recordCrash(await loadAlertState(env.DB, stateKey), report, now)
+  await saveAlertState(env.DB, stateKey, state, now)
   if (!due) return { alerted: false }
   const results = await Promise.allSettled([
     emailer.sendCrashAlert({ ...renderCrashEmail(report, crash, host), idempotencyKey: `website-crash/${await digest(crashId(report))}/${new Date(now).toISOString().slice(0, 10)}` }),
@@ -155,7 +166,7 @@ export async function handleCrash(env, report, { emailer, host, now = Date.now()
   return { alerted: true }
 }
 
-async function digest(text) {
+export async function digest(text) {
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
   return [...bytes.slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
