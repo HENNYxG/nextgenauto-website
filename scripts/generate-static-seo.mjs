@@ -88,6 +88,8 @@ function renderRouteHtml(template, routePath) {
   if (googleSiteVerification) {
     html = upsertMetaName(html, 'google-site-verification', googleSiteVerification)
   }
+  // Drop template hreflang links a page does not have (Spanish-only pages).
+  html = html.replace(/\s*<link rel="alternate" hreflang="([^"]+)" href="[^"]*"\s*\/?>/g, (tag, language) => head.alternates[language] ? tag : '')
   Object.entries(head.alternates).forEach(([language, href]) => {
     html = upsertAlternate(html, language, href)
   })

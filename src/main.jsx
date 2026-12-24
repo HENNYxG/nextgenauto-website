@@ -47,6 +47,7 @@ import { carPricesBySlug } from './lib/liveCarPrices.js'
 import { AIRPORT_PAGE_PATH, getAirportPageContent } from './airportPageContent.js'
 import { LONG_TERM_PAGE_PATH, getLongTermPageContent } from './longTermPageContent.js'
 import { DRIVING_GUIDE_PATH, ROAD_SERVICE_PHONE, getDrivingGuideContent } from './drivingGuideContent.js'
+import { SPANISH_INSURANCE_LOCALE, SPANISH_INSURANCE_PATH, isSpanishOnlyPath, spanishInsuranceContent } from './spanishInsuranceContent.js'
 import {
   Armchair,
   ArrowDown,
@@ -296,6 +297,7 @@ const faqItems = [
     answer: 'Bring a valid driver license, matching ID or passport, and a payment method for the rental balance and security hold. Any additional driver must be listed on the rental agreement.',
   },
   {
+    id: 'insurance',
     question: 'Is insurance included?',
     answer: 'Basic Third-Party Liability is included with every booking. Optional coverage upgrades may be available at pickup if you want to reduce your responsibility for damage to the rental vehicle.',
   },
@@ -2150,10 +2152,13 @@ function BrandLogo({ compact = false, tight = false, markOnly = false, className
 
 function LanguageSwitch({ pathname }) {
   const locale = localeFromPath(pathname)
+  // The Spanish-only insurance page has no English or Dutch version, so those
+  // buttons open the insurance part of the rental terms instead of a 404.
+  const spanishOnly = isSpanishOnlyPath(stripLocalePath(pathname))
   const pathWithQuery = `${pathname}${window.location.search}`
-  const englishPath = localizedPath(pathWithQuery, 'en')
+  const englishPath = spanishOnly ? '/rental-terms#insurance' : localizedPath(pathWithQuery, 'en')
   const spanishPath = localizedPath(pathWithQuery, 'es')
-  const dutchPath = localizedPath(pathWithQuery, 'nl')
+  const dutchPath = spanishOnly ? '/nl/rental-terms#insurance' : localizedPath(pathWithQuery, 'nl')
 
   function remember(nextLocale, destination, event) {
     if (nextLocale === locale) {
@@ -2344,6 +2349,9 @@ function Footer({ settings }) {
               <li><Link to={LONG_TERM_PAGE_PATH} className="inline-block py-1 hover:text-foreground">Long-term car rental</Link></li>
               <li><Link to={DRIVING_GUIDE_PATH} className="inline-block py-1 hover:text-foreground">Driving in Aruba</Link></li>
               <li><Link to="/rental-terms" className="inline-block py-1 hover:text-foreground">Rental Terms</Link></li>
+              {localeFromPath(window.location.pathname) === SPANISH_INSURANCE_LOCALE && (
+                <li><Link to={SPANISH_INSURANCE_PATH} className="inline-block py-1 hover:text-foreground">{spanishInsuranceContent.footerLabel}</Link></li>
+              )}
               <li><Link to="/privacy-policy" className="inline-block py-1 hover:text-foreground">Privacy Policy</Link></li>
             </ul>
           </div>
@@ -2436,6 +2444,7 @@ function PublicRoutes({ location, data }) {
   if (pathname === AIRPORT_PAGE_PATH) return <AirportCarRentalPage data={data} />
   if (pathname === LONG_TERM_PAGE_PATH) return <LongTermCarRentalPage data={data} />
   if (pathname === DRIVING_GUIDE_PATH) return <DrivingGuidePage />
+  if (pathname === SPANISH_INSURANCE_PATH) return localeFromPath(location.pathname) === SPANISH_INSURANCE_LOCALE ? <SpanishInsurancePage /> : <NotFound />
   if (pathname === '/rental-terms') return <RentalTermsPage />
   if (pathname === '/privacy-policy') return <PrivacyPolicyPage />
   return <NotFound />
@@ -6196,6 +6205,243 @@ function DrivingGuidePage() {
   )
 }
 
+// Shown only on Spanish pages: points to the Spanish-only insurance guide.
+function SpanishInsuranceTeaser({ source }) {
+  const content = spanishInsuranceContent
+  return (
+    <Link
+      to={SPANISH_INSURANCE_PATH}
+      className="spanish-insurance-teaser"
+      onClick={() => trackEvent('insurance_guide_click', { source })}
+    >
+      <span className="spanish-insurance-teaser-icon" aria-hidden="true"><ShieldCheck className="h-6 w-6" /></span>
+      <span className="spanish-insurance-teaser-copy">
+        <strong>{content.teaserTitle}</strong>
+        <span>{content.teaserText}</span>
+      </span>
+      <span className="spanish-insurance-teaser-link">{content.teaserLink} <ArrowRight className="h-4 w-4" aria-hidden="true" /></span>
+    </Link>
+  )
+}
+
+function SpanishInsurancePage() {
+  const settings = React.useContext(SiteSettingsContext)
+  const { phone } = useSiteContact()
+  const content = spanishInsuranceContent
+  const whatsappHref = whatsappHrefFor(settings, content.whatsappMessage)
+  const faqId = 'preguntas-frecuentes'
+  const navIds = [...content.sections.map((section) => section.id), faqId]
+  const activeSection = useActivePageSection(...navIds)
+  // Sections fold open and closed so the page isn't one long scroll (owner, 2026-12-24).
+  // The first section answers the question customers ask most, so it starts open.
+  const [openSections, setOpenSections] = useState(() => {
+    const fromHash = window.location.hash.replace('#', '')
+    return new Set([content.sections[0].id, ...(navIds.includes(fromHash) ? [fromHash] : [])])
+  })
+  const [openFaq, setOpenFaq] = useState(() => new Set())
+  const toggle = (setter, key) => setter((current) => {
+    const next = new Set(current)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    return next
+  })
+  const goToSection = (event, id) => {
+    setOpenSections((current) => new Set(current).add(id))
+    smoothScrollToPageSection(event, id)
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <div className="max-w-3xl">
+        <span className="inline-flex items-center gap-2 rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary-foreground">
+          <ShieldCheck className="h-4 w-4" aria-hidden="true" /> {content.eyebrow}
+        </span>
+        <h1 className="mt-6 text-4xl font-bold tracking-tight sm:text-6xl">{content.heading}</h1>
+        <p className="mt-5 text-lg leading-8 text-muted-foreground">{content.intro}</p>
+      </div>
+
+      <div className="rental-terms-layout mt-10">
+        <aside className="rental-terms-sidebar spanish-insurance-sidebar" aria-label={content.tocTitle}>
+          <div className="rental-terms-toc">
+            <p>{content.tocTitle}</p>
+            <nav>
+              {content.sections.map((section, index) => (
+                <a key={section.id} href={`#${section.id}`} className={classNames(activeSection === section.id && 'is-active')} aria-current={activeSection === section.id ? 'location' : undefined} onClick={(event) => goToSection(event, section.id)}>
+                  <span className="spanish-insurance-nav-number" aria-hidden="true">{index + 1}</span>
+                  <span>{section.navLabel || section.title}</span>
+                </a>
+              ))}
+              <a href={`#${faqId}`} className={classNames(activeSection === faqId && 'is-active')} aria-current={activeSection === faqId ? 'location' : undefined} onClick={(event) => smoothScrollToPageSection(event, faqId)}>
+                <CircleHelp className="h-5 w-5" aria-hidden="true" />
+                <span>{content.faqNavLabel}</span>
+              </a>
+            </nav>
+          </div>
+        </aside>
+
+        <div className="rental-terms-content">
+          <section className="rounded-3xl border-2 border-primary bg-card p-6 sm:p-8" aria-labelledby="insurance-summary-title">
+            <h2 id="insurance-summary-title" className="text-2xl font-bold tracking-tight">{content.summaryTitle}</h2>
+            <ul className="mt-4 space-y-3">
+              {content.summary.map((item) => (
+                <li key={item} className="flex items-start gap-3 leading-7">
+                  <Check className="mt-1.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" /> <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <p className="spanish-insurance-hint">{content.tapHint}</p>
+
+          <div className="spanish-insurance-list">
+            {content.sections.map((section, index) => {
+              const open = openSections.has(section.id)
+              return (
+                <section
+                  key={section.id}
+                  id={section.id}
+                  className={classNames('spanish-insurance-item', section.warning && 'is-warning', open && 'is-open')}
+                  aria-labelledby={`${section.id}-title`}
+                >
+                  <h2 id={`${section.id}-title`}>
+                    <button type="button" className="spanish-insurance-toggle" aria-expanded={open} aria-controls={`${section.id}-body`} onClick={() => toggle(setOpenSections, section.id)}>
+                      {section.warning
+                        ? <CircleAlert className="h-6 w-6 shrink-0" aria-hidden="true" />
+                        : <span className="spanish-insurance-nav-number" aria-hidden="true">{index + 1}</span>}
+                      <span className="flex-1">{section.title}</span>
+                      <ChevronDown className="spanish-insurance-chevron h-5 w-5 shrink-0" aria-hidden="true" />
+                    </button>
+                  </h2>
+                  <div id={`${section.id}-body`} className="spanish-insurance-body" hidden={!open}>
+                    {(section.paragraphs || []).map((text) => <p key={text} className="mt-4 leading-7 text-muted-foreground">{text}</p>)}
+                    {section.table && (
+                      <div className="spanish-insurance-table mt-5">
+                        <div className="spanish-insurance-table-head" aria-hidden="true">
+                          <span>{section.tableHeading[0]}</span><span>{section.tableHeading[1]}</span>
+                        </div>
+                        <dl>
+                          {section.table.map(([vehicle, amount]) => (
+                            <div key={vehicle} className="spanish-insurance-table-row">
+                              <dt>{vehicle}</dt>
+                              <dd>{amount}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </div>
+                    )}
+                    {section.points && (
+                      <ul className="mt-5 space-y-3">
+                        {section.points.map(([lead, text]) => (
+                          <li key={lead} className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 leading-7">
+                            <CircleAlert className="mt-1.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                            <span><strong>{lead}</strong> {text}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {section.after && <p className="mt-5 font-semibold leading-7">{section.after}</p>}
+                    {section.examples && (
+                      <ol className="mt-5 space-y-3">
+                        {section.examples.map(([situation, outcome], exampleIndex) => (
+                          <li key={situation} className="rounded-2xl border border-border bg-card p-4 leading-7">
+                            <p className="font-semibold"><span className="spanish-insurance-example-label">Ejemplo {exampleIndex + 1}:</span> {situation}</p>
+                            <p className="mt-2 text-muted-foreground">{outcome}</p>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                    {section.steps && (
+                      <ol className="spanish-insurance-steps mt-5">
+                        {section.steps.map((step, stepIndex) => (
+                          <li key={step}><span className="spanish-insurance-nav-number" aria-hidden="true">{stepIndex + 1}</span><span>{step}</span></li>
+                        ))}
+                      </ol>
+                    )}
+                    {section.forensys && (
+                      <div className="mt-5 flex flex-wrap gap-3">
+                        {content.forensysPhones.map(([label, digits]) => (
+                          <a key={digits} href={`tel:${digits}`} className="contact-reservation-call" onClick={() => trackContactIntent('phone', 'insurance_guide_forensys')}>
+                            <Phone aria-hidden="true" className="h-5 w-5" /> <span>{content.forensysCallLabel}</span> <span className="whitespace-nowrap font-normal">{label}</span>
+                          </a>
+                        ))}
+                        <a href={whatsappHref} target="_blank" rel="noreferrer" className="booking-availability-whatsapp" style={{ marginTop: 0 }} onClick={() => trackContactIntent('whatsapp', 'insurance_guide_accident')}>
+                          <WhatsAppIcon className="h-5 w-5" /> <span>{content.notifyUsLabel}</span>
+                        </a>
+                      </div>
+                    )}
+                    {section.excluded && (
+                      <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+                        {section.excluded.map((item) => (
+                          <li key={item} className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 text-sm leading-6">
+                            <X className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" /> <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {section.tips && (
+                      <ul className="mt-5 space-y-3">
+                        {section.tips.map((tip) => (
+                          <li key={tip} className="flex items-start gap-3 leading-7">
+                            <Check className="mt-1.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" /> <span>{tip}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {section.note && (
+                      <p className="mt-5 flex items-start gap-3 rounded-2xl border border-border bg-card p-4 text-sm leading-6">
+                        <CircleAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" /> <span>{section.note}</span>
+                      </p>
+                    )}
+                  </div>
+                </section>
+              )
+            })}
+          </div>
+
+          <section id={faqId} className="rental-terms-section mt-14" aria-labelledby="insurance-faq-title">
+            <h2 id="insurance-faq-title" className="text-3xl font-bold tracking-tight">{content.faqTitle}</h2>
+            <div className="spanish-insurance-list mt-6">
+              {content.faq.map(([question, answer], index) => {
+                const open = openFaq.has(index)
+                return (
+                  <article key={question} className={classNames('spanish-insurance-item is-faq', open && 'is-open')}>
+                    <h3>
+                      <button type="button" className="spanish-insurance-toggle" aria-expanded={open} aria-controls={`insurance-faq-${index}`} onClick={() => toggle(setOpenFaq, index)}>
+                        <span className="flex-1">{question}</span>
+                        <ChevronDown className="spanish-insurance-chevron h-5 w-5 shrink-0" aria-hidden="true" />
+                      </button>
+                    </h3>
+                    <p id={`insurance-faq-${index}`} className="spanish-insurance-body mt-3 text-sm leading-6 text-muted-foreground" hidden={!open}>{answer}</p>
+                  </article>
+                )
+              })}
+            </div>
+          </section>
+
+          <p className="mt-10 text-sm leading-6 text-muted-foreground">
+            {content.finalNote}{' '}
+            <Link to="/rental-terms" className="font-semibold text-foreground underline">{content.termsLinkLabel}</Link>
+          </p>
+
+          <section className="faq-contact-card mt-10">
+            <div className="faq-contact-icon"><ShieldCheck className="h-7 w-7" /></div>
+            <div className="faq-contact-copy">
+              <h2 className="text-xl font-bold">{content.ctaTitle}</h2>
+              <p className="mt-1 text-sm text-white/70">{content.ctaText}</p>
+            </div>
+            <div className="faq-contact-actions">
+              <Link to="/booking" className="inline-flex">
+                <Button className="rounded-full font-semibold">{content.bookLabel} <ArrowRight className="ml-1 h-4 w-4" /></Button>
+              </Link>
+            </div>
+          </section>
+          <div className="mt-4"><PhoneActions phone={phone} whatsappHref={whatsappHref} email={reservationsEmail} source="insurance_guide" /></div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function FaqPage() {
   const settings = React.useContext(SiteSettingsContext)
   const { phone: reservationsPhone, whatsappHref } = useSiteContact()
@@ -6340,6 +6586,11 @@ function FaqPage() {
                         </a>
                       </div>
                     </div>
+                  ) : item.id === 'insurance' && locale === SPANISH_INSURANCE_LOCALE ? (
+                    <div className="mt-3 text-sm leading-6 text-muted-foreground">
+                      <p>{item.answer}</p>
+                      <Link to={SPANISH_INSURANCE_PATH} className="mt-3 inline-flex items-center gap-1 font-semibold text-foreground underline">{spanishInsuranceContent.teaserLink} <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+                    </div>
                   ) : <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.answer}</p>}
                 </article>
               ))}
@@ -6403,6 +6654,14 @@ function RentalTermsPage() {
   const { phone, whatsappHref } = useSiteContact()
   const settings = React.useContext(SiteSettingsContext)
   const activeSection = useActivePageSection('terms-conditions', 'insurance')
+  const locale = localeFromPath(window.location.pathname)
+  // The language switch on the Spanish insurance page sends English and Dutch
+  // visitors here, to #insurance.
+  useEffect(() => {
+    if (window.location.hash === '#insurance') {
+      document.getElementById('insurance')?.scrollIntoView({ block: 'start', behavior: 'instant' })
+    }
+  }, [])
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
@@ -6468,6 +6727,7 @@ function RentalTermsPage() {
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">How basic liability, optional waivers, and common exclusions normally work for local rentals.</p>
               </div>
             </div>
+            {locale === SPANISH_INSURANCE_LOCALE && <SpanishInsuranceTeaser source="rental_terms" />}
             <div className="term-reading-grid">
               {insuranceTerms.map((item) => (
                 <article key={item.title} className="term-reading-card term-reading-card-insurance">

@@ -6,7 +6,7 @@ import {
   indexedSeoPaths,
 } from '../src/seo.js'
 
-test('each language sitemap contains all and only its 19 canonical pages', () => {
+test('each language sitemap contains all and only its canonical pages (19, plus the Spanish-only insurance guide)', () => {
   for (const locale of ['en', 'es', 'nl']) {
     const xml = getLocalizedSitemapXml(locale)
     const urls = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1])
@@ -14,7 +14,7 @@ test('each language sitemap contains all and only its 19 canonical pages', () =>
       .filter((entry) => entry.locale === locale)
       .map((entry) => `https://carsnextgen.com${entry.path === '/' ? '/' : entry.path}`)
 
-    assert.equal(urls.length, 19)
+    assert.equal(urls.length, locale === 'es' ? 20 : 19)
     assert.deepEqual(urls.sort(), expected.sort())
     assert.equal(new Set(urls).size, urls.length)
   }
