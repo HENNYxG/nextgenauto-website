@@ -1,3 +1,17 @@
+export const CONNECTION_LOST_MESSAGE = 'The internet connection was lost. Please check your connection and try again.'
+
+// When the connection drops, fetch throws the browser's own English wording
+// ("Failed to fetch", "Load failed"), which means nothing to a customer. A
+// cancelled request is not a lost connection and passes through as it is.
+async function request(url, options) {
+  try {
+    return await fetch(url, options)
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error
+    throw Object.assign(new Error(CONNECTION_LOST_MESSAGE, { cause: error }), { code: 'CONNECTION_LOST' })
+  }
+}
+
 async function parseResponse(response) {
   const body = await response.json().catch(() => ({}))
   if (!response.ok) {
@@ -8,19 +22,19 @@ async function parseResponse(response) {
 }
 
 export async function fetchBookingRequests() {
-  const response = await fetch('/api/bookings', { credentials: 'include' })
+  const response = await request('/api/bookings', { credentials: 'include' })
   const body = await parseResponse(response)
   return body.bookings || []
 }
 
 export async function fetchSiteData() {
-  const response = await fetch('/api/site-data', { credentials: 'include' })
+  const response = await request('/api/site-data', { credentials: 'include' })
   const body = await parseResponse(response)
   return body.siteData || null
 }
 
 export async function sendContactMessage(message) {
-  const response = await fetch('/api/contact', {
+  const response = await request('/api/contact', {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -31,7 +45,7 @@ export async function sendContactMessage(message) {
 }
 
 export async function updateSiteData(siteData) {
-  const response = await fetch('/api/site-data', {
+  const response = await request('/api/site-data', {
     method: 'PATCH',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -42,7 +56,7 @@ export async function updateSiteData(siteData) {
 }
 
 export async function uploadCarImage(file) {
-  const response = await fetch('/api/admin/car-images', {
+  const response = await request('/api/admin/car-images', {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': file.type },
@@ -53,7 +67,7 @@ export async function uploadCarImage(file) {
 }
 
 export async function createBookingRequest(booking, tracking = null) {
-  const response = await fetch('/api/bookings', {
+  const response = await request('/api/bookings', {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -64,7 +78,7 @@ export async function createBookingRequest(booking, tracking = null) {
 }
 
 export async function updateBookingRequestStatus(id, payload) {
-  const response = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
+  const response = await request(`/api/bookings/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -75,7 +89,7 @@ export async function updateBookingRequestStatus(id, payload) {
 }
 
 export async function updateBookingInternalNote(id, internalNote) {
-  const response = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
+  const response = await request(`/api/bookings/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -86,7 +100,7 @@ export async function updateBookingInternalNote(id, internalNote) {
 }
 
 export async function updateBookingRcState(id, addedToRc) {
-  const response = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
+  const response = await request(`/api/bookings/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -97,7 +111,7 @@ export async function updateBookingRcState(id, addedToRc) {
 }
 
 export async function updateBookingDetails(id, payload) {
-  const response = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
+  const response = await request(`/api/bookings/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -108,7 +122,7 @@ export async function updateBookingDetails(id, payload) {
 }
 
 async function updatePickupInstructions(id, action, actor) {
-  const response = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
+  const response = await request(`/api/bookings/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -135,7 +149,7 @@ export function restoreBookingRequest(id, actor) {
 }
 
 export async function deleteBookingRequest(id) {
-  const response = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
+  const response = await request(`/api/bookings/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     credentials: 'include',
   })
@@ -144,7 +158,7 @@ export async function deleteBookingRequest(id) {
 }
 
 export async function adminLogin(credentials) {
-  const response = await fetch('/api/admin/login', {
+  const response = await request('/api/admin/login', {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -155,12 +169,12 @@ export async function adminLogin(credentials) {
 }
 
 export async function adminLogout() {
-  const response = await fetch('/api/admin/logout', { method: 'POST', credentials: 'include' })
+  const response = await request('/api/admin/logout', { method: 'POST', credentials: 'include' })
   await parseResponse(response)
 }
 
 export async function changeAdminPassword(payload) {
-  const response = await fetch('/api/admin/password', {
+  const response = await request('/api/admin/password', {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -171,14 +185,14 @@ export async function changeAdminPassword(payload) {
 }
 
 export async function fetchAdminSession(signal) {
-  const response = await fetch('/api/admin/session', { credentials: 'include', signal })
+  const response = await request('/api/admin/session', { credentials: 'include', signal })
   if (response.status === 401) return null
   const body = await parseResponse(response)
   return body.session
 }
 
 export async function fetchAdminMessages() {
-  const response = await fetch('/api/admin/messages', { credentials: 'include' })
+  const response = await request('/api/admin/messages', { credentials: 'include' })
   const body = await parseResponse(response)
   return body.messages || { upcoming: [], sent: [] }
 }
@@ -187,7 +201,7 @@ export async function fetchAdminMessages() {
 // `trip` is sent only when Nomora prices the booking: its promo codes are
 // checked against the dates and the vehicle.
 export async function validateReferralCode(code, trip = null) {
-  const response = await fetch('/api/referrals/validate', {
+  const response = await request('/api/referrals/validate', {
     method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(trip ? { code, trip } : { code }),
   })
   return (await parseResponse(response)).referral
@@ -195,7 +209,7 @@ export async function validateReferralCode(code, trip = null) {
 
 // Nomora mode: the price of the trip the booking form holds.
 export async function fetchRentalQuote(trip, signal) {
-  const response = await fetch('/api/quote', {
+  const response = await request('/api/quote', {
     method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trip }), signal,
   })
   return parseResponse(response)
@@ -206,12 +220,12 @@ export async function fetchVehicleAvailability({ pickup, ret, pickupTime, return
   const query = new URLSearchParams({ pickup, return: ret })
   if (pickupTime) query.set('pickupTime', pickupTime)
   if (returnTime) query.set('returnTime', returnTime)
-  const response = await fetch(`/api/availability?${query}`, { credentials: 'include', signal })
+  const response = await request(`/api/availability?${query}`, { credentials: 'include', signal })
   return parseResponse(response)
 }
 
 export async function updateReferralPayout(id, payoutStatus) {
-  const response = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
+  const response = await request(`/api/bookings/${encodeURIComponent(id)}`, {
     method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'referral_payout', payoutStatus }),
   })
   return (await parseResponse(response)).booking

@@ -3659,6 +3659,15 @@ button.admin-calendar-agenda-item:hover {
   z-index: 30;
 }
 
+/* Messages such as "connection lost" sit just under the sticky header. At the
+   top of the page they were hidden behind it. */
+.site-toasts {
+  top: 6rem;
+  z-index: 95;
+  width: 26rem;
+  max-width: calc(100vw - 2rem);
+}
+
 
 .date-picker-header {
   display: flex;
