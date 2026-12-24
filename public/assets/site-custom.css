@@ -6410,3 +6410,108 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
 .booking-policy-deadline {
   white-space: nowrap;
 }
+
+/* Backup screen shown when the site crashes (src/CrashScreen.jsx) */
+.crash-screen {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem 1rem;
+  background: var(--background);
+  color: var(--foreground);
+}
+.crash-screen-card {
+  width: 100%;
+  max-width: 34rem;
+  padding: 2rem 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 1.5rem;
+  background: var(--card);
+  box-shadow: 0 10px 40px rgba(15, 23, 42, 0.08);
+  text-align: center;
+}
+.crash-screen-logo {
+  width: auto;
+  height: 6rem;
+  margin: 0 auto 1.25rem;
+}
+.crash-screen h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.crash-screen-card > p {
+  margin-top: 0.75rem;
+  color: var(--muted-foreground);
+  line-height: 1.6;
+}
+.crash-screen-actions {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+.crash-screen-button {
+  display: inline-flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.crash-screen-button svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+}
+.crash-screen-button.is-reload {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.crash-screen-button.is-whatsapp {
+  border-color: #0b846c;
+  background: #0b846c;
+  color: #fff;
+}
+.crash-screen-button:focus-visible,
+.crash-screen-contact a:focus-visible {
+  outline: 3px solid var(--foreground);
+  outline-offset: 2px;
+}
+.crash-screen-contact {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 1.5rem;
+  color: var(--muted-foreground);
+  font-size: 0.9rem;
+}
+.crash-screen-contact a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--foreground);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.crash-screen-contact svg {
+  width: 1rem;
+  height: 1rem;
+}
+@media (min-width: 640px) {
+  .crash-screen-card {
+    max-width: 40rem;
+    padding: 2.5rem;
+  }
+  .crash-screen-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+}

@@ -41,8 +41,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install the test browser
-        run: npx playwright install --with-deps chromium
+      - name: Install the test browsers
+        run: npx playwright install --with-deps chromium webkit
 
       - name: Build
         run: npm run build
@@ -96,7 +96,7 @@ jobs:
             echo
             echo "[![Visual check sheet]($url)]($url)"
             echo
-            echo "_Every calendar, list and popup on phone (iPhone 13) and desktop (1440x900), in English, Spanish and Dutch. Full-size pictures: the **visual-check** artifact of [this run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})._"
+            echo "_Every calendar, list and popup on phone (iPhone 13), iPhone Safari engine and desktop (1440x900), in English, Spanish and Dutch. Full-size pictures: the **visual-check** artifact of [this run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})._"
           } > /tmp/comment.md
           existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues/$PR/comments?per_page=100" --jq '[.[] | select(.body | startswith("<!-- visual-check -->"))][0].id // empty')
           if [ -n "$existing" ]; then

@@ -1,4 +1,5 @@
 import { alertDevices, deviceAction } from '../server/bookingAlerts.mjs'
+import { handleCrash, readCrashReport } from '../server/crashAlerts.mjs'
 import { publicReferral, resolveReferralPartner } from '../src/lib/referrals.js'
 import { carPricesBySlug, pageHasCarPrices, withLiveCarPriceHtml } from '../src/lib/liveCarPrices.js'
 import { applyBookingPatch, createBookingService } from '../server/bookingService.mjs'
@@ -227,6 +228,18 @@ async function handleApi(request, env, ctx) {
       requireAdminHost()
       await requireAdminSession(request, env, authStore)
       return json(request, env, { url: await uploadCarImage(request, env) }, 201)
+    }
+
+    if (url.pathname === '/api/crash-report') {
+      if (request.method !== 'POST') return json(request, env, { error: 'Method not allowed.' }, 405)
+      const origin = request.headers.get('origin')
+      if (origin !== url.origin && !configuredOrigins(env).includes(origin)) return json(request, env, { error: 'Invalid origin.' }, 403)
+      const report = await readCrashReport(request)
+      const task = handleCrash(env, report, { emailer: createEmailer(env), host: url.hostname })
+        .catch((error) => console.error('crash_alert_failed', { reason: String(error?.message || error).slice(0, 200) }))
+      if (ctx) ctx.waitUntil(task)
+      else await task
+      return json(request, env, { ok: true }, 202)
     }
 
     if (url.pathname === '/api/contact' && request.method === 'POST') {

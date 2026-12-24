@@ -24,6 +24,7 @@ GitHub Actions reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from its
 
 - `DB` binds to the `nextgenauto-bookings` D1 database. The [migrations](../migrations/) create the bookings, site settings, and admin password hash tables. Wrangler records applied migrations per database. Apply pending schema migrations separately from the Worker deployment.
 - `CAR_IMAGES` binds to the `nextgenauto-car-images` R2 bucket for fleet uploads.
+- When the app crashes for a visitor, `src/CrashScreen.jsx` shows a backup screen and sends one report to `/api/crash-report`. `server/crashAlerts.mjs` emails `BOOKING_TEAM_EMAIL` and alerts the phones with booking alerts on: once per crash per day, eight a day at most. Every report is in the Worker logs as `website_crash`. The alert history is the `crashAlerts` row of `site_data`, so there is no migration.
 - Resend delivers booking and contact emails using the sender configured in Wrangler. Sender authentication is managed in Cloudflare DNS.
 
 After a release, check the workflow result, public home and booking pages, `/sitemap.xml`, and the admin sign-in page. Exercise booking and email changes locally with dry-run email before merging.

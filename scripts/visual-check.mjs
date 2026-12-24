@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Visual check: opens every calendar, dropdown and popup on the public site,
-// on a phone (iPhone 13) and a desktop (1440x900), in English, Spanish and
-// Dutch, and flags anything that is covered, cut off or off the screen.
+// on a phone (iPhone 13), the same phone in Safari's engine (WebKit) and a
+// desktop (1440x900), in English, Spanish and Dutch, and flags anything that is covered, cut off or off the screen.
 //
 // Why: the 468 unit tests only check logic, and screenshots only showed pages
 // at rest. A date picker that slid under a fixed booking bar went live because
@@ -20,7 +20,7 @@ import { spawn } from 'node:child_process'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { chromium, devices } from 'playwright'
+import { chromium, devices, webkit } from 'playwright'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const outDir = path.resolve(process.env.VISUAL_CHECK_OUT || path.join(root, 'visual-check-output'))
@@ -30,8 +30,11 @@ const only = (process.env.VISUAL_CHECK_ONLY || '').split(',').filter(Boolean)
 const PORT = Number(process.env.VISUAL_CHECK_PORT || 4173)
 
 const DEVICES = [
-  { key: 'phone', label: 'Phone (iPhone 13)', options: devices['iPhone 13'] },
-  { key: 'desktop', label: 'Desktop (1440x900)', options: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 } },
+  { key: 'phone', label: 'Phone', image: 'phone', engine: chromium, options: devices['iPhone 13'] },
+  // Every browser on an iPhone runs on Safari's engine. Playwright's WebKit is
+  // that engine on Linux: close to a real iPhone, not identical.
+  { key: 'safari', label: 'iPhone Safari', image: 'phone', engine: webkit, options: devices['iPhone 13'] },
+  { key: 'desktop', label: 'Desktop', image: 'desktop', engine: chromium, options: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 } },
 ]
 const LOCALES = [
   { key: 'en', label: 'English', prefix: '', cookie: /^OK$/i },
@@ -119,6 +122,18 @@ async function homeToTrip(page, locale) {
   await settle(page)
 }
 
+// The backup screen (src/CrashScreen.jsx). A broken car list makes the app
+// crash for real, so this also proves that a crash is caught and reported.
+async function crashedPage(page, locale) {
+  const reports = []
+  page.on('request', (request) => { if (request.url().endsWith('/api/crash-report')) reports.push(request.method()) })
+  await page.route('**/api/site-data', (route) => route.fulfill({ json: { siteData: { cars: [null] } } }))
+  await page.goto(url(locale, '/booking'))
+  await page.locator('.crash-screen').waitFor({ timeout: 15000 })
+  await settle(page)
+  if (reports.length !== 1) throw new Error(`the crash was reported ${reports.length} times instead of once`)
+}
+
 const SCENARIOS = [
   { key: 'home', title: 'Homepage search', setup: async (page, locale) => { await page.goto(url(locale, '/')); await settle(page); await dismissCookies(page, locale) } },
   // Only the search box here: the booking-step fields are checked below.
@@ -127,6 +142,7 @@ const SCENARIOS = [
   { key: 'booking-trip', title: 'Booking step 3 (Trip details)', setup: bookingToTrip },
   { key: 'booking-details', title: 'Booking step 5 (Your details)', setup: bookingToDetails },
   { key: 'contact', title: 'Contact page', setup: async (page, locale) => { await page.goto(url(locale, '/contact')); await settle(page); await dismissCookies(page, locale) } },
+  { key: 'crash-screen', title: 'Backup screen after a crash', setup: crashedPage, crashes: true },
 ]
 
 let baseUrl = process.env.VISUAL_CHECK_BASE_URL || `http://127.0.0.1:${PORT}`
@@ -404,9 +420,11 @@ async function run() {
   await mkdir(shotsDir, { recursive: true })
   const server = await startServer()
   const browser = await chromium.launch()
+  const browsers = new Map([[chromium, browser]])
   const results = []
   const failures = []
   try {
+    for (const { engine } of DEVICES) if (!browsers.has(engine)) browsers.set(engine, await engine.launch())
     const jobs = SCENARIOS.filter((s) => !only.length || only.includes(s.key))
       .flatMap((scenario) => DEVICES.flatMap((device) => LOCALES.map((locale) => ({ scenario, device, locale }))))
     // A few pages at once; each one has its own browser window.
@@ -417,7 +435,7 @@ async function run() {
         const { scenario, device, locale } = jobs[next++]
         {
           const tag = `${scenario.key}/${device.key}/${locale.key}`
-          const context = await browser.newContext({ ...device.options, locale: locale.key })
+          const context = await browsers.get(device.engine).newContext({ ...device.options, locale: locale.key })
           const page = await preparePage(context)
           try {
             await scenario.setup(page, locale)
@@ -434,6 +452,14 @@ async function run() {
           if (wide > 1) rest.problems.push({ kind: 'off-screen', detail: `page is ${wide}px wider than the screen (sideways scrolling)` })
           if (rest.problems.length) {
             results.push({ scenario, device, locale, index: -1, name: { label: 'Page at rest', kind: 'page' }, problems: rest.problems, shot: null })
+          }
+
+          if (scenario.crashes) {
+            const shot = `${tag.replaceAll('/', '_')}.png`
+            await page.screenshot({ path: path.join(shotsDir, shot) })
+            results.push({ scenario, device, locale, index: 0, name: { label: 'Backup screen', kind: '' }, problems: [], shot })
+            await context.close()
+            continue
           }
 
           const triggers = scenario.scope ? page.locator(scenario.scope).first().locator(TRIGGERS) : page.locator(TRIGGERS)
@@ -481,7 +507,10 @@ async function run() {
               problems.push({ kind: 'error', detail: `could not open it (${error.message.split('\n')[0]})` })
               await page.screenshot({ path: path.join(shotsDir, shot) }).catch(() => {})
             }
+            const crashed = await page.locator('.crash-screen').count()
+            if (crashed) problems.push({ kind: 'crash', detail: 'opening it crashed the page' })
             results.push({ scenario, device, locale, index, name, problems, shot })
+            if (crashed) break
             await closeAll(page)
             // A modal (price breakdown) needs its own close.
             if (await page.locator('dialog[open]').count()) await page.locator('dialog[open] button[aria-label="Close"]').last().click().catch(() => {})
@@ -496,7 +525,7 @@ async function run() {
     failures.sort()
     await writeReport(browser, results, failures)
   } finally {
-    await browser.close()
+    await Promise.all([...browsers.values()].map((item) => item.close()))
     server?.kill()
   }
   const { fresh, known, fixedKnown } = groupProblems(results)
@@ -520,7 +549,7 @@ const knownIssues = JSON.parse(await readFile(path.join(root, 'scripts', 'visual
 function knownFor(r, problem) {
   return knownIssues.find(({ match }) => (
     (!match.scenario || match.scenario === r.scenario.key) &&
-    (!match.device || match.device === r.device.key) &&
+    (!match.device || [match.device].flat().includes(r.device.key)) &&
     (!match.kind || match.kind === problem.kind) &&
     (!match.detail || problem.detail.includes(match.detail))
   ))
@@ -567,7 +596,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 async function writeReport(browser, results, failures) {
   const { fresh, known, fixedKnown } = groupProblems(results)
   const opened = results.filter((r) => r.index >= 0).length
-  const lines = ['# Visual check', '', `Opened ${opened} calendars, lists and popups on phone (iPhone 13) and desktop (1440x900) in English, Spanish and Dutch.`, '']
+  const lines = ['# Visual check', '', `Opened ${opened} calendars, lists and popups on phone (iPhone 13), iPhone Safari engine and desktop (1440x900) in English, Spanish and Dutch.`, '']
   if (!fresh.length && !failures.length) lines.push(known.length ? '**No new problems.** Only the known ones below, which are already on the live site.' : '**No problems found.** Nothing is covered, cut off or off the screen.', '')
   for (const f of failures) lines.push(`- ⚠️ Could not check ${f}`)
   for (const g of fresh) lines.push(`- ❌ ${g.text}`)
@@ -584,7 +613,7 @@ async function writeReport(browser, results, failures) {
   }, null, 2))
 
   // One titled sheet: the summary at the top, then one row per popup with
-  // phone and desktop in all three languages.
+  // every device in all three languages.
   const columns = DEVICES.flatMap((device) => LOCALES.map((locale) => ({ device, locale })))
   const rows = []
   for (const scenario of SCENARIOS) {
@@ -607,11 +636,11 @@ async function writeReport(browser, results, failures) {
   const date = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
   const commit = (process.env.GITHUB_SHA || '').slice(0, 7)
   const cell = (r, col) => {
-    const cap = `${col.device.key === 'phone' ? 'Phone' : 'Desktop'}, ${col.locale.label}`
+    const cap = `${col.device.label}, ${col.locale.label}`
     if (!r) return `<td class="empty"><div class="cap">${esc(cap)}</div>not on this screen</td>`
     const state = !r.problems.length ? 'ok' : r.problems.every((p) => p.known) ? 'known' : 'bad'
     const mark = { ok: '✓ OK', known: '🟡 known', bad: '❌ problem' }[state]
-    return `<td class="${state}"><div class="cap">${esc(cap)} · ${mark}</div>${r.shot ? `<img src="${pathToFileURL(path.join(shotsDir, r.shot)).href}" class="${col.device.key}">` : ''}${r.problems.length ? `<ul>${r.problems.map((p) => `<li>${p.known ? '(known) ' : ''}${esc(p.detail)}</li>`).join('')}</ul>` : ''}</td>`
+    return `<td class="${state}"><div class="cap">${esc(cap)} · ${mark}</div>${r.shot ? `<img src="${pathToFileURL(path.join(shotsDir, r.shot)).href}" class="${col.device.image}">` : ''}${r.problems.length ? `<ul>${r.problems.map((p) => `<li>${p.known ? '(known) ' : ''}${esc(p.detail)}</li>`).join('')}</ul>` : ''}</td>`
   }
   const status = failures.length ? 'fail' : fresh.length ? 'fail' : known.length ? 'warn' : 'pass'
   const headline = failures.length
@@ -635,7 +664,7 @@ async function writeReport(browser, results, failures) {
     td ul{margin:6px 0 0;padding-left:16px;max-width:400px;font-size:12px;color:#991b1b} td.known ul{color:#854d0e}
   </style>
   <h1>Visual check: every calendar, list and popup</h1>
-  <div class="sub">Phone (iPhone 13) and desktop (1440x900) · English, Spanish, Dutch · ${opened} popups opened · ${esc(date)}${commit ? ` · commit ${commit}` : ''}<br>Blue outline = the open popup · red outline = the part that is covered, cut off or off the screen</div>
+  <div class="sub">Phone (iPhone 13), iPhone Safari engine and desktop (1440x900) · English, Spanish, Dutch · ${opened} popups opened · ${esc(date)}${commit ? ` · commit ${commit}` : ''}<br>Blue outline = the open popup · red outline = the part that is covered, cut off or off the screen</div>
   <div class="summary ${status}">${esc(headline)}
   ${failures.length || fresh.length ? `<ul>${failures.map((f) => `<li>⚠️ Could not check ${esc(f)}</li>`).join('')}${fresh.map((g) => `<li>${esc(g.text)}</li>`).join('')}</ul>` : ''}</div>
   ${known.length ? `<div class="knownbox"><b>Known, already on the live site, not fixed yet:</b><ul>${known.map((g) => `<li>${esc(g.text)}</li>`).join('')}</ul></div>` : ''}
@@ -644,7 +673,7 @@ async function writeReport(browser, results, failures) {
   `
   const htmlPath = path.join(outDir, 'sheet.html')
   await writeFile(htmlPath, html)
-  const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 })
+  const page = await browser.newPage({ viewport: { width: 2100, height: 900 }, deviceScaleFactor: 1 })
   await page.goto(pathToFileURL(htmlPath).href)
   await page.waitForLoadState('load')
   await page.screenshot({ path: path.join(outDir, 'sheet.png'), fullPage: true })

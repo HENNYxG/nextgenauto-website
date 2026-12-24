@@ -22,6 +22,8 @@ import { defaultServiceSettings, hotelServiceCharge, normalizeServiceSettings, v
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import Modal from './Modal.jsx'
+import CrashBoundary from './CrashScreen.jsx'
+import { rememberCrashContact } from './lib/crashReport.js'
 import { CONNECTION_LOST_MESSAGE, adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, restoreBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchRentalQuote, fetchSiteData, fetchVehicleAvailability, validateReferralCode, updateReferralPayout, scheduleBookingPickupInstructions, sendBookingPickupInstructionsNow, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import {
@@ -1626,6 +1628,7 @@ function App() {
     if (Array.isArray(siteData.blocks)) replaceIfChanged(setBlocks, siteData.blocks)
     if (Array.isArray(siteData.partners)) replaceIfChanged(setPartners, siteData.partners)
     if (siteData.settings) replaceIfChanged(setSettings, { ...initialSettings, ...siteData.settings })
+    if (siteData.settings) rememberCrashContact(siteData.settings)
     if (siteData.templates) replaceIfChanged(setTemplates, {
       English: { ...rejectionTemplates.English, ...defaultCancellationTemplates.English, ...(siteData.templates.English || {}) },
       Spanish: { ...rejectionTemplates.Spanish, ...defaultCancellationTemplates.Spanish, ...(siteData.templates.Spanish || {}) },
@@ -9182,6 +9185,8 @@ function AdminPolicies({ data }) {
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    <CrashBoundary>
+      <App />
+    </CrashBoundary>
   </React.StrictMode>,
 )
