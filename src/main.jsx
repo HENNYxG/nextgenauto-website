@@ -48,6 +48,7 @@ import { AIRPORT_PAGE_PATH, getAirportPageContent } from './airportPageContent.j
 import { LONG_TERM_PAGE_PATH, getLongTermPageContent } from './longTermPageContent.js'
 import { DRIVING_GUIDE_PATH, ROAD_SERVICE_PHONE, getDrivingGuideContent } from './drivingGuideContent.js'
 import { SPANISH_INSURANCE_LOCALE, SPANISH_INSURANCE_PATH, isSpanishOnlyPath, spanishInsuranceContent } from './spanishInsuranceContent.js'
+import { EMERGENCY_PHONE, FORENSYS_PHONES, ROADSIDE_HELP_PATH, getRoadsideHelpContent } from './roadsideHelpContent.js'
 import {
   Armchair,
   ArrowDown,
@@ -2321,6 +2322,7 @@ function Header({ pathname }) {
 
 function Footer({ settings }) {
   const phone = sitePhone(settings)
+  const roadsideHelp = getRoadsideHelpContent(localeFromPath(window.location.pathname))
   return (
     <footer className="border-t border-border bg-secondary/40">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-5 lg:px-8">
@@ -2386,6 +2388,13 @@ function Footer({ settings }) {
           </ul>
         </div>
       </div>
+      <div className="roadside-footer">
+        <Link to={ROADSIDE_HELP_PATH} className="roadside-footer-link">
+          <CircleAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <span><strong>{roadsideHelp.footerLabel}</strong> <span className="roadside-footer-hint">{roadsideHelp.footerHint}</span></span>
+          <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </Link>
+      </div>
       <div className="border-t border-border">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
           <p>© 2026 Next Gen Car Rental Aruba · Next Gen Vacations and More VBA. All rights reserved.</p>
@@ -2444,6 +2453,7 @@ function PublicRoutes({ location, data }) {
   if (pathname === AIRPORT_PAGE_PATH) return <AirportCarRentalPage data={data} />
   if (pathname === LONG_TERM_PAGE_PATH) return <LongTermCarRentalPage data={data} />
   if (pathname === DRIVING_GUIDE_PATH) return <DrivingGuidePage />
+  if (pathname === ROADSIDE_HELP_PATH) return <RoadsideHelpPage />
   if (pathname === SPANISH_INSURANCE_PATH) return localeFromPath(location.pathname) === SPANISH_INSURANCE_LOCALE ? <SpanishInsurancePage /> : <NotFound />
   if (pathname === '/rental-terms') return <RentalTermsPage />
   if (pathname === '/privacy-policy') return <PrivacyPolicyPage />
@@ -6200,6 +6210,68 @@ function DrivingGuidePage() {
             <WhatsAppIcon className="h-5 w-5" /> WhatsApp
           </a>
         </div>
+      </section>
+    </div>
+  )
+}
+
+// Who to call after a breakdown or an accident; linked from every footer.
+function RoadsideHelpPage() {
+  const { phone, whatsappHref } = useSiteContact()
+  const content = getRoadsideHelpContent(localeFromPath(window.location.pathname))
+  const { flatTire, roadside, accident, contact } = content
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">{content.heading}</h1>
+      <p className="mt-5 text-lg leading-8 text-muted-foreground">{content.intro}</p>
+
+      <div className="roadside-emergency">
+        <strong>{content.emergencyText}</strong>
+        <a className="contact-reservation-call" href={`tel:${EMERGENCY_PHONE}`} onClick={() => trackContactIntent('phone', 'roadside_help_emergency')}>
+          <Phone aria-hidden="true" className="h-5 w-5" /> <span>{content.emergencyLabel} {EMERGENCY_PHONE}</span>
+        </a>
+      </div>
+
+      <div className="roadside-grid">
+        <section id="roadside" className="roadside-card" aria-labelledby="roadside-title">
+          <h2 id="roadside-title" className="text-2xl font-bold tracking-tight">{roadside.title}</h2>
+          <p className="mt-3 font-semibold leading-7">{roadside.lead}</p>
+          <div className="roadside-actions">
+            <a className="contact-reservation-call" href={`tel:+${onlyDigits(ROAD_SERVICE_PHONE)}`} onClick={() => trackContactIntent('phone', 'roadside_help_road_service')}>
+              <Phone aria-hidden="true" className="h-5 w-5" /> <span>{flatTire.roadServiceLabel}</span> <span className="whitespace-nowrap font-normal">{ROAD_SERVICE_PHONE}</span>
+            </a>
+            <a className="booking-availability-whatsapp" style={{ marginTop: 0 }} href={`https://wa.me/${onlyDigits(ROAD_SERVICE_PHONE)}`} target="_blank" rel="noreferrer" onClick={() => trackContactIntent('whatsapp', 'roadside_help_road_service')}>
+              <WhatsAppIcon aria-hidden="true" className="h-5 w-5" /> <span>{flatTire.roadServiceWhatsappLabel}</span>
+            </a>
+          </div>
+          <h3 className="mt-6 font-bold">{flatTire.title}</h3>
+          {flatTire.paragraphs.map((text) => <p key={text} className="mt-3 leading-7 text-muted-foreground">{withRoadServiceLink(text, 'roadside_help_road_service')}</p>)}
+        </section>
+
+        <section id="accident" className="roadside-card" aria-labelledby="accident-title">
+          <h2 id="accident-title" className="text-2xl font-bold tracking-tight">{accident.title}</h2>
+          <ol className="spanish-insurance-steps mt-5">
+            {accident.steps.map((step, index) => (
+              <li key={step}><span className="spanish-insurance-nav-number" aria-hidden="true">{index + 1}</span><span>{step.replace(/\+297 \d{3} \d{4}/, (number) => number.replaceAll(' ', '\u00a0'))}</span></li>
+            ))}
+          </ol>
+          <div className="roadside-actions">
+            {FORENSYS_PHONES.map(([label, digits]) => (
+              <a key={digits} href={`tel:${digits}`} className="contact-reservation-call" onClick={() => trackContactIntent('phone', 'roadside_help_forensys')}>
+                <Phone aria-hidden="true" className="h-5 w-5" /> <span>{accident.forensysLabel}</span> <span className="whitespace-nowrap font-normal">{label}</span>
+              </a>
+            ))}
+          </div>
+          <p className="mt-6 font-semibold leading-7">{accident.note}</p>
+          <p className="mt-3 leading-7 text-muted-foreground">{accident.lead}</p>
+        </section>
+      </div>
+
+      <section className="roadside-card mt-6" aria-labelledby="roadside-contact-title">
+        <h2 id="roadside-contact-title" className="text-2xl font-bold tracking-tight">{contact.title}</h2>
+        <p className="mt-3 leading-7 text-muted-foreground">{contact.text}</p>
+        <PhoneActions phone={phone} whatsappHref={whatsappHref} email={reservationsEmail} source="roadside_help" />
       </section>
     </div>
   )
