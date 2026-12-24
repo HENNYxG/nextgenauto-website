@@ -266,6 +266,13 @@ export function createEmailer(env = process.env) {
       })
       return body
     },
+    async sendCrashAlert({ subject, html, text, idempotencyKey }) {
+      return sendEmail({
+        to: teamTo, subject, html, text, contentMode: 'inline',
+        tags: [{ name: 'category', value: 'website_crash' }],
+        idempotencyKey,
+      })
+    },
     async sendContactMessage(message) {
       const { subject, html, text } = renderContactNotificationEmail(message)
       return sendEmail({

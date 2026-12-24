@@ -53,8 +53,8 @@ jobs:
       # Opens every calendar, dropdown and popup on phone and desktop in
       # EN/ES/NL. Stops the deploy if something new is covered or cut off.
       # Known problems are listed in scripts/visual-check-known.json.
-      - name: Install the test browser
-        run: npx playwright install --with-deps chromium
+      - name: Install the test browsers
+        run: npx playwright install --with-deps chromium webkit
 
       - name: Visual check
         run: npm run visual-check || { code=$?; [ "$code" = "2" ] && npm run visual-check; }
