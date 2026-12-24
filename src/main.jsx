@@ -6252,6 +6252,35 @@ function SpanishInsurancePage() {
                       </ul>
                     )}
                     {section.after && <p className="mt-5 font-semibold leading-7">{section.after}</p>}
+                    {section.examples && (
+                      <ol className="mt-5 space-y-3">
+                        {section.examples.map(([situation, outcome], exampleIndex) => (
+                          <li key={situation} className="rounded-2xl border border-border bg-card p-4 leading-7">
+                            <p className="font-semibold"><span className="spanish-insurance-example-label">Ejemplo {exampleIndex + 1}:</span> {situation}</p>
+                            <p className="mt-2 text-muted-foreground">{outcome}</p>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                    {section.steps && (
+                      <ol className="spanish-insurance-steps mt-5">
+                        {section.steps.map((step, stepIndex) => (
+                          <li key={step}><span className="spanish-insurance-nav-number" aria-hidden="true">{stepIndex + 1}</span><span>{step}</span></li>
+                        ))}
+                      </ol>
+                    )}
+                    {section.forensys && (
+                      <div className="mt-5 flex flex-wrap gap-3">
+                        {content.forensysPhones.map(([label, digits]) => (
+                          <a key={digits} href={`tel:${digits}`} className="contact-reservation-call" onClick={() => trackContactIntent('phone', 'insurance_guide_forensys')}>
+                            <Phone aria-hidden="true" className="h-5 w-5" /> <span>{content.forensysCallLabel}</span> <span className="whitespace-nowrap font-normal">{label}</span>
+                          </a>
+                        ))}
+                        <a href={whatsappHref} target="_blank" rel="noreferrer" className="booking-availability-whatsapp" style={{ marginTop: 0 }} onClick={() => trackContactIntent('whatsapp', 'insurance_guide_accident')}>
+                          <WhatsAppIcon className="h-5 w-5" /> <span>{content.notifyUsLabel}</span>
+                        </a>
+                      </div>
+                    )}
                     {section.excluded && (
                       <ul className="mt-5 grid gap-3 sm:grid-cols-2">
                         {section.excluded.map((item) => (

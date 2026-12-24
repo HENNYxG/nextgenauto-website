@@ -18,6 +18,9 @@
 // many exclusions (single-vehicle and parking-lot damage, among others) and
 // most damage the team sees is minor and below the CDW amount, so customers pay it
 // anyway. The page still says that without CDW a big loss is paid in full.
+// Owner, 2026-12-24: Forensys numbers are 165 and +297 588 6000; at pickup the
+// team photographs the car and emails the photos with the contract. The two
+// examples (parking-lot bumper scrape, being rear-ended) were approved then.
 // Shared by the React page (src/main.jsx) and the static SEO body (src/seo.js).
 
 export const SPANISH_INSURANCE_PATH = '/seguro'
@@ -52,6 +55,16 @@ export const spanishInsuranceContent = {
         ['Sin informe no hay cobertura.', 'Si no informas el accidente a la policía o a Forensys, la CDW no es válida.'],
       ],
       after: 'Lo que sí hace la CDW es protegerte de un daño grande: sin ella, si el auto sufre un daño importante, pagas el costo total. Tú decides si la quieres; te la ofrecemos al recoger el auto.',
+    },
+    {
+      id: 'ejemplos',
+      navLabel: 'Dos ejemplos',
+      title: 'Dos ejemplos para entenderlo mejor',
+      examples: [
+        ['Rozas el parachoques con un poste en el estacionamiento de un supermercado.', 'Es un accidente de un solo vehículo y además en un estacionamiento: ni el seguro a terceros ni la CDW lo cubren. Pagas la reparación, tengas o no la CDW.'],
+        ['Otro auto te choca por detrás mientras manejas.', 'Quédate en el lugar, llama a Forensys (165 o +297 588 6000) para que hagan el informe y avísanos. Con ese informe se puede reclamar al seguro del otro conductor.'],
+      ],
+      note: 'Para tu tranquilidad: al recoger el auto le tomamos fotos y te las enviamos por email junto con tu contrato. Así queda claro cómo estaba el auto antes de tu alquiler.',
     },
     {
       id: 'seguro-a-terceros',
@@ -99,6 +112,20 @@ export const spanishInsuranceContent = {
       ],
     },
     {
+      id: 'si-tienes-un-accidente',
+      navLabel: 'Si tienes un accidente',
+      title: '¿Qué hago si tengo un accidente?',
+      paragraphs: [
+        'Forensys es el servicio de Aruba que va al lugar del accidente y hace el informe que piden los seguros. Sin ese informe, ni el seguro a terceros ni la CDW son válidos.',
+      ],
+      steps: [
+        'Quédate en el lugar.',
+        'Llama a Forensys al 165 o al +297 588 6000 y espera a que hagan el informe.',
+        'Avísanos de inmediato por WhatsApp o por teléfono.',
+      ],
+      forensys: true,
+    },
+    {
       id: 'si-no-fue-tu-culpa',
       navLabel: 'Si no fue tu culpa',
       title: 'Si alguien te choca y no fue tu culpa',
@@ -128,19 +155,22 @@ export const spanishInsuranceContent = {
         'Maneja solo por carreteras pavimentadas. No se permite la playa, la arena, fuera de carretera ni el Parque Nacional Arikok.',
         'No manejes bajo los efectos del alcohol o de drogas.',
         'Ante cualquier accidente, daño, robo o vandalismo, avísanos de inmediato.',
-        'Si hay un choque, quédate en el lugar y pide el informe de la policía o de Forensys.',
+        'Si hay un choque, quédate en el lugar y llama a Forensys (165 o +297 588 6000) para el informe.',
       ],
     },
   ],
   faqTitle: 'Preguntas frecuentes sobre el seguro',
   faqNavLabel: 'Preguntas frecuentes',
+  forensysPhones: [['165', '165'], ['+297 588 6000', '+2975886000']],
+  forensysCallLabel: 'Llamar a Forensys',
+  notifyUsLabel: 'Avísanos por WhatsApp',
   faq: [
     ['¿Por qué la web solo me ofrece seguro a terceros?', 'Porque es el seguro que viene incluido en cada alquiler. La cobertura opcional por daños al auto (CDW) no se elige en la web: te la ofrecemos al recoger el auto.'],
     ['¿El seguro está incluido en el precio?', 'Sí. El seguro a terceros básico está incluido en cada alquiler. La cobertura opcional por daños al auto (CDW) es aparte y se ofrece al recoger el auto.'],
     ['¿El seguro a terceros cubre el auto que alquilo?', 'No. Cubre los daños o lesiones que causes a otras personas. Los daños al auto alquilado no están cubiertos, salvo que aceptes la CDW, y aun así pagas hasta el monto máximo de tu tipo de vehículo.'],
     ['¿Cuánto pago si choco con la CDW?', 'Con la CDW, lo máximo que pagas por daños al auto es US $1.500 en autos y US $3.000 en SUV, vans, jeeps o vehículos especiales, si el accidente se informó a la policía o a Forensys y no es uno de los casos excluidos.'],
     ['¿Puedo usar el seguro de mi tarjeta de crédito?', 'Algunas tarjetas cubren daños al auto alquilado, pero normalmente no sustituyen el seguro a terceros local. Trae un comprobante escrito y ten en cuenta que los daños pueden cobrarse primero mientras pides el reembolso.'],
-    ['¿Qué hago si tengo un accidente?', 'Quédate en el lugar, llama a la policía o a Forensys para el informe y avísanos de inmediato. Sin ese informe, ni el seguro ni la CDW son válidos.'],
+    ['¿Qué hago si tengo un accidente?', 'Quédate en el lugar, llama a Forensys al 165 o al +297 588 6000 para el informe y avísanos de inmediato. Sin ese informe, ni el seguro ni la CDW son válidos.'],
   ],
   finalNote: 'Esta página resume nuestros términos para que sean fáciles de entender. El contrato de alquiler firmado, la cobertura que elijas, el tipo de vehículo y los documentos de recogida son los que establecen las condiciones finales.',
   termsLinkLabel: 'Ver todos los términos de alquiler',

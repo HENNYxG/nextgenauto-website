@@ -1114,6 +1114,9 @@ function staticRouteContent(basePath, meta, locale) {
       ${section.table ? `<table><thead><tr><th>${escapeHtml(section.tableHeading[0])}</th><th>${escapeHtml(section.tableHeading[1])}</th></tr></thead><tbody>${section.table.map(([vehicle, amount]) => `<tr><td>${escapeHtml(vehicle)}</td><td>${escapeHtml(amount)}</td></tr>`).join('')}</tbody></table>` : ''}
       ${section.points ? `<ul>${section.points.map(([lead, text]) => `<li><strong>${escapeHtml(lead)}</strong> ${escapeHtml(text)}</li>`).join('')}</ul>` : ''}
       ${section.after ? `<p>${escapeHtml(section.after)}</p>` : ''}
+      ${section.examples ? `<ol>${section.examples.map(([situation, outcome]) => `<li><strong>${escapeHtml(situation)}</strong> ${escapeHtml(outcome)}</li>`).join('')}</ol>` : ''}
+      ${section.steps ? `<ol>${section.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>` : ''}
+      ${section.forensys ? `<p>${content.forensysPhones.map(([label, digits]) => `<a href="tel:${digits}">${escapeHtml(content.forensysCallLabel)} ${escapeHtml(label)}</a>`).join(' ')}</p>` : ''}
       ${section.excluded ? `<ul>${section.excluded.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}
       ${section.tips ? `<ul>${section.tips.map((tip) => `<li>${escapeHtml(tip)}</li>`).join('')}</ul>` : ''}
       ${section.note ? `<p>${escapeHtml(section.note)}</p>` : ''}`).join('')}
