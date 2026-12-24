@@ -22,7 +22,7 @@ import { defaultServiceSettings, hotelServiceCharge, normalizeServiceSettings, v
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import Modal from './Modal.jsx'
-import { adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, restoreBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchRentalQuote, fetchSiteData, fetchVehicleAvailability, validateReferralCode, updateReferralPayout, scheduleBookingPickupInstructions, sendBookingPickupInstructionsNow, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
+import { CONNECTION_LOST_MESSAGE, adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, restoreBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchRentalQuote, fetchSiteData, fetchVehicleAvailability, validateReferralCode, updateReferralPayout, scheduleBookingPickupInstructions, sendBookingPickupInstructionsNow, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import {
   consentChoiceFromPreferences,
@@ -668,6 +668,21 @@ function useKeepForLanguage({ key, locale }, value) {
   useEffect(() => { keepForLanguageSwitch(key, locale, value) })
 }
 
+// After a lost connection, asks again as soon as the phone is back online or the
+// customer returns to the page, so they don't have to find a retry button.
+function useRetryWhenBack(lost, setAttempt) {
+  useEffect(() => {
+    if (!lost) return undefined
+    const retry = () => { if (document.visibilityState === 'visible') setAttempt((count) => count + 1) }
+    window.addEventListener('online', retry)
+    document.addEventListener('visibilitychange', retry)
+    return () => {
+      window.removeEventListener('online', retry)
+      document.removeEventListener('visibilitychange', retry)
+    }
+  }, [lost, setAttempt])
+}
+
 // Nomora mode: asks /api/quote for the price of `trip`, a short while after the
 // last change. The last answer stays on screen while a new one loads, and
 // `current` says whether that answer is for the trip as it stands now.
@@ -690,6 +705,7 @@ function useRemoteQuote(trip) {
     return () => { controller.abort(); window.clearTimeout(timer) }
   }, [key, attempt])
   const settled = Boolean(key) && state.key === key
+  useRetryWhenBack(settled && state.error === CONNECTION_LOST_MESSAGE, setAttempt)
   return {
     retry: () => setAttempt((count) => count + 1),
     // Takes an answer that came another way: the Worker sends the new quote
@@ -725,6 +741,7 @@ function useVehicleAvailability(query) {
     return () => { controller.abort(); window.clearTimeout(timer) }
   }, [key, attempt])
   const settled = Boolean(key) && state.key === key
+  useRetryWhenBack(settled && state.error === CONNECTION_LOST_MESSAGE, setAttempt)
   return {
     answer: settled ? state.answer : null,
     error: settled ? state.error : '',
