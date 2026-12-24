@@ -71,8 +71,17 @@
         }, 8000)
       })()
     </script>
-    <link rel="preload" as="image" href="/assets/next-gen-logo-mark.png" />
-    <link rel="preload" as="image" href="/assets/next-gen-logo-wordmark.png" />
+    <script>
+      // Cars and prices, asked for while the app itself is still downloading.
+      // fetchSiteData() in src/lib/bookingApi.js picks this up.
+      if (!location.pathname.startsWith('/admin') && location.hostname !== 'admin.carsnextgen.com') {
+        window.NGA_SITE_DATA = fetch('/api/site-data', { credentials: 'include' }).catch(function () { return null })
+      }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preload" as="image" type="image/webp" href="/assets/next-gen-logo-mark.webp" />
+    <link rel="preload" as="image" type="image/webp" href="/assets/next-gen-logo-wordmark.webp" />
     <link rel="preload" as="image" type="image/webp" media="(orientation: portrait)" href="/assets/hero-aruba-portrait-1280.webp" imagesrcset="/assets/hero-aruba-portrait-640.webp 640w, /assets/hero-aruba-portrait-960.webp 960w, /assets/hero-aruba-portrait-1280.webp 1280w" imagesizes="220vw" fetchpriority="high" />
     <link rel="preload" as="image" type="image/webp" media="(orientation: landscape)" href="/assets/hero-aruba-1920.webp" imagesrcset="/assets/hero-aruba-828.webp 828w, /assets/hero-aruba-1280.webp 1280w, /assets/hero-aruba-1920.webp 1920w" imagesizes="100vw" fetchpriority="high" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />

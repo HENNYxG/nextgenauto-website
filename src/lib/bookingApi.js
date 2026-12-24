@@ -38,8 +38,18 @@ export async function fetchBookingRequests() {
   return body.bookings || []
 }
 
+// index.html starts this request before the app has loaded. The first caller
+// takes that response; if it failed, or for any later call, it is asked anew.
+async function earlySiteData() {
+  const started = globalThis.window?.NGA_SITE_DATA
+  if (!started) return null
+  delete globalThis.window.NGA_SITE_DATA
+  const response = await started
+  return response?.ok ? response : null
+}
+
 export async function fetchSiteData() {
-  const response = await request('/api/site-data', { credentials: 'include' })
+  const response = await earlySiteData() || await request('/api/site-data', { credentials: 'include' })
   const body = await parseResponse(response)
   return body.siteData || null
 }
