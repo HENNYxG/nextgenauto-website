@@ -4938,14 +4938,21 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           </Modal>
         </>
       )}
-      <Modal open={reviewOpen} onClose={() => setReviewOpen(false)} title="Review booking">
-        <div className="booking-review-modal space-y-6">
-          <div>
-            <h3 className="text-2xl font-bold">Ready to send your booking request?</h3>
-            <p className="mt-5 text-sm leading-6 text-muted-foreground">
-              This will send your reservation request to Next Gen. Your booking will remain pending until our team confirms it.
-            </p>
-          </div>
+      <Modal open={reviewOpen} onClose={() => setReviewOpen(false)} title="Review booking" footer={
+        <div className="booking-review-actions">
+          <Button type="button" variant="outline" className="booking-review-back pill-button rounded-full" onClick={() => setReviewOpen(false)}>
+            <ArrowLeft className="h-4 w-4" /> Back
+          </Button>
+          <Button type="button" className="booking-review-complete pill-button rounded-full font-semibold" disabled={submitting || confirmingAnimation} onClick={confirmBooking}>
+            <span>{submitting || confirmingAnimation ? 'Sending...' : 'Send booking request'}</span>
+            <Check className={classNames('h-4 w-4', confirmingAnimation && 'animate-confirm-check')} />
+          </Button>
+        </div>
+      }>
+        <div className="booking-review-modal space-y-4">
+          <p className="text-sm leading-6 text-muted-foreground">
+            This will send your reservation request to Next Gen. Your booking will remain pending until our team confirms it.
+          </p>
           <div className="booking-review-card rounded-2xl bg-secondary/50 p-4 text-sm">
             <SummaryRow k="Vehicle" v={selectedCar?.name || '-'} />
             {referralPolicy && <SummaryRow k="Promo / referral code" v={`${referralPolicy.name} · ${referralPolicy.code}`} />}
@@ -4965,15 +4972,6 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           </div>
           {minimumDaysNote && <BookingMinimumNotice>{minimumDaysNote}</BookingMinimumNotice>}
           <CancellationPolicyAgreement pickupDate={trip.pickupDate} pickupTime={trip.pickupTime} fee={quote.cancellationCharge ? formatCurrency(quote.cancellationCharge.total) : ''} checked={policyAgreed} error={policyError} onChange={(checked) => { setPolicyAgreed(checked); if (checked) setPolicyError(false) }} />
-          <div className="booking-review-actions">
-            <Button type="button" variant="outline" className="booking-review-back pill-button justify-start rounded-full" onClick={() => setReviewOpen(false)}>
-              <ArrowLeft className="h-4 w-4" /> Review details
-            </Button>
-            <Button type="button" className="booking-review-complete pill-button rounded-full font-semibold" disabled={submitting || confirmingAnimation} onClick={confirmBooking}>
-              <span>{submitting || confirmingAnimation ? 'Sending...' : 'Send booking request'}</span>
-              <Check className={classNames('h-4 w-4', confirmingAnimation && 'animate-confirm-check')} />
-            </Button>
-          </div>
         </div>
       </Modal>
     </div>
