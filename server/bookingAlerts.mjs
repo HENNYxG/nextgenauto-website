@@ -38,6 +38,12 @@ export async function alertDevices(env, booking) {
   const statuses = await Promise.allSettled(results.map(row => deliverAlert(env, JSON.parse(row.subscription), bookingAlert(booking))))
   if (statuses.some(status => status.status === 'rejected')) console.error('booking_push_failure', { bookingId: booking.id, failedDeviceCount: statuses.filter(s => s.status === 'rejected').length })
 }
+// The same devices, for an alert that is not about a booking.
+export async function pushToDevices(env, data) {
+  if (!env.PUSH_PRIVATE_KEY || !env.PUSH_PUBLIC_KEY) return
+  const { results } = await env.DB.prepare('SELECT subscription FROM booking_push_devices').all()
+  await Promise.allSettled(results.map(row => deliverAlert(env, JSON.parse(row.subscription), data)))
+}
 export async function deviceAction(env, owner, action, body) {
   if (!env.PUSH_PRIVATE_KEY || !env.PUSH_PUBLIC_KEY) fail('Booking alerts are not configured.', 503)
   if (action === 'config') return { publicKey: env.PUSH_PUBLIC_KEY }

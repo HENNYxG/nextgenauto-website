@@ -116,6 +116,10 @@ export function composeNomoraQuote({
   const billableExtraHours = hourEntries.length
   const hourlyRate = round2(nomoraQuote.quotedHourlyRate ?? hourEntries[0]?.effectiveRate ?? 0)
   const actualRentalDays = hasDays ? dailyRates.length : addonDays
+  // The class's minimum length (the Jeep: 3 days). Nomora prices a shorter trip
+  // as that many days; the form then tells the customer why.
+  const minimumRentalDays = Math.max(1, Math.round(Number(nomoraQuote.minRentalDays)) || 1)
+  const minimumDaysApplied = hasDays && calendarDays >= 1 && minimumRentalDays > calendarDays && dailyRates.length >= minimumRentalDays
   const laterMinutes = Math.max(0, timeMinutes(trip.returnTime) - timeMinutes(trip.pickupTime))
   const hoursPastPickupTime = laterMinutes > 0 ? Math.ceil(laterMinutes / 60) : 0
   // Hours Nomora rolled into a further day are neither free nor hourly.
@@ -529,7 +533,9 @@ export function composeNomoraQuote({
   const quote = {
     pricingSource: 'nomora',
     valid: calendarDays >= 1,
-    minimumRentalDays: 1,
+    minimumRentalDays,
+    minimumDaysApplied,
+    requestedRentalDays: calendarDays,
     actualRentalDays,
     minimumRentalCharge,
     minimumChargeAdjustment,

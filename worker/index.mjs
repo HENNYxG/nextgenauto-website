@@ -1,4 +1,5 @@
 import { alertDevices, deviceAction } from '../server/bookingAlerts.mjs'
+import { handleCrash, readCrashReport } from '../server/crashAlerts.mjs'
 import { publicReferral, resolveReferralPartner } from '../src/lib/referrals.js'
 import { carPricesBySlug, pageHasCarPrices, withLiveCarPriceHtml } from '../src/lib/liveCarPrices.js'
 import { applyBookingPatch, createBookingService } from '../server/bookingService.mjs'
@@ -227,6 +228,18 @@ async function handleApi(request, env, ctx) {
       requireAdminHost()
       await requireAdminSession(request, env, authStore)
       return json(request, env, { url: await uploadCarImage(request, env) }, 201)
+    }
+
+    if (url.pathname === '/api/crash-report') {
+      if (request.method !== 'POST') return json(request, env, { error: 'Method not allowed.' }, 405)
+      const origin = request.headers.get('origin')
+      if (origin !== url.origin && !configuredOrigins(env).includes(origin)) return json(request, env, { error: 'Invalid origin.' }, 403)
+      const report = await readCrashReport(request)
+      const task = handleCrash(env, report, { emailer: createEmailer(env), host: url.hostname })
+        .catch((error) => console.error('crash_alert_failed', { reason: String(error?.message || error).slice(0, 200) }))
+      if (ctx) ctx.waitUntil(task)
+      else await task
+      return json(request, env, { ok: true }, 202)
     }
 
     if (url.pathname === '/api/contact' && request.method === 'POST') {
@@ -582,6 +595,16 @@ function adminRobotsResponse() {
   })
 }
 
+// How long a browser may keep a file from /assets/. The app's own script has a
+// new name in every build, so its copy never goes out of date. Pictures keep
+// their name when replaced, so those are only kept for a day. Stylesheets keep
+// theirs too and must match the page, so they are checked on every visit.
+function assetCacheControl(pathname) {
+  if (/^\/assets\/index-[\w-]{8}\.js$/.test(pathname)) return 'public, max-age=31536000, immutable'
+  if (/^\/assets\/[^/]+\.(?:webp|png|jpe?g|avif|svg)$/i.test(pathname)) return 'public, max-age=86400, stale-while-revalidate=86400'
+  return ''
+}
+
 function staticHeaders(pathname) {
   const headers = {
     'X-Content-Type-Options': 'nosniff',
@@ -786,6 +809,8 @@ export default {
       : request
     const response = await env.ASSETS.fetch(assetRequest)
     const headers = staticHeaders(path)
+    const cacheControl = response.ok || response.status === 304 ? assetCacheControl(url.pathname) : ''
+    if (cacheControl) headers['Cache-Control'] = cacheControl
     // The asset binding uses an SPA fallback for admin routes. Missing resource
     // files must not inherit that fallback: a 200 HTML response for a JSON URL
     // is mistaken for a published, malformed manifest by discovery clients.

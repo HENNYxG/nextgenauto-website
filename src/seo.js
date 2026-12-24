@@ -935,7 +935,7 @@ export function renderStaticSeoBody(pathname) {
   ].join('\n      ')
   return `<div class="static-seo-shell">
   <header class="static-seo-header">
-    <a href="${pathFor('/')}" aria-label="Next Gen Auto"><img src="/assets/next-gen-logo-wordmark.png" alt="Next Gen Auto" width="180" height="52"></a>
+    <a href="${pathFor('/')}" aria-label="Next Gen Auto"><img src="/assets/next-gen-logo-wordmark.webp" alt="Next Gen Auto" width="180" height="52"></a>
     <nav aria-label="${byLocale(locale, { en: 'Main navigation', es: 'Navegación principal', nl: 'Hoofdnavigatie' })}">
       <a href="${pathFor('/')}">${escapeHtml(nav.home)}</a>
       <a href="${pathFor('/cars')}">${escapeHtml(nav.fleet)}</a>

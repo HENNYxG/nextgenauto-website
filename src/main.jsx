@@ -22,7 +22,10 @@ import { defaultServiceSettings, hotelServiceCharge, normalizeServiceSettings, v
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import Modal from './Modal.jsx'
-import { adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, restoreBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchRentalQuote, fetchSiteData, fetchVehicleAvailability, validateReferralCode, updateReferralPayout, scheduleBookingPickupInstructions, sendBookingPickupInstructionsNow, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
+import CrashBoundary from './CrashScreen.jsx'
+import { rememberCrashContact } from './lib/crashReport.js'
+import { CONNECTION_LOST_MESSAGE, adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, restoreBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchRentalQuote, fetchSiteData, fetchVehicleAvailability, validateReferralCode, updateReferralPayout, scheduleBookingPickupInstructions, sendBookingPickupInstructionsNow, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
+import { createAvailabilityPrefetch } from './lib/availabilityPrefetch.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import {
   consentChoiceFromPreferences,
@@ -33,6 +36,7 @@ import {
 } from './lib/consent.js'
 import { createMetaEventId, getMetaTrackingSnapshot } from './lib/metaPixel.js'
 import { carSelectionLabel, getLocaleSuggestion, localeFromPath, localizedPath, shouldShowLocaleSuggestion, stripLocalePath, translatePublicDom, translatePublicMutations, translateText } from './lib/i18n.js'
+import { carriedPreferredLanguage, forgetKept, keepForLanguageSwitch, languageNames, takeAfterLanguageSwitch } from './lib/languageCarry.js'
 import { isCarAvailable, isCarSoldOut, validateSoldOutRanges } from './lib/availability.js'
 import { getAdminBookingStatusPresentation } from './lib/adminBookingPresentation.js'
 import { defaultPickupDate, defaultReturnDate, earliestPickupDate, flightArrivalTimeOptions, hasMinimumPickupLeadTime, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates, pickupInstructionsSendAt } from './lib/bookingDates.js'
@@ -106,9 +110,9 @@ import { AsYouType, getCountries, getCountryCallingCode, getExampleNumber, isVal
 import examples from 'libphonenumber-js/mobile/examples'
 import { heroJpg, heroJpgSrcSet, heroLandscapeMedia, heroLandscapeSizes, heroLandscapeSrcSet, heroPortraitMedia, heroPortraitSizes, heroPortraitSrcSet } from './heroImage.js'
 
-const logo = '/assets/next-gen-logo-clean.png'
-const logoMark = '/assets/next-gen-logo-mark.png'
-const logoWordmark = '/assets/next-gen-logo-wordmark.png'
+const logo = '/assets/next-gen-logo-clean.webp'
+const logoMark = '/assets/next-gen-logo-mark.webp'
+const logoWordmark = '/assets/next-gen-logo-wordmark.webp'
 const aboutTeam = '/assets/about-team-CZ2Waz1d.jpg'
 const aboutTeamWebp = '/assets/about-team-760.webp 760w, /assets/about-team-1280.webp 1280w'
 // Widths the team photo band actually renders at: max-w-7xl (80rem) minus the
@@ -650,6 +654,40 @@ function useStoredState(key, fallback) {
   return [value, setValue]
 }
 
+// Keeps a form's answers when the customer switches language (see
+// lib/languageCarry.js). `carried` is what the same form held in the previous
+// language, or null; useKeepForLanguage stores the current answers.
+function useLanguageCarry(name) {
+  const [page] = useState(() => ({ locale: localeFromPath(window.location.pathname), path: stripLocalePath(window.location.pathname) }))
+  const key = `${page.path}|${name}`
+  const [carried] = useState(() => takeAfterLanguageSwitch(key, page.locale))
+  // Leaving for another page, rather than another language, drops the copy.
+  useEffect(() => () => {
+    const { pathname } = window.location
+    if (stripLocalePath(pathname) !== page.path || localeFromPath(pathname) === page.locale) forgetKept(key)
+  }, [])
+  return { carried, locale: page.locale, key }
+}
+
+function useKeepForLanguage({ key, locale }, value) {
+  useEffect(() => { keepForLanguageSwitch(key, locale, value) })
+}
+
+// After a lost connection, asks again as soon as the phone is back online or the
+// customer returns to the page, so they don't have to find a retry button.
+function useRetryWhenBack(lost, setAttempt) {
+  useEffect(() => {
+    if (!lost) return undefined
+    const retry = () => { if (document.visibilityState === 'visible') setAttempt((count) => count + 1) }
+    window.addEventListener('online', retry)
+    document.addEventListener('visibilitychange', retry)
+    return () => {
+      window.removeEventListener('online', retry)
+      document.removeEventListener('visibilitychange', retry)
+    }
+  }, [lost, setAttempt])
+}
+
 // Nomora mode: asks /api/quote for the price of `trip`, a short while after the
 // last change. The last answer stays on screen while a new one loads, and
 // `current` says whether that answer is for the trip as it stands now.
@@ -672,6 +710,7 @@ function useRemoteQuote(trip) {
     return () => { controller.abort(); window.clearTimeout(timer) }
   }, [key, attempt])
   const settled = Boolean(key) && state.key === key
+  useRetryWhenBack(settled && state.error === CONNECTION_LOST_MESSAGE, setAttempt)
   return {
     retry: () => setAttempt((count) => count + 1),
     // Takes an answer that came another way: the Worker sends the new quote
@@ -684,6 +723,8 @@ function useRemoteQuote(trip) {
   }
 }
 
+const availabilityPrefetch = createAvailabilityPrefetch(fetchVehicleAvailability)
+
 // Nomora mode: which cars are free, and each car's day rate. `query` holds the
 // dates, and the times once the customer has seen the time pickers. An error
 // means no car can be offered until a retry succeeds.
@@ -691,22 +732,28 @@ function useVehicleAvailability(query) {
   const key = query ? JSON.stringify(query) : ''
   const [state, setState] = useState({ key: '', answer: null, error: '' })
   const [attempt, setAttempt] = useState(0)
+  // Only edits are debounced: the first lookup has nothing to wait for.
+  const askedBefore = useRef(false)
   useEffect(() => {
     if (!key) return undefined
     const controller = new AbortController()
     setState((current) => current.key === key && current.error ? { ...current, key: '' } : current)
     const timer = window.setTimeout(() => {
-      fetchVehicleAvailability(JSON.parse(key), controller.signal)
+      askedBefore.current = true
+      const ask = () => fetchVehicleAvailability(JSON.parse(key), controller.signal)
+      const started = availabilityPrefetch.take(JSON.parse(key))
+      ;(started ? started.catch(ask) : ask())
         .then((answer) => { if (!controller.signal.aborted) setState({ key, answer, error: '' }) })
         .catch((error) => {
           if (controller.signal.aborted) return
           console.warn('Vehicle availability unavailable:', error)
           setState({ key, answer: null, error: error.message || 'We could not check availability. Please try again.' })
         })
-    }, 200)
+    }, askedBefore.current ? 200 : 0)
     return () => { controller.abort(); window.clearTimeout(timer) }
   }, [key, attempt])
   const settled = Boolean(key) && state.key === key
+  useRetryWhenBack(settled && state.error === CONNECTION_LOST_MESSAGE, setAttempt)
   return {
     answer: settled ? state.answer : null,
     error: settled ? state.error : '',
@@ -1276,21 +1323,17 @@ function DateInput({ className = '', style, value, onChange, min, max, id, disab
 
   // The calendar is wider than a phone date field. Slide it left just enough
   // to stay inside the screen, so the next-month arrow is never cut off.
+  // Measure once per opening, from the field, which does not move. Measuring the
+  // calendar again after each slide never settles on phones with a fractional
+  // pixel ratio or page zoom, and that endless loop blanks the whole page.
   useLayoutEffect(() => {
-    if (!open) {
-      setPopoverShift(0)
-      return
-    }
-    const popover = popoverRef.current
-    if (!popover) return
+    if (!open || !rootRef.current || !popoverRef.current) return
     const margin = 8
     const viewportWidth = document.documentElement.clientWidth
-    const rect = popover.getBoundingClientRect()
-    const left = rect.left - popoverShift
-    const overflow = left + rect.width - (viewportWidth - margin)
-    const nextShift = overflow > 0 ? -Math.min(overflow, Math.max(0, left - margin)) : 0
-    if (nextShift !== popoverShift) setPopoverShift(nextShift)
-  }, [open, popoverShift])
+    const left = rootRef.current.getBoundingClientRect().left
+    const overflow = left + popoverRef.current.offsetWidth - (viewportWidth - margin)
+    setPopoverShift(overflow > 0 ? -Math.ceil(Math.min(overflow, Math.max(0, left - margin))) : 0)
+  }, [open])
 
   function selectDate(nextDate) {
     const nextValue = dateValue(nextDate)
@@ -1510,7 +1553,7 @@ function CountryCodePicker({ value, onChange, disabled, error, options = country
         <span className="text-muted-foreground">⌄</span>
       </button>
       {open && (
-        <div className="absolute left-0 z-50 mt-2 w-full overflow-hidden rounded-2xl border border-border bg-card shadow-xl" style={{ width: 330, maxWidth: 'calc(100vw - 2rem)' }}>
+        <div className="absolute left-0 z-50 mt-2 w-full overflow-hidden rounded-2xl border border-border bg-card shadow-xl" style={{ width: 330, maxWidth: 'calc(100vw - 4.5rem)' }}>
           <div className="border-b border-border p-3">
             <div className="flex items-center gap-2 rounded-xl border border-input bg-background px-3 py-2">
               <Search className="h-4 w-4 text-muted-foreground" />
@@ -1595,6 +1638,7 @@ function App() {
     if (Array.isArray(siteData.blocks)) replaceIfChanged(setBlocks, siteData.blocks)
     if (Array.isArray(siteData.partners)) replaceIfChanged(setPartners, siteData.partners)
     if (siteData.settings) replaceIfChanged(setSettings, { ...initialSettings, ...siteData.settings })
+    if (siteData.settings) rememberCrashContact(siteData.settings)
     if (siteData.templates) replaceIfChanged(setTemplates, {
       English: { ...rejectionTemplates.English, ...defaultCancellationTemplates.English, ...(siteData.templates.English || {}) },
       Spanish: { ...rejectionTemplates.Spanish, ...defaultCancellationTemplates.Spanish, ...(siteData.templates.Spanish || {}) },
@@ -1717,7 +1761,8 @@ function App() {
   function toast(message, type = 'success') {
     const id = crypto.randomUUID()
     setToasts((items) => [...items, { id, message: translateText(message, localeFromPath(window.location.pathname)), type }])
-    setTimeout(() => setToasts((items) => items.filter((item) => item.id !== id)), 2800)
+    // Errors explain what to do next, so they stay long enough to be read.
+    setTimeout(() => setToasts((items) => items.filter((item) => item.id !== id)), type === 'error' ? 6000 : 2800)
   }
 
   async function saveBookingRequest(booking, tracking = null) {
@@ -1831,7 +1876,7 @@ function App() {
       {isAdmin ? <AdminApp location={location} data={data} /> : <PublicShell location={location} data={data} />}
       {!isAdmin && <CookieConsent locale={localeFromPath(location.pathname)} />}
       <section aria-label={translateText('Notifications alt+T', localeFromPath(window.location.pathname))} tabIndex="-1" aria-live="polite" aria-relevant="additions text" aria-atomic="false" />
-      <div className="fixed right-4 top-4 z-[60] space-y-2">
+      <div className={classNames('fixed right-4 top-4 z-[60] space-y-2', !isAdmin && 'site-toasts')}>
         {toasts.map((toast) => (
           <div key={toast.id} className={classNames('rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-xl', toast.type === 'error' && 'border-red-200 text-red-900')}>
             {toast.message}
@@ -2408,7 +2453,9 @@ function PublicRoutes({ location, data }) {
 function Home({ data }) {
   const heroCopy = homeHero[localeFromPath(window.location.pathname)]
   const featured = data.cars.filter((car) => car.status === 'active' && car.featured)
-  const [searchQuery, setSearchQuery] = useState(null)
+  const languageCarry = useLanguageCarry('home-results')
+  const [searchQuery, setSearchQuery] = useState(languageCarry.carried)
+  useKeepForLanguage(languageCarry, searchQuery)
 
   return (
     <>
@@ -2437,7 +2484,7 @@ function Home({ data }) {
               From weekend trips to monthly rentals; compact cars to 12-seater vans, our family-owned rental agency makes pickup fast, easy and FREE to help you start discovering Aruba as soon as you land! Message us directly on WhatsApp for special pricing.
             </p>
           </div>
-          <HomeSearch toast={data.toast} featuredCount={featured.length} onSearch={setSearchQuery} />
+          <HomeSearch toast={data.toast} cars={data.cars} nomoraPricing={usesNomoraPricing(data.pricingSource)} featuredCount={featured.length} onSearch={setSearchQuery} />
         </div>
       </section>
       {searchQuery && (
@@ -2508,15 +2555,26 @@ function Home({ data }) {
 
 // Keep date/location edits local so each keystroke or selection does not
 // reconcile the fleet, reviews, and animated content below the search form.
-function HomeSearch({ toast, featuredCount, onSearch }) {
+function HomeSearch({ toast, cars, nomoraPricing, featuredCount, onSearch }) {
   const settings = React.useContext(SiteSettingsContext)
-  const [pickup, setPickup] = useState(defaultPickupDate())
-  const [ret, setRet] = useState(defaultReturnDate(defaultPickupDate()))
-  const [location, setLocation] = useState(AIRPORT_SHUTTLE_PICKUP)
+  const languageCarry = useLanguageCarry('home-search')
+  const { carried } = languageCarry
+  const [pickup, setPickup] = useState(carried?.pickup ?? defaultPickupDate())
+  const [ret, setRet] = useState(carried?.ret ?? defaultReturnDate(defaultPickupDate()))
+  const [location, setLocation] = useState(carried?.location ?? AIRPORT_SHUTTLE_PICKUP)
   const [showLocationError, setShowLocationError] = useState(false)
-  const [driverAge, setDriverAge] = useState('')
+  const [driverAge, setDriverAge] = useState(carried?.driverAge ?? '')
+  useKeepForLanguage(languageCarry, { pickup, ret, location, driverAge })
   const days = dayCount(pickup, ret)
   const lastMinutePickup = isShortLeadPickup(pickup) || isLastMinutePickup(pickup, '08:00', 16)
+
+  // The customer is about to search: once the return date or the age is filled
+  // in, the cars are looked up and their photos loaded in the background.
+  function prepareCars(nextReturn = ret) {
+    if (!nomoraPricing || !validateRentalDates(pickup, nextReturn).valid) return
+    availabilityPrefetch.prefetch(availabilityQuery({ pickup, ret: nextReturn }))
+    preloadVehicleStepPhotos(cars)
+  }
 
   function searchCars() {
     if (!location) {
@@ -2566,10 +2624,10 @@ function HomeSearch({ toast, featuredCount, onSearch }) {
           }} className="h-12 rounded-xl" />
         </Field>
         <Field label="Return date" id="ret">
-          <DateInput id="ret" value={ret} min={minimumReturnDate(pickup)} onChange={(event) => setRet(event.target.value)} className="h-12 rounded-xl" />
+          <DateInput id="ret" value={ret} min={minimumReturnDate(pickup)} onChange={(event) => { setRet(event.target.value); prepareCars(event.target.value) }} className="h-12 rounded-xl" />
         </Field>
         <Field label="Driver age *" hint="Primary driver must be at least 21.">
-          <Input aria-label="Driver age" type="number" min="21" max="99" value={driverAge} onChange={(event) => setDriverAge(event.target.value)} className="h-12 rounded-xl" />
+          <Input aria-label="Driver age" type="number" min="21" max="99" value={driverAge} onChange={(event) => { setDriverAge(event.target.value); prepareCars() }} className="h-12 rounded-xl" />
         </Field>
         {/* An invisible label keeps the button level with the inputs when a
             field below a label also shows a hint or error. */}
@@ -3111,12 +3169,12 @@ function LastMinutePickupNotice({ className = '', placement = 'booking' }) {
 
 // Match individual uploads so a future dashboard photo takes effect automatically.
 const captivaUpload = 'K5dCw3vhnCVtKcoa2wvhnCVtrJAEwRplZ6xmyzP2sua9d380'
-const rioCardPhoto = ['car-ad-kia-rio.jpg', 'rio']
+const rioCardPhoto = ['car-ad-kia-rio.webp', 'rio']
 const fleetCardPhotos = {
   'fleet-mid-size.webp': rioCardPhoto,
-  K5dCw3vhnCVtvNpRRKXM8InCK1PcjftZhGi32UYk4dX5NF0A: ['car-ad-4runner.jpg', 'offroad'],
-  K5dCw3vhnCVtXMkIvae7VbTnWZ9qCryKmQEvgYchaz2wGAJL: ['car-ad-jeep.jpg', 'offroad'],
-  K5dCw3vhnCVt6Tn5HFJKRGWwQNaxInzJBks9CdZ10g5VU6EF: ['car-ad-compact.jpg', 'picanto'],
+  K5dCw3vhnCVtvNpRRKXM8InCK1PcjftZhGi32UYk4dX5NF0A: ['car-ad-4runner.webp', 'offroad'],
+  K5dCw3vhnCVtXMkIvae7VbTnWZ9qCryKmQEvgYchaz2wGAJL: ['car-ad-jeep.webp', 'offroad'],
+  K5dCw3vhnCVt6Tn5HFJKRGWwQNaxInzJBks9CdZ10g5VU6EF: ['car-ad-compact.webp', 'picanto'],
   K5dCw3vhnCVtvW114wFXM8InCK1PcjftZhGi32UYk4dX5NF0: rioCardPhoto,
   K5dCw3vhnCVtOAYTkr6dzFBf0kMUT7yLIc98eD5GV4mQWasP: ['fleet-suv.webp', 'vehicle'],
   K5dCw3vhnCVtTgT8GAZzoelWayKFOsc8vikY4Hx05fgI6MAJ: ['car-ad-full-size.webp', 'square'],
@@ -3132,13 +3190,26 @@ function SummaryCarPhoto({ car }) {
   return (
     <div className={classNames('summary-car-media car-detail-media fleet-card-media relative overflow-hidden rounded-2xl border border-border bg-secondary', photo && `fleet-ad fleet-ad--${photo[1]}`, captiva && 'fleet-ad fleet-ad--captiva')}>
       <img src={photo ? `/assets/${photo[0]}` : car.image} alt={car.name} decoding="async" className="fleet-card-image" />
-      {photo && photo[1] !== 'studio' && <img src="/assets/next-gen-logo-clean.png" alt="" className="fleet-ad-logo" />}
+      {photo && photo[1] !== 'studio' && <img src={logo} alt="" className="fleet-ad-logo" />}
     </div>
   )
 }
 
 function fleetCardPhoto(car) {
   return fleetCardPhotos[car.image?.split(/[?#]/)[0].split('/').pop()]
+}
+
+// Loads the vehicle step's photos while the customer is still on the dates, so
+// they are already there when the cars appear.
+let vehicleStepPhotosLoading = false
+function preloadVehicleStepPhotos(cars) {
+  if (vehicleStepPhotosLoading || navigator.connection?.saveData) return
+  vehicleStepPhotosLoading = true
+  const photos = cars.filter((car) => car.status === 'active').map((car) => {
+    const photo = fleetCardPhoto(car)
+    return photo ? `/assets/${photo[0]}` : car.image
+  })
+  for (const src of new Set([logo, ...photos].filter(Boolean))) new Image().src = src
 }
 
 function CarCard({ car, quote = null }) {
@@ -3171,7 +3242,7 @@ function CarCard({ car, quote = null }) {
     >
       <div className={classNames('fleet-card-media relative overflow-hidden bg-secondary', photo && `fleet-ad fleet-ad--${photo[1]}`, car.image?.split(/[?#]/)[0].endsWith('/' + captivaUpload) && 'fleet-ad fleet-ad--captiva')}>
         <img src={photo ? `/assets/${photo[0]}` : car.image} alt={car.name} loading="lazy" decoding="async" className="fleet-card-image transition-transform duration-500 group-hover:scale-105" />
-        {photo && photo[1] !== 'studio' && <img src="/assets/next-gen-logo-clean.png" alt="" className="fleet-ad-logo" />}
+        {photo && photo[1] !== 'studio' && <img src={logo} alt="" className="fleet-ad-logo" />}
         {car.soldOut && <span className="fleet-sold-out-badge">Sold out</span>}
         <span className="fleet-card-arrow absolute right-3 top-3 inline-flex items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm transition-colors group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
           <ArrowRight className="h-3.5 w-3.5 -rotate-45" />
@@ -3314,7 +3385,7 @@ function CarDetailBlock({ car, data, heading, headingLevel = 'h1', first = false
         {/* Same framed photo as the car's Fleet card, only bigger. */}
         <div className={classNames('car-detail-media fleet-card-media relative overflow-hidden rounded-3xl border border-border bg-secondary', photo && `fleet-ad fleet-ad--${photo[1]}`, !photo && car.image?.split(/[?#]/)[0].endsWith('/' + captivaUpload) && 'fleet-ad fleet-ad--captiva')}>
           <img src={photo ? `/assets/${photo[0]}` : car.image} alt={car.name} decoding="async" className="fleet-card-image" />
-          {photo && photo[1] !== 'studio' && <img src="/assets/next-gen-logo-clean.png" alt="" className="fleet-ad-logo" />}
+          {photo && photo[1] !== 'studio' && <img src={logo} alt="" className="fleet-ad-logo" />}
         </div>
       </div>
       <div className="lg:col-span-2">
@@ -3424,6 +3495,8 @@ function FlightInput({ placeholder, ...props }) {
 
 function BookingPage({ location, data, startAtCars = false, embedded = false }) {
   const params = new URLSearchParams(location.search)
+  const languageCarry = useLanguageCarry(`booking${location.search}`)
+  const { carried } = languageCarry
   const initialDates = normalizeRentalDates({ pickup: params.get('pickup'), ret: params.get('return') })
   const addonOrder = { 'child-seat': 0, 'beach-package': 1, 'beach-cooler': 2, 'beach-chairs': 3 }
   const addonPosition = (addon) => addon.id === 'additional-driver' ? 6 : isLuggageTransferAddon(addon) ? 5 : addonOrder[addon.id] ?? 4
@@ -3431,16 +3504,16 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     .sort((a, b) => addonPosition(a) - addonPosition(b))
   const initialLocation = pickupLocationOptions.includes(params.get('location')) ? params.get('location') : AIRPORT_SHUTTLE_PICKUP
   const initialStep = startAtCars && initialLocation && !driverAgeValidationMessage(params.get('driverAge')) ? 2 : 1
-  const [step, setStep] = useState(initialStep)
-  const [maxStepReached, setMaxStepReached] = useState(initialStep)
-  const [pickup, setPickup] = useState(initialDates.pickup)
-  const [ret, setRet] = useState(initialDates.ret)
+  const [step, setStep] = useState(carried?.step ?? initialStep)
+  const [maxStepReached, setMaxStepReached] = useState(carried?.maxStepReached ?? initialStep)
+  const [pickup, setPickup] = useState(carried?.pickup ?? initialDates.pickup)
+  const [ret, setRet] = useState(carried?.ret ?? initialDates.ret)
   const nomoraPricing = usesNomoraPricing(data.pricingSource)
-  const [pickupLocation, setPickupLocation] = useState(initialLocation)
-  const [carId, setCarId] = useState(params.get('car') || null)
-  const [selectedAddons, setSelectedAddons] = useState([])
-  const [addonQuantities, setAddonQuantities] = useState({})
-  const [customer, setCustomer] = useState({
+  const [pickupLocation, setPickupLocation] = useState(carried?.pickupLocation ?? initialLocation)
+  const [carId, setCarId] = useState(carried ? carried.carId : params.get('car') || null)
+  const [selectedAddons, setSelectedAddons] = useState(carried?.selectedAddons ?? [])
+  const [addonQuantities, setAddonQuantities] = useState(carried?.addonQuantities ?? {})
+  const [customer, setCustomer] = useState(carried?.customer ?? {
     firstName: '',
     lastName: '',
     email: '',
@@ -3453,7 +3526,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   })
   const [customerErrors, setCustomerErrors] = useState({})
   const [tripErrors, setTripErrors] = useState({})
-  const [trip, setTrip] = useState({
+  const [trip, setTrip] = useState(carried ? {
+    ...carried.trip,
+    preferredLanguage: carriedPreferredLanguage(carried.trip.preferredLanguage, carried.locale, languageCarry.locale),
+  } : {
     pickupDate: initialDates.pickup,
     // Left empty on purpose: customers must pick a time themselves (Mina, Dec
     // 2026: too many requests came in at the old 8 AM default by accident).
@@ -3475,7 +3551,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     passengerCount: '1',
     luggageCount: '0',
     paymentMethod: 'Cash',
-    preferredLanguage: ({ es: 'Spanish', nl: 'Dutch' })[localeFromPath(window.location.pathname)] || 'English',
+    preferredLanguage: languageNames[languageCarry.locale],
     returnAccommodationSameAsPickup: true,
     pickupAccommodationName: '',
     pickupAccommodationAddress: '',
@@ -3483,8 +3559,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     returnAccommodationAddress: '',
     notes: '',
   })
-  const [referralDraft, setReferralDraft] = useState('')
-  const [referralPolicy, setReferralPolicy] = useState(null)
+  const [referralDraft, setReferralDraft] = useState(carried?.referralDraft ?? '')
+  const [referralPolicy, setReferralPolicy] = useState(carried?.referralPolicy ?? null)
+  useKeepForLanguage(languageCarry, { locale: languageCarry.locale, step, maxStepReached, pickup, ret, pickupLocation, carId, selectedAddons, addonQuantities, customer, trip, referralDraft, referralPolicy })
   const [referralError, setReferralError] = useState('')
   const [referralValidating, setReferralValidating] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -3498,7 +3575,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const [carSelectionPulse, setCarSelectionPulse] = useState('')
   const bookingShellRef = useRef(null)
   const lastCarSelection = useRef(null)
-  const formStartTrackedRef = useRef(false)
+  const formStartTrackedRef = useRef(Boolean(carried))
   const noVehicleTrackedKeyRef = useRef('')
   const bookingRequestRef = useRef(null)
   const days = validateRentalDates(pickup, ret).rentalDays
@@ -3513,6 +3590,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     ? availabilityQuery({ pickup: availabilityPickup, ret: availabilityReturn, pickupTime: trip.pickupTime, returnTime: trip.returnTime, timesKnown })
     : null), [nomoraPricing, availabilityPickup, availabilityReturn, trip.pickupTime, trip.returnTime, timesKnown])
   const vehicleAvailability = useVehicleAvailability(availabilityRequest)
+  // The cars are known at this point (site data says Nomora is live), and the
+  // next screen shows their photos.
+  useEffect(() => { if (nomoraPricing) preloadVehicleStepPhotos(data.cars) }, [nomoraPricing, data.cars])
   // Nomora refused the availability read: no car can be offered. The same
   // holds while the answer is still on its way.
   const availabilityBlocked = nomoraPricing && Boolean(vehicleAvailability.error)
@@ -4232,6 +4312,11 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   }
 
   const priceStatus = priceUpdating ? 'Updating price…' : priceError
+  // The Jeep has a 3-day minimum: a shorter trip is priced as 3 days, so say so
+  // next to the price instead of only on the car's own page.
+  const minimumDaysNote = quote.minimumDaysApplied
+    ? `This vehicle has a ${quote.minimumRentalDays}-day minimum rental, so your ${quote.requestedRentalDays}-day trip is charged as ${quote.minimumRentalDays} days.`
+    : ''
   const priceNotes = nomoraPricing ? [
     ...(remoteQuote.current ? [
       cardFeeNotice(quote),
@@ -4355,7 +4440,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                 {/* Same framed photo as the Fleet page card, so the car fills the box. */}
                 <div className={classNames('car-select-image w-full overflow-hidden rounded-2xl bg-secondary', framedPhoto ? 'car-select-framed fleet-ad' : 'p-2', fleetPhoto && `fleet-ad--${fleetPhoto[1]}`, captivaPhoto && 'fleet-ad--captiva')}>
                   <img src={fleetPhoto ? `/assets/${fleetPhoto[0]}` : car.image} alt={car.name} decoding="async" className={framedPhoto ? 'fleet-card-image' : 'h-full w-full object-contain'} />
-                  {fleetPhoto && fleetPhoto[1] !== 'studio' && <img src="/assets/next-gen-logo-clean.png" alt="" className="fleet-ad-logo" />}
+                  {fleetPhoto && fleetPhoto[1] !== 'studio' && <img src={logo} alt="" className="fleet-ad-logo" />}
                   {!car.soldOut && car.fewLeft && <span className="car-select-few-left-badge">{car.fewLeft === 1 ? 'Only 1 left' : 'Only 2 left'}</span>}
                   {car.soldOut && <span className="car-select-unavailable-badge"><span className="car-select-badge-long">Unavailable for your dates</span><span className="car-select-badge-short">Unavailable</span></span>}
                 </div>
@@ -4741,6 +4826,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                     />
                   </Field>
                 </div>
+                {minimumDaysNote && <BookingMinimumNotice className="mt-4">{minimumDaysNote}</BookingMinimumNotice>}
                 {quote.minimumChargeApplied && (
                   <BookingMinimumNotice className="mt-4">
                     {`This ${quote.actualRentalDays}-day request is priced at our ${formatCurrency(quote.minimumChargeTotal ?? quote.minimumRentalCharge)} minimum vehicle charge.`}
@@ -4762,7 +4848,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           <Field label="Payment method">
             <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip((current) => ({ ...current, paymentMethod }))} />
           </Field>
-          <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupTime={timesKnown ? trip.pickupTime : ''} returnTime={timesKnown ? trip.returnTime : ''} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes priceStatus={priceStatus} priceNotes={priceNotes} />
+          <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupTime={timesKnown ? trip.pickupTime : ''} returnTime={timesKnown ? trip.returnTime : ''} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes priceStatus={priceStatus} priceNotes={minimumDaysNote ? [minimumDaysNote, ...priceNotes] : priceNotes} />
           {step === 5 && promoCodePanel}
           <p className="mt-3 text-sm text-muted-foreground">Your total updates when you change your trip services or extras.</p>
         </div>
@@ -4785,7 +4871,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <Field label="Payment method">
               <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip((current) => ({ ...current, paymentMethod }))} />
             </Field>
-            <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupTime={timesKnown ? trip.pickupTime : ''} returnTime={timesKnown ? trip.returnTime : ''} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes priceStatus={priceStatus} priceNotes={priceNotes} />
+            <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupTime={timesKnown ? trip.pickupTime : ''} returnTime={timesKnown ? trip.returnTime : ''} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes priceStatus={priceStatus} priceNotes={minimumDaysNote ? [minimumDaysNote, ...priceNotes] : priceNotes} />
           </Modal>
         </>
       )}
@@ -4800,8 +4886,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           <div className="booking-review-card rounded-2xl bg-secondary/50 p-4 text-sm">
             <SummaryRow k="Vehicle" v={selectedCar?.name || '-'} />
             {referralPolicy && <SummaryRow k="Promo / referral code" v={`${referralPolicy.name} · ${referralPolicy.code}`} />}
-            <SummaryRow k="Pickup" v={`${formatDate(trip.pickupDate)} · ${formatTime(trip.pickupTime)}`} />
-            <SummaryRow k="Return" v={`${formatDate(trip.returnDate)} · ${formatTime(trip.returnTime)}`} />
+            <SummaryRow k="Pickup" v={`${formatDate(trip.pickupDate)} · ${translateText(formatTime(trip.pickupTime), localeFromPath(window.location.pathname))}`} />
+            <SummaryRow k="Return" v={`${formatDate(trip.returnDate)} · ${translateText(formatTime(trip.returnTime), localeFromPath(window.location.pathname))}`} />
             {trip.notes.trim() && <SummaryRow k="Additional information" v={trip.notes.trim()} />}
             {withoutCreditCardFee(quote.lineItems).map((item, index) => <SummaryRow key={`${item.type}-${index}`} k={item.label} v={lineItemValue(item)} />)}
             <SummaryRow k="Subtotal" v={formatCurrency(total)} />
@@ -4814,6 +4900,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               <span className="text-xl font-bold">{formatCurrency(grandTotal)}</span>
             </div>
           </div>
+          {minimumDaysNote && <BookingMinimumNotice>{minimumDaysNote}</BookingMinimumNotice>}
           <CancellationPolicyAgreement pickupDate={trip.pickupDate} pickupTime={trip.pickupTime} fee={quote.cancellationCharge ? formatCurrency(quote.cancellationCharge.total) : ''} checked={policyAgreed} error={policyError} onChange={(checked) => { setPolicyAgreed(checked); if (checked) setPolicyError(false) }} />
           <div className="booking-review-actions">
             <Button type="button" variant="outline" className="booking-review-back pill-button justify-start rounded-full" onClick={() => setReviewOpen(false)}>
@@ -4870,6 +4957,7 @@ function CancellationPolicyAgreement({ pickupDate, pickupTime, fee, checked, err
 
 function BookingSummary({ selectedCar, quote, pickup, ret, pickupTime, returnTime, pickupLocation, returnLocation, showTaxes = true, priceStatus = '', priceNotes = [] }) {
   const finalTotal = showTaxes ? quote.total : quote.subtotal
+  const durationDays = quote.minimumDaysApplied ? quote.requestedRentalDays : quote.actualRentalDays
   return (
     <aside className="booking-summary-shell lg:sticky lg:top-24 lg:h-fit">
       <div className="booking-summary-card rounded-3xl border border-border bg-card p-6">
@@ -4887,7 +4975,7 @@ function BookingSummary({ selectedCar, quote, pickup, ret, pickupTime, returnTim
           <SummaryRow k="Return" v={<SummaryDateTime date={ret} time={returnTime} />} />
           <SummaryRow k="Pickup location" v={pickupLocation} />
           {returnLocation && <SummaryRow k="Return location" v={returnLocation} />}
-          <SummaryRow k="Duration" v={`${quote.actualRentalDays} days`} />
+          <SummaryRow k="Duration" v={durationDays === 1 ? '1 day' : `${durationDays} days`} />
         </dl>
         <div className="booking-price-list mt-5 text-sm">
           {withoutCreditCardFee(quote.lineItems).map((item, index) => <SummaryRow key={`${item.type}-${item.id || index}`} k={item.label} v={lineItemValue(item)} />)}
@@ -5334,9 +5422,9 @@ const aboutRentalStandard = [
 
 const aboutIslandTips = [
   { icon: Umbrella, title: 'Beaches for every mood', desc: 'Calm, shallow water on the west coast; wild, windswept views on the east.' },
-  { icon: Navigation, title: 'Drive the full island', desc: 'From Oranjestad to the lighthouse and Arikok, most highlights are under an hour apart.' },
+  { icon: Navigation, title: 'Drive the full island', desc: 'From Oranjestad to the lighthouse and Baby Beach, most highlights are under an hour apart.' },
   { icon: Sun, title: 'Sunsets worth planning for', desc: 'Park up on the west coast by 6:30 PM and watch the sky turn gold over the water.' },
-  { icon: Compass, title: 'North coast, gravel and all', desc: 'The lighthouse-to-Bushiribana loop is an easy adventure — ask us which cars handle the gravel best.' },
+  { icon: Compass, title: 'Paved roads only, please', desc: 'Our cars are not allowed on gravel, sand or in Arikok National Park. For those spots, book a guided jeep or UTV tour.' },
 ]
 
 function AboutTileGrid({ items }) {
@@ -9389,6 +9477,8 @@ function AdminPolicies({ data }) {
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    <CrashBoundary>
+      <App />
+    </CrashBoundary>
   </React.StrictMode>,
 )
