@@ -6141,6 +6141,26 @@ function SpanishInsurancePage() {
   const { phone } = useSiteContact()
   const content = spanishInsuranceContent
   const whatsappHref = whatsappHrefFor(settings, content.whatsappMessage)
+  const faqId = 'preguntas-frecuentes'
+  const navIds = [...content.sections.map((section) => section.id), faqId]
+  const activeSection = useActivePageSection(...navIds)
+  // Sections fold open and closed so the page isn't one long scroll (owner, 2026-12-24).
+  // The first section answers the question customers ask most, so it starts open.
+  const [openSections, setOpenSections] = useState(() => {
+    const fromHash = window.location.hash.replace('#', '')
+    return new Set([content.sections[0].id, ...(navIds.includes(fromHash) ? [fromHash] : [])])
+  })
+  const [openFaq, setOpenFaq] = useState(() => new Set())
+  const toggle = (setter, key) => setter((current) => {
+    const next = new Set(current)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    return next
+  })
+  const goToSection = (event, id) => {
+    setOpenSections((current) => new Set(current).add(id))
+    smoothScrollToPageSection(event, id)
+  }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
@@ -6152,125 +6172,155 @@ function SpanishInsurancePage() {
         <p className="mt-5 text-lg leading-8 text-muted-foreground">{content.intro}</p>
       </div>
 
-      <section className="mt-10 max-w-3xl rounded-3xl border-2 border-primary bg-card p-6 sm:p-8" aria-labelledby="insurance-summary-title">
-        <h2 id="insurance-summary-title" className="text-2xl font-bold tracking-tight">{content.summaryTitle}</h2>
-        <ul className="mt-4 space-y-3">
-          {content.summary.map((item) => (
-            <li key={item} className="flex items-start gap-3 leading-7">
-              <Check className="mt-1.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" /> <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="rental-terms-layout mt-10">
+        <aside className="rental-terms-sidebar spanish-insurance-sidebar" aria-label={content.tocTitle}>
+          <div className="rental-terms-toc">
+            <p>{content.tocTitle}</p>
+            <nav>
+              {content.sections.map((section, index) => (
+                <a key={section.id} href={`#${section.id}`} className={classNames(activeSection === section.id && 'is-active')} aria-current={activeSection === section.id ? 'location' : undefined} onClick={(event) => goToSection(event, section.id)}>
+                  <span className="spanish-insurance-nav-number" aria-hidden="true">{index + 1}</span>
+                  <span>{section.navLabel || section.title}</span>
+                </a>
+              ))}
+              <a href={`#${faqId}`} className={classNames(activeSection === faqId && 'is-active')} aria-current={activeSection === faqId ? 'location' : undefined} onClick={(event) => smoothScrollToPageSection(event, faqId)}>
+                <CircleHelp className="h-5 w-5" aria-hidden="true" />
+                <span>{content.faqNavLabel}</span>
+              </a>
+            </nav>
+          </div>
+        </aside>
 
-      <nav className="mt-6 max-w-3xl rounded-3xl border border-border bg-card p-6" aria-labelledby="insurance-toc-title">
-        <h2 id="insurance-toc-title" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{content.tocTitle}</h2>
-        <ol className="mt-3 space-y-2">
-          {content.sections.map((section, index) => (
-            <li key={section.id}>
-              <a href={`#${section.id}`} className="font-medium hover:underline" onClick={(event) => smoothScrollToPageSection(event, section.id)}>{index + 1}. {section.title}</a>
-            </li>
-          ))}
-        </ol>
-      </nav>
-
-      <div className="mt-6 max-w-3xl">
-        {content.sections.map((section) => (
-          <section
-            key={section.id}
-            id={section.id}
-            className={classNames('mt-12', section.warning && 'rounded-3xl border-2 border-primary bg-primary/10 p-6 sm:p-8')}
-            style={{ scrollMarginTop: '6rem' }}
-            aria-labelledby={`${section.id}-title`}
-          >
-            <h2 id={`${section.id}-title`} className="flex items-start gap-3 text-2xl font-bold tracking-tight sm:text-3xl">
-              {section.warning && <CircleAlert className="mt-1 h-7 w-7 shrink-0" aria-hidden="true" />}
-              <span>{section.title}</span>
-            </h2>
-            {(section.paragraphs || []).map((text) => <p key={text} className="mt-4 leading-7 text-muted-foreground">{text}</p>)}
-            {section.table && (
-              <div className="spanish-insurance-table mt-5">
-                <div className="spanish-insurance-table-head" aria-hidden="true">
-                  <span>{section.tableHeading[0]}</span><span>{section.tableHeading[1]}</span>
-                </div>
-                <dl>
-                  {section.table.map(([vehicle, amount]) => (
-                    <div key={vehicle} className="spanish-insurance-table-row">
-                      <dt>{vehicle}</dt>
-                      <dd>{amount}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            )}
-            {section.points && (
-              <ul className="mt-5 space-y-3">
-                {section.points.map(([lead, text]) => (
-                  <li key={lead} className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 leading-7">
-                    <CircleAlert className="mt-1.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                    <span><strong>{lead}</strong> {text}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {section.after && <p className="mt-5 font-semibold leading-7">{section.after}</p>}
-            {section.excluded && (
-              <ul className="mt-5 grid gap-3 sm:grid-cols-2">
-                {section.excluded.map((item) => (
-                  <li key={item} className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 text-sm leading-6">
-                    <X className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" /> <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {section.tips && (
-              <ul className="mt-5 space-y-3">
-                {section.tips.map((tip) => (
-                  <li key={tip} className="flex items-start gap-3 leading-7">
-                    <Check className="mt-1.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" /> <span>{tip}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {section.note && (
-              <p className="mt-5 flex items-start gap-3 rounded-2xl border border-border bg-card p-4 text-sm leading-6">
-                <CircleAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" /> <span>{section.note}</span>
-              </p>
-            )}
+        <div className="rental-terms-content">
+          <section className="rounded-3xl border-2 border-primary bg-card p-6 sm:p-8" aria-labelledby="insurance-summary-title">
+            <h2 id="insurance-summary-title" className="text-2xl font-bold tracking-tight">{content.summaryTitle}</h2>
+            <ul className="mt-4 space-y-3">
+              {content.summary.map((item) => (
+                <li key={item} className="flex items-start gap-3 leading-7">
+                  <Check className="mt-1.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" /> <span>{item}</span>
+                </li>
+              ))}
+            </ul>
           </section>
-        ))}
+
+          <p className="spanish-insurance-hint">{content.tapHint}</p>
+
+          <div className="spanish-insurance-list">
+            {content.sections.map((section, index) => {
+              const open = openSections.has(section.id)
+              return (
+                <section
+                  key={section.id}
+                  id={section.id}
+                  className={classNames('spanish-insurance-item', section.warning && 'is-warning', open && 'is-open')}
+                  aria-labelledby={`${section.id}-title`}
+                >
+                  <h2 id={`${section.id}-title`}>
+                    <button type="button" className="spanish-insurance-toggle" aria-expanded={open} aria-controls={`${section.id}-body`} onClick={() => toggle(setOpenSections, section.id)}>
+                      {section.warning
+                        ? <CircleAlert className="h-6 w-6 shrink-0" aria-hidden="true" />
+                        : <span className="spanish-insurance-nav-number" aria-hidden="true">{index + 1}</span>}
+                      <span className="flex-1">{section.title}</span>
+                      <ChevronDown className="spanish-insurance-chevron h-5 w-5 shrink-0" aria-hidden="true" />
+                    </button>
+                  </h2>
+                  <div id={`${section.id}-body`} className="spanish-insurance-body" hidden={!open}>
+                    {(section.paragraphs || []).map((text) => <p key={text} className="mt-4 leading-7 text-muted-foreground">{text}</p>)}
+                    {section.table && (
+                      <div className="spanish-insurance-table mt-5">
+                        <div className="spanish-insurance-table-head" aria-hidden="true">
+                          <span>{section.tableHeading[0]}</span><span>{section.tableHeading[1]}</span>
+                        </div>
+                        <dl>
+                          {section.table.map(([vehicle, amount]) => (
+                            <div key={vehicle} className="spanish-insurance-table-row">
+                              <dt>{vehicle}</dt>
+                              <dd>{amount}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </div>
+                    )}
+                    {section.points && (
+                      <ul className="mt-5 space-y-3">
+                        {section.points.map(([lead, text]) => (
+                          <li key={lead} className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 leading-7">
+                            <CircleAlert className="mt-1.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                            <span><strong>{lead}</strong> {text}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {section.after && <p className="mt-5 font-semibold leading-7">{section.after}</p>}
+                    {section.excluded && (
+                      <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+                        {section.excluded.map((item) => (
+                          <li key={item} className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 text-sm leading-6">
+                            <X className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" /> <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {section.tips && (
+                      <ul className="mt-5 space-y-3">
+                        {section.tips.map((tip) => (
+                          <li key={tip} className="flex items-start gap-3 leading-7">
+                            <Check className="mt-1.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" /> <span>{tip}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {section.note && (
+                      <p className="mt-5 flex items-start gap-3 rounded-2xl border border-border bg-card p-4 text-sm leading-6">
+                        <CircleAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" /> <span>{section.note}</span>
+                      </p>
+                    )}
+                  </div>
+                </section>
+              )
+            })}
+          </div>
+
+          <section id={faqId} className="rental-terms-section mt-14" aria-labelledby="insurance-faq-title">
+            <h2 id="insurance-faq-title" className="text-3xl font-bold tracking-tight">{content.faqTitle}</h2>
+            <div className="spanish-insurance-list mt-6">
+              {content.faq.map(([question, answer], index) => {
+                const open = openFaq.has(index)
+                return (
+                  <article key={question} className={classNames('spanish-insurance-item is-faq', open && 'is-open')}>
+                    <h3>
+                      <button type="button" className="spanish-insurance-toggle" aria-expanded={open} aria-controls={`insurance-faq-${index}`} onClick={() => toggle(setOpenFaq, index)}>
+                        <span className="flex-1">{question}</span>
+                        <ChevronDown className="spanish-insurance-chevron h-5 w-5 shrink-0" aria-hidden="true" />
+                      </button>
+                    </h3>
+                    <p id={`insurance-faq-${index}`} className="spanish-insurance-body mt-3 text-sm leading-6 text-muted-foreground" hidden={!open}>{answer}</p>
+                  </article>
+                )
+              })}
+            </div>
+          </section>
+
+          <p className="mt-10 text-sm leading-6 text-muted-foreground">
+            {content.finalNote}{' '}
+            <Link to="/rental-terms" className="font-semibold text-foreground underline">{content.termsLinkLabel}</Link>
+          </p>
+
+          <section className="faq-contact-card mt-10">
+            <div className="faq-contact-icon"><ShieldCheck className="h-7 w-7" /></div>
+            <div className="faq-contact-copy">
+              <h2 className="text-xl font-bold">{content.ctaTitle}</h2>
+              <p className="mt-1 text-sm text-white/70">{content.ctaText}</p>
+            </div>
+            <div className="faq-contact-actions">
+              <Link to="/booking" className="inline-flex">
+                <Button className="rounded-full font-semibold">{content.bookLabel} <ArrowRight className="ml-1 h-4 w-4" /></Button>
+              </Link>
+            </div>
+          </section>
+          <div className="mt-4"><PhoneActions phone={phone} whatsappHref={whatsappHref} email={reservationsEmail} source="insurance_guide" /></div>
+        </div>
       </div>
-
-      <section className="mt-14" aria-labelledby="insurance-faq-title">
-        <h2 id="insurance-faq-title" className="text-3xl font-bold tracking-tight">{content.faqTitle}</h2>
-        <div className="mt-6 grid gap-4 lg:grid-cols-2">
-          {content.faq.map(([question, answer]) => (
-            <article key={question} className="rounded-3xl border border-border bg-card p-6">
-              <h3 className="text-lg font-bold">{question}</h3>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">{answer}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <p className="mt-10 max-w-3xl text-sm leading-6 text-muted-foreground">
-        {content.finalNote}{' '}
-        <Link to="/rental-terms" className="font-semibold text-foreground underline">{content.termsLinkLabel}</Link>
-      </p>
-
-      <section className="faq-contact-card mt-10">
-        <div className="faq-contact-icon"><ShieldCheck className="h-7 w-7" /></div>
-        <div className="faq-contact-copy">
-          <h2 className="text-xl font-bold">{content.ctaTitle}</h2>
-          <p className="mt-1 text-sm text-white/70">{content.ctaText}</p>
-        </div>
-        <div className="faq-contact-actions">
-          <Link to="/booking" className="inline-flex">
-            <Button className="rounded-full font-semibold">{content.bookLabel} <ArrowRight className="ml-1 h-4 w-4" /></Button>
-          </Link>
-        </div>
-      </section>
-      <div className="mt-4"><PhoneActions phone={phone} whatsappHref={whatsappHref} email={reservationsEmail} source="insurance_guide" /></div>
     </div>
   )
 }

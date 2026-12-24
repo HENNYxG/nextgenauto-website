@@ -35,9 +35,11 @@ export const spanishInsuranceContent = {
     'Ninguna cobertura vale si no informas el accidente a la policía o a Forensys.',
   ],
   tocTitle: 'En esta página',
+  tapHint: 'Toca cada tema para ver los detalles.',
   sections: [
     {
       id: 'seguro-mejor',
+      navLabel: '¿Puedo elegir un seguro mejor?',
       title: '¿Puedo elegir un seguro mejor?',
       warning: true,
       paragraphs: [
@@ -53,6 +55,7 @@ export const spanishInsuranceContent = {
     },
     {
       id: 'seguro-a-terceros',
+      navLabel: 'Seguro a terceros',
       title: 'Seguro a terceros: incluido en cada alquiler',
       paragraphs: [
         'Todos nuestros autos incluyen seguro a terceros básico. Está pensado para cubrir los daños o lesiones que causes a otras personas, a sus autos o a su propiedad, dentro de los límites de la póliza, la ley de Aruba y el contrato de alquiler que firmas.',
@@ -62,6 +65,7 @@ export const spanishInsuranceContent = {
     },
     {
       id: 'cobertura-opcional',
+      navLabel: 'Cobertura opcional (CDW)',
       title: 'Cobertura opcional por daños al auto (CDW)',
       paragraphs: [
         'Al recoger el auto puede estar disponible una exención opcional de daños por colisión (CDW, por sus siglas en inglés). Si la aceptas, lo máximo que pagas por daños al auto alquilado es:',
@@ -75,6 +79,7 @@ export const spanishInsuranceContent = {
     },
     {
       id: 'que-no-cubre',
+      navLabel: 'Lo que no se cubre',
       title: 'Lo que no cubre ninguna cobertura',
       paragraphs: [
         'Ni el seguro a terceros ni la CDW cubren estos casos. Si ocurren, el costo es tuyo:',
@@ -95,6 +100,7 @@ export const spanishInsuranceContent = {
     },
     {
       id: 'si-no-fue-tu-culpa',
+      navLabel: 'Si no fue tu culpa',
       title: 'Si alguien te choca y no fue tu culpa',
       paragraphs: [
         'Si el auto sufre daños en un choque que no fue culpa tuya, la responsabilidad depende del seguro del otro conductor. Si esa persona no tiene seguro o no se le puede responsabilizar, puedes tener que pagar los daños del auto o el deducible de la cobertura que elegiste.',
@@ -103,6 +109,7 @@ export const spanishInsuranceContent = {
     },
     {
       id: 'tarjeta-de-credito',
+      navLabel: 'Tu tarjeta de crédito',
       title: '¿Tu tarjeta de crédito cubre el auto?',
       paragraphs: [
         'Algunas tarjetas de crédito o seguros de viaje cubren daños al auto alquilado en Aruba, pero normalmente no sustituyen el seguro a terceros local.',
@@ -111,6 +118,7 @@ export const spanishInsuranceContent = {
     },
     {
       id: 'para-que-valga',
+      navLabel: 'Para que tu cobertura valga',
       title: 'Para que tu cobertura sea válida',
       paragraphs: [
         'El seguro y la CDW solo valen si el auto se usa según la ley y el contrato de alquiler. Sigue estas reglas:',
@@ -125,6 +133,7 @@ export const spanishInsuranceContent = {
     },
   ],
   faqTitle: 'Preguntas frecuentes sobre el seguro',
+  faqNavLabel: 'Preguntas frecuentes',
   faq: [
     ['¿Por qué la web solo me ofrece seguro a terceros?', 'Porque es el seguro que viene incluido en cada alquiler. La cobertura opcional por daños al auto (CDW) no se elige en la web: te la ofrecemos al recoger el auto.'],
     ['¿El seguro está incluido en el precio?', 'Sí. El seguro a terceros básico está incluido en cada alquiler. La cobertura opcional por daños al auto (CDW) es aparte y se ofrece al recoger el auto.'],
