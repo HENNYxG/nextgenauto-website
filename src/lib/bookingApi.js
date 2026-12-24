@@ -3,14 +3,25 @@ export const CONNECTION_LOST_MESSAGE = 'The internet connection was lost. Please
 // When the connection drops, fetch throws the browser's own English wording
 // ("Failed to fetch", "Load failed"), which means nothing to a customer. A
 // cancelled request is not a lost connection and passes through as it is.
-async function request(url, options) {
+//
+// `retryDelays` is for reads only: phones often drop one request (a weak signal,
+// or the browser coming back from another app) and the next one goes through.
+// A booking or a message is never sent again by itself.
+async function request(url, options, retryDelays = []) {
   try {
     return await fetch(url, options)
   } catch (error) {
-    if (error?.name === 'AbortError') throw error
+    if (error?.name === 'AbortError' || options?.signal?.aborted) throw error
+    if (retryDelays.length) {
+      await new Promise((resolve) => setTimeout(resolve, retryDelays[0]))
+      if (options?.signal?.aborted) throw error
+      return request(url, options, retryDelays.slice(1))
+    }
     throw Object.assign(new Error(CONNECTION_LOST_MESSAGE, { cause: error }), { code: 'CONNECTION_LOST' })
   }
 }
+
+const READ_RETRY_DELAYS = [500, 1500]
 
 async function parseResponse(response) {
   const body = await response.json().catch(() => ({}))
@@ -211,7 +222,7 @@ export async function validateReferralCode(code, trip = null) {
 export async function fetchRentalQuote(trip, signal) {
   const response = await request('/api/quote', {
     method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trip }), signal,
-  })
+  }, READ_RETRY_DELAYS)
   return parseResponse(response)
 }
 
@@ -220,7 +231,7 @@ export async function fetchVehicleAvailability({ pickup, ret, pickupTime, return
   const query = new URLSearchParams({ pickup, return: ret })
   if (pickupTime) query.set('pickupTime', pickupTime)
   if (returnTime) query.set('returnTime', returnTime)
-  const response = await request(`/api/availability?${query}`, { credentials: 'include', signal })
+  const response = await request(`/api/availability?${query}`, { credentials: 'include', signal }, READ_RETRY_DELAYS)
   return parseResponse(response)
 }
 
