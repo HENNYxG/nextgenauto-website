@@ -5989,6 +5989,29 @@ button.admin-calendar-agenda-item:hover {
   box-shadow: 0 -6px 22px rgba(15, 23, 42, 0.07);
 }
 .booking-mobile-pricebar > div { min-width: 0; font-size: 0.75rem; }
+/* The reason a request did not go through. On phones it sits on top of the
+   total bar, right above the button that was tapped; on desktop, above the
+   buttons at the end of the form. */
+.booking-request-problem {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid #fca5a5;
+  border-radius: 0.9rem;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.booking-mobile-pricebar .booking-request-problem strong { font-size: 0.85rem; }
+.booking-request-problem .last-minute-pickup-action { width: auto; }
+@media (max-width: 1023px) {
+  .booking-request-problem-page { display: none; }
+  .booking-mobile-pricebar:has(.booking-request-problem) { flex-wrap: wrap; }
+  .booking-mobile-pricebar > .booking-request-problem { flex: 0 0 100%; flex-wrap: wrap; align-items: flex-start; }
+  .booking-mobile-pricebar > .booking-request-problem .last-minute-pickup-action { width: 100%; }
+}
 /* While a calendar or a dropdown list is open, slide the total bar down out
    of the way so it never covers the list; it comes back once a choice is
    made (the total usually changes with the new date or time anyway). */

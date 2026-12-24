@@ -3145,6 +3145,23 @@ function BookingMinimumNotice({ className = '', children }) {
   )
 }
 
+// Stays beside the button until the next try, with a way to reach the team.
+function BookingRequestProblem({ message, className = '' }) {
+  const { whatsappHref } = useSiteContact()
+  return (
+    <section className={classNames('booking-request-problem', className)} aria-label="Booking request problem">
+      <CircleAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
+      <div className="min-w-0 flex-1">
+        <strong>We could not complete your request</strong>
+        <p>{message}</p>
+      </div>
+      <a href={whatsappHref} target="_blank" rel="noreferrer" className="last-minute-pickup-action" onClick={() => trackContactIntent('whatsapp', 'booking_request_problem')}>
+        <WhatsAppIcon className="h-4 w-4" /> Message us
+      </a>
+    </section>
+  )
+}
+
 function LastMinutePickupNotice({ className = '', placement = 'booking' }) {
   const settings = React.useContext(SiteSettingsContext)
   return (
@@ -3570,6 +3587,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   // before the request can be sent. It starts unticked each time it opens.
   const [policyAgreed, setPolicyAgreed] = useState(false)
   const [policyError, setPolicyError] = useState(false)
+  // Why the request did not go through. A toast is gone after 6 seconds and
+  // then the form looks as if the button did nothing, so the reason also stays
+  // next to the button until the customer tries again.
+  const [requestProblem, setRequestProblem] = useState('')
   const [summaryOpen, setSummaryOpen] = useState(false)
   const [confirmingAnimation, setConfirmingAnimation] = useState(false)
   const [carSelectionPulse, setCarSelectionPulse] = useState('')
@@ -3712,7 +3733,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     }))
   }, [])
 
-  useEffect(() => { setSummaryOpen(false) }, [step])
+  useEffect(() => { setSummaryOpen(false); setRequestProblem('') }, [step])
 
   // Nomora mode: a code can stop applying when the dates or the car change.
   // The quote says so; the code comes off and the panel explains why.
@@ -4061,12 +4082,13 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     const draft = event.target.value.toUpperCase()
     setReferralDraft(draft)
     setReferralError('')
+    setRequestProblem('')
     // The applied policy drives both the quote and the booking payload.
     if (referralPolicy && normalizeReferralCode(draft) !== referralPolicy.code) setReferralPolicy(null)
   }
 
   async function applyReferralCode() {
-    setReferralValidating(true); setReferralError('')
+    setReferralValidating(true); setReferralError(''); setRequestProblem('')
     try {
       const policy = await validateReferralCode(referralDraft, nomoraPricing && remoteTrip ? { ...remoteTrip, referralCode: '' } : null)
       setReferralDraft(policy.code); setReferralPolicy(policy)
@@ -4075,10 +4097,15 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     } finally { setReferralValidating(false) }
   }
 
+  function showRequestProblem(message) {
+    setRequestProblem(message)
+    data.toast(message, 'error')
+  }
+
   function validateAppliedReferral() {
     if (referralValidating || (referralDraft.trim() && normalizeReferralCode(referralDraft) !== referralPolicy?.code)) {
       const message = 'Apply or remove your promo or referral code before continuing.'
-      setReferralError(message); data.toast(message, 'error'); return false
+      setReferralError(message); showRequestProblem(message); return false
     }
     return true
   }
@@ -4088,21 +4115,22 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   function validateCurrentPrice() {
     if (!nomoraPricing) return true
     if (availabilityBlocked) {
-      data.toast(vehicleAvailability.error, 'error')
+      showRequestProblem(vehicleAvailability.error)
       return false
     }
     if (remoteQuote.current) {
       if (quote.bookingRulesOutcome !== 'block') return true
-      data.toast('These dates and times cannot be requested online. Please contact us and we will help you.', 'error')
+      showRequestProblem('These dates and times cannot be requested online. Please contact us and we will help you.')
       return false
     }
     if (priceError) remoteQuote.retry()
-    data.toast(priceError || 'The price is still updating. Please try again in a moment.', 'error')
+    showRequestProblem(priceError || 'The price is still updating. Please try again in a moment.')
     return false
   }
 
   function reviewBooking() {
     if (!selectedCar) return
+    setRequestProblem('')
     if (!validateAppliedReferral() || !validateDriverAge() || !validateTripDetails() || !validateCustomerDetails() || !validateCurrentPrice()) return
     trackStepCompleted(5, {
       review_opened: true,
@@ -4127,7 +4155,12 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
 
   async function confirmBooking() {
     if (!selectedCar) return
-    if (!validateAppliedReferral() || !validateDriverAge() || !validateTripDetails() || !validateCustomerDetails() || !validateCurrentPrice()) return
+    setRequestProblem('')
+    // Messages and marked fields are on the page, behind the review window.
+    if (!validateAppliedReferral() || !validateDriverAge() || !validateTripDetails() || !validateCustomerDetails() || !validateCurrentPrice()) {
+      setReviewOpen(false)
+      return
+    }
     const policyRequired = needsPolicyAgreement({ pickupDate: trip.pickupDate, pickupTime: trip.pickupTime })
     if (policyRequired && !policyAgreed) {
       setPolicyError(true)
@@ -4276,7 +4309,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         step_name: bookingStepLabels[5],
         error_message: String(error.message || 'unknown').slice(0, 120),
       })
-      data.toast(error.message || 'We could not send the booking request. Please try again.', 'error')
+      showRequestProblem(error.message || 'We could not send the booking request. Please try again.')
     } finally {
       setSubmitting(false)
       setConfirmingAnimation(false)
@@ -4350,7 +4383,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           <Field label="Promo / referral code" error={codeError}><Input aria-label="Promo / referral code" value={referralDraft} disabled={referralValidating} maxLength={nomoraPricing ? 50 : 32} autoCapitalize="characters" onChange={editReferralCode} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); applyReferralCode() } }} /></Field>
           <div className="flex flex-wrap gap-3">
             <Button type="button" disabled={referralValidating || !referralDraft.trim()} className="rounded-full" onClick={applyReferralCode}>{referralValidating ? 'Applying…' : 'Apply code'}</Button>
-            {(referralPolicy || referralDraft) && <Button type="button" variant="outline" disabled={referralValidating} className="rounded-full" onClick={() => { setReferralPolicy(null); setReferralDraft(''); setReferralError('') }}>Remove code</Button>}
+            {(referralPolicy || referralDraft) && <Button type="button" variant="outline" disabled={referralValidating} className="rounded-full" onClick={() => { setReferralPolicy(null); setReferralDraft(''); setReferralError(''); setRequestProblem('') }}>Remove code</Button>}
           </div>
           {referralPolicy && <div className="rounded-xl bg-secondary/60 p-3 text-sm leading-6" role="status">
             <p className="font-semibold" style={{ overflowWrap: 'anywhere' }}>
@@ -4661,6 +4694,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           </div>
           </div>
           <div className="booking-referral-mobile mt-6">{promoCodePanel}</div>
+          {requestProblem && <BookingRequestProblem className="booking-request-problem-page mt-6" message={requestProblem} />}
           <BookingNav onBack={() => setStep(4)} onNext={continueFromCustomer} nextLabel="Review request" />
         </section>
       )}
@@ -4857,6 +4891,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       {selectedCar && step >= 3 && (
         <>
           <div className="booking-mobile-pricebar">
+            {step === 5 && requestProblem && <BookingRequestProblem message={requestProblem} />}
             <div>
               <span>Your total</span> <span>({trip.paymentMethod})</span>
               <strong>{quote.pending ? '—' : formatCurrency(grandTotal)}</strong>
