@@ -24,6 +24,7 @@ import { createRoot } from 'react-dom/client'
 import Modal from './Modal.jsx'
 import CrashBoundary from './CrashScreen.jsx'
 import { rememberCrashContact } from './lib/crashReport.js'
+import { reportBookingProblem } from './lib/bookingProblemReport.js'
 import { CONNECTION_LOST_MESSAGE, adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, restoreBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchRentalQuote, fetchSiteData, fetchVehicleAvailability, validateReferralCode, updateReferralPayout, scheduleBookingPickupInstructions, sendBookingPickupInstructionsNow, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
 import { createAvailabilityPrefetch } from './lib/availabilityPrefetch.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
@@ -4103,6 +4104,27 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     data.toast(message, 'error')
   }
 
+  // The team hears about it too, so they can call the customer.
+  function reportProblem(stage, { message, code, status }) {
+    reportBookingProblem({
+      stage, message, code, status,
+      requestId: bookingRequestRef.current?.id,
+      trip: {
+        vehicle: selectedCar?.name,
+        pickup: `${trip.pickupDate} ${trip.pickupTime}`,
+        ret: `${trip.returnDate} ${trip.returnTime}`,
+        pickupLocation: trip.pickupLocation,
+        returnLocation: trip.returnLocation,
+        total: quote.pending ? '' : formatCurrency(grandTotal),
+      },
+      customer: {
+        name: `${customer.firstName} ${customer.lastName}`,
+        email: customer.email,
+        phone: customer.noWhatsapp ? fullPhoneForCountry(phoneCountry, customer.phone) : fullPhoneForCountry(whatsappCountry, customer.whatsappPhone),
+      },
+    })
+  }
+
   function validateAppliedReferral() {
     if (referralValidating || (referralDraft.trim() && normalizeReferralCode(referralDraft) !== referralPolicy?.code)) {
       const message = 'Apply or remove your promo or referral code before continuing.'
@@ -4117,6 +4139,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     if (!nomoraPricing) return true
     if (availabilityBlocked) {
       showRequestProblem(vehicleAvailability.error)
+      reportProblem('price', { message: vehicleAvailability.error })
       return false
     }
     if (remoteQuote.current) {
@@ -4124,7 +4147,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       showRequestProblem('These dates and times cannot be requested online. Please contact us and we will help you.')
       return false
     }
-    if (priceError) remoteQuote.retry()
+    if (priceError) {
+      reportProblem('price', { message: priceError })
+      remoteQuote.retry()
+    }
     showRequestProblem(priceError || 'The price is still updating. Please try again in a moment.')
     return false
   }
@@ -4311,6 +4337,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
         error_message: String(error.message || 'unknown').slice(0, 120),
       })
       showRequestProblem(error.message || 'We could not send the booking request. Please try again.')
+      reportProblem('send', error)
     } finally {
       setSubmitting(false)
       setConfirmingAnimation(false)
