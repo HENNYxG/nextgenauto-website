@@ -28,6 +28,7 @@ import { createNomoraClient } from '../server/nomoraClient.mjs'
 import { nomoraConfigFromEnv } from '../server/nomoraConfig.mjs'
 import { LONG_TERM_PAGE_PATH } from '../src/longTermPageContent.js'
 import { DRIVING_GUIDE_PATH } from '../src/drivingGuideContent.js'
+import { ROADSIDE_HELP_PATH } from '../src/roadsideHelpContent.js'
 
 function googleReviewsService(env) {
   return createGoogleReviewsService({ env, store: createD1GoogleReviewsStore(env.DB) })
@@ -434,6 +435,7 @@ const basePublicPaths = [
   '/aruba-airport-car-rental',
   LONG_TERM_PAGE_PATH,
   DRIVING_GUIDE_PATH,
+  ROADSIDE_HELP_PATH,
   '/rental-terms',
   '/privacy-policy',
   ...new Set(Object.values(carSlugById).map((slug) => `/cars/${slug}`)),

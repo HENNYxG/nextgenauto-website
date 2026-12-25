@@ -6788,3 +6788,58 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Roadside service / Accidents: footer link on every page and /roadside-help */
+.roadside-footer {
+  background: #ffd43b;
+}
+
+.roadside-footer-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: 56px;
+  padding: 0.75rem 1rem;
+  color: #111827;
+  line-height: 1.4;
+}
+
+.roadside-footer-link:hover strong { text-decoration: underline; }
+.roadside-footer-link:focus-visible { outline: 3px solid #111827; outline-offset: -4px; }
+.roadside-footer-hint { margin-left: 0.35rem; font-size: 0.9rem; }
+
+.roadside-grid {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 2rem;
+}
+
+.roadside-card {
+  padding: 1.5rem;
+  border: 2px solid var(--primary);
+  border-radius: 1.5rem;
+  background: var(--card);
+  scroll-margin-top: 6rem;
+}
+
+.roadside-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+@media (min-width: 1024px) {
+  .roadside-grid { grid-template-columns: 1fr 1fr; }
+  .roadside-card { padding: 2rem; }
+}
+
+@media (max-width: 640px) {
+  .roadside-footer-hint { display: block; margin-left: 0; }
+  .roadside-card { padding: 1.25rem 1rem; }
+  .roadside-card a.contact-reservation-call,
+  .roadside-card a.booking-availability-whatsapp { padding-right: 8px; padding-left: 8px; }
+  .roadside-card .phone-actions > a { width: 100%; }
+  .roadside-actions > a { width: 100%; }
+}

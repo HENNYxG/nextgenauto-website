@@ -3,6 +3,7 @@ import { localeFromPath, localizedPath, stripLocalePath, translateText } from '.
 import { AIRPORT_PAGE_PATH, getAirportPageContent } from './airportPageContent.js'
 import { LONG_TERM_PAGE_PATH, getLongTermPageContent } from './longTermPageContent.js'
 import { DRIVING_GUIDE_PATH, getDrivingGuideContent } from './drivingGuideContent.js'
+import { FORENSYS_PHONES, ROADSIDE_HELP_PATH, getRoadsideHelpContent } from './roadsideHelpContent.js'
 import { SPANISH_INSURANCE_LOCALE, SPANISH_INSURANCE_PATH, isSpanishOnlyPath, spanishInsuranceContent } from './spanishInsuranceContent.js'
 import { withLiveOfferPrices } from './lib/liveCarPrices.js'
 
@@ -471,6 +472,12 @@ const routeMeta = {
       faq: true,
       faqItems: getDrivingGuideContent('en').faq,
     },
+    [ROADSIDE_HELP_PATH]: {
+      title: 'Roadside Service & Accident Help in Aruba | Next Gen',
+      heading: getRoadsideHelpContent('en').heading,
+      description: 'Flat tire, dead battery or accident with your Next Gen rental car in Aruba? Who to call, day or night, and what to do step by step.',
+      breadcrumbs: [['Home', '/'], ['Roadside service and accidents', ROADSIDE_HELP_PATH]],
+    },
   },
   es: {
     '/': {
@@ -552,6 +559,12 @@ const routeMeta = {
       breadcrumbs: [['Inicio', '/'], ['Conducir en Aruba', DRIVING_GUIDE_PATH]],
       faq: true,
       faqItems: getDrivingGuideContent('es').faq,
+    },
+    [ROADSIDE_HELP_PATH]: {
+      title: 'Asistencia en Carretera y Accidentes en Aruba | Next Gen',
+      heading: getRoadsideHelpContent('es').heading,
+      description: '¿Llanta pinchada, batería descargada o accidente con tu auto de alquiler en Aruba? A quién llamar y qué hacer, paso a paso.',
+      breadcrumbs: [['Inicio', '/'], ['Asistencia en carretera y accidentes', ROADSIDE_HELP_PATH]],
     },
     // Spanish only: no English or Dutch version of this page exists.
     [SPANISH_INSURANCE_PATH]: {
@@ -644,6 +657,12 @@ const routeMeta = {
       faq: true,
       faqItems: getDrivingGuideContent('nl').faq,
     },
+    [ROADSIDE_HELP_PATH]: {
+      title: 'Pechhulp en Ongevallen op Aruba | Next Gen',
+      heading: getRoadsideHelpContent('nl').heading,
+      description: 'Lekke band, lege accu of een ongeval met uw huurauto op Aruba? Wie u belt, dag en nacht, en wat u stap voor stap doet.',
+      breadcrumbs: [['Home', '/'], ['Pechhulp en ongevallen', ROADSIDE_HELP_PATH]],
+    },
   },
 }
 
@@ -684,6 +703,7 @@ const baseIndexedPaths = [
   { path: AIRPORT_PAGE_PATH, priority: '0.9' },
   { path: LONG_TERM_PAGE_PATH, priority: '0.8' },
   { path: DRIVING_GUIDE_PATH, priority: '0.7' },
+  { path: ROADSIDE_HELP_PATH, priority: '0.6' },
   ...Object.keys(carSeo).map((id) => ({ path: carPath(id), priority: '0.8' })),
   ...Object.keys(carCollections).map((slug) => ({ path: `/cars/${slug}`, priority: '0.8' })),
   { path: '/about', priority: '0.7' },
@@ -962,6 +982,7 @@ export function renderStaticSeoBody(pathname) {
       <a href="${pathFor(AIRPORT_PAGE_PATH)}">${escapeHtml(byLocale(locale, { en: 'Aruba Airport car rental', es: 'Alquiler en el aeropuerto', nl: 'Auto huren op de luchthaven' }))}</a>
       <a href="${pathFor(LONG_TERM_PAGE_PATH)}">${escapeHtml(byLocale(locale, { en: 'Long-term car rental', es: 'Alquiler a largo plazo', nl: 'Langdurige autohuur' }))}</a>
       <a href="${pathFor(DRIVING_GUIDE_PATH)}">${escapeHtml(byLocale(locale, { en: 'Driving in Aruba', es: 'Conducir en Aruba', nl: 'Autorijden op Aruba' }))}</a>
+      <a href="${pathFor(ROADSIDE_HELP_PATH)}">${escapeHtml(getRoadsideHelpContent(locale).footerLabel)}</a>
       <a href="${pathFor('/rental-terms')}">${escapeHtml(nav.terms)}</a>
       ${locale === SPANISH_INSURANCE_LOCALE ? `<a href="${pathFor(SPANISH_INSURANCE_PATH)}">${escapeHtml(spanishInsuranceContent.footerLabel)}</a>` : ''}
       <a href="${pathFor('/contact')}">${escapeHtml(nav.contact)}</a>
@@ -1139,6 +1160,23 @@ function staticRouteContent(basePath, meta, locale) {
       <a href="${pathFor('/booking')}">${escapeHtml(content.bookLabel)}</a>
       <h2>${escapeHtml(content.faqTitle)}</h2>
       ${content.faq.map(([question, answer]) => `<article><h3>${escapeHtml(question)}</h3><p>${escapeHtml(answer)}</p></article>`).join('')}
+    </section>`
+  }
+  if (basePath === ROADSIDE_HELP_PATH) {
+    const { flatTire, roadside, accident, contact, ...content } = getRoadsideHelpContent(locale)
+    return `<section>
+      <p>${escapeHtml(content.intro)}</p>
+      <h2 id="roadside">${escapeHtml(roadside.title)}</h2>
+      <p>${escapeHtml(roadside.lead)}</p>
+      <h3>${escapeHtml(flatTire.title)}</h3>
+      ${flatTire.paragraphs.map((text) => `<p>${escapeHtml(text)}</p>`).join('')}
+      <h2 id="accident">${escapeHtml(accident.title)}</h2>
+      <ol>${accident.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>
+      <p>${FORENSYS_PHONES.map(([label, digits]) => `<a href="tel:${digits}">${escapeHtml(accident.forensysLabel)} ${escapeHtml(label)}</a>`).join(' ')}</p>
+      <p>${escapeHtml(accident.note)}</p>
+      <p>${escapeHtml(accident.lead)}</p>
+      <h2>${escapeHtml(contact.title)}</h2>
+      <p>${escapeHtml(contact.text)}</p>
     </section>`
   }
   if (basePath === LONG_TERM_PAGE_PATH) {

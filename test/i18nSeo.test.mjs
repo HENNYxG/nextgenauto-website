@@ -134,11 +134,11 @@ test('Dutch routes publish natural Dutch metadata and complete reciprocal hrefla
 
 test('the sitemap includes every English and Spanish route with hreflang pairs', () => {
   const xml = getSitemapXml('2026-07-24')
-  assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'en').length, 19)
+  assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'en').length, 20)
   // Spanish has one extra page: the Spanish-only insurance guide.
-  assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'es').length, 20)
-  assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'nl').length, 19)
-  assert.equal([...xml.matchAll(/<loc>/g)].length, 58)
+  assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'es').length, 21)
+  assert.equal(indexedSeoPaths.filter(({ locale }) => locale === 'nl').length, 20)
+  assert.equal([...xml.matchAll(/<loc>/g)].length, 61)
   assert.match(xml, /xmlns:xhtml="http:\/\/www\.w3\.org\/1999\/xhtml"/)
   assert.match(xml, /hreflang="es-AW" href="https:\/\/carsnextgen\.com\/es\/booking"/)
   assert.match(xml, /hreflang="en-AW" href="https:\/\/carsnextgen\.com\/booking"/)
