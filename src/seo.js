@@ -1153,6 +1153,7 @@ function staticRouteContent(basePath, meta, locale) {
       <p>${escapeHtml(content.intro)}</p>
       ${content.sections.map((section) => `<h2 id="${section.id}">${escapeHtml(section.title)}</h2>
       ${(section.paragraphs || []).map((text) => `<p>${escapeHtml(text)}</p>`).join('')}
+      ${section.diagram ? `<h3>${escapeHtml(section.diagram.title)}</h3><p>${escapeHtml(section.diagram.yield)}</p><ol>${section.diagram.exits.map(([exit, lane]) => `<li><strong>${escapeHtml(exit)}</strong> ${escapeHtml(lane)}</li>`).join('')}</ol><p>${escapeHtml(section.diagram.note)}</p>` : ''}
       ${section.tips ? `<ul>${section.tips.map((tip) => `<li>${escapeHtml(tip)}</li>`).join('')}</ul>` : ''}
       ${section.note ? `<p>${escapeHtml(section.note)}</p>` : ''}
       ${section.help ? `<h3>${escapeHtml(section.help.title)}</h3>${section.help.paragraphs.map((text) => `<p>${escapeHtml(text)}</p>`).join('')}<p>${escapeHtml(section.help.otherHelp)}</p>` : ''}`).join('')}

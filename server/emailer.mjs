@@ -273,6 +273,13 @@ export function createEmailer(env = process.env) {
         idempotencyKey,
       })
     },
+    async sendBookingProblemAlert({ subject, html, text, idempotencyKey }) {
+      return sendEmail({
+        to: teamTo, subject, html, text, contentMode: 'inline',
+        tags: [{ name: 'category', value: 'booking_problem' }],
+        idempotencyKey,
+      })
+    },
     async sendContactMessage(message) {
       const { subject, html, text } = renderContactNotificationEmail(message)
       return sendEmail({

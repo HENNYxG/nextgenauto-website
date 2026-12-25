@@ -1436,6 +1436,8 @@ serviceTranslations.push(...[
   ['Passenger count must be at least 1.', 'Debe haber al menos un pasajero.', 'Er moet minimaal één passagier zijn.'],
   ['Call reservations', 'Llamar a reservas', 'Bel de reserveringsafdeling'],
   ['Message us on WhatsApp', 'Escríbenos por WhatsApp', 'Stuur ons een WhatsApp-bericht'],
+  ['We could not complete your request', 'No pudimos completar tu solicitud', 'We konden uw aanvraag niet afronden'],
+  ['Booking request problem', 'Problema con la solicitud de reserva', 'Probleem met de boekingsaanvraag'],
   ['Hi Next Gen! I’d like help changing or cancelling my reservation. My reservation number is _____.', '¡Hola, Next Gen! Necesito ayuda para modificar o cancelar mi reserva. Mi número de reserva es _____.', 'Hallo Next Gen! Ik wil graag hulp bij het wijzigen of annuleren van mijn reservering. Mijn reserveringsnummer is _____.'],
   ['Call us', 'Llámanos', 'Bel ons'],
   ['Change or cancel this request', 'Cambiar o cancelar esta solicitud', 'Dit verzoek wijzigen of annuleren'],

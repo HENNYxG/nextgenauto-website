@@ -1,5 +1,6 @@
 import { alertDevices, deviceAction } from '../server/bookingAlerts.mjs'
 import { handleCrash, readCrashReport } from '../server/crashAlerts.mjs'
+import { handleBookingProblem, readBookingProblem } from '../server/bookingProblemAlerts.mjs'
 import { publicReferral, resolveReferralPartner } from '../src/lib/referrals.js'
 import { carPricesBySlug, pageHasCarPrices, withLiveCarPriceHtml } from '../src/lib/liveCarPrices.js'
 import { applyBookingPatch, createBookingService } from '../server/bookingService.mjs'
@@ -238,6 +239,18 @@ async function handleApi(request, env, ctx) {
       const report = await readCrashReport(request)
       const task = handleCrash(env, report, { emailer: createEmailer(env), host: url.hostname })
         .catch((error) => console.error('crash_alert_failed', { reason: String(error?.message || error).slice(0, 200) }))
+      if (ctx) ctx.waitUntil(task)
+      else await task
+      return json(request, env, { ok: true }, 202)
+    }
+
+    if (url.pathname === '/api/booking-problem') {
+      if (request.method !== 'POST') return json(request, env, { error: 'Method not allowed.' }, 405)
+      const origin = request.headers.get('origin')
+      if (origin !== url.origin && !configuredOrigins(env).includes(origin)) return json(request, env, { error: 'Invalid origin.' }, 403)
+      const report = await readBookingProblem(request)
+      const task = handleBookingProblem(env, report, { emailer: createEmailer(env), host: url.hostname })
+        .catch((error) => console.error('booking_problem_alert_failed', { reason: String(error?.message || error).slice(0, 200) }))
       if (ctx) ctx.waitUntil(task)
       else await task
       return json(request, env, { ok: true }, 202)
