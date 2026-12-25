@@ -6891,6 +6891,8 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
 @media (max-width: 340px) {
   .booking-nav:not(.booking-nav-top) button,
   .modal-footer .booking-review-actions .pill-button { height: auto; min-height: 2.75rem; white-space: normal; }
+  .modal-footer .booking-review-complete svg { display: none; }
+  .modal-footer .booking-review-actions .booking-review-complete { padding-inline: 0.5rem; font-size: 0.8rem; }
   .booking-confirmed-page h1 { font-size: 1.75rem; }
   .booking-step-label { font-size: 0.55rem; }
 }
