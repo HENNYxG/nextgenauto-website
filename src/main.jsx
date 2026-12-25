@@ -4989,13 +4989,12 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <SummaryRow k="Subtotal" v={formatCurrency(total)} />
             {tax > 0 && <SummaryRow k={taxLabel(quote)} v={formatCurrency(tax)} />}
             <AfterTaxFeeRows lineItems={quote.lineItems} />
-            {quote.creditCardFee > 0 && <SummaryRow k={creditCardFeeLabel(quote.lineItems)} v={formatCurrency(quote.creditCardFee)} />}
+            {quote.creditCardFee > 0 && <SummaryRow k={<>{creditCardFeeLabel(quote.lineItems)}<span className="amex-fee-subline">Amex: 2% extra</span></>} v={formatCurrency(quote.creditCardFee)} />}
             {priceNotes.map((note) => <p key={note} className="mt-2 text-xs leading-5 text-muted-foreground">{note}</p>)}
             <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
               <span className="font-semibold">Your total</span>
               <span className="text-xl font-bold">{formatCurrency(grandTotal)}</span>
             </div>
-            <AmexFeeNotice paymentMethod={trip.paymentMethod} />
           </div>
           {minimumDaysNote && <BookingMinimumNotice>{minimumDaysNote}</BookingMinimumNotice>}
           <CancellationPolicyAgreement pickupDate={trip.pickupDate} pickupTime={trip.pickupTime} fee={quote.cancellationCharge ? formatCurrency(quote.cancellationCharge.total) : ''} checked={policyAgreed} error={policyError} onChange={(checked) => { setPolicyAgreed(checked); if (checked) setPolicyError(false) }} />
