@@ -294,6 +294,11 @@
   box-shadow: none;
 }
 
+/* Keeps the Amex note off the summary card below it in the price popup. */
+.amex-fee-notice-breakdown {
+  margin-bottom: 1rem;
+}
+
 .booking-minimum-notice-icon {
   display: inline-flex;
   width: 1.35rem;
