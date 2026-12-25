@@ -302,7 +302,7 @@ const faqItems = [
   {
     id: 'card-fee',
     question: 'Is there a fee for paying by card?',
-    answer: 'Yes. Credit card payments have a 3.5% processing fee. American Express (Amex) costs 2% extra, so 5.5% in total. There is no card fee when you pay in cash.',
+    answer: 'Credit card: 3.5%. Amex: 2% extra. Cash: no fee.',
   },
   {
     id: 'insurance',
@@ -3164,13 +3164,9 @@ function BookingMinimumNotice({ className = '', children }) {
 
 // The online total carries the regular card fee. Amex costs us more, and we only
 // learn the card brand at payment, so the difference is announced, not added.
-function AmexFeeNotice({ paymentMethod, className = '' }) {
+function AmexFeeNotice({ paymentMethod }) {
   if (paymentMethod !== 'Credit') return null
-  return (
-    <BookingMinimumNotice className={className}>
-      <strong>Paying with American Express (Amex)?</strong> <span>Amex costs 2% extra. This is not included in the total shown.</span>
-    </BookingMinimumNotice>
-  )
+  return <p className="amex-fee-notice">Amex: 2% extra</p>
 }
 
 // Stays beside the button until the next try, with a way to reach the team.
@@ -4962,7 +4958,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
           <Modal open={summaryOpen} onClose={() => setSummaryOpen(false)} title="Price breakdown">
             <Field label="Payment method">
               <PillChoice label="Payment method" value={trip.paymentMethod} options={['Cash', 'Credit']} onChange={(paymentMethod) => setTrip((current) => ({ ...current, paymentMethod }))} />
-              <AmexFeeNotice className="amex-fee-notice-breakdown" paymentMethod={trip.paymentMethod} />
+              <AmexFeeNotice paymentMethod={trip.paymentMethod} />
             </Field>
             <BookingSummary selectedCar={selectedCar} quote={quote} pickup={trip.pickupDate} ret={trip.returnDate} pickupTime={timesKnown ? trip.pickupTime : ''} returnTime={timesKnown ? trip.returnTime : ''} pickupLocation={trip.pickupLocation} returnLocation={trip.returnLocation} showTaxes priceStatus={priceStatus} priceNotes={minimumDaysNote ? [minimumDaysNote, ...priceNotes] : priceNotes} />
           </Modal>
@@ -4999,8 +4995,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
               <span className="font-semibold">Your total</span>
               <span className="text-xl font-bold">{formatCurrency(grandTotal)}</span>
             </div>
+            <AmexFeeNotice paymentMethod={trip.paymentMethod} />
           </div>
-          <AmexFeeNotice paymentMethod={trip.paymentMethod} />
           {minimumDaysNote && <BookingMinimumNotice>{minimumDaysNote}</BookingMinimumNotice>}
           <CancellationPolicyAgreement pickupDate={trip.pickupDate} pickupTime={trip.pickupTime} fee={quote.cancellationCharge ? formatCurrency(quote.cancellationCharge.total) : ''} checked={policyAgreed} error={policyError} onChange={(checked) => { setPolicyAgreed(checked); if (checked) setPolicyError(false) }} />
         </div>
