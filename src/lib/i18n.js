@@ -1689,6 +1689,11 @@ serviceTranslations.push(...[
 ])
 serviceTranslations.push(["Bookings made more than 7 days before pickup: free cancellation at least 72 hours before pickup. Bookings made more than 72 hours and up to 7 days before pickup: free cancellation at least 48 hours before pickup. Bookings made within 72 hours of pickup, and cancellations after the applicable deadline: one day’s rental plus tax.", "Reservas realizadas más de 7 días antes de la recogida: cancelación gratuita con al menos 72 horas de antelación. Reservas realizadas más de 72 horas y hasta 7 días antes de la recogida: cancelación gratuita con al menos 48 horas de antelación. Reservas realizadas dentro de las 72 horas anteriores a la recogida y cancelaciones después del plazo correspondiente: se cobra un día de alquiler más impuestos.", "Boekingen meer dan 7 dagen vóór ophalen: gratis annuleren tot uiterlijk 72 uur vóór ophalen. Boekingen meer dan 72 uur en tot 7 dagen vóór ophalen: gratis annuleren tot uiterlijk 48 uur vóór ophalen. Boekingen binnen 72 uur vóór ophalen en annuleringen na de toepasselijke deadline: één dag huur plus belasting."])
 serviceTranslations.push(...[["Taxes (7%)", "Impuestos (7%)", "Belastingen (7%)"], ["Your total updates when you change your trip services or extras.", "Tu total se actualiza cuando cambias los servicios o extras de tu viaje.", "Uw totaal wordt bijgewerkt wanneer u uw reisdiensten of extra’s wijzigt."]])
+serviceTranslations.push(...[
+  ["Amex: 2% extra", "Amex: 2\u00a0% adicional", "Amex: 2% extra"],
+  ["Is there a fee for paying by card?", "¿Hay un cargo por pagar con tarjeta?", "Zijn er kosten als ik met een kaart betaal?"],
+  ["Credit card: 3.5%. Amex: 2% extra. Cash: no fee.", "Tarjeta de crédito: 3,5\u00a0%. Amex: 2\u00a0% adicional. Efectivo: sin cargo.", "Creditcard: 3,5%. Amex: 2% extra. Contant: geen kosten."],
+])
 // Strings of the mode where the rental system Nomora prices and stores bookings.
 serviceTranslations.push(...[
   ["Updating price…", "Actualizando precio…", "Prijs wordt bijgewerkt…"],
