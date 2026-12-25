@@ -6926,7 +6926,7 @@ function PrivacyPolicyPage() {
               <span className="font-semibold text-foreground">{effectiveConsentLabel({ country, choice })}</span>
             </p>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="privacy-consent-actions flex flex-col gap-2 sm:flex-row">
             <Button type="button" className="rounded-full" onClick={() => saveChoice('accepted')}>Accept analytics & marketing</Button>
             <Button type="button" variant="outline" className="rounded-full" onClick={() => saveChoice('rejected')}>Reject non-essential</Button>
           </div>
