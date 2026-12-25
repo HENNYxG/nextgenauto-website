@@ -6843,3 +6843,61 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
   .roadside-card .phone-actions > a { width: 100%; }
   .roadside-actions > a { width: 100%; }
 }
+
+/* ---- Small-screen fit: nothing cut off or squeezed (Dec 25 2026) ---- */
+
+/* The compiled Tailwind file has no object-contain, so the car photo on the
+   booking-received page was squeezed into a 4:3 box. */
+.booking-confirmed-car-image img { object-fit: contain; }
+
+/* Two car cards side by side leave no room for the price and the button on one
+   line: the button ran past the card and was cut off. Price first, then a full
+   width button. */
+@media (max-width: 767px) {
+  .fleet-card-footer { flex-direction: column; align-items: stretch; gap: 0.75rem; }
+  .fleet-card-reserve,
+  .fleet-card-soldout-cta { width: 100%; }
+}
+/* "Reserveren" is longer, and three cards per row are narrow on tablets. */
+@media (min-width: 768px) and (max-width: 1279px) {
+  :lang(nl) .fleet-card-footer { flex-direction: column; align-items: stretch; gap: 0.75rem; }
+  :lang(nl) .fleet-card-reserve,
+  :lang(nl) .fleet-card-soldout-cta { width: 100%; }
+}
+
+/* Long Spanish and Dutch labels wrap inside their box instead of widening it. */
+#frequently-asked-questions article { min-width: 0; overflow-wrap: break-word; }
+.faq-contact-copy,
+.faq-contact-actions { min-width: 0; }
+.faq-contact-actions > a { max-width: 100%; }
+.faq-contact-actions button { max-width: 100%; height: auto; min-height: 2.5rem; white-space: normal; }
+.contact-reservation-call { max-width: 100%; }
+@media (max-width: 400px) {
+  .contact-reservation-call { flex-wrap: wrap; row-gap: 0; padding-inline: 10px; }
+  .booking-mobile-pricebar { gap: 0.6rem; }
+  .booking-mobile-pricebar > button { flex-shrink: 1; padding-inline: 1rem; }
+  /* Back and "Aanvraag controleren" at the end of the last step. */
+  .booking-nav:not(.booking-nav-top) { gap: 0.6rem; }
+  .booking-nav:not(.booking-nav-top) button { padding-inline: 1.1rem; }
+}
+@media (max-width: 480px) {
+  /* The booking button at the top of the airport page. */
+  main a.inline-flex > button.rounded-full { max-width: 100%; height: auto; min-height: 2.75rem; padding-block: 0.4rem; white-space: normal; }
+}
+@media (max-width: 400px) {
+  /* "Annuleringsvoorwaarden" is one 22-letter word. */
+  :lang(nl) .rental-terms-section h2 { font-size: clamp(1.2rem, 6.3vw, 1.6rem); }
+}
+@media (max-width: 340px) {
+  .booking-nav:not(.booking-nav-top) button,
+  .modal-footer .booking-review-actions .pill-button { height: auto; min-height: 2.75rem; white-space: normal; }
+  .booking-confirmed-page h1 { font-size: 1.75rem; }
+  .booking-step-label { font-size: 0.55rem; }
+}
+/* The two cookie buttons on the privacy page, on tablets. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .privacy-consent-actions { flex: none; flex-direction: column; }
+}
+@media (max-width: 767px) {
+  :lang(nl) .renter-pickup-banner h3 { font-size: clamp(1.3rem, 6.8vw, 2.4rem); }
+}
