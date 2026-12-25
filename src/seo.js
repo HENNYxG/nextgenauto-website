@@ -3,7 +3,7 @@ import { localeFromPath, localizedPath, stripLocalePath, translateText } from '.
 import { AIRPORT_PAGE_PATH, getAirportPageContent } from './airportPageContent.js'
 import { LONG_TERM_PAGE_PATH, getLongTermPageContent } from './longTermPageContent.js'
 import { DRIVING_GUIDE_PATH, getDrivingGuideContent } from './drivingGuideContent.js'
-import { EMERGENCY_PHONE, FORENSYS_PHONES, ROADSIDE_HELP_PATH, getRoadsideHelpContent } from './roadsideHelpContent.js'
+import { FORENSYS_PHONES, ROADSIDE_HELP_PATH, getRoadsideHelpContent } from './roadsideHelpContent.js'
 import { SPANISH_INSURANCE_LOCALE, SPANISH_INSURANCE_PATH, isSpanishOnlyPath, spanishInsuranceContent } from './spanishInsuranceContent.js'
 import { withLiveOfferPrices } from './lib/liveCarPrices.js'
 
@@ -1165,7 +1165,6 @@ function staticRouteContent(basePath, meta, locale) {
     const { flatTire, roadside, accident, contact, ...content } = getRoadsideHelpContent(locale)
     return `<section>
       <p>${escapeHtml(content.intro)}</p>
-      <p>${escapeHtml(content.emergencyText)} <a href="tel:${EMERGENCY_PHONE}">${escapeHtml(content.emergencyLabel)} ${EMERGENCY_PHONE}</a></p>
       <h2 id="roadside">${escapeHtml(roadside.title)}</h2>
       <p>${escapeHtml(roadside.lead)}</p>
       <h3>${escapeHtml(flatTire.title)}</h3>

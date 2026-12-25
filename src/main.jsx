@@ -48,7 +48,7 @@ import { AIRPORT_PAGE_PATH, getAirportPageContent } from './airportPageContent.j
 import { LONG_TERM_PAGE_PATH, getLongTermPageContent } from './longTermPageContent.js'
 import { DRIVING_GUIDE_PATH, ROAD_SERVICE_PHONE, getDrivingGuideContent } from './drivingGuideContent.js'
 import { SPANISH_INSURANCE_LOCALE, SPANISH_INSURANCE_PATH, isSpanishOnlyPath, spanishInsuranceContent } from './spanishInsuranceContent.js'
-import { EMERGENCY_PHONE, FORENSYS_PHONES, ROADSIDE_HELP_PATH, getRoadsideHelpContent } from './roadsideHelpContent.js'
+import { FORENSYS_PHONES, ROADSIDE_HELP_PATH, getRoadsideHelpContent } from './roadsideHelpContent.js'
 import {
   Armchair,
   ArrowDown,
@@ -6225,13 +6225,6 @@ function RoadsideHelpPage() {
     <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">{content.heading}</h1>
       <p className="mt-5 text-lg leading-8 text-muted-foreground">{content.intro}</p>
-
-      <div className="roadside-emergency">
-        <strong>{content.emergencyText}</strong>
-        <a className="contact-reservation-call" href={`tel:${EMERGENCY_PHONE}`} onClick={() => trackContactIntent('phone', 'roadside_help_emergency')}>
-          <Phone aria-hidden="true" className="h-5 w-5" /> <span>{content.emergencyLabel} {EMERGENCY_PHONE}</span>
-        </a>
-      </div>
 
       <div className="roadside-grid">
         <section id="roadside" className="roadside-card" aria-labelledby="roadside-title">

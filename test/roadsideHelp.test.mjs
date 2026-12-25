@@ -13,7 +13,7 @@ test('the roadside help page is indexed and shows every number in each language'
     assert.ok(head.title.length <= 60, `${path} title fits in search results`)
     assert.ok(head.description.length <= 155, `${path} description fits in search results`)
     const body = renderStaticSeoBody(path)
-    for (const number of ['+297 737 7773', 'tel:165', '+297 588 6000', 'tel:911']) {
+    for (const number of ['+297 737 7773', 'tel:165', '+297 588 6000']) {
       assert.ok(body.includes(number), `${path} shows ${number}`)
     }
   }

@@ -6,12 +6,10 @@
 // insurance guide (src/spanishInsuranceContent.js), so a number changes in one place.
 // Accident steps follow the rental terms ("Accidents and incidents") and the
 // owner-approved steps on /es/seguro.
-// 911 = ambulance and fire in Aruba (GOV.UK and travel.gc.ca, checked 2026-12-24).
 import { getDrivingGuideContent } from './drivingGuideContent.js'
 import { spanishInsuranceContent } from './spanishInsuranceContent.js'
 
 export const ROADSIDE_HELP_PATH = '/roadside-help'
-export const EMERGENCY_PHONE = '911'
 export const FORENSYS_PHONES = spanishInsuranceContent.forensysPhones
 
 const roadsideHelpContent = {
@@ -20,8 +18,6 @@ const roadsideHelpContent = {
     footerHint: 'Who to call and what to do',
     heading: 'Roadside service and accidents',
     intro: 'Car trouble or an accident in Aruba? Here is who to call and what to do.',
-    emergencyText: 'Is anyone hurt? Call an ambulance first.',
-    emergencyLabel: 'Call',
     roadside: {
       title: 'Roadside service',
       lead: 'For a flat tire, a dead battery or keys locked in the car.',
@@ -47,8 +43,6 @@ const roadsideHelpContent = {
     footerHint: 'A quién llamar y qué hacer',
     heading: 'Asistencia en carretera y accidentes',
     intro: '¿Problemas con el auto o un accidente en Aruba? Aquí tienes a quién llamar y qué hacer.',
-    emergencyText: '¿Hay alguien herido? Llama primero a una ambulancia.',
-    emergencyLabel: 'Llamar al',
     roadside: {
       title: 'Asistencia en carretera',
       lead: 'Para una llanta pinchada, una batería descargada o llaves dentro del auto.',
@@ -74,8 +68,6 @@ const roadsideHelpContent = {
     footerHint: 'Wie u belt en wat u doet',
     heading: 'Pechhulp en ongevallen',
     intro: 'Autopech of een ongeval op Aruba? Hier ziet u wie u belt en wat u doet.',
-    emergencyText: 'Is er iemand gewond? Bel eerst een ambulance.',
-    emergencyLabel: 'Bel',
     roadside: {
       title: 'Pechhulp',
       lead: 'Voor een lekke band, een lege accu of sleutels in de auto.',

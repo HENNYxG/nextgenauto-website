@@ -6698,25 +6698,10 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
 .roadside-footer-link:focus-visible { outline: 3px solid #111827; outline-offset: -4px; }
 .roadside-footer-hint { margin-left: 0.35rem; font-size: 0.9rem; }
 
-.roadside-emergency {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1.5rem;
-  margin-top: 2rem;
-  padding: 1rem 1.5rem;
-  border: 2px solid #dc2626;
-  border-radius: 1.5rem;
-  background: #fef2f2;
-  color: #111827;
-  font-size: 1.1rem;
-}
-
 .roadside-grid {
   display: grid;
   gap: 1.5rem;
-  margin-top: 1.5rem;
+  margin-top: 2rem;
 }
 
 .roadside-card {
@@ -6745,6 +6730,5 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
   .roadside-card a.contact-reservation-call,
   .roadside-card a.booking-availability-whatsapp { padding-right: 8px; padding-left: 8px; }
   .roadside-card .phone-actions > a { width: 100%; }
-  .roadside-actions > a,
-  .roadside-emergency > a { width: 100%; }
+  .roadside-actions > a { width: 100%; }
 }
