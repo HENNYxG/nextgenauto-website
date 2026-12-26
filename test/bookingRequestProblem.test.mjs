@@ -15,7 +15,7 @@ test('a refused or failed booking request keeps its reason on the page, not only
 })
 
 test('a check that fails at Send closes the review window, which would cover the message', () => {
-  const confirm = between('  async function confirmBooking() {', 'needsPolicyAgreement(')
+  const confirm = between('  async function confirmBooking() {', 'if (!policyAgreed)')
   assert.match(confirm, /validateCurrentPrice\(\)\) \{\s+setReviewOpen\(false\)\s+return/)
 })
 

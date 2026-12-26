@@ -44,9 +44,10 @@ export function isHolidayPickup(pickupDate) {
   return /^\d{2}-\d{2}$/.test(monthDay) && (monthDay >= '12-15' || monthDay <= '01-31')
 }
 
-// The customer must tick the policy box when there is no free cancellation:
-// bookings made within 7 days of pickup (in high season the fee is US$150).
-export function needsPolicyAgreement({ pickupDate, pickupTime, bookedAt = new Date() } = {}) {
+// A booking made within 7 days of pickup has no free cancellation (in high
+// season the fee is US$150). Every customer ticks the policy box (Mina, Dec 26
+// 2026); this decides which wording the box shows.
+export function isLastMinuteBooking({ pickupDate, pickupTime, bookedAt = new Date() } = {}) {
   const terms = cancellationTerms({ pickupDate, pickupTime: pickupTime || '08:00', bookedAt })
   return !!terms && terms.cutoffHours === null
 }

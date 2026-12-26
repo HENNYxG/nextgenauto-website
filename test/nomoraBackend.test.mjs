@@ -1547,3 +1547,10 @@ test('booking: a ticked cancellation policy box is written in the notes for the 
   const body = nomora.calls.find((entry) => entry.path === 'class-booking').body
   assert.match(body.customer.notes, /Cancellation policy agreed online: booked within 7 days/)
 })
+
+test('booking: an early booking that ticks the box gets its free-until date and fee in the notes', async () => {
+  const { backend, nomora } = backendWith()
+  await backend.createBooking({ booking: { ...bookingInput, pickupDate: '2026-12-20', returnDate: '2026-12-23', flightArrivalDate: '2026-12-20', cancellationPolicyAccepted: true } })
+  const body = nomora.calls.find((entry) => entry.path === 'class-booking').body
+  assert.match(body.customer.notes, /Cancellation policy agreed online: free cancellation until 2026-12-13 10:00 Aruba time, then high season US\$150 fee/)
+})

@@ -6531,8 +6531,8 @@ body:has(.booking-flow) .whatsapp-widget{display:none}
   border-color: #16a34a;
   background: #f0fdf4;
 }
-.booking-policy-agree.is-free .booking-policy-agree-link {
-  margin-left: 0;
+.booking-policy-agree.is-free.has-error {
+  border-color: #dc2626;
 }
 .booking-policy-deadline {
   white-space: nowrap;

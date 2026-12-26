@@ -3,7 +3,7 @@ import BookingAlerts from './BookingAlerts.jsx'
 import { availabilityWhatsappMessage } from './lib/availabilityContact.js'
 import BookingInformation, { AirportMeetingButton, CancellationPolicyDetails, freeCancellationDeadline } from './BookingInformation.jsx'
 import { accommodationDetails, typedStreetAddress, returnAccommodationErrors } from './lib/accommodationDetails.js'
-import { cancellationPolicySummary, isHolidayPickup, needsPolicyAgreement } from './lib/cancellationPolicy.js'
+import { cancellationPolicySummary, isHolidayPickup, isLastMinuteBooking } from './lib/cancellationPolicy.js'
 import AccommodationSearch from './AccommodationSearch.jsx'
 import { tripUsesPassengerShuttle, OFFICE_RETURN, CRUISE_TERMINAL, pickupLocationOptions, dropoffLocationOptions, hasCruiseTerminal } from './lib/bookingLocations.js'
 import { luggageCountError } from './lib/luggageRequirements.js'
@@ -4216,8 +4216,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       setReviewOpen(false)
       return
     }
-    const policyRequired = needsPolicyAgreement({ pickupDate: trip.pickupDate, pickupTime: trip.pickupTime })
-    if (policyRequired && !policyAgreed) {
+    // Every booking must tick the cancellation policy box (Mina, Dec 26 2026).
+    if (!policyAgreed) {
       setPolicyError(true)
       // On phones the box can sit below the fold of the review window: bring
       // it into view so the red message is seen.
@@ -4284,7 +4284,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       paymentMethod: trip.paymentMethod,
       preferredLanguage: trip.preferredLanguage,
       notes: trip.notes.trim() || undefined,
-      cancellationPolicyAccepted: policyRequired ? true : undefined,
+      cancellationPolicyAccepted: true,
       pickupAccommodationName: needsPickupAccommodation ? trip.pickupAccommodationName || undefined : undefined,
       pickupAccommodationAddress: needsPickupAccommodation ? trip.pickupAccommodationAddress || undefined : undefined,
       ...accommodationDetails(trip),
@@ -5010,36 +5010,31 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   )
 }
 
-// Review window, just above Send. When there is no free cancellation (holiday
-// pickups, and bookings made within 7 days of pickup) the customer must tick
-// the box. Otherwise it shows the date until which they can cancel for free.
+// Review window, just above Send. Every customer must tick the box (Mina, Dec
+// 26 2026: a customer who booked early and did not show up had agreed to
+// nothing). Bookings made at least 7 days ahead see the date until which they
+// can cancel for free (green box); bookings within 7 days of pickup have no
+// free cancellation (yellow box).
 function CancellationPolicyAgreement({ pickupDate, pickupTime, fee, checked, error, onChange }) {
   const holiday = isHolidayPickup(pickupDate)
-  const required = needsPolicyAgreement({ pickupDate, pickupTime })
+  const lastMinute = isLastMinuteBooking({ pickupDate, pickupTime })
   const locale = localeFromPath(window.location.pathname)
   const deadline = freeCancellationDeadline({ pickupDate, pickupTime, locale })
   // High season (Dec 15 - Jan 31): a flat US$150 instead of one day's rental.
   const feeText = holiday ? <strong>US$150</strong> : fee ? <strong>{fee}</strong> : <span>one day’s rental</span>
   const feeNote = holiday ? <span> (high season fee)</span> : fee ? <span> (one day’s rental)</span> : null
   const policyLink = <a className="booking-policy-agree-link" href={`${localizedPath('/faqs', locale)}#cancellation-policy`} target="_blank" rel="noreferrer">Read the full cancellation policy</a>
-  if (!required) {
-    return (
-      <div className="booking-policy-agree is-free">
-        <p className="text-sm leading-6"><strong>Free cancellation until</strong> <strong className="booking-policy-deadline">{deadline}</strong> <span>(Aruba time)</span>.</p>
-        <p className="text-sm leading-6"><span>After that, the fee is</span> {feeText}{feeNote}.</p>
-        {policyLink}
-      </div>
-    )
-  }
   return (
-    <div className={classNames('booking-policy-agree', 'is-holiday', error && 'has-error')}>
+    <div className={classNames('booking-policy-agree', lastMinute ? 'is-holiday' : 'is-free', error && 'has-error')}>
       <div className="flex items-start gap-3">
         <input id="booking-policy-agree" type="checkbox" checked={checked} aria-invalid={error} aria-describedby={error ? 'booking-policy-agree-error' : undefined} onChange={(event) => onChange(event.target.checked)} className="mt-0.5 shrink-0 cursor-pointer accent-primary" />
         <label htmlFor="booking-policy-agree" className="cursor-pointer text-sm leading-6">
           <strong>I agree to the cancellation policy.</strong>{' '}
-          {holiday
-            ? <><span>This is a last-minute booking in high season (December 15 to January 31). My pickup is within 7 days, so free cancellation is not available. If I cancel, the fee is</span> <strong>US$150</strong>.</>
-            : <><span>My pickup is within 7 days, so free cancellation is not available. If I cancel, the fee is</span> {feeText}{feeNote}.</>}
+          {!lastMinute
+            ? <><span>Free cancellation until</span> <strong className="booking-policy-deadline">{deadline}</strong> <span>(Aruba time)</span>. <span>After that, the fee is</span> {feeText}{feeNote}.</>
+            : holiday
+              ? <><span>This is a last-minute booking in high season (December 15 to January 31). My pickup is within 7 days, so free cancellation is not available. If I cancel, the fee is</span> <strong>US$150</strong>.</>
+              : <><span>My pickup is within 7 days, so free cancellation is not available. If I cancel, the fee is</span> {feeText}{feeNote}.</>}
         </label>
       </div>
       {policyLink}

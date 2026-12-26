@@ -695,9 +695,14 @@ export function createNomoraBackend({
     if (input.cancellationPolicyAccepted === true) {
       const terms = cancellationTerms({ pickupDate: input.pickupDate, pickupTime: input.pickupTime, bookedAt: now() })
       const holiday = isHolidayPickup(input.pickupDate)
+      const fee = holiday ? 'high season US$150 fee' : 'one day’s rental fee'
+      // Aruba is UTC-4 all year: the free-until time in Aruba wall-clock time.
+      const freeUntil = terms?.freeCancellationUntil
+        ? new Date(Date.parse(terms.freeCancellationUntil) - 4 * 3600000).toISOString().slice(0, 16).replace('T', ' ')
+        : ''
       lines.push(terms?.cutoffHours === null
-        ? `Cancellation policy agreed online: booked within 7 days, no free cancellation (${holiday ? 'high season US$150 fee' : 'one day’s rental fee'})`
-        : 'Cancellation policy agreed online: free until 7 days before pickup')
+        ? `Cancellation policy agreed online: booked within 7 days, no free cancellation (${fee})`
+        : `Cancellation policy agreed online: free cancellation until ${freeUntil} Aruba time, then ${fee}`)
     }
     if (!input.customerWhatsapp && input.customerPhone) lines.push('Contact: phone, no WhatsApp')
     if (composed.missingItems.length) add('Not charged online, item missing in Nomora', composed.missingItems.join(', '))
