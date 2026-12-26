@@ -712,7 +712,7 @@ function useRemoteQuote(trip) {
         .then((answer) => { if (!controller.signal.aborted) setState({ key, answer, error: '' }) })
         .catch((error) => {
           if (controller.signal.aborted) return
-          setState((current) => ({ ...current, key, error: error.message || 'We could not load the price. Please try again.' }))
+          setState((current) => ({ ...current, key, error: error.message || 'We could not load the price. Please try again.', failure: error }))
         })
     }, QUOTE_DEBOUNCE_MS)
     return () => { controller.abort(); window.clearTimeout(timer) }
@@ -726,10 +726,14 @@ function useRemoteQuote(trip) {
     adopt: (answer) => { if (key && answer?.quote) setState({ key, answer, error: '' }) },
     answer: state.answer,
     error: settled ? state.error : '',
+    // The error itself, for the alert to the team: its status and code.
+    failure: settled && state.error ? state.failure : null,
     current: settled && !state.error && Boolean(state.answer),
     loading: Boolean(key) && !settled,
   }
 }
+
+const failureDetails = (failure) => ({ code: failure?.code, status: failure?.status })
 
 const availabilityPrefetch = createAvailabilityPrefetch(fetchVehicleAvailability)
 
@@ -755,7 +759,7 @@ function useVehicleAvailability(query) {
         .catch((error) => {
           if (controller.signal.aborted) return
           console.warn('Vehicle availability unavailable:', error)
-          setState({ key, answer: null, error: error.message || 'We could not check availability. Please try again.' })
+          setState({ key, answer: null, error: error.message || 'We could not check availability. Please try again.', failure: error })
         })
     }, askedBefore.current ? 200 : 0)
     return () => { controller.abort(); window.clearTimeout(timer) }
@@ -765,6 +769,8 @@ function useVehicleAvailability(query) {
   return {
     answer: settled ? state.answer : null,
     error: settled ? state.error : '',
+    // The error itself, for the alert to the team: its status and code.
+    failure: settled && state.error ? state.failure : null,
     loading: Boolean(key) && !settled,
     retry: () => setAttempt((count) => count + 1),
   }
@@ -4161,7 +4167,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     if (!nomoraPricing) return true
     if (availabilityBlocked) {
       showRequestProblem(vehicleAvailability.error)
-      reportProblem('price', { message: vehicleAvailability.error })
+      reportProblem('price', { ...failureDetails(vehicleAvailability.failure), message: vehicleAvailability.error })
       return false
     }
     if (remoteQuote.current) {
@@ -4170,7 +4176,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       return false
     }
     if (priceError) {
-      reportProblem('price', { message: priceError })
+      reportProblem('price', { ...failureDetails(remoteQuote.failure), message: priceError })
       remoteQuote.retry()
     }
     showRequestProblem(priceError || 'The price is still updating. Please try again in a moment.')

@@ -32,6 +32,24 @@ async function parseResponse(response) {
   return body
 }
 
+// Prices and availability only read, so a server error that lasts a moment is
+// tried again like a dropped connection. An answer with a `code` was written
+// for the customer and stands. When the server keeps failing, the error carries
+// no message: the form shows its own, which is translated.
+async function readWithRetry(url, options, delays = READ_RETRY_DELAYS) {
+  const response = await request(url, options, delays)
+  if (response.status < 500) return parseResponse(response)
+  try {
+    return await parseResponse(response)
+  } catch (error) {
+    if (error.code) throw error
+    if (!delays.length) throw Object.assign(new Error(''), { status: error.status, code: '' })
+    await new Promise((resolve) => setTimeout(resolve, delays[0]))
+    options?.signal?.throwIfAborted?.()
+    return readWithRetry(url, options, delays.slice(1))
+  }
+}
+
 export async function fetchBookingRequests() {
   const response = await request('/api/bookings', { credentials: 'include' })
   const body = await parseResponse(response)
@@ -230,10 +248,9 @@ export async function validateReferralCode(code, trip = null) {
 
 // Nomora mode: the price of the trip the booking form holds.
 export async function fetchRentalQuote(trip, signal) {
-  const response = await request('/api/quote', {
+  return readWithRetry('/api/quote', {
     method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trip }), signal,
-  }, READ_RETRY_DELAYS)
-  return parseResponse(response)
+  })
 }
 
 // Nomora mode: free units and the day rate of every car for the chosen dates.
@@ -241,8 +258,7 @@ export async function fetchVehicleAvailability({ pickup, ret, pickupTime, return
   const query = new URLSearchParams({ pickup, return: ret })
   if (pickupTime) query.set('pickupTime', pickupTime)
   if (returnTime) query.set('returnTime', returnTime)
-  const response = await request(`/api/availability?${query}`, { credentials: 'include', signal }, READ_RETRY_DELAYS)
-  return parseResponse(response)
+  return readWithRetry(`/api/availability?${query}`, { credentials: 'include', signal })
 }
 
 export async function updateReferralPayout(id, payoutStatus) {
