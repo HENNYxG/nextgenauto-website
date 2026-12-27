@@ -1,3 +1,4 @@
+import { safeLocalStorage } from './browserStorage.js'
 import { consentDefaults, consentStorageKey, normalizeConsentChoice } from './consent.js'
 import { notifyMetaConsentChanged, trackMetaEvent, trackMetaPageView } from './metaPixel.js'
 import { isStaffDevice } from './staffDevice.js'
@@ -41,7 +42,7 @@ export function isAdminSurface(pathname = globalThis.location?.pathname || '') {
 
 export function hasAnalyticsConsent() {
   try {
-    const choice = normalizeConsentChoice(localStorage.getItem(consentStorageKey))
+    const choice = normalizeConsentChoice(safeLocalStorage.getItem(consentStorageKey))
     return consentDefaults({ country: visitorCountry(), choice }).analytics_storage === 'granted'
   } catch {
     return consentDefaults({ country: visitorCountry() }).analytics_storage === 'granted'
@@ -56,7 +57,7 @@ function visitorCountry() {
 
 function storedConsentChoice() {
   try {
-    return normalizeConsentChoice(localStorage.getItem(consentStorageKey))
+    return normalizeConsentChoice(safeLocalStorage.getItem(consentStorageKey))
   } catch {
     return ''
   }

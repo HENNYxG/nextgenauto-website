@@ -1,3 +1,4 @@
+import { safeLocalStorage } from './browserStorage.js'
 import { consentDefaults, consentStorageKey, normalizeConsentChoice } from './consent.js'
 import { isStaffDevice } from './staffDevice.js'
 
@@ -49,7 +50,7 @@ function visitorCountry() {
 
 function storedConsentChoice() {
   try {
-    return normalizeConsentChoice(globalThis.localStorage?.getItem(consentStorageKey))
+    return normalizeConsentChoice(safeLocalStorage.getItem(consentStorageKey))
   } catch {
     return ''
   }

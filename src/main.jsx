@@ -26,6 +26,7 @@ import CrashBoundary from './CrashScreen.jsx'
 import { rememberCrashContact } from './lib/crashReport.js'
 import { reportBookingProblem } from './lib/bookingProblemReport.js'
 import { CONNECTION_LOST_MESSAGE, adminLogin, adminLogout, cancelBookingPickupInstructions, changeAdminPassword, createBookingRequest, deleteBookingRequest, restoreBookingRequest, fetchAdminMessages, fetchAdminSession, fetchBookingRequests, fetchRentalQuote, fetchSiteData, fetchVehicleAvailability, validateReferralCode, updateReferralPayout, scheduleBookingPickupInstructions, sendBookingPickupInstructionsNow, sendContactMessage, updateBookingDetails, updateBookingInternalNote, updateBookingRcState, updateBookingRequestStatus, updateSiteData, uploadCarImage } from './lib/bookingApi.js'
+import { safeLocalStorage, safeSessionStorage } from './lib/browserStorage.js'
 import { createAvailabilityPrefetch } from './lib/availabilityPrefetch.js'
 import { getAnalyticsClientId, getAttributionSnapshot, notifyAnalyticsConsentChanged, trackEvent, trackPageView } from './lib/analytics.js'
 import {
@@ -1947,9 +1948,9 @@ function PublicShell({ location, data }) {
 
   useEffect(() => {
     if (locale !== 'en') return undefined
-    if (localStorage.getItem('nga.languageChoice')) return undefined
-    if (sessionStorage.getItem('nga.geoLanguageChecked')) return undefined
-    sessionStorage.setItem('nga.geoLanguageChecked', 'true')
+    if (safeLocalStorage.getItem('nga.languageChoice')) return undefined
+    if (safeSessionStorage.getItem('nga.geoLanguageChecked')) return undefined
+    safeSessionStorage.setItem('nga.geoLanguageChecked', 'true')
     let cancelled = false
     fetch('/api/locale')
       .then((response) => response.ok ? response.json() : null)
@@ -1975,7 +1976,7 @@ function PublicShell({ location, data }) {
   }, [locale, location.pathname, location.search])
 
   useEffect(() => {
-    if (locale !== 'en' || localStorage.getItem('nga.languageChoice')) {
+    if (locale !== 'en' || safeLocalStorage.getItem('nga.languageChoice')) {
       setLanguageSuggestion(null)
     }
   }, [locale])
@@ -1997,7 +1998,7 @@ function PublicShell({ location, data }) {
                 type="button"
                 className="rounded-full bg-foreground px-3 py-1.5 text-xs font-semibold text-background"
                 onClick={() => {
-                  localStorage.setItem('nga.languageChoice', languageSuggestion.language)
+                  safeLocalStorage.setItem('nga.languageChoice', languageSuggestion.language)
                   setLanguageSuggestion(null)
                   trackEvent('language_suggestion_accepted', {
                     language: languageSuggestion.language,
@@ -2036,7 +2037,7 @@ function PublicShell({ location, data }) {
 }
 
 function CookieConsent({ locale = 'en' }) {
-  const [choice, setChoice] = useState(() => localStorage.getItem(consentStorageKey))
+  const [choice, setChoice] = useState(() => safeLocalStorage.getItem(consentStorageKey))
   const [managing, setManaging] = useState(false)
   const country = document.querySelector('meta[name="nga-country"]')?.content || ''
   const consentRequired = isConsentRequiredCountry(country)
@@ -2053,8 +2054,8 @@ function CookieConsent({ locale = 'en' }) {
   if (choice) return null
 
   function save(nextChoice) {
-    localStorage.setItem(consentStorageKey, nextChoice)
-    localStorage.setItem('nga.cookieConsent.updatedAt', new Date().toISOString())
+    safeLocalStorage.setItem(consentStorageKey, nextChoice)
+    safeLocalStorage.setItem('nga.cookieConsent.updatedAt', new Date().toISOString())
     setChoice(nextChoice)
     notifyAnalyticsConsentChanged()
   }
@@ -2181,7 +2182,7 @@ function LanguageSwitch({ pathname }) {
     }
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
-    localStorage.setItem('nga.languageChoice', nextLocale)
+    safeLocalStorage.setItem('nga.languageChoice', nextLocale)
     document.cookie = `nga_language=${nextLocale}; Max-Age=31536000; Path=/; SameSite=Lax; Secure`
     trackEvent('language_switch', { from_language: locale, to_language: nextLocale })
     navigate(destination, { localeAware: false })
@@ -6908,17 +6909,17 @@ function RentalTermsPage() {
 
 function PrivacyPolicyPage() {
   const country = document.querySelector('meta[name="nga-country"]')?.content || ''
-  const [choice, setChoice] = useState(() => localStorage.getItem(consentStorageKey) || '')
+  const [choice, setChoice] = useState(() => safeLocalStorage.getItem(consentStorageKey) || '')
 
   useEffect(() => {
-    const syncChoice = () => setChoice(localStorage.getItem(consentStorageKey) || '')
+    const syncChoice = () => setChoice(safeLocalStorage.getItem(consentStorageKey) || '')
     window.addEventListener('nga:analytics-consent-changed', syncChoice)
     return () => window.removeEventListener('nga:analytics-consent-changed', syncChoice)
   }, [])
 
   function saveChoice(nextChoice) {
-    localStorage.setItem(consentStorageKey, nextChoice)
-    localStorage.setItem('nga.cookieConsent.updatedAt', new Date().toISOString())
+    safeLocalStorage.setItem(consentStorageKey, nextChoice)
+    safeLocalStorage.setItem('nga.cookieConsent.updatedAt', new Date().toISOString())
     setChoice(nextChoice)
     notifyAnalyticsConsentChanged()
   }
