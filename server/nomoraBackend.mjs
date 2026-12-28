@@ -8,7 +8,7 @@ import { CRUISE_TERMINAL, hasCruiseTerminal } from '../src/lib/bookingLocations.
 import { cancellationTerms, isHolidayPickup } from '../src/lib/cancellationPolicy.js'
 import { hasLuggageCount } from '../src/lib/luggageRequirements.js'
 import { normalizePartners, normalizeReferralCode } from '../src/lib/referrals.js'
-import { isAfterHoursTime, validateRentalDates } from '../src/lib/rentalPricing.js'
+import { isAfterHoursPickup, isAfterHoursTime, validateRentalDates } from '../src/lib/rentalPricing.js'
 import { normalizeMetaTracking, validateBookingRequestInput } from './bookingService.mjs'
 import { NomoraError } from './nomoraClient.mjs'
 import {
@@ -948,7 +948,7 @@ export function createNomoraBackend({
       taxRatePercent: quote.taxRatePercent,
       totalPrice: adjustment !== 0 ? savedTotal : quote.total,
       ...(adjustment !== 0 ? { priceAdjustment: adjustment } : {}),
-      afterHoursPickup: isAfterHoursTime(input.pickupTime),
+      afterHoursPickup: isAfterHoursPickup(input.pickupTime, input.pickupLocation),
       afterHoursDropoff: isAfterHoursTime(priced.trip.returnTime),
       cancellationPolicy: cancellationTerms({ pickupDate: input.pickupDate, pickupTime: input.pickupTime, bookedAt: now() }),
       cruiseShipName: hasCruiseTerminal(input) ? String(input.cruiseShipName || '').trim() || undefined : undefined,

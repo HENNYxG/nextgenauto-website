@@ -1,7 +1,7 @@
 import { isCarSoldOut } from '../src/lib/availability.js'
 import { accommodationDetails, returnAccommodationErrors } from '../src/lib/accommodationDetails.js'
 import { cancellationTerms } from '../src/lib/cancellationPolicy.js'
-import { CRUISE_TERMINAL, hasCruiseTerminal, HOTEL_DELIVERY_TOO_EARLY_MESSAGE, isTooEarlyForHotelDelivery } from '../src/lib/bookingLocations.js'
+import { CRUISE_TERMINAL, hasCruiseTerminal } from '../src/lib/bookingLocations.js'
 import { hasLuggageCount, luggageCountError } from '../src/lib/luggageRequirements.js'
 import { renderBookingCancelledEmail } from './cancellationEmail.mjs'
 import { normalizeReferralCode, publicReferral, resolveReferralPartner, createReferralSnapshot } from '../src/lib/referrals.js'
@@ -16,7 +16,7 @@ import {
 } from './hostedEmailRenderers.mjs'
 import { hasMinimumPickupLeadTime, pickupInstructionsSendAt } from '../src/lib/bookingDates.js'
 import { AFTER_HOURS_ADDON_ID, buildBookingAddonDetails, isLuggageTransferAddon } from '../src/lib/addonPricing.js'
-import { afterHoursSelectionCount, isAfterHoursTime, calculateRentalQuote, validateRentalDates } from '../src/lib/rentalPricing.js'
+import { afterHoursSelectionCount, isAfterHoursPickup, isAfterHoursTime, calculateRentalQuote, validateRentalDates } from '../src/lib/rentalPricing.js'
 import { NOMORA_RECORD_STATUS, isNomoraRecord } from '../src/lib/nomoraPricing.js'
 
 const allowedStatuses = new Set(['pending', 'confirmed', 'active', 'completed', 'cancelled', 'rejected'])
@@ -148,9 +148,6 @@ export function validateBookingRequestInput(payload, at = new Date()) {
   if (!dateValidation.valid) throw Object.assign(new Error('Rental duration must be at least 1 day.'), { statusCode: 400 })
   if (!hasMinimumPickupLeadTime(input.pickupDate, input.pickupTime, at)) {
     throw Object.assign(new Error('Pickup time must be at or after the current time rounded up to the next half-hour.'), { statusCode: 400 })
-  }
-  if (isTooEarlyForHotelDelivery(input.pickupLocation, input.pickupTime)) {
-    throw Object.assign(new Error(HOTEL_DELIVERY_TOO_EARLY_MESSAGE), { statusCode: 400 })
   }
   const hasPassengers = input.passengerCount != null && String(input.passengerCount).trim() !== ''
   if (hasPassengers && (!['number', 'string'].includes(typeof input.passengerCount) || !Number.isInteger(Number(input.passengerCount)) || Number(input.passengerCount) < 1)) {
@@ -310,7 +307,7 @@ export function createBookingService({ store, emailer, analytics, onCreated, set
     const booking = {
       ...input,
       ...authoritativePricing,
-      afterHoursPickup: input.pickupTime ? isAfterHoursTime(input.pickupTime) : input.afterHoursPickup === true,
+      afterHoursPickup: input.pickupTime ? isAfterHoursPickup(input.pickupTime, input.pickupLocation) : input.afterHoursPickup === true,
       afterHoursDropoff: input.returnTime ? isAfterHoursTime(input.returnTime) : input.afterHoursDropoff === true,
       cancellationPolicy: cancellationTerms({ pickupDate: input.pickupDate, pickupTime: input.pickupTime, bookedAt: now() }),
       cruiseShipName: hasCruiseTerminal(input) ? String(input.cruiseShipName || '').trim() || undefined : undefined,

@@ -49,7 +49,7 @@ test('server enforces time-derived fees and lodging choices and snapshots the ne
   let row
   const site={cars:[{id:'c1',status:'active',name:'Compact',pricePerDay:50}],addons:[],settings:{afterHoursFee:25,minimumRentalCharge:185}}
   const service=createBookingService({store:{create:async b=>(row=b),update:async(id,p)=>(row={...row,...p})},getSiteData:async()=>site,now:()=>new Date('2026-11-15T12:00:00Z'),emailer:{sendBookingReceived:async()=>({})}})
-  const base={id:'local-review',carId:'c1',pickupDate:'2026-12-10',returnDate:'2026-12-15',pickupTime:'18:00',returnTime:'17:30',pickupLocation:'Hotel/Airbnb Drop Off',returnLocation:'Hotel/Airbnb Pick-up',pickupAccommodationName:'Hotel',pickupAccommodationAddress:'Address',passengerCount:2,paymentMethod:'Cash',preferredLanguage:'English',customerName:'Test Guest',customerEmail:'test@example.test',afterHoursPickup:false,afterHoursDropoff:false,returnAccommodationSameAsPickup:true}
+  const base={id:'local-review',carId:'c1',pickupDate:'2026-12-10',returnDate:'2026-12-15',pickupTime:'07:30',returnTime:'17:30',pickupLocation:'Hotel/Airbnb Drop Off',returnLocation:'Hotel/Airbnb Pick-up',pickupAccommodationName:'Hotel',pickupAccommodationAddress:'Address',passengerCount:2,paymentMethod:'Cash',preferredLanguage:'English',customerName:'Test Guest',customerEmail:'test@example.test',afterHoursPickup:false,afterHoursDropoff:false,returnAccommodationSameAsPickup:true}
   const saved=await service.createBookingRequest(base)
   assert.deepEqual(saved.cancellationCharge,{vehicleRate:50,tax:3.5,total:53.5})
   assert.equal(saved.afterHoursPickup,true);assert.equal(saved.afterHoursDropoff,true)

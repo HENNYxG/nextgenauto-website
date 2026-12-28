@@ -403,7 +403,6 @@ test('server rejects short rentals and sold-out cars, then replaces browser tota
       ...sampleBooking,
       id: 'missing-hotel-details',
       carId: 'c2',
-      pickupTime: '08:30',
       pickupLocation: 'Hotel/Airbnb Drop Off',
       pickupAccommodationName: '',
       pickupAccommodationAddress: '',
@@ -2853,7 +2852,7 @@ test('server recalculates seasonal hotel fees from saved settings and preserves 
   } })
   const store = memoryStore()
   const service = createBookingService({ store, emailer: recordingEmailer([]), getSiteData: async () => site, now: () => new Date('2026-07-03T12:00:00Z') })
-  const booking = await service.createBookingRequest({ ...sampleBooking, id: 'seasonal-snapshot', addons: [], pickupTime: '08:30', pickupLocation: 'Hotel/Airbnb Drop Off', returnLocation: 'Hotel/Airbnb Pick-up',
+  const booking = await service.createBookingRequest({ ...sampleBooking, id: 'seasonal-snapshot', addons: [], pickupLocation: 'Hotel/Airbnb Drop Off', returnLocation: 'Hotel/Airbnb Pick-up',
     pickupAccommodationName: 'Test Hotel', pickupAccommodationAddress: 'Test Street', returnAccommodationSameAsPickup: true,
     hotelDeliveryFee: 0, hotelPickupFee: 0, totalPrice: 1,
   })

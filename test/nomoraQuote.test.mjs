@@ -351,6 +351,18 @@ test('pickup or return outside 08:00 to 17:00 takes After Hours once per leg', (
   assert.equal(both.quote.subtotal, 235)
 })
 
+test('hotel delivery at 08:00 sends After Hours to Nomora and adds it to the total; 08:30 and the office do not', () => {
+  const afterHours = itemId('After Hours Pickup/Dropoff')
+  const delivery = { pickupLocation: 'Hotel/Airbnb Drop Off', returnTime: '10:00' }
+  const early = compose({ ...delivery, pickupTime: '08:00' })
+  const normal = compose({ ...delivery, pickupTime: '08:30' })
+  assert.equal(addonsSent(early)[afterHours], 1)
+  assert.equal(afterHours in addonsSent(normal), false)
+  assert.equal(early.quote.subtotal - normal.quote.subtotal, 25)
+  assertRowsAddUp(early)
+  assert.equal(afterHours in addonsSent(compose({ returnTime: '10:00', pickupTime: '08:00' })), false)
+})
+
 test('hotel collection outside the window is Pick-up/Drop-off; delivery is included', () => {
   const result = compose({ pickupLocation: 'Hotel/Airbnb Drop Off', returnLocation: 'Hotel/Airbnb Pick-up' })
 

@@ -741,8 +741,8 @@ test('booking: site rules, add-ons, promo, card fee, hotel addresses and Spanish
   const input = {
     ...bookingInput,
     totalPrice: 430.4,
-    pickupTime: '18:00',
-    returnTime: '18:00',
+    pickupTime: '07:00',
+    returnTime: '07:00',
     pickupLocation: 'Hotel/Airbnb Drop Off',
     returnLocation: 'Hotel/Airbnb Pick-up',
     pickupAccommodationName: 'Sunset Suites',

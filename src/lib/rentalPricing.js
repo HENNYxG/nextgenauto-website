@@ -1,3 +1,4 @@
+import { HOTEL_DELIVERY } from './bookingLocations.js'
 import { referralDiscount } from './referrals.js'
 import { hotelServiceCharge } from './servicePricing.js'
 
@@ -43,8 +44,19 @@ export function validateRentalDates(pickupDate, returnDate) {
   }
 }
 
+// The office opens at 8:00. A car delivered to a hotel or Airbnb before 8:30
+// has to leave before opening, so that pickup already takes the fee.
+export function isAfterHoursPickup(pickupTime, pickupLocation) {
+  if (isAfterHoursTime(pickupTime)) return true
+  return pickupLocation === HOTEL_DELIVERY && isClockTime(pickupTime) && timeMinutes(pickupTime) < 8 * 60 + 30
+}
+
+function isClockTime(value) {
+  return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(value || ''))
+}
+
 export function isAfterHoursTime(value) {
-  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(value || ''))) return false
+  if (!isClockTime(value)) return false
   const minutes = timeMinutes(value)
   return minutes < 8 * 60 || minutes > 17 * 60
 }
@@ -52,7 +64,7 @@ export function isAfterHoursTime(value) {
 export function afterHoursSelectionCount(trip = {}) {
   // Clock times are authoritative for new quotes; retain compatibility for old
   // callers without clock times. Saved pricing snapshots are never recalculated.
-  const pickup = trip.pickupTime ? isAfterHoursTime(trip.pickupTime) : trip.afterHoursPickup === true
+  const pickup = trip.pickupTime ? isAfterHoursPickup(trip.pickupTime, trip.pickupLocation) : trip.afterHoursPickup === true
   const ret = trip.returnTime ? isAfterHoursTime(trip.returnTime) : trip.afterHoursDropoff === true
   return Number(pickup) + Number(ret)
 }
