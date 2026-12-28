@@ -49,13 +49,13 @@ test('server enforces time-derived fees and lodging choices and snapshots the ne
   let row
   const site={cars:[{id:'c1',status:'active',name:'Compact',pricePerDay:50}],addons:[],settings:{afterHoursFee:25,minimumRentalCharge:185}}
   const service=createBookingService({store:{create:async b=>(row=b),update:async(id,p)=>(row={...row,...p})},getSiteData:async()=>site,now:()=>new Date('2026-11-15T12:00:00Z'),emailer:{sendBookingReceived:async()=>({})}})
-  const base={id:'local-review',carId:'c1',pickupDate:'2026-12-10',returnDate:'2026-12-15',pickupTime:'07:30',returnTime:'17:30',pickupLocation:'Hotel/Airbnb Drop Off',returnLocation:'Hotel/Airbnb Pick-up',pickupAccommodationName:'Hotel',pickupAccommodationAddress:'Address',passengerCount:2,paymentMethod:'Cash',preferredLanguage:'English',customerName:'Test Guest',customerEmail:'test@example.test',afterHoursPickup:false,afterHoursDropoff:false,returnAccommodationSameAsPickup:true}
+  const base={id:'local-review',carId:'c1',pickupDate:'2026-12-10',returnDate:'2026-12-15',pickupTime:'18:00',returnTime:'17:30',pickupLocation:'Hotel/Airbnb Drop Off',returnLocation:'Hotel/Airbnb Pick-up',pickupAccommodationName:'Hotel',pickupAccommodationAddress:'Address',passengerCount:2,paymentMethod:'Cash',preferredLanguage:'English',customerName:'Test Guest',customerEmail:'test@example.test',afterHoursPickup:false,afterHoursDropoff:false,returnAccommodationSameAsPickup:true}
   const saved=await service.createBookingRequest(base)
   assert.deepEqual(saved.cancellationCharge,{vehicleRate:50,tax:3.5,total:53.5})
   assert.equal(saved.afterHoursPickup,true);assert.equal(saved.afterHoursDropoff,true)
   assert.equal(saved.addonDetails.find(x=>x.id==='after-hours').total,50)
   assert.equal(saved.returnAccommodationAddress,'Address');assert.equal(saved.cancellationPolicy.cutoffHours,168)
-  const standard=await service.createBookingRequest({...base,pickupTime:'08:00',returnTime:'17:00',afterHoursPickup:true,afterHoursDropoff:true})
+  const standard=await service.createBookingRequest({...base,pickupTime:'08:30',returnTime:'17:00',afterHoursPickup:true,afterHoursDropoff:true})
   assert.equal(standard.addonDetails.some(x=>x.id==='after-hours'),false)
   await assert.rejects(service.createBookingRequest({...base,returnAccommodationSameAsPickup:false}),/Return Hotel\/Airbnb/)
   const pending=await service.createBookingRequest({...base,returnAccommodationSameAsPickup:false,returnAccommodationNotKnown:true})

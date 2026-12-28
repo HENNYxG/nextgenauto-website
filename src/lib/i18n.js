@@ -1597,6 +1597,9 @@ serviceTranslations.push(...[
     "Cargo de devolución fuera de horario incluido automáticamente:",
     "Toeslag voor inleveren buiten openingstijden automatisch inbegrepen:"
   ],
+  ["Hotel and Airbnb deliveries start at 8:30 AM. Please choose a later pickup time.", "Las entregas en hoteles y Airbnb empiezan a las 8:30. Elige una hora de recogida más tarde.", "Bezorging bij hotels en Airbnb's begint om 08.30 uur. Kies een latere ophaaltijd."],
+  ["Hotel and Airbnb delivery: 8:30 AM–5 PM.", "Horario de entrega en hoteles y Airbnb: de 8:30 a 17:00.", "Bezorgtijden voor hotels en Airbnb's: 08.30–17.00 uur."],
+  ["Delivery after 5 PM adds", "La entrega después de las 17:00 tiene un cargo adicional de", "Voor bezorging na 17.00 uur geldt een toeslag van"],
   ["Standard pickup hours: 8 AM–5 PM.", "Horario habitual de recogida: de 8:00 a 17:00.", "Standaard ophaaltijden: 08.00–17.00 uur."],
   ["Standard return hours: 8 AM–5 PM.", "Horario habitual de devolución: de 8:00 a 17:00.", "Standaard inlevertijden: 08.00–17.00 uur."],
   ["Pickup before 8 AM or after 5 PM adds", "La recogida antes de las 8:00 o después de las 17:00 tiene un cargo adicional de", "Voor ophalen vóór 08.00 of na 17.00 uur geldt een toeslag van"],

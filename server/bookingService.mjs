@@ -1,7 +1,7 @@
 import { isCarSoldOut } from '../src/lib/availability.js'
 import { accommodationDetails, returnAccommodationErrors } from '../src/lib/accommodationDetails.js'
 import { cancellationTerms } from '../src/lib/cancellationPolicy.js'
-import { CRUISE_TERMINAL, hasCruiseTerminal } from '../src/lib/bookingLocations.js'
+import { CRUISE_TERMINAL, hasCruiseTerminal, HOTEL_DELIVERY_TOO_EARLY_MESSAGE, isTooEarlyForHotelDelivery } from '../src/lib/bookingLocations.js'
 import { hasLuggageCount, luggageCountError } from '../src/lib/luggageRequirements.js'
 import { renderBookingCancelledEmail } from './cancellationEmail.mjs'
 import { normalizeReferralCode, publicReferral, resolveReferralPartner, createReferralSnapshot } from '../src/lib/referrals.js'
@@ -148,6 +148,9 @@ export function validateBookingRequestInput(payload, at = new Date()) {
   if (!dateValidation.valid) throw Object.assign(new Error('Rental duration must be at least 1 day.'), { statusCode: 400 })
   if (!hasMinimumPickupLeadTime(input.pickupDate, input.pickupTime, at)) {
     throw Object.assign(new Error('Pickup time must be at or after the current time rounded up to the next half-hour.'), { statusCode: 400 })
+  }
+  if (isTooEarlyForHotelDelivery(input.pickupLocation, input.pickupTime)) {
+    throw Object.assign(new Error(HOTEL_DELIVERY_TOO_EARLY_MESSAGE), { statusCode: 400 })
   }
   const hasPassengers = input.passengerCount != null && String(input.passengerCount).trim() !== ''
   if (hasPassengers && (!['number', 'string'].includes(typeof input.passengerCount) || !Number.isInteger(Number(input.passengerCount)) || Number(input.passengerCount) < 1)) {

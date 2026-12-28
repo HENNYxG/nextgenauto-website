@@ -5,7 +5,7 @@ import BookingInformation, { AirportMeetingButton, CancellationPolicyDetails, fr
 import { accommodationDetails, typedStreetAddress, returnAccommodationErrors } from './lib/accommodationDetails.js'
 import { cancellationPolicySummary, isHolidayPickup, isLastMinuteBooking } from './lib/cancellationPolicy.js'
 import AccommodationSearch from './AccommodationSearch.jsx'
-import { tripUsesPassengerShuttle, OFFICE_RETURN, CRUISE_TERMINAL, pickupLocationOptions, dropoffLocationOptions, hasCruiseTerminal } from './lib/bookingLocations.js'
+import { tripUsesPassengerShuttle, OFFICE_RETURN, CRUISE_TERMINAL, pickupLocationOptions, dropoffLocationOptions, hasCruiseTerminal, HOTEL_DELIVERY, HOTEL_DELIVERY_TOO_EARLY_MESSAGE, isTooEarlyForHotelDelivery } from './lib/bookingLocations.js'
 import { luggageCountError } from './lib/luggageRequirements.js'
 import { cancellationCategories, cancellationTemplateKey, cancellationMessage, defaultCancellationTemplates } from './lib/cancellationTemplates.js'
 import { renderBookingCancelledEmail } from './lib/cancellationEmail.js'
@@ -811,9 +811,9 @@ function buildTimeOptions(startHour, endHour, minutesStep, includeFullEndHour = 
   return options
 }
 
-function eligiblePickupTimeOptions(pickupDate, afterHoursPickup, now = new Date()) {
+function eligiblePickupTimeOptions(pickupDate, pickupLocation, now = new Date()) {
   const options = allDayTimeOptions
-  return options.filter((option) => hasMinimumPickupLeadTime(pickupDate, option.value, now))
+  return options.filter((option) => hasMinimumPickupLeadTime(pickupDate, option.value, now) && !isTooEarlyForHotelDelivery(pickupLocation, option.value))
 }
 
 // Contact buttons wherever a customer sees our number, in Mina's order: WhatsApp, call, then email (optional).
@@ -3731,7 +3731,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const phoneDigits = phoneDigitsFor(phoneCountry)
   const whatsappExample = phoneExampleFor(whatsappCountry)
   const phoneExample = phoneExampleFor(phoneCountry)
-  const eligiblePickupTimes = new Set(eligiblePickupTimeOptions(trip.pickupDate, trip.afterHoursPickup).map(option => option.value))
+  const eligiblePickupTimes = new Set(eligiblePickupTimeOptions(trip.pickupDate, trip.pickupLocation).map(option => option.value))
   const pickupTimeOptions = bookingTimeOptions.filter(option => eligiblePickupTimes.has(option.value))
   const returnTimeOptions = bookingTimeOptions
   const lastMinutePickupDate = step === 1 ? pickup : trip.pickupDate
@@ -3907,6 +3907,15 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     })
   }
 
+  // Switching to hotel delivery clears a time that is too early for it and says
+  // why, instead of leaving a time that is no longer in the list.
+  function choosePickupLocation(location) {
+    const tooEarly = isTooEarlyForHotelDelivery(location, trip.pickupTime)
+    setTripField({ pickupLocation: location, ...(tooEarly ? { pickupTime: '' } : {}) })
+    if (tooEarly) setTripErrors((current) => ({ ...current, pickupTime: HOTEL_DELIVERY_TOO_EARLY_MESSAGE }))
+    else if (tripErrors.pickupTime === HOTEL_DELIVERY_TOO_EARLY_MESSAGE) setTripErrors((current) => ({ ...current, pickupTime: undefined }))
+  }
+
   function setTripField(patch, clearKeys = Object.keys(patch)) {
     setTrip((current) => ({ ...current, ...patch }))
     setTripErrors((current) => {
@@ -3993,7 +4002,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       pickupDate: pickup,
       // A chosen time that is no longer possible on the new date is cleared,
       // never swapped for another time the customer did not pick.
-      pickupTime: eligiblePickupTimeOptions(pickup, current.afterHoursPickup).some((option) => option.value === current.pickupTime)
+      pickupTime: eligiblePickupTimeOptions(pickup, pickupLocation).some((option) => option.value === current.pickupTime)
         ? current.pickupTime
         : '',
       returnDate: ret,
@@ -4072,6 +4081,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     if (trip.pickupDate && trip.pickupTime && !hasMinimumPickupLeadTime(trip.pickupDate, trip.pickupTime)) {
       errors.pickupTime = 'Pickup time must be at or after the current time rounded up to the next half-hour.'
     }
+    if (isTooEarlyForHotelDelivery(trip.pickupLocation, trip.pickupTime)) errors.pickupTime = HOTEL_DELIVERY_TOO_EARLY_MESSAGE
     if (!trip.returnDate) errors.returnDate = 'Return date is required.'
     if (!trip.returnTime) errors.returnTime = 'Please select a return time.'
     if (!trip.pickupLocation) errors.pickupLocation = 'Pickup location is required.'
@@ -4769,7 +4779,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                 <div className="booking-trip-details-grid mt-6 grid gap-4 sm:grid-cols-2">
                   <Field label="Pickup date *" error={tripErrors.pickupDate}><DateInput value={trip.pickupDate} min={earliestPickupDate()} aria-invalid={!!tripErrors.pickupDate} style={fieldErrorStyle(tripErrors.pickupDate)} onChange={(event) => {
                     const normalized = normalizeRentalDates({ pickup: event.target.value, ret: trip.returnDate })
-                    const nextPickupTimes = eligiblePickupTimeOptions(normalized.pickup, trip.afterHoursPickup)
+                    const nextPickupTimes = eligiblePickupTimeOptions(normalized.pickup, trip.pickupLocation)
                     const pickupTime = nextPickupTimes.some((option) => option.value === trip.pickupTime)
                       ? trip.pickupTime
                       : ''
@@ -4787,8 +4797,8 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                         {pickupTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </Select>
                       <div className="mt-3 text-sm" role="status">
-                        <p className="text-muted-foreground">Standard pickup hours: 8 AM–5 PM.</p>
-                        <p className="mt-1 text-xs text-muted-foreground"><span>Pickup before 8 AM or after 5 PM adds</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}.</p>
+                        <p className="text-muted-foreground">{trip.pickupLocation === HOTEL_DELIVERY ? 'Hotel and Airbnb delivery: 8:30 AM–5 PM.' : 'Standard pickup hours: 8 AM–5 PM.'}</p>
+                        <p className="mt-1 text-xs text-muted-foreground"><span>{trip.pickupLocation === HOTEL_DELIVERY ? 'Delivery after 5 PM adds' : 'Pickup before 8 AM or after 5 PM adds'}</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}.</p>
                         {isAfterHoursTime(trip.pickupTime) && <p className="mt-1 font-semibold"><span>After-hours pickup fee automatically included:</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}</p>}
                       </div>
                     </div>
@@ -4815,7 +4825,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   {/* Pickup and return location stacked as one block (like the dates), with the airport meeting link under the pair. */}
                   <div className="booking-trip-locations">
                   <Field label="Pickup location *" error={tripErrors.pickupLocation}>
-                    <Select icon={MapPin} aria-invalid={!!tripErrors.pickupLocation} style={fieldErrorStyle(tripErrors.pickupLocation)} value={trip.pickupLocation} onChange={(event) => { setTripField({ pickupLocation: event.target.value }); setPickupLocation(event.target.value) }} className="h-11 w-full rounded-xl">
+                    <Select icon={MapPin} aria-invalid={!!tripErrors.pickupLocation} style={fieldErrorStyle(tripErrors.pickupLocation)} value={trip.pickupLocation} onChange={(event) => { choosePickupLocation(event.target.value); setPickupLocation(event.target.value) }} className="h-11 w-full rounded-xl">
                       <option value="" disabled>Select pickup location</option>
                       {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', data.settings, trip.pickupDate)}</option>)}
                     </Select>
