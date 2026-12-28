@@ -61,15 +61,17 @@ export function isShortLeadPickup(pickupDate, today) {
   return pickupDate < defaultPickupDate(today)
 }
 
-export function minimumReturnDate(pickup) {
-  return addIsoDays(pickup, 1)
+export function minimumReturnDate(pickup, { sameDay = false } = {}) {
+  return addIsoDays(pickup, sameDay ? 0 : 1)
 }
 
 export function defaultReturnDate(pickup) {
   return addIsoDays(pickup, 3)
 }
 
-export function normalizeRentalDates({ pickup, ret, today }) {
+// `sameDay`: the pickup location allows a return on the pickup date. A day trip
+// stays a day trip when its pickup date (`previousPickup`) moves.
+export function normalizeRentalDates({ pickup, ret, today, sameDay = false, previousPickup = '' }) {
   const earliestPickup = earliestPickupDate(today)
   // No date supplied yet: start from the comfortable two-day lead. A date that
   // was supplied but is too soon gets clamped to the minimum rather than the
@@ -77,11 +79,25 @@ export function normalizeRentalDates({ pickup, ret, today }) {
   const nextPickup = !pickup
     ? defaultPickupDate(today)
     : pickup < earliestPickup ? earliestPickup : pickup
-  const earliestReturn = minimumReturnDate(nextPickup)
+  if (sameDay && ret && (ret === previousPickup || ret < nextPickup)) return { pickup: nextPickup, ret: nextPickup }
+  const earliestReturn = minimumReturnDate(nextPickup, { sameDay })
   return {
     pickup: nextPickup,
     ret: !ret || ret < earliestReturn ? defaultReturnDate(nextPickup) : ret,
   }
+}
+
+// The dates that follow from a new pickup location. Choosing one that allows a
+// same-day return turns the untouched default dates into a day trip; dates the
+// customer picked stay. Leaving it gives a day trip the usual return date.
+export function datesForPickupLocation({ pickup, ret, sameDay }) {
+  if (sameDay) return { pickup, ret: ret === defaultReturnDate(pickup) ? pickup : ret }
+  return normalizeRentalDates({ pickup, ret, today: pickup })
+}
+
+// On a day trip the car comes back later than it was picked up.
+export function returnTimeFollowsPickup({ pickupDate, returnDate, pickupTime, returnTime }) {
+  return pickupDate !== returnDate || !pickupTime || !returnTime || returnTime > pickupTime
 }
 
 export function pickupLeadTimeHours(pickupDate, pickupTime = '08:00', now = new Date()) {

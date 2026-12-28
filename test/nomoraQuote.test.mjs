@@ -638,8 +638,8 @@ test('a rental Nomora bills by the hour alone still gets a vehicle line and the 
   }
   const result = composeNomoraQuote({ trip: { ...officeTrip, pickupTime: '23:00', returnDate: '2026-12-03', returnTime: '05:00' }, pricing: hourly, equipment, settings: { ...settings, minimumRentalCharge: 185 } })
   assert.deepEqual(lines(result).filter(([type]) => type !== 'addon'), [
+    ['paid_hours', 'Vehicle rental (6 hours × $11)', 66],
     ['minimum_charge', 'Minimum charge adjustment (to $185)', 119],
-    ['paid_hours', 'Extra hours (6 × $11)', 66],
   ])
   assert.equal(result.quote.actualRentalDays, 1)
 })

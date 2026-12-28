@@ -5,7 +5,7 @@ import BookingInformation, { AirportMeetingButton, CancellationPolicyDetails, fr
 import { accommodationDetails, typedStreetAddress, returnAccommodationErrors } from './lib/accommodationDetails.js'
 import { cancellationPolicySummary, isHolidayPickup, isLastMinuteBooking } from './lib/cancellationPolicy.js'
 import AccommodationSearch from './AccommodationSearch.jsx'
-import { tripUsesPassengerShuttle, OFFICE_RETURN, CRUISE_TERMINAL, pickupLocationOptions, dropoffLocationOptions, hasCruiseTerminal } from './lib/bookingLocations.js'
+import { tripUsesPassengerShuttle, OFFICE_RETURN, CRUISE_TERMINAL, pickupLocationOptions, dropoffLocationOptions, hasCruiseTerminal, allowsSameDayReturn, returnLocationFor } from './lib/bookingLocations.js'
 import { luggageCountError } from './lib/luggageRequirements.js'
 import { cancellationCategories, cancellationTemplateKey, cancellationMessage, defaultCancellationTemplates } from './lib/cancellationTemplates.js'
 import { renderBookingCancelledEmail } from './lib/cancellationEmail.js'
@@ -41,7 +41,7 @@ import { carSelectionLabel, getLocaleSuggestion, localeFromPath, localizedPath, 
 import { carriedPreferredLanguage, forgetKept, keepForLanguageSwitch, languageNames, takeAfterLanguageSwitch } from './lib/languageCarry.js'
 import { isCarAvailable, isCarSoldOut, validateSoldOutRanges } from './lib/availability.js'
 import { getAdminBookingStatusPresentation } from './lib/adminBookingPresentation.js'
-import { defaultPickupDate, defaultReturnDate, earliestPickupDate, flightArrivalTimeOptions, hasMinimumPickupLeadTime, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates, pickupInstructionsSendAt } from './lib/bookingDates.js'
+import { datesForPickupLocation, defaultPickupDate, defaultReturnDate, earliestPickupDate, flightArrivalTimeOptions, hasMinimumPickupLeadTime, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates, pickupInstructionsSendAt, returnTimeFollowsPickup } from './lib/bookingDates.js'
 import { afterHoursSelectionCount, isAfterHoursTime, calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
 import { buildBookingAddonDetails, buildLuggageTransferDetail, luggageTransferBothWaysPrice, isLuggageTransferAddon, validateLuggageTransferPatch, validateAfterHoursFeePatch, addonPriceLabel, addonQuantity, addonShowsQuantity, buildAddonDetail, isAfterHoursAddon } from './lib/addonPricing.js'
 import { applySeo, carIdFromRoute, carPath, carSlugById, fleetCategoryLinks, getCarCollection, getCarHeading, getCarSeoContent, getFleetPageContent, homeHero } from './seo.js'
@@ -811,6 +811,12 @@ function buildTimeOptions(startHour, endHour, minutesStep, includeFullEndHour = 
   return options
 }
 
+// A chosen return time that no longer fits a day trip is cleared, never
+// swapped for another time the customer did not pick.
+function withValidReturnTime(trip) {
+  return returnTimeFollowsPickup(trip) ? trip : { ...trip, returnTime: '' }
+}
+
 function eligiblePickupTimeOptions(pickupDate, afterHoursPickup, now = new Date()) {
   const options = allDayTimeOptions
   return options.filter((option) => hasMinimumPickupLeadTime(pickupDate, option.value, now))
@@ -971,7 +977,7 @@ function bookingRef(booking) {
 }
 
 function bookingDuration(booking) {
-  return dayCount(booking?.pickupDate, booking?.returnDate)
+  return Math.max(1, dayCount(booking?.pickupDate, booking?.returnDate))
 }
 
 function bookingDailyRate(booking, car) {
@@ -2577,6 +2583,8 @@ function Home({ data }) {
   )
 }
 
+const SAME_DAY_RETURN_HINT = 'On a cruise? You can return the car the same day.'
+
 // Keep date/location edits local so each keystroke or selection does not
 // reconcile the fleet, reviews, and animated content below the search form.
 function HomeSearch({ toast, cars, nomoraPricing, featuredCount, onSearch }) {
@@ -2589,13 +2597,14 @@ function HomeSearch({ toast, cars, nomoraPricing, featuredCount, onSearch }) {
   const [showLocationError, setShowLocationError] = useState(false)
   const [driverAge, setDriverAge] = useState(carried?.driverAge ?? '')
   useKeepForLanguage(languageCarry, { pickup, ret, location, driverAge })
-  const days = dayCount(pickup, ret)
+  const sameDay = allowsSameDayReturn(location)
+  const days = validateRentalDates(pickup, ret, { sameDay }).rentalDays
   const lastMinutePickup = isShortLeadPickup(pickup) || isLastMinutePickup(pickup, '08:00', 16)
 
   // The customer is about to search: once the return date or the age is filled
   // in, the cars are looked up and their photos loaded in the background.
   function prepareCars(nextReturn = ret) {
-    if (!nomoraPricing || !validateRentalDates(pickup, nextReturn).valid) return
+    if (!nomoraPricing || !validateRentalDates(pickup, nextReturn, { sameDay }).valid) return
     availabilityPrefetch.prefetch(availabilityQuery({ pickup, ret: nextReturn }))
     preloadVehicleStepPhotos(cars)
   }
@@ -2635,20 +2644,24 @@ function HomeSearch({ toast, cars, nomoraPricing, featuredCount, onSearch }) {
     <div className="home-search-card mt-10 rounded-3xl border border-border bg-card/95 p-6 shadow-2xl shadow-primary/10 backdrop-blur-xl lg:p-8">
       <div className="home-search-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Field label="Pick-up location" id="loc" error={showLocationError && !location && 'Select pickup location'}>
-          <Select id="loc" icon={MapPin} value={location} onChange={(event) => setLocation(event.target.value)} className="h-12 w-full rounded-xl">
+          <Select id="loc" icon={MapPin} value={location} onChange={(event) => {
+            const dates = datesForPickupLocation({ pickup, ret, sameDay: allowsSameDayReturn(event.target.value) })
+            setLocation(event.target.value)
+            setRet(dates.ret)
+          }} className="h-12 w-full rounded-xl">
             <option value="" disabled>Select pickup location</option>
             {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', settings, pickup)}</option>)}
           </Select>
         </Field>
         <Field label="Pick-up date" id="pickup">
           <DateInput id="pickup" value={pickup} min={earliestPickupDate()} onChange={(event) => {
-            const normalized = normalizeRentalDates({ pickup: event.target.value, ret })
+            const normalized = normalizeRentalDates({ pickup: event.target.value, ret, sameDay, previousPickup: pickup })
             setPickup(normalized.pickup)
             setRet(normalized.ret)
           }} className="h-12 rounded-xl" />
         </Field>
-        <Field label="Return date" id="ret">
-          <DateInput id="ret" value={ret} min={minimumReturnDate(pickup)} onChange={(event) => { setRet(event.target.value); prepareCars(event.target.value) }} className="h-12 rounded-xl" />
+        <Field label="Return date" id="ret" hint={sameDay && SAME_DAY_RETURN_HINT}>
+          <DateInput id="ret" value={ret} min={minimumReturnDate(pickup, { sameDay })} onChange={(event) => { setRet(event.target.value); prepareCars(event.target.value) }} className="h-12 rounded-xl" />
         </Field>
         <Field label="Driver age *" hint="Primary driver must be at least 21.">
           <Input aria-label="Driver age" type="number" min="21" max="99" value={driverAge} onChange={(event) => { setDriverAge(event.target.value); prepareCars() }} className="h-12 rounded-xl" />
@@ -3545,12 +3558,12 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const params = new URLSearchParams(location.search)
   const languageCarry = useLanguageCarry(`booking${location.search}`)
   const { carried } = languageCarry
-  const initialDates = normalizeRentalDates({ pickup: params.get('pickup'), ret: params.get('return') })
   const addonOrder = { 'child-seat': 0, 'beach-package': 1, 'beach-cooler': 2, 'beach-chairs': 3 }
   const addonPosition = (addon) => addon.id === 'additional-driver' ? 6 : isLuggageTransferAddon(addon) ? 5 : addonOrder[addon.id] ?? 4
   const bookingAddons = data.addons.filter((addon) => !isAfterHoursAddon(addon))
     .sort((a, b) => addonPosition(a) - addonPosition(b))
   const initialLocation = pickupLocationOptions.includes(params.get('location')) ? params.get('location') : AIRPORT_SHUTTLE_PICKUP
+  const initialDates = normalizeRentalDates({ pickup: params.get('pickup'), ret: params.get('return'), sameDay: allowsSameDayReturn(initialLocation) })
   const initialStep = startAtCars && initialLocation && !driverAgeValidationMessage(params.get('driverAge')) ? 2 : 1
   const [step, setStep] = useState(carried?.step ?? initialStep)
   const [maxStepReached, setMaxStepReached] = useState(carried?.maxStepReached ?? initialStep)
@@ -3589,7 +3602,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     returnTime: '',
     afterHoursDropoff: false,
     pickupLocation: initialLocation,
-    returnLocation: dropoffLocationOptions[0],
+    returnLocation: returnLocationFor(initialLocation, dropoffLocationOptions[0]),
     flightArrivalDate: initialDates.pickup,
     flightArrivalTime: '',
     flightNumber: '',
@@ -3630,7 +3643,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const formStartTrackedRef = useRef(Boolean(carried))
   const noVehicleTrackedKeyRef = useRef('')
   const bookingRequestRef = useRef(null)
-  const days = validateRentalDates(pickup, ret).rentalDays
+  // Only a cruise passenger's pickup may come back the same day.
+  const sameDay = allowsSameDayReturn(pickupLocation)
+  const days = validateRentalDates(pickup, ret, { sameDay }).rentalDays
   // Nomora mode: free units and day rates come from the rental system.
   // Otherwise the stored sold-out switches decide, as before. The vehicle step
   // comes before the times, so until the customer has reached the trip step
@@ -3638,9 +3653,9 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const timesKnown = maxStepReached >= 3
   const availabilityPickup = trip.pickupDate || pickup
   const availabilityReturn = trip.returnDate || ret
-  const availabilityRequest = useMemo(() => (nomoraPricing && validateRentalDates(availabilityPickup, availabilityReturn).valid
+  const availabilityRequest = useMemo(() => (nomoraPricing && validateRentalDates(availabilityPickup, availabilityReturn, { sameDay }).valid
     ? availabilityQuery({ pickup: availabilityPickup, ret: availabilityReturn, pickupTime: trip.pickupTime, returnTime: trip.returnTime, timesKnown })
-    : null), [nomoraPricing, availabilityPickup, availabilityReturn, trip.pickupTime, trip.returnTime, timesKnown])
+    : null), [nomoraPricing, sameDay, availabilityPickup, availabilityReturn, trip.pickupTime, trip.returnTime, timesKnown])
   const vehicleAvailability = useVehicleAvailability(availabilityRequest)
   // The cars are known at this point (site data says Nomora is live), and the
   // next screen shows their photos.
@@ -3733,7 +3748,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const phoneExample = phoneExampleFor(phoneCountry)
   const eligiblePickupTimes = new Set(eligiblePickupTimeOptions(trip.pickupDate, trip.afterHoursPickup).map(option => option.value))
   const pickupTimeOptions = bookingTimeOptions.filter(option => eligiblePickupTimes.has(option.value))
-  const returnTimeOptions = bookingTimeOptions
+  const returnTimeOptions = bookingTimeOptions.filter(option => returnTimeFollowsPickup({ ...trip, returnTime: option.value }))
   const lastMinutePickupDate = step === 1 ? pickup : trip.pickupDate
   const lastMinutePickup = isShortLeadPickup(lastMinutePickupDate) || isLastMinutePickup(lastMinutePickupDate, trip.pickupTime, 16)
 
@@ -3907,8 +3922,21 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     })
   }
 
+  // A new pickup location decides whether the car may come back the same day,
+  // and a cruise passenger's return location follows it back to the terminal.
+  // On the first step the untouched default dates become a day trip too; later
+  // the customer has already confirmed their dates, so they stay.
+  function choosePickupLocation(value, { keepDates = false } = {}) {
+    const nextSameDay = allowsSameDayReturn(value)
+    const nextRet = !keepDates ? datesForPickupLocation({ pickup, ret, sameDay: nextSameDay }).ret
+      : !nextSameDay && ret === pickup ? minimumReturnDate(pickup) : ret
+    setPickupLocation(value)
+    setRet(nextRet)
+    setTripField({ pickupLocation: value, returnLocation: returnLocationFor(value, trip.returnLocation), returnDate: nextRet })
+  }
+
   function setTripField(patch, clearKeys = Object.keys(patch)) {
-    setTrip((current) => ({ ...current, ...patch }))
+    setTrip((current) => withValidReturnTime({ ...current, ...patch }))
     setTripErrors((current) => {
       const next = { ...current }
       clearKeys.forEach((key) => delete next[key])
@@ -3979,7 +4007,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       return
     }
     if (!validateDriverAge()) return
-    if (!validateRentalDates(pickup, ret).valid) {
+    if (!validateRentalDates(pickup, ret, { sameDay }).valid) {
       trackEvent('booking_validation_failed', bookingAnalyticsParams({
         step: 1,
         step_name: bookingStepLabels[1],
@@ -3988,7 +4016,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       data.toast('The return date must be at least 1 day after pickup.', 'error')
       return
     }
-    setTrip((current) => ({
+    setTrip((current) => withValidReturnTime({
       ...current,
       pickupDate: pickup,
       // A chosen time that is no longer possible on the new date is cleared,
@@ -4074,9 +4102,10 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     }
     if (!trip.returnDate) errors.returnDate = 'Return date is required.'
     if (!trip.returnTime) errors.returnTime = 'Please select a return time.'
+    else if (!returnTimeFollowsPickup(trip)) errors.returnTime = 'Return time must be later than the pickup time.'
     if (!trip.pickupLocation) errors.pickupLocation = 'Pickup location is required.'
     if (!trip.returnLocation) errors.returnLocation = 'Return location is required.'
-    if (trip.pickupDate && trip.returnDate && !validateRentalDates(trip.pickupDate, trip.returnDate).valid) {
+    if (trip.pickupDate && trip.returnDate && !validateRentalDates(trip.pickupDate, trip.returnDate, { sameDay }).valid) {
       errors.returnDate = 'Return date must be at least 1 day after pickup.'
     }
     const addressPrompt = 'Select the hotel from the suggestions or enter its street address.'
@@ -4414,7 +4443,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       ...(remoteQuote.answer?.notices || []).filter((notice) => notice.code === 'RULE_UNPRICED' && notice.message).map((notice) => notice.message),
       quote.bookingRulesOutcome === 'block' ? 'These dates and times cannot be requested online. Please contact us and we will help you.' : '',
     ] : []),
-    selectedCar?.soldOut && keepsPickedCar ? 'This vehicle may not be free at your times. You can still send the request and our team will contact you.' : '',
+    selectedCar?.soldOut && keepsPickedCar && !priceError ? 'This vehicle may not be free at your times. You can still send the request and our team will contact you.' : '',
   ].filter(Boolean) : []
 
   const stepNavigation = {
@@ -4475,18 +4504,18 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             <p className="mt-1 text-sm text-muted-foreground">Tell us your dates so we can show you what's available.</p>
               <div className="booking-dates-grid mt-6">
               <Field label="Pick-up location" error={tripErrors.pickupLocation} className="booking-location-field">
-                <Select icon={MapPin} value={pickupLocation} onChange={(event) => { setPickupLocation(event.target.value); setTripField({ pickupLocation: event.target.value }) }} className="h-11 w-full rounded-xl">
+                <Select icon={MapPin} value={pickupLocation} onChange={(event) => choosePickupLocation(event.target.value)} className="h-11 w-full rounded-xl">
                   <option value="" disabled>Select pickup location</option>
                   {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', data.settings, pickup)}</option>)}
                 </Select>
               </Field>
               <Field label="Pick-up date" className="booking-pickup-date-field"><DateInput value={pickup} min={earliestPickupDate()} onChange={(event) => {
-                const normalized = normalizeRentalDates({ pickup: event.target.value, ret })
+                const normalized = normalizeRentalDates({ pickup: event.target.value, ret, sameDay, previousPickup: pickup })
                 setPickup(normalized.pickup)
                 setRet(normalized.ret)
                 setTrip((current) => ({ ...current, pickupDate: normalized.pickup, returnDate: normalized.ret, flightArrivalDate: current.flightArrivalDate === current.pickupDate ? normalized.pickup : current.flightArrivalDate }))
               }} className="h-11 rounded-xl" /></Field>
-              <Field label="Return date" className="booking-return-date-field"><DateInput value={ret} min={minimumReturnDate(pickup)} onChange={(event) => { setRet(event.target.value); setTrip((current) => ({ ...current, returnDate: event.target.value })) }} className="h-11 rounded-xl" /></Field>
+              <Field label="Return date" className="booking-return-date-field" hint={sameDay && SAME_DAY_RETURN_HINT}><DateInput value={ret} min={minimumReturnDate(pickup, { sameDay })} onChange={(event) => { setRet(event.target.value); setTrip((current) => ({ ...current, returnDate: event.target.value })) }} className="h-11 rounded-xl" /></Field>
                 <Field label="Driver age *" error={customerErrors.driverAge} hint="Primary driver must be at least 21.">
                   <Input aria-label="Driver age" type="number" min="21" max="99" value={customer.driverAge} onChange={(event) => setCustomerField({ driverAge: event.target.value })} style={fieldErrorStyle(customerErrors.driverAge)} />
                 </Field>
@@ -4498,7 +4527,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
             )}
             {lastMinutePickup && <LastMinutePickupNotice className="mt-4" placement="booking_dates_last_minute" />}
             <div className="mt-8 flex items-center justify-between">
-              <div className="text-sm text-muted-foreground">{days >= 1 ? `${days} day${days > 1 ? 's' : ''}` : 'Minimum rental duration is 1 day'}</div>
+              <div className="text-sm text-muted-foreground">{pickup === ret && days >= 1 ? 'Same day' : days >= 1 ? `${days} day${days > 1 ? 's' : ''}` : 'Minimum rental duration is 1 day'}</div>
               <Button size="lg" className="rounded-full" disabled={days < 1} onClick={continueFromDates}>Continue <ArrowRight className="ml-1 h-4 w-4" /></Button>
             </div>
           </section>
@@ -4768,12 +4797,12 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                 <h2 className="text-2xl font-bold">Trip details</h2>
                 <div className="booking-trip-details-grid mt-6 grid gap-4 sm:grid-cols-2">
                   <Field label="Pickup date *" error={tripErrors.pickupDate}><DateInput value={trip.pickupDate} min={earliestPickupDate()} aria-invalid={!!tripErrors.pickupDate} style={fieldErrorStyle(tripErrors.pickupDate)} onChange={(event) => {
-                    const normalized = normalizeRentalDates({ pickup: event.target.value, ret: trip.returnDate })
+                    const normalized = normalizeRentalDates({ pickup: event.target.value, ret: trip.returnDate, sameDay, previousPickup: trip.pickupDate })
                     const nextPickupTimes = eligiblePickupTimeOptions(normalized.pickup, trip.afterHoursPickup)
                     const pickupTime = nextPickupTimes.some((option) => option.value === trip.pickupTime)
                       ? trip.pickupTime
                       : ''
-                    setTrip({ ...trip, pickupDate: normalized.pickup, pickupTime, returnDate: normalized.ret, flightArrivalDate: trip.flightArrivalDate || normalized.pickup })
+                    setTrip(withValidReturnTime({ ...trip, pickupDate: normalized.pickup, pickupTime, returnDate: normalized.ret, flightArrivalDate: trip.flightArrivalDate || normalized.pickup }))
                     setTripErrors((current) => ({ ...current, pickupDate: undefined, returnDate: undefined }))
                     setPickup(normalized.pickup)
                     setRet(normalized.ret)
@@ -4793,7 +4822,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       </div>
                     </div>
                   </Field>
-                  <Field label="Return date *" error={tripErrors.returnDate}><DateInput value={trip.returnDate} min={minimumReturnDate(trip.pickupDate)} aria-invalid={!!tripErrors.returnDate} style={fieldErrorStyle(tripErrors.returnDate)} onChange={(event) => { setTripField({ returnDate: event.target.value }); setRet(event.target.value) }} className="h-11 rounded-xl" /></Field>
+                  <Field label="Return date *" error={tripErrors.returnDate} hint={sameDay && SAME_DAY_RETURN_HINT}><DateInput value={trip.returnDate} min={minimumReturnDate(trip.pickupDate, { sameDay })} aria-invalid={!!tripErrors.returnDate} style={fieldErrorStyle(tripErrors.returnDate)} onChange={(event) => { setTripField({ returnDate: event.target.value }); setRet(event.target.value) }} className="h-11 rounded-xl" /></Field>
                   <Field label="Return time *" error={tripErrors.returnTime}>
                     <div>
                       <Select icon={Clock} aria-label="Return time *" scrollToValue="08:00" aria-invalid={!!tripErrors.returnTime} style={fieldErrorStyle(tripErrors.returnTime)} value={trip.returnTime} onChange={(event) => setTripField({ returnTime: event.target.value })} className="h-11 w-full rounded-xl">
@@ -4815,7 +4844,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   {/* Pickup and return location stacked as one block (like the dates), with the airport meeting link under the pair. */}
                   <div className="booking-trip-locations">
                   <Field label="Pickup location *" error={tripErrors.pickupLocation}>
-                    <Select icon={MapPin} aria-invalid={!!tripErrors.pickupLocation} style={fieldErrorStyle(tripErrors.pickupLocation)} value={trip.pickupLocation} onChange={(event) => { setTripField({ pickupLocation: event.target.value }); setPickupLocation(event.target.value) }} className="h-11 w-full rounded-xl">
+                    <Select icon={MapPin} aria-invalid={!!tripErrors.pickupLocation} style={fieldErrorStyle(tripErrors.pickupLocation)} value={trip.pickupLocation} onChange={(event) => choosePickupLocation(event.target.value, { keepDates: true })} className="h-11 w-full rounded-xl">
                       <option value="" disabled>Select pickup location</option>
                       {pickupLocationOptions.map((option) => <option key={option} value={option}>{pricedLocationLabel(option, 'pickup', data.settings, trip.pickupDate)}</option>)}
                     </Select>
@@ -5064,7 +5093,7 @@ function BookingSummary({ selectedCar, quote, pickup, ret, pickupTime, returnTim
           <SummaryRow k="Return" v={<SummaryDateTime date={ret} time={returnTime} />} />
           <SummaryRow k="Pickup location" v={pickupLocation} />
           {returnLocation && <SummaryRow k="Return location" v={returnLocation} />}
-          <SummaryRow k="Duration" v={durationDays === 1 ? '1 day' : `${durationDays} days`} />
+          <SummaryRow k="Duration" v={pickup === ret ? 'Same day' : durationDays === 1 ? '1 day' : `${durationDays} days`} />
         </dl>
         <div className="booking-price-list mt-5 text-sm">
           {withoutCreditCardFee(quote.lineItems).map((item, index) => <SummaryRow key={`${item.type}-${item.id || index}`} k={item.label} v={lineItemValue(item)} />)}
@@ -5254,7 +5283,7 @@ function BookingConfirmed({ location, data }) {
   if (!booking) {
     return <BookingPage location={{ pathname: '/booking', search: '' }} data={data} />
   }
-  const days = dayCount(booking.pickupDate, booking.returnDate)
+  const days = Math.max(1, dayCount(booking.pickupDate, booking.returnDate))
   const carTotal = booking.carTotal ?? (car ? car.pricePerDay * days : 0)
   const subtotal = booking.subtotalPrice ?? carTotal
   const tax = booking.estimatedTax ?? estimatedTax(subtotal)

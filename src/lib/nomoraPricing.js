@@ -70,13 +70,17 @@ export function remoteQuoteTrip({
   referralCode = '',
 } = {}) {
   if (!carId || !pickupDate || !returnDate) return null
+  // A day trip before both times are chosen is priced as a full day, 8 to 5.
+  const dayTrip = pickupDate === returnDate
+  const start = pickupTime || '08:00'
+  const dayTripReturn = returnTime && returnTime > start ? returnTime : start < '17:00' ? '17:00' : '23:59'
   const selected = [...new Set((Array.isArray(addons) ? addons : []).map(String))].sort()
   return {
     carId: String(carId),
     pickupDate,
-    pickupTime: pickupTime || '08:00',
+    pickupTime: start,
     returnDate,
-    returnTime: returnTime || pickupTime || '08:00',
+    returnTime: dayTrip ? dayTripReturn : returnTime || start,
     pickupLocation: pickupLocation || '',
     returnLocation: returnLocation || '',
     driverAge: driverAge === undefined || driverAge === null ? '' : String(driverAge),
@@ -111,6 +115,7 @@ const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 export function availabilityQuery({ pickup, ret, pickupTime, returnTime, timesKnown = false } = {}) {
   if (!pickup || !ret) return null
   return timesKnown && clockTime.test(String(pickupTime || '')) && clockTime.test(String(returnTime || ''))
+    && (pickup !== ret || returnTime > pickupTime)
     ? { pickup, ret, pickupTime, returnTime }
     : { pickup, ret }
 }

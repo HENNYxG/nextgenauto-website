@@ -1,7 +1,7 @@
 import { isCarSoldOut } from '../src/lib/availability.js'
 import { accommodationDetails, returnAccommodationErrors } from '../src/lib/accommodationDetails.js'
 import { cancellationTerms } from '../src/lib/cancellationPolicy.js'
-import { CRUISE_TERMINAL, hasCruiseTerminal } from '../src/lib/bookingLocations.js'
+import { CRUISE_TERMINAL, allowsSameDayReturn, hasCruiseTerminal } from '../src/lib/bookingLocations.js'
 import { hasLuggageCount, luggageCountError } from '../src/lib/luggageRequirements.js'
 import { renderBookingCancelledEmail } from './cancellationEmail.mjs'
 import { normalizeReferralCode, publicReferral, resolveReferralPartner, createReferralSnapshot } from '../src/lib/referrals.js'
@@ -14,7 +14,7 @@ import {
   renderBookingRejectedEmail,
   renderPickupInstructionsEmail,
 } from './hostedEmailRenderers.mjs'
-import { hasMinimumPickupLeadTime, pickupInstructionsSendAt } from '../src/lib/bookingDates.js'
+import { hasMinimumPickupLeadTime, pickupInstructionsSendAt, returnTimeFollowsPickup } from '../src/lib/bookingDates.js'
 import { AFTER_HOURS_ADDON_ID, buildBookingAddonDetails, isLuggageTransferAddon } from '../src/lib/addonPricing.js'
 import { afterHoursSelectionCount, isAfterHoursTime, calculateRentalQuote, validateRentalDates } from '../src/lib/rentalPricing.js'
 import { NOMORA_RECORD_STATUS, isNomoraRecord } from '../src/lib/nomoraPricing.js'
@@ -144,8 +144,12 @@ export function validateBookingRequestInput(payload, at = new Date()) {
   if (!input || typeof input !== 'object') throw Object.assign(new Error('Booking payload is required.'), { statusCode: 400 })
   const missing = ['carId', 'pickupDate', 'pickupTime', 'returnDate', 'customerName', 'customerEmail', 'paymentMethod', 'preferredLanguage'].filter((key) => !required(input[key]))
   if (missing.length > 0) throw Object.assign(new Error(`Missing required booking fields: ${missing.join(', ')}`), { statusCode: 400 })
-  const dateValidation = validateRentalDates(input.pickupDate, input.returnDate)
+  const dateValidation = validateRentalDates(input.pickupDate, input.returnDate, { sameDay: allowsSameDayReturn(input.pickupLocation) })
   if (!dateValidation.valid) throw Object.assign(new Error('Rental duration must be at least 1 day.'), { statusCode: 400 })
+  // A day trip needs its return time: without one it would be a zero-hour rental.
+  if (input.pickupDate === input.returnDate && (!input.returnTime || !returnTimeFollowsPickup(input))) {
+    throw Object.assign(new Error('Return time must be later than the pickup time.'), { statusCode: 400 })
+  }
   if (!hasMinimumPickupLeadTime(input.pickupDate, input.pickupTime, at)) {
     throw Object.assign(new Error('Pickup time must be at or after the current time rounded up to the next half-hour.'), { statusCode: 400 })
   }

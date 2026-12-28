@@ -30,3 +30,43 @@ test('terminal car delivery and collection are included and retain the existing 
   assert.equal(luggageCountError({ ...trip, returnLocation: 'Office → Airport Shuttle' }), '')
   assert.equal(luggageCountError({ ...trip, luggageTransferPickup: true }), '')
 })
+
+test('only a cruise terminal pickup may come back the same day, and the dates follow the pickup location', async () => {
+  const { allowsSameDayReturn, returnLocationFor } = await import('../src/lib/bookingLocations.js')
+  const { datesForPickupLocation, minimumReturnDate, normalizeRentalDates, returnTimeFollowsPickup } = await import('../src/lib/bookingDates.js')
+  const { validateRentalDates, calculateRentalQuote } = await import('../src/lib/rentalPricing.js')
+  assert.deepEqual(pickupLocationOptions.filter(allowsSameDayReturn), [CRUISE_TERMINAL])
+  assert.equal(returnLocationFor(CRUISE_TERMINAL, dropoffLocationOptions[0]), CRUISE_TERMINAL)
+  assert.equal(returnLocationFor(CRUISE_TERMINAL, 'Return at our office'), 'Return at our office')
+  assert.equal(returnLocationFor(pickupLocationOptions[0], CRUISE_TERMINAL), dropoffLocationOptions[0])
+
+  assert.equal(minimumReturnDate('2027-01-13', { sameDay: true }), '2027-01-13')
+  // Untouched default dates become a day trip; chosen dates stay; leaving the terminal undoes it.
+  assert.equal(datesForPickupLocation({ pickup: '2027-01-13', ret: '2027-01-16', sameDay: true }).ret, '2027-01-13')
+  assert.equal(datesForPickupLocation({ pickup: '2027-01-13', ret: '2027-01-15', sameDay: true }).ret, '2027-01-15')
+  assert.equal(datesForPickupLocation({ pickup: '2027-01-13', ret: '2027-01-13', sameDay: false }).ret, '2027-01-16')
+  // A day trip stays one when its date moves either way.
+  for (const pickup of ['2027-01-10', '2027-01-20']) {
+    assert.deepEqual(normalizeRentalDates({ pickup, ret: '2027-01-13', previousPickup: '2027-01-13', sameDay: true, today: '2027-01-01' }), { pickup, ret: pickup })
+  }
+
+  const day = { pickupDate: '2027-01-13', returnDate: '2027-01-13', pickupTime: '09:00' }
+  assert.equal(returnTimeFollowsPickup({ ...day, returnTime: '09:00' }), false)
+  assert.equal(returnTimeFollowsPickup({ ...day, returnTime: '16:00' }), true)
+  assert.equal(returnTimeFollowsPickup({ ...day, returnDate: '2027-01-14', returnTime: '08:00' }), true)
+  assert.equal(validateRentalDates('2027-01-13', '2027-01-13').valid, false)
+  assert.deepEqual(validateRentalDates('2027-01-13', '2027-01-13', { sameDay: true }), { valid: true, rentalDays: 1, minimumRentalDays: 1 })
+  const quote = calculateRentalQuote({ car: { pricePerDay: 50 }, ...day, returnTime: '16:00', pickupLocation: CRUISE_TERMINAL, returnLocation: CRUISE_TERMINAL })
+  assert.equal(quote.subtotal, 185)
+  assert.equal(quote.extraHours, 0)
+})
+
+test('a day trip is priced 8 to 5 until both times are chosen', async () => {
+  const { availabilityQuery, remoteQuoteTrip } = await import('../src/lib/nomoraPricing.js')
+  const trip = { carId: 'c1', pickupDate: '2027-01-13', returnDate: '2027-01-13' }
+  const times = (extra) => { const { pickupTime, returnTime } = remoteQuoteTrip({ ...trip, ...extra }); return [pickupTime, returnTime] }
+  assert.deepEqual(times({}), ['08:00', '17:00'])
+  assert.deepEqual(times({ pickupTime: '10:00' }), ['10:00', '17:00'])
+  assert.deepEqual(times({ pickupTime: '10:00', returnTime: '15:30' }), ['10:00', '15:30'])
+  assert.deepEqual(availabilityQuery({ pickup: '2027-01-13', ret: '2027-01-13', pickupTime: '10:00', returnTime: '', timesKnown: true }), { pickup: '2027-01-13', ret: '2027-01-13' })
+})
