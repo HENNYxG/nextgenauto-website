@@ -42,7 +42,7 @@ import { carriedPreferredLanguage, forgetKept, keepForLanguageSwitch, languageNa
 import { isCarAvailable, isCarSoldOut, validateSoldOutRanges } from './lib/availability.js'
 import { getAdminBookingStatusPresentation } from './lib/adminBookingPresentation.js'
 import { defaultPickupDate, defaultReturnDate, earliestPickupDate, flightArrivalTimeOptions, hasMinimumPickupLeadTime, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates, pickupInstructionsSendAt } from './lib/bookingDates.js'
-import { afterHoursSelectionCount, isAfterHoursPickup, isAfterHoursTime, calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
+import { afterHoursSelectionCount, isAfterHoursPickup, isAfterHoursTime, isEarlyHotelDelivery, calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
 import { buildBookingAddonDetails, buildLuggageTransferDetail, luggageTransferBothWaysPrice, isLuggageTransferAddon, validateLuggageTransferPatch, validateAfterHoursFeePatch, addonPriceLabel, addonQuantity, addonShowsQuantity, buildAddonDetail, isAfterHoursAddon } from './lib/addonPricing.js'
 import { applySeo, carIdFromRoute, carPath, carSlugById, fleetCategoryLinks, getCarCollection, getCarHeading, getCarSeoContent, getFleetPageContent, homeHero } from './seo.js'
 import { carPricesBySlug } from './lib/liveCarPrices.js'
@@ -3734,6 +3734,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const eligiblePickupTimes = new Set(eligiblePickupTimeOptions(trip.pickupDate, trip.afterHoursPickup).map(option => option.value))
   const pickupTimeOptions = bookingTimeOptions.filter(option => eligiblePickupTimes.has(option.value))
   const returnTimeOptions = bookingTimeOptions
+  const earlyHotelDelivery = isEarlyHotelDelivery(trip.pickupTime, trip.pickupLocation)
   const lastMinutePickupDate = step === 1 ? pickup : trip.pickupDate
   const lastMinutePickup = isShortLeadPickup(lastMinutePickupDate) || isLastMinutePickup(lastMinutePickupDate, trip.pickupTime, 16)
 
@@ -4788,7 +4789,11 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                       </Select>
                       <div className="mt-3 text-sm" role="status">
                         <p className="text-muted-foreground"><span>{trip.pickupLocation === HOTEL_DELIVERY ? 'Delivery before 8:30 AM or after 5 PM adds' : 'Pickup before 8 AM or after 5 PM adds'}</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}.</p>
-                        {isAfterHoursPickup(trip.pickupTime, trip.pickupLocation) && <p className="mt-1 font-semibold"><span>After-hours pickup fee automatically included:</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}</p>}
+                        {earlyHotelDelivery && <div className="booking-time-notice mt-3" role="note">
+                          <CircleAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
+                          <span><span>We open at 8 AM, so delivery before 8:30 AM adds</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}. <span>To avoid the fee, choose a time from 8:30 AM to 5 PM.</span></span>
+                        </div>}
+                        {!earlyHotelDelivery && isAfterHoursPickup(trip.pickupTime, trip.pickupLocation) && <p className="mt-1 font-semibold"><span>After-hours pickup fee automatically included:</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}</p>}
                       </div>
                     </div>
                   </Field>

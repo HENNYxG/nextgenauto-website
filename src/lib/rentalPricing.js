@@ -47,7 +47,10 @@ export function validateRentalDates(pickupDate, returnDate) {
 // The office opens at 8:00. A car delivered to a hotel or Airbnb before 8:30
 // has to leave before opening, so that pickup already takes the fee.
 export function isAfterHoursPickup(pickupTime, pickupLocation) {
-  if (isAfterHoursTime(pickupTime)) return true
+  return isAfterHoursTime(pickupTime) || isEarlyHotelDelivery(pickupTime, pickupLocation)
+}
+
+export function isEarlyHotelDelivery(pickupTime, pickupLocation) {
   return pickupLocation === HOTEL_DELIVERY && isClockTime(pickupTime) && timeMinutes(pickupTime) < 8 * 60 + 30
 }
 

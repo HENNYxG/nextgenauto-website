@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HOTEL_DELIVERY, pickupLocationOptions } from '../src/lib/bookingLocations.js'
-import { afterHoursSelectionCount, isAfterHoursPickup } from '../src/lib/rentalPricing.js'
+import { afterHoursSelectionCount, isAfterHoursPickup, isEarlyHotelDelivery } from '../src/lib/rentalPricing.js'
 import { createBookingService } from '../server/bookingService.mjs'
 import { translateText } from '../src/lib/i18n.js'
 
@@ -13,6 +13,10 @@ test('hotel and Airbnb delivery before 8:30 takes the after-hours fee; other pic
     assert.equal(isAfterHoursPickup('08:00', place), false, place)
     assert.equal(isAfterHoursPickup('07:30', place), true, place)
   }
+  // The "we open at 8 AM" note is only for early deliveries, not evening ones.
+  assert.equal(isEarlyHotelDelivery('08:00', HOTEL_DELIVERY), true)
+  assert.equal(isEarlyHotelDelivery('17:30', HOTEL_DELIVERY), false)
+  assert.equal(isEarlyHotelDelivery('07:30', 'NextGen Rental Office Walk-In'), false)
   // Collection at 8:00 on the return leg is still free, and the fee is per leg.
   assert.equal(afterHoursSelectionCount({ pickupLocation: HOTEL_DELIVERY, pickupTime: '08:00', returnTime: '08:00' }), 1)
   assert.equal(afterHoursSelectionCount({ pickupLocation: HOTEL_DELIVERY, pickupTime: '08:00', returnTime: '18:00' }), 2)
@@ -31,6 +35,7 @@ test('an 8:00 hotel delivery request is saved with the $25 fee, 8:30 without it'
 })
 
 test('the delivery fee text exists in Spanish and Dutch', () => {
-  const text = 'Delivery before 8:30 AM or after 5 PM adds'
-  for (const locale of ['es', 'nl']) assert.notEqual(translateText(text, locale), text, locale)
+  for (const text of ['Delivery before 8:30 AM or after 5 PM adds', 'We open at 8 AM, so delivery before 8:30 AM adds', 'To avoid the fee, choose a time from 8:30 AM to 5 PM.']) {
+    for (const locale of ['es', 'nl']) assert.notEqual(translateText(text, locale), text, `${locale}: ${text}`)
+  }
 })
