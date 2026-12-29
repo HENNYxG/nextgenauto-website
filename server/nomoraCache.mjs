@@ -25,8 +25,11 @@ export function cacheApiStorage(cache = globalThis.caches?.default) {
   }
 }
 
-export function createNomoraCache({ now = () => Date.now(), storage = null } = {}) {
-  const memory = new Map()
+// `memory` holds finished values only and may be shared between requests.
+// `pending` holds reads still under way and must stay within one request:
+// Cloudflare drops a request's work when its visitor leaves, and a read
+// started there then never settles, so everyone waiting on it gets an error.
+export function createNomoraCache({ now = () => Date.now(), storage = null, memory = new Map() } = {}) {
   const pending = new Map()
 
   function remember(key, entry) {
@@ -85,13 +88,13 @@ export function createNomoraCache({ now = () => Date.now(), storage = null } = {
   }
 }
 
-// One cache per isolate, shared by every request it serves.
-let shared = null
+// The finished values are shared by every request this isolate serves; each
+// call returns a cache with its own reads under way, so call it per request.
+const sharedMemory = new Map()
 export function sharedNomoraCache() {
-  shared ||= createNomoraCache({ storage: cacheApiStorage() })
-  return shared
+  return createNomoraCache({ storage: cacheApiStorage(), memory: sharedMemory })
 }
 
 export function resetSharedNomoraCache() {
-  shared = null
+  sharedMemory.clear()
 }
