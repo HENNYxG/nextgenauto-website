@@ -583,7 +583,7 @@ const spanishPatterns = [
   [/^Car \((.+)\)$/, (_, detail) => `Auto (${detail.replace('/day', '/día')})`],
   [/^Pickup: (.+)$/, (_, value) => `Recogida: ${value}`],
   [/^Return: (.+)$/, (_, value) => `Devolución: ${value}`],
-  [/^Vehicle rental \((.+)\)$/, (_, detail) => `Alquiler del vehículo (${detail.replace('days', 'días').replace('day', 'día')})`],
+  [/^Vehicle rental \((.+)\)$/, (_, detail) => `Alquiler del vehículo (${detail.replace('days', 'días').replace('day', 'día').replace('hour', 'hora')})`],
   [/^Minimum charge adjustment \(to \$(.+)\)$/, (_, amount) => `Ajuste por cargo mínimo (hasta $${amount})`],
   [/^Under 25 fee \((.+)\)$/, (_, detail) => `Cargo para menores de 25 años (${detail.replace('days', 'días').replace('day', 'día')})`],
   [/^(\d+) hours? → FREE$/, (_, count) => `${count} ${count === '1' ? 'hora' : 'horas'} → GRATIS`],
@@ -998,7 +998,7 @@ const dutchPatterns = [
   [/^Car \((.+)\)$/, (_, detail) => `Auto (${detail.replace('/day', '/dag')})`],
   [/^Pickup: (.+)$/, (_, value) => `Ophalen: ${value}`],
   [/^Return: (.+)$/, (_, value) => `Inleveren: ${value}`],
-  [/^Vehicle rental \((.+)\)$/, (_, detail) => `Autohuur (${detail.replace('days', 'dagen').replace('day', 'dag')})`],
+  [/^Vehicle rental \((.+)\)$/, (_, detail) => `Autohuur (${detail.replace('days', 'dagen').replace('day', 'dag').replace(/hours?/, 'uur')})`],
   [/^Minimum charge adjustment \(to \$(.+)\)$/, (_, amount) => `Aanpassing minimumtarief (tot $${amount})`],
   [/^Under 25 fee \((.+)\)$/, (_, detail) => `Toeslag jonger dan 25 (${detail.replace('days', 'dagen').replace('day', 'dag')})`],
   [/^(\d+) hours? → FREE$/, (_, count) => `${count} uur → GRATIS`],
@@ -1748,6 +1748,10 @@ serviceTranslations.forEach(([english, spanish, dutch]) => { spanishText.set(eng
 // picker, form messages, the booking confirmation, the contact form's thank
 // you, image descriptions, and car and add-on names that come from Nomora.
 const localizationGapFixes = [
+  ['On a cruise? You can return the car the same day.', '¿Vienes en crucero? Puedes devolver el auto el mismo día.', 'Met een cruise? U kunt de auto dezelfde dag inleveren.'],
+  ['Same day', 'El mismo día', 'Dezelfde dag'],
+  ['Return time must be later than the pickup time.', 'La hora de devolución debe ser posterior a la hora de recogida.', 'De inlevertijd moet later zijn dan de ophaaltijd.'],
+  ['This vehicle cannot be booked online for a same-day return at these times. Please choose another car or contact us.', 'Este vehículo no se puede reservar en línea con devolución el mismo día en este horario. Elige otro auto o contáctanos.', 'Dit voertuig kan voor deze tijden niet online worden geboekt met inlevering op dezelfde dag. Kies een andere auto of neem contact met ons op.'],
   ['I agree to the cancellation policy.', 'Acepto la política de cancelación.', 'Ik ga akkoord met het annuleringsbeleid.'],
   ['My pickup is in the holiday season (December 15 to January 31), so the cancellation fee is', 'Mi recogida es en la temporada festiva (del 15 de diciembre al 31 de enero), por lo que el cargo por cancelación es de', 'Mijn ophaaldatum valt in het feestdagenseizoen (15 december t/m 31 januari), dus de annuleringskosten bedragen'],
   ['for any cancellation after my booking is confirmed.', 'por cualquier cancelación después de confirmada mi reserva.', 'voor elke annulering nadat mijn boeking is bevestigd.'],

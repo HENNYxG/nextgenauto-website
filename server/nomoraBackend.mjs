@@ -4,7 +4,8 @@
 
 import { accommodationDetails } from '../src/lib/accommodationDetails.js'
 import { isLuggageTransferAddon } from '../src/lib/addonPricing.js'
-import { CRUISE_TERMINAL, hasCruiseTerminal } from '../src/lib/bookingLocations.js'
+import { addIsoDays, returnTimeFollowsPickup } from '../src/lib/bookingDates.js'
+import { CRUISE_TERMINAL, allowsSameDayReturn, hasCruiseTerminal } from '../src/lib/bookingLocations.js'
 import { cancellationTerms, isHolidayPickup } from '../src/lib/cancellationPolicy.js'
 import { hasLuggageCount } from '../src/lib/luggageRequirements.js'
 import { normalizePartners, normalizeReferralCode } from '../src/lib/referrals.js'
@@ -42,6 +43,7 @@ export const NOMORA_MESSAGES = {
   offline: 'Online booking is temporarily unavailable. Please contact us to reserve.',
   bookingRules: 'These dates and times cannot be requested online. Please contact us and we will help you.',
   pickupInPast: 'Pickup time must be at or after the current time rounded up to the next half-hour.',
+  noDayTrip: 'This vehicle cannot be booked online for a same-day return at these times. Please choose another car or contact us.',
   invalidFee: 'We could not add the card processing fee to this request. Please contact us to reserve.',
   inProgress: 'Your booking request is still being processed. Please wait a moment and try again.',
   tooMany: 'We are receiving too many booking requests right now. Please try again in a few minutes.',
@@ -67,6 +69,15 @@ function fail(message, statusCode, extra = {}) {
 
 function logError(message, details = {}) {
   console.error(JSON.stringify({ level: 'error', message, ...details }))
+}
+
+// Nomora bills a rental shorter than its class's threshold by the hour. That
+// can come out far from the price of a day: in high season the Sprinter's
+// hours cost several days, and the Jeep's less than one. A day trip is sold
+// online only where both prices are the same.
+function sameVehicleCharge(dayTrip, oneDay) {
+  const charge = (pricing) => round2(pricing?.quote?.vehicleBaseCharge)
+  return charge(oneDay) > 0 && charge(dayTrip) === charge(oneDay)
 }
 
 function wallClock(date, time) {
@@ -395,7 +406,7 @@ export function createNomoraBackend({
 
   // ── Vehicle step: free units and the day rate for the chosen dates ─────
   async function availability({ pickup, ret, pickupTime, returnTime } = {}) {
-    if (!datePattern.test(String(pickup || '')) || !datePattern.test(String(ret || '')) || !validateRentalDates(pickup, ret).valid) {
+    if (!datePattern.test(String(pickup || '')) || !datePattern.test(String(ret || '')) || !validateRentalDates(pickup, ret, { sameDay: true }).valid) {
       throw fail('The return date must be at least 1 day after pickup.', 400)
     }
     // The vehicle step comes before the times. Until both are known, free
@@ -403,11 +414,15 @@ export function createNomoraBackend({
     // thing on the pickup date, return first thing on the return date), so a
     // class is sold out only when no time of day could work.
     const timesKnown = timePattern.test(String(pickupTime || '')) && timePattern.test(String(returnTime || ''))
-    const start = wallClock(pickup, timesKnown ? pickupTime : '23:59')
-    const end = wallClock(ret, timesKnown ? returnTime : '00:01')
+      && (pickup !== ret || String(returnTime) > String(pickupTime))
+    // A day trip (a cruise passenger's) has no such window: noon to one, which
+    // every day trip spans in practice.
+    const dayTrip = pickup === ret
+    const start = wallClock(pickup, timesKnown ? pickupTime : dayTrip ? '12:00' : '23:59')
+    const end = wallClock(ret, timesKnown ? returnTime : dayTrip ? '13:00' : '00:01')
     // The day rate belongs to the date pair, whatever the times.
     const rateStart = wallClock(pickup, '10:00')
-    const rateEnd = wallClock(ret, '10:00')
+    const rateEnd = wallClock(dayTrip ? addIsoDays(ret, 1) : ret, '10:00')
     const cars = mappedCars(await getSiteData())
     const [freeUnits, ...quotes] = await Promise.all([
       cache.get(`${scope}|free-units|${start}|${end}`, {
@@ -435,6 +450,10 @@ export function createNomoraBackend({
       if (!isTransientNomoraFailure(freeUnits.error)) throw customerErrorFromNomora(freeUnits.error)
       if (quotes.every((quote) => !quote?.quote)) throw customerErrorFromNomora(freeUnits.error)
     }
+    const dayTripTimes = timesKnown ? [pickupTime, returnTime] : ['08:00', '17:00']
+    const dayTripQuotes = dayTrip
+      ? await Promise.all(cars.map(({ vehicleClass }) => readPricing({ vehicleClass, start: wallClock(pickup, dayTripTimes[0]), end: wallClock(ret, dayTripTimes[1]), pickupSlug: '', returnSlug: '' }, { ttlMs: AVAILABILITY_TTL_MS }).catch(() => null)))
+      : []
     const classes = freeUnits.classes || []
     return {
       pickup,
@@ -449,7 +468,9 @@ export function createNomoraBackend({
           dailyRate: Number.isFinite(rate) && rate > 0 ? round2(rate) : null,
           // Sold out means the class has cars and none is free. A class
           // Nomora does not list has no cars yet and stays requestable.
-          soldOut: Boolean(listed) && Number(listed.totalCount) > 0 && (listed.isAvailable === false || Number(listed.availableCount) <= 0),
+          // Nor is a class offered for a day trip at anything but its day price.
+          soldOut: (dayTrip && Boolean(quotes[index]?.quote && dayTripQuotes[index]?.quote) && !sameVehicleCharge(quotes[index], dayTripQuotes[index]))
+            || (Boolean(listed) && Number(listed.totalCount) > 0 && (listed.isAvailable === false || Number(listed.availableCount) <= 0)),
           ...fewLeft(listed),
         }
       }),
@@ -485,10 +506,11 @@ export function createNomoraBackend({
       referralCode: normalizeReferralCode(typeof input.referralCode === 'string' ? input.referralCode : ''),
     }
     if (!trip.carId) throw fail('Choose a vehicle first.', 400)
-    if (!datePattern.test(trip.pickupDate) || !datePattern.test(trip.returnDate) || !validateRentalDates(trip.pickupDate, trip.returnDate).valid) {
+    if (!datePattern.test(trip.pickupDate) || !datePattern.test(trip.returnDate) || !validateRentalDates(trip.pickupDate, trip.returnDate, { sameDay: allowsSameDayReturn(trip.pickupLocation) }).valid) {
       throw fail('Rental duration must be at least 1 day.', 400)
     }
     if (!timePattern.test(trip.pickupTime) || !timePattern.test(trip.returnTime)) throw fail('Choose valid pickup and return times.', 400)
+    if (!returnTimeFollowsPickup(trip)) throw fail('Return time must be later than the pickup time.', 400)
     if (trip.referralCode.length > 50) throw fail('Enter a valid promo or referral code.', 400)
     return trip
   }
@@ -558,6 +580,20 @@ export function createNomoraBackend({
       logError('nomora_quote_failed', { vehicleClass, reason: 'answer without a quote' })
       throw fail(NOMORA_MESSAGES.unavailable, 502, { publicCode: 'NOMORA_UNAVAILABLE' })
     }
+    const dayTrip = trip.pickupDate === trip.returnDate
+    let oneDay = null
+    if (dayTrip) {
+      try {
+        oneDay = await readPricing({ vehicleClass, start, end: wallClock(addIsoDays(trip.pickupDate, 1), trip.pickupTime), pickupSlug, returnSlug }, { fresh })
+      } catch (error) {
+        logError('nomora_quote_failed', { vehicleClass, part: 'one-day', reason: error.message, status: error.status })
+        throw customerErrorFromNomora(error)
+      }
+      if (!sameVehicleCharge(pricing, oneDay)) throw fail(NOMORA_MESSAGES.noDayTrip, 400, { publicCode: 'NO_DAY_TRIP' })
+    }
+    // Billed by the hour, a day trip names no day rate, which the cancellation
+    // fee (one day's rental) needs.
+    const dayRate = (oneDay?.quote?.perUnitBreakdown || []).find((entry) => entry?.date !== 'hourly')?.effectiveRate || 0
     if (config.cardFeeIdInvalid) logError('nomora_card_fee_id_invalid', { hint: 'NOMORA_CARD_FEE_ID must be a fee id (uuid).' })
     const base = {
       trip,
@@ -568,6 +604,7 @@ export function createNomoraBackend({
       equipment: Array.isArray(bookingConfig?.equipment) ? bookingConfig.equipment : [],
       settings: siteData?.settings || {},
       cardFeeId: config.cardFeeId,
+      dayRate,
       luggageAddonId: (siteData?.addons || []).find(isLuggageTransferAddon)?.id || 'luggage-transfer',
     }
     let composed = composeNomoraQuote(base)

@@ -485,8 +485,64 @@ test('availability: a refused price read is the same error as a refused vehicle-
 
 test('availability: bad dates are refused', async () => {
   const { backend } = backendWith()
-  await assert.rejects(backend.availability({ pickup: '2026-12-05', ret: '2026-12-05' }), (error) => error.statusCode === 400)
+  await assert.rejects(backend.availability({ pickup: '2026-12-05', ret: '2026-12-04' }), (error) => error.statusCode === 400)
   await assert.rejects(backend.availability({ pickup: 'soon', ret: '2026-12-05' }), (error) => error.statusCode === 400)
+})
+
+// ── Day trips from the cruise terminal ───────────────────────────────────
+const cruiseTrip = { ...trip, returnDate: trip.pickupDate, pickupTime: '09:00', returnTime: '15:00', pickupLocation: 'Cruise ship terminal', returnLocation: 'Cruise ship terminal' }
+// What Nomora answers for six hours in a class with a $185 minimum, and for
+// the one-day quote the cancellation fee is read from.
+const byTheHour = (call) => {
+  const oneDay = fixture('pricing-quote-compact-1-day')
+  if (call.query.startDate?.slice(0, 10) !== call.query.endDate?.slice(0, 10)) return { ...oneDay, quote: { ...oneDay.quote, vehicleBaseCharge: 185, minimumRentalCharge: 185, minimumChargeTopUp: 130, subtotal: 185, totalPrice: 185 } }
+  return { ...oneDay, quote: { ...oneDay.quote, billingUnit: 'hourly', unitQuantity: 6, quotedHourlyRate: 10, perUnitBreakdown: Array.from({ length: 6 }, () => ({ date: 'hourly', effectiveRate: 10 })), vehicleBaseCharge: 185, minimumRentalCharge: 185, minimumChargeTopUp: 125, subtotal: 185, totalPrice: 185 } }
+}
+
+test('day trip: a cruise passenger is quoted the minimum for the hours, with a one-day cancellation fee', async () => {
+  const { backend, nomora } = backendWith({ nomora: fakeNomora({ 'pricing-quote': byTheHour }) })
+  const { quote } = await backend.quote({ trip: cruiseTrip })
+  assert.equal(quote.valid, true)
+  assert.equal(quote.actualRentalDays, 1)
+  assert.equal(quote.subtotal, 185)
+  assert.equal(quote.total, 197.95)
+  assert.equal(quote.cancellationCharge.vehicleRate, 55)
+  assert.deepEqual(quote.lineItems.slice(0, 2).map((line) => line.label), ['Vehicle rental (6 hours × $10)', 'Minimum charge adjustment (to $185)'])
+  assert.equal(nomora.count('pricing-quote'), 2)
+})
+
+test('day trip: refused for other pickups, for a return before the pickup, and for a class whose hours are not priced as a day', async () => {
+  const { backend } = backendWith({ nomora: fakeNomora({ 'pricing-quote': byTheHour }) })
+  await assert.rejects(backend.quote({ trip: { ...cruiseTrip, pickupLocation: trip.pickupLocation } }), /at least 1 day/)
+  await assert.rejects(backend.quote({ trip: { ...cruiseTrip, returnTime: '09:00' } }), /later than the pickup time/)
+  // The Sprinter in high season: seven hours at $170.
+  const sprinter = backendWith({ nomora: fakeNomora({ 'pricing-quote': (call) => { const answer = byTheHour(call); return answer.quote.billingUnit === 'hourly' ? { ...answer, quote: { ...answer.quote, vehicleBaseCharge: 1190 } } : answer } }) })
+  await assert.rejects(sprinter.backend.quote({ trip: cruiseTrip }), (error) => error.statusCode === 400 && error.message === NOMORA_MESSAGES.noDayTrip)
+})
+
+test('day trip: the request reaches Nomora on one date with both times', async () => {
+  const { backend, nomora } = backendWith({ nomora: fakeNomora({ 'pricing-quote': byTheHour }) })
+  const input = { ...bookingInput, returnDate: bookingInput.pickupDate, pickupTime: '09:00', returnTime: '15:00', pickupLocation: 'Cruise ship terminal', returnLocation: 'Cruise ship terminal', cruiseShipName: 'Sample Ship', totalPrice: 197.95 }
+  const booking = await backend.createBooking({ booking: input })
+  assert.equal(booking.days, 1)
+  const { body } = nomora.calls.find((call) => call.path === 'class-booking')
+  assert.deepEqual([body.startDate, body.startTime, body.endDate, body.endTime], ['2026-12-02', '09:00', '2026-12-02', '15:00'])
+  assert.match(body.customer.notes, /Cruise ship: Sample Ship/)
+  await assert.rejects(backend.createBooking({ booking: { ...input, returnTime: undefined } }), /later than the pickup time/)
+})
+
+test('day trip: the vehicle step checks midday and leaves out a class whose hours are not priced as a day', async () => {
+  const { backend, nomora } = backendWith({ nomora: fakeNomora({ 'pricing-quote': (call) => {
+    const answer = byTheHour(call)
+    return call.query.vehicleClass === 'Mid-Size' && answer.quote.billingUnit === 'hourly' ? { ...answer, quote: { ...answer.quote, vehicleBaseCharge: 1190 } } : answer
+  } }) })
+  const answer = await backend.availability({ pickup: '2026-12-02', ret: '2026-12-02' })
+  const { query } = nomora.calls.find((call) => call.path === 'vehicle-classes')
+  assert.match(query.startDate, /^2026-12-02T12:00/)
+  assert.match(query.endDate, /^2026-12-02T13:00/)
+  const compact = answer.cars.find((car) => car.id === 'c1')
+  assert.deepEqual([compact.dailyRate, compact.soldOut], [55, false])
+  assert.equal(answer.cars.find((car) => car.id === 'c2').soldOut, true)
 })
 
 // ── Quote ────────────────────────────────────────────────────────────────

@@ -1,3 +1,4 @@
+import { allowsSameDayReturn } from './bookingLocations.js'
 import { referralDiscount } from './referrals.js'
 import { hotelServiceCharge } from './servicePricing.js'
 
@@ -32,10 +33,12 @@ function timeMinutes(value) {
   return (Number(match[1]) * 60) + Number(match[2])
 }
 
-export function validateRentalDates(pickupDate, returnDate) {
+// `sameDay`: a return on the pickup date is allowed, and counts as one day.
+export function validateRentalDates(pickupDate, returnDate, { sameDay = false } = {}) {
   const pickup = parseDate(pickupDate)
   const dropoff = parseDate(returnDate)
-  const rentalDays = pickup && dropoff ? Math.round((dropoff.getTime() - pickup.getTime()) / DAY_MS) : 0
+  const calendarDays = pickup && dropoff ? Math.round((dropoff.getTime() - pickup.getTime()) / DAY_MS) : 0
+  const rentalDays = sameDay && pickup && dropoff && calendarDays === 0 ? 1 : calendarDays
   return {
     valid: rentalDays >= 1,
     rentalDays: Math.max(0, rentalDays),
@@ -107,7 +110,7 @@ export function calculateRentalQuote({
   minimumRentalCharge = 185,
   referral = null,
 } = {}) {
-  const dateValidation = validateRentalDates(pickupDate, returnDate)
+  const dateValidation = validateRentalDates(pickupDate, returnDate, { sameDay: allowsSameDayReturn(pickupLocation) })
   const actualRentalDays = dateValidation.rentalDays
   const dailyRates = Array.from({ length: actualRentalDays }, (_, index) => {
     const date = addDays(pickupDate, index)
@@ -124,7 +127,8 @@ export function calculateRentalQuote({
   const vehicleDiscount = discount.amount
   const vehicleRentalAfterDiscount = discount.vehicleRentalNet
 
-  const laterMinutes = Math.max(0, timeMinutes(returnTime) - timeMinutes(pickupTime))
+  // The hours of a day trip are the day itself, not hours on top of it.
+  const laterMinutes = pickupDate === returnDate ? 0 : Math.max(0, timeMinutes(returnTime) - timeMinutes(pickupTime))
   const extraHours = laterMinutes > 0 ? Math.ceil(laterMinutes / 60) : 0
   const gracePeriodHours = Math.max(0, Number(car.gracePeriodHours ?? 2) || 0)
   const freeGraceHours = Math.min(extraHours, gracePeriodHours)

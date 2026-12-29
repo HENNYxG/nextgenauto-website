@@ -88,6 +88,8 @@ export function composeNomoraQuote({
   promo = null,
   cardFeeId = '',
   luggageAddonId = 'luggage-transfer',
+  // The class's rate for one day, given when the rental itself has no day row.
+  dayRate = 0,
 } = {}) {
   const nomoraQuote = pricing.quote || {}
   const addonRates = pricing.addonRates || {}
@@ -103,7 +105,7 @@ export function composeNomoraQuote({
   const nomoraTopUp = nomoraAppliesMinimum ? Math.max(0, round2(nomoraQuote.minimumChargeTopUp)) : 0
   const vehicleCharge = round2(vehicleBaseCharge - nomoraTopUp)
   const addonDays = Math.max(1, Number(nomoraQuote.addonBillableDays ?? nomoraQuote.unitQuantity) || 1)
-  const calendarDays = validateRentalDates(trip.pickupDate, trip.returnDate).rentalDays
+  const calendarDays = validateRentalDates(trip.pickupDate, trip.returnDate, { sameDay: true }).rentalDays
 
   // ── Vehicle: days and hours as Nomora priced them ──
   const dailyRates = dayEntries.map((entry) => ({ date: String(entry.date), rate: round2(entry.effectiveRate) }))
@@ -120,7 +122,8 @@ export function composeNomoraQuote({
   // as that many days; the form then tells the customer why.
   const minimumRentalDays = Math.max(1, Math.round(Number(nomoraQuote.minRentalDays)) || 1)
   const minimumDaysApplied = hasDays && calendarDays >= 1 && minimumRentalDays > calendarDays && dailyRates.length >= minimumRentalDays
-  const laterMinutes = Math.max(0, timeMinutes(trip.returnTime) - timeMinutes(trip.pickupTime))
+  // The hours of a day trip are the day itself, not hours on top of it.
+  const laterMinutes = trip.pickupDate === trip.returnDate ? 0 : Math.max(0, timeMinutes(trip.returnTime) - timeMinutes(trip.pickupTime))
   const hoursPastPickupTime = laterMinutes > 0 ? Math.ceil(laterMinutes / 60) : 0
   // Hours Nomora rolled into a further day are neither free nor hourly.
   const hoursBecameDay = hasDays && dailyRates.length > calendarDays
@@ -459,6 +462,8 @@ export function composeNomoraQuote({
     })))
   } else if (hasDays) {
     lineItems.push({ type: 'vehicle_days', label: `Vehicle rental (${plural(dailyRates.length, 'day')})`, quantity: dailyRates.length, unitPrice: round2(vehicleDaysTotal / dailyRates.length), total: vehicleDaysTotal })
+  } else if (billableExtraHours > 0) {
+    lineItems.push({ type: 'paid_hours', label: `Vehicle rental (${plural(billableExtraHours, 'hour')} × $${money(hourlyRate)})`, quantity: billableExtraHours, unitPrice: hourlyRate, total: hourlyTotal })
   }
   if (minimumChargeAdjustment > 0) {
     lineItems.push({ type: 'minimum_charge', label: `Minimum charge adjustment (to $${money(minimumChargeTotal)})`, quantity: 1, unitPrice: minimumChargeAdjustment, total: minimumChargeAdjustment })
@@ -471,7 +476,7 @@ export function composeNomoraQuote({
   if (freeGraceHours > 0) {
     lineItems.push({ type: 'free_hours', label: `${plural(freeGraceHours, 'hour')} → FREE`, quantity: freeGraceHours, unitPrice: 0, total: 0 })
   }
-  if (billableExtraHours > 0) {
+  if (hasDays && billableExtraHours > 0) {
     lineItems.push({ type: 'paid_hours', label: `Extra hours (${billableExtraHours} × $${money(hourlyRate)})`, quantity: billableExtraHours, unitPrice: hourlyRate, total: hourlyTotal })
   }
   if (hotelDelivery) {
@@ -523,7 +528,9 @@ export function composeNomoraQuote({
   }
 
   const addonTotal = round2(addonDetails.reduce((sum, addon) => sum + addon.total, 0))
-  const firstDayRate = dailyRates[0]?.rate ?? 0
+  // A rental billed by the hour alone has no day row; its cancellation fee is
+  // still one day, at the class's daily rate.
+  const firstDayRate = dailyRates[0]?.rate ?? round2(dayRate)
   // The rental a discount and a commission are read against: the day rows,
   // or, for a rental Nomora bills by the hour alone under its minimum, the
   // hours, which then count toward the minimum.
@@ -542,7 +549,7 @@ export function composeNomoraQuote({
     minimumChargeApplied: minimumChargeAdjustment > 0,
     minimumChargeTotal,
     dailyRates,
-    cancellationCharge: { vehicleRate: firstDayRate, tax: cancellationTax, total: round2(firstDayRate + cancellationTax) },
+    cancellationCharge: firstDayRate > 0 ? { vehicleRate: firstDayRate, tax: cancellationTax, total: round2(firstDayRate + cancellationTax) } : null,
     vehicleDaysTotal,
     vehicleRentalTotal: round2(rentalBase + minimumChargeAdjustment),
     vehicleRentalAfterDiscount: round2(rentalBase + minimumChargeAdjustment - vehicleDiscount),
