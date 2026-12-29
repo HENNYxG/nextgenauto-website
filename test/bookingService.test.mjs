@@ -2441,7 +2441,7 @@ test('server prices directional luggage and hotel services from saved settings a
   await assert.rejects(service.createBookingRequest({ ...sampleBooking, addons: ['a1788481865272'], luggageTransferPickup: undefined, luggageTransferReturn: undefined }), /options have changed/)
   await assert.rejects(service.createBookingRequest({ ...sampleBooking, luggageTransferPickup: 'true' }), /checkboxes/)
   const booking = await service.createBookingRequest({
-    ...sampleBooking, id: 'directional-services', pickupLocation: 'Hotel/Airbnb Drop Off', returnLocation: 'Hotel/Airbnb Pick-up',
+    ...sampleBooking, id: 'directional-services', pickupTime: '08:30', pickupLocation: 'Hotel/Airbnb Drop Off', returnLocation: 'Hotel/Airbnb Pick-up',
     pickupAccommodationName: 'Test Hotel', pickupAccommodationAddress: 'Test Street', returnAccommodationSameAsPickup: true,
     luggageTransferPickup: true, luggageTransferReturn: true, afterHoursPickup: true, afterHoursDropoff: false,
     addons: [], addonQuantities: { a1788481865272: 99 }, hotelDeliveryFee: 0, hotelPickupFee: 0,

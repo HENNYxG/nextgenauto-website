@@ -186,9 +186,9 @@ export function composeNomoraQuote({
     if (item) under25 = charge(item, 1)
   }
 
-  // Pickup or return outside 08:00 to 17:00.
+  // Pickup or return outside 08:00 to 17:00 (hotel delivery: before 08:30).
   const addonRows = []
-  const afterHoursQuantity = afterHoursSelectionCount({ pickupTime: trip.pickupTime, returnTime: trip.returnTime })
+  const afterHoursQuantity = afterHoursSelectionCount({ pickupTime: trip.pickupTime, returnTime: trip.returnTime, pickupLocation: trip.pickupLocation })
   if (afterHoursQuantity > 0) {
     const item = ruleItem('afterHours', 'afterHours')
     if (item) {

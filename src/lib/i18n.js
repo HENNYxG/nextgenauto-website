@@ -1597,6 +1597,9 @@ serviceTranslations.push(...[
     "Cargo de devolución fuera de horario incluido automáticamente:",
     "Toeslag voor inleveren buiten openingstijden automatisch inbegrepen:"
   ],
+  ["We open at 8 AM, so delivery before 8:30 AM adds", "Abrimos a las 8:00, así que la entrega antes de las 8:30 tiene un cargo adicional de", "We openen om 08.00 uur, dus voor bezorging vóór 08.30 uur geldt een toeslag van"],
+  ["To avoid the fee, choose a time from 8:30 AM to 5 PM.", "Para evitar el cargo, elige una hora entre las 8:30 y las 17:00.", "Kies een tijd tussen 08.30 en 17.00 uur om de toeslag te vermijden."],
+  ["Delivery before 8:30 AM or after 5 PM adds", "La entrega antes de las 8:30 o después de las 17:00 tiene un cargo adicional de", "Voor bezorging vóór 08.30 of na 17.00 uur geldt een toeslag van"],
   ["Standard pickup hours: 8 AM–5 PM.", "Horario habitual de recogida: de 8:00 a 17:00.", "Standaard ophaaltijden: 08.00–17.00 uur."],
   ["Standard return hours: 8 AM–5 PM.", "Horario habitual de devolución: de 8:00 a 17:00.", "Standaard inlevertijden: 08.00–17.00 uur."],
   ["Pickup before 8 AM or after 5 PM adds", "La recogida antes de las 8:00 o después de las 17:00 tiene un cargo adicional de", "Voor ophalen vóór 08.00 of na 17.00 uur geldt een toeslag van"],

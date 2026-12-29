@@ -16,7 +16,7 @@ import {
 } from './hostedEmailRenderers.mjs'
 import { hasMinimumPickupLeadTime, pickupInstructionsSendAt } from '../src/lib/bookingDates.js'
 import { AFTER_HOURS_ADDON_ID, buildBookingAddonDetails, isLuggageTransferAddon } from '../src/lib/addonPricing.js'
-import { afterHoursSelectionCount, isAfterHoursTime, calculateRentalQuote, validateRentalDates } from '../src/lib/rentalPricing.js'
+import { afterHoursSelectionCount, isAfterHoursPickup, isAfterHoursTime, calculateRentalQuote, validateRentalDates } from '../src/lib/rentalPricing.js'
 import { NOMORA_RECORD_STATUS, isNomoraRecord } from '../src/lib/nomoraPricing.js'
 
 const allowedStatuses = new Set(['pending', 'confirmed', 'active', 'completed', 'cancelled', 'rejected'])
@@ -307,7 +307,7 @@ export function createBookingService({ store, emailer, analytics, onCreated, set
     const booking = {
       ...input,
       ...authoritativePricing,
-      afterHoursPickup: input.pickupTime ? isAfterHoursTime(input.pickupTime) : input.afterHoursPickup === true,
+      afterHoursPickup: input.pickupTime ? isAfterHoursPickup(input.pickupTime, input.pickupLocation) : input.afterHoursPickup === true,
       afterHoursDropoff: input.returnTime ? isAfterHoursTime(input.returnTime) : input.afterHoursDropoff === true,
       cancellationPolicy: cancellationTerms({ pickupDate: input.pickupDate, pickupTime: input.pickupTime, bookedAt: now() }),
       cruiseShipName: hasCruiseTerminal(input) ? String(input.cruiseShipName || '').trim() || undefined : undefined,

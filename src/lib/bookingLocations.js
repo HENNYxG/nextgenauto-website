@@ -14,6 +14,7 @@ export const dropoffLocationOptions = [
   OFFICE_RETURN,
   CRUISE_TERMINAL,
 ]
+export const HOTEL_DELIVERY = 'Hotel/Airbnb Drop Off'
 export const hasCruiseTerminal = (trip = {}) => trip.pickupLocation === CRUISE_TERMINAL || trip.returnLocation === CRUISE_TERMINAL
 
 export function tripUsesPassengerShuttle(trip) {

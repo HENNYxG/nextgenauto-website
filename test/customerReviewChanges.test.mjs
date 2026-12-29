@@ -55,7 +55,7 @@ test('server enforces time-derived fees and lodging choices and snapshots the ne
   assert.equal(saved.afterHoursPickup,true);assert.equal(saved.afterHoursDropoff,true)
   assert.equal(saved.addonDetails.find(x=>x.id==='after-hours').total,50)
   assert.equal(saved.returnAccommodationAddress,'Address');assert.equal(saved.cancellationPolicy.cutoffHours,168)
-  const standard=await service.createBookingRequest({...base,pickupTime:'08:00',returnTime:'17:00',afterHoursPickup:true,afterHoursDropoff:true})
+  const standard=await service.createBookingRequest({...base,pickupTime:'08:30',returnTime:'17:00',afterHoursPickup:true,afterHoursDropoff:true})
   assert.equal(standard.addonDetails.some(x=>x.id==='after-hours'),false)
   await assert.rejects(service.createBookingRequest({...base,returnAccommodationSameAsPickup:false}),/Return Hotel\/Airbnb/)
   const pending=await service.createBookingRequest({...base,returnAccommodationSameAsPickup:false,returnAccommodationNotKnown:true})

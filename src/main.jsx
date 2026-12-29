@@ -5,7 +5,7 @@ import BookingInformation, { AirportMeetingButton, CancellationPolicyDetails, fr
 import { accommodationDetails, typedStreetAddress, returnAccommodationErrors } from './lib/accommodationDetails.js'
 import { cancellationPolicySummary, isHolidayPickup, isLastMinuteBooking } from './lib/cancellationPolicy.js'
 import AccommodationSearch from './AccommodationSearch.jsx'
-import { tripUsesPassengerShuttle, OFFICE_RETURN, CRUISE_TERMINAL, pickupLocationOptions, dropoffLocationOptions, hasCruiseTerminal } from './lib/bookingLocations.js'
+import { tripUsesPassengerShuttle, OFFICE_RETURN, CRUISE_TERMINAL, pickupLocationOptions, dropoffLocationOptions, hasCruiseTerminal, HOTEL_DELIVERY } from './lib/bookingLocations.js'
 import { luggageCountError } from './lib/luggageRequirements.js'
 import { cancellationCategories, cancellationTemplateKey, cancellationMessage, defaultCancellationTemplates } from './lib/cancellationTemplates.js'
 import { renderBookingCancelledEmail } from './lib/cancellationEmail.js'
@@ -42,7 +42,7 @@ import { carriedPreferredLanguage, forgetKept, keepForLanguageSwitch, languageNa
 import { isCarAvailable, isCarSoldOut, validateSoldOutRanges } from './lib/availability.js'
 import { getAdminBookingStatusPresentation } from './lib/adminBookingPresentation.js'
 import { defaultPickupDate, defaultReturnDate, earliestPickupDate, flightArrivalTimeOptions, hasMinimumPickupLeadTime, isLastMinutePickup, isShortLeadPickup, minimumReturnDate, normalizeRentalDates, pickupInstructionsSendAt } from './lib/bookingDates.js'
-import { afterHoursSelectionCount, isAfterHoursTime, calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
+import { afterHoursSelectionCount, isAfterHoursPickup, isAfterHoursTime, isEarlyHotelDelivery, calculateRentalQuote, dailyRateForDate, validateRentalDates } from './lib/rentalPricing.js'
 import { buildBookingAddonDetails, buildLuggageTransferDetail, luggageTransferBothWaysPrice, isLuggageTransferAddon, validateLuggageTransferPatch, validateAfterHoursFeePatch, addonPriceLabel, addonQuantity, addonShowsQuantity, buildAddonDetail, isAfterHoursAddon } from './lib/addonPricing.js'
 import { applySeo, carIdFromRoute, carPath, carSlugById, fleetCategoryLinks, getCarCollection, getCarHeading, getCarSeoContent, getFleetPageContent, homeHero } from './seo.js'
 import { carPricesBySlug } from './lib/liveCarPrices.js'
@@ -3667,7 +3667,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
     trip,
     settings: data.settings,
     days,
-  }), [selectedAddons, data.addons, trip.pickupTime, trip.returnTime, trip.afterHoursPickup, trip.afterHoursDropoff, trip.luggageTransferPickup, trip.luggageTransferReturn, data.settings.afterHoursFee, addonQuantities, days])
+  }), [selectedAddons, data.addons, trip.pickupTime, trip.returnTime, trip.pickupLocation, trip.afterHoursPickup, trip.afterHoursDropoff, trip.luggageTransferPickup, trip.luggageTransferReturn, data.settings.afterHoursFee, addonQuantities, days])
   const quoteOptions = useMemo(() => ({
     referral: referralPolicy,
     pickupDate: trip.pickupDate || pickup,
@@ -3734,6 +3734,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
   const eligiblePickupTimes = new Set(eligiblePickupTimeOptions(trip.pickupDate, trip.afterHoursPickup).map(option => option.value))
   const pickupTimeOptions = bookingTimeOptions.filter(option => eligiblePickupTimes.has(option.value))
   const returnTimeOptions = bookingTimeOptions
+  const earlyHotelDelivery = isEarlyHotelDelivery(trip.pickupTime, trip.pickupLocation)
   const lastMinutePickupDate = step === 1 ? pickup : trip.pickupDate
   const lastMinutePickup = isShortLeadPickup(lastMinutePickupDate) || isLastMinutePickup(lastMinutePickupDate, trip.pickupTime, 16)
 
@@ -4265,7 +4266,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
       addonQuantities,
       luggageTransferPickup: trip.luggageTransferPickup,
       luggageTransferReturn: trip.luggageTransferReturn,
-      afterHoursPickup: isAfterHoursTime(trip.pickupTime),
+      afterHoursPickup: isAfterHoursPickup(trip.pickupTime, trip.pickupLocation),
       afterHoursDropoff: isAfterHoursTime(trip.returnTime),
       customerName: `${customer.firstName} ${customer.lastName}`,
       customerFirstName: customer.firstName,
@@ -4787,9 +4788,12 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                         {pickupTimeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </Select>
                       <div className="mt-3 text-sm" role="status">
-                        <p className="text-muted-foreground">Standard pickup hours: 8 AM–5 PM.</p>
-                        <p className="mt-1 text-xs text-muted-foreground"><span>Pickup before 8 AM or after 5 PM adds</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}.</p>
-                        {isAfterHoursTime(trip.pickupTime) && <p className="mt-1 font-semibold"><span>After-hours pickup fee automatically included:</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}</p>}
+                        <p className="text-muted-foreground"><span>{trip.pickupLocation === HOTEL_DELIVERY ? 'Delivery before 8:30 AM or after 5 PM adds' : 'Pickup before 8 AM or after 5 PM adds'}</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}.</p>
+                        {earlyHotelDelivery && <div className="booking-time-notice mt-3" role="note">
+                          <CircleAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
+                          <span><span>We open at 8 AM, so delivery before 8:30 AM adds</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}. <span>To avoid the fee, choose a time from 8:30 AM to 5 PM.</span></span>
+                        </div>}
+                        {!earlyHotelDelivery && isAfterHoursPickup(trip.pickupTime, trip.pickupLocation) && <p className="mt-1 font-semibold"><span>After-hours pickup fee automatically included:</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}</p>}
                       </div>
                     </div>
                   </Field>
@@ -4806,8 +4810,7 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                         <span>{trip.returnLocation === CRUISE_TERMINAL ? 'Please give the time you will return the car, NOT your ship departure time.' : 'Please give the time you will return the car, NOT your flight departure time.'}</span>
                       </div>
                       <div className="mt-3 text-sm" role="status">
-                        <p className="text-muted-foreground">Standard return hours: 8 AM–5 PM.</p>
-                        <p className="mt-1 text-xs text-muted-foreground"><span>Return before 8 AM or after 5 PM adds</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}.</p>
+                        <p className="text-muted-foreground"><span>Return before 8 AM or after 5 PM adds</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}.</p>
                         {isAfterHoursTime(trip.returnTime) && <p className="mt-1 font-semibold"><span>After-hours return fee automatically included:</span> {formatCurrency(data.settings.afterHoursFee ?? 25)}</p>}
                       </div>
                     </div>
@@ -4925,9 +4928,6 @@ function BookingPage({ location, data, startAtCars = false, embedded = false }) 
                   </BookingMinimumNotice>
                 )}
                 {lastMinutePickup && <LastMinutePickupNotice className="mt-4" placement="booking_trip_last_minute" />}
-                <p className="mt-4 text-sm text-muted-foreground">
-                  Standard pickup and return times are available from 8:00 AM to 5:00 PM. After-hours fees are calculated automatically from your selected times.
-                </p>
               </div>
             </div>
           </div>
@@ -9408,7 +9408,7 @@ function AdminSettings({ data }) {
         <Field label="Address" full><Input value={form.address} onChange={(event) => updateForm({ ...form, address: event.target.value })} /></Field>
         <Field label="Google Maps listing" full><Input value={form.mapsUrl || ''} onChange={(event) => updateForm({ ...form, mapsUrl: event.target.value })} /></Field>
         <Field label="Hours" full><Input value={form.hours} onChange={(event) => updateForm({ ...form, hours: event.target.value })} /></Field>
-        <Field label="After-hours fee per pickup/return (USD)" full hint="Automatically charged for each pickup or return before 8 AM or after 5 PM. Standard-hour times have no after-hours fee.">
+        <Field label="After-hours fee per pickup/return (USD)" full hint="Automatically charged for each pickup or return before 8 AM or after 5 PM, and for hotel or Airbnb delivery before 8:30 AM. Standard-hour times have no after-hours fee.">
           <Input
             aria-label="After-hours fee per pickup/return (USD)"
             type="number"
