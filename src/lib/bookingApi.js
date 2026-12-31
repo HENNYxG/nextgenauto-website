@@ -1,3 +1,5 @@
+import { robotCheckHeaders } from './robotCheck.js'
+
 export const CONNECTION_LOST_MESSAGE = 'The internet connection was lost. Please check your connection and try again.'
 
 // When the connection drops, fetch throws the browser's own English wording
@@ -76,7 +78,7 @@ export async function sendContactMessage(message) {
   const response = await request('/api/contact', {
     method: 'POST',
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...await robotCheckHeaders('contact') },
     body: JSON.stringify(message),
   })
   await parseResponse(response)
@@ -109,7 +111,7 @@ export async function createBookingRequest(booking, tracking = null) {
   const response = await request('/api/bookings', {
     method: 'POST',
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...await robotCheckHeaders('booking') },
     body: JSON.stringify({ booking, ...(tracking ? { tracking } : {}) }),
   })
   const body = await parseResponse(response)

@@ -25,6 +25,8 @@ import { createGoogleReviewsService, createD1GoogleReviewsStore } from '../serve
 import { createNomoraBackend } from '../server/nomoraBackend.mjs'
 import { sharedNomoraCache } from '../server/nomoraCache.mjs'
 import { createNomoraClient } from '../server/nomoraClient.mjs'
+import { enforceRequestLimit } from '../server/requestLimits.mjs'
+import { requireRobotCheck } from '../server/robotCheck.mjs'
 import { nomoraConfigFromEnv } from '../server/nomoraConfig.mjs'
 import { LONG_TERM_PAGE_PATH } from '../src/longTermPageContent.js'
 import { DRIVING_GUIDE_PATH } from '../src/drivingGuideContent.js'
@@ -52,7 +54,7 @@ function corsHeaders(request, env = {}) {
       'Access-Control-Allow-Credentials': 'true',
     } : {}),
     'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type,Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-Robot-Check',
     'Vary': 'Origin',
   }
 }
@@ -119,6 +121,18 @@ async function readJson(request) {
   const contentType = request.headers.get('content-type') || ''
   if (!contentType.includes('application/json')) return {}
   return request.json()
+}
+
+// The public forms send a few kilobytes at most.
+const maxFormBytes = 64 * 1024
+
+async function readFormJson(request) {
+  const tooLarge = () => Object.assign(new Error('Request is too large.'), { statusCode: 413 })
+  if (Number(request.headers.get('content-length')) > maxFormBytes) throw tooLarge()
+  const bytes = await request.arrayBuffer()
+  if (bytes.byteLength > maxFormBytes) throw tooLarge()
+  if (!(request.headers.get('content-type') || '').includes('application/json')) return {}
+  try { return JSON.parse(new TextDecoder().decode(bytes)) } catch { throw Object.assign(new Error('Invalid request.'), { statusCode: 400 }) }
 }
 
 const allowedCarImageTypes = new Map([
@@ -197,6 +211,7 @@ async function handleApi(request, env, ctx) {
 
     if (url.pathname === '/api/admin/login' && request.method === 'POST') {
       requireAdminHost()
+      await enforceRequestLimit(env, request, 'login')
       const { session, token } = await authenticateAdminCredentials(await readJson(request), env, authStore)
       return json(request, env, { session }, 200, { 'Set-Cookie': createAdminCookie(token, request) })
     }
@@ -236,6 +251,7 @@ async function handleApi(request, env, ctx) {
       if (request.method !== 'POST') return json(request, env, { error: 'Method not allowed.' }, 405)
       const origin = request.headers.get('origin')
       if (origin !== url.origin && !configuredOrigins(env).includes(origin)) return json(request, env, { error: 'Invalid origin.' }, 403)
+      await enforceRequestLimit(env, request, 'report')
       const report = await readCrashReport(request)
       const task = handleCrash(env, report, { emailer: createEmailer(env), host: url.hostname })
         .catch((error) => console.error('crash_alert_failed', { reason: String(error?.message || error).slice(0, 200) }))
@@ -248,6 +264,7 @@ async function handleApi(request, env, ctx) {
       if (request.method !== 'POST') return json(request, env, { error: 'Method not allowed.' }, 405)
       const origin = request.headers.get('origin')
       if (origin !== url.origin && !configuredOrigins(env).includes(origin)) return json(request, env, { error: 'Invalid origin.' }, 403)
+      await enforceRequestLimit(env, request, 'report')
       const report = await readBookingProblem(request)
       const task = handleBookingProblem(env, report, { emailer: createEmailer(env), host: url.hostname })
         .catch((error) => console.error('booking_problem_alert_failed', { reason: String(error?.message || error).slice(0, 200) }))
@@ -257,7 +274,10 @@ async function handleApi(request, env, ctx) {
     }
 
     if (url.pathname === '/api/contact' && request.method === 'POST') {
-      await submitContactMessage(await readJson(request), createEmailer(env))
+      await enforceRequestLimit(env, request, 'contact')
+      const message = await readFormJson(request)
+      await requireRobotCheck(env, request, 'contact')
+      await submitContactMessage(message, createEmailer(env))
       return json(request, env, { ok: true }, 202)
     }
 
@@ -327,7 +347,9 @@ async function handleApi(request, env, ctx) {
         return json(request, env, { bookings: session ? bookings : toAvailabilityBookings(bookings) })
       }
       if (request.method === 'POST') {
-        const payload = await readJson(request)
+        await enforceRequestLimit(env, request, 'booking')
+        const payload = await readFormJson(request)
+        await requireRobotCheck(env, request, 'booking')
         if (payload?.tracking && typeof payload.tracking === 'object') {
           payload.tracking = {
             ...payload.tracking,
