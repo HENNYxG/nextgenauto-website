@@ -52,6 +52,8 @@
     "ADMIN_EMAIL": "office@carsnextgen.com",
     "GA_MEASUREMENT_ID": "G-84PQG35QL5",
     "GA_DEBUG_MODE": "false",
+    // "on" needs the TURNSTILE_SECRET_KEY secret and VITE_TURNSTILE_SITE_KEY in the build.
+    "TURNSTILE_MODE": "off",
     "META_DATASET_ID": "1012216011728766",
     "META_GRAPH_API_VERSION": "v25.0",
     // Nomora as the backend for prices, add-ons, promo codes, availability and

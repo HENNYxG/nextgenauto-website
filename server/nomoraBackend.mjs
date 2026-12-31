@@ -59,6 +59,8 @@ export const NOMORA_MESSAGES = {
   // available.", so its translations touch only this mode.
   vehicleUnavailable: 'This vehicle cannot be requested online right now. Please choose another one.',
   phoneRequired: 'A WhatsApp or phone number is required.',
+  locationRequired: 'Choose a pickup and return location.',
+  policyRequired: 'Please tick the box to agree to the cancellation policy.',
 }
 
 function fail(message, statusCode, extra = {}) {
@@ -196,6 +198,18 @@ function customerNote(value) {
     .trim()
     .slice(0, 1000)
 }
+
+// What the booking form sends that the saved copy keeps. Anything else in a
+// request, such as a field only the staff may fill in, is left out.
+const FORM_FIELDS = [
+  'carId', 'vehicleCategory', 'vehicleImage', 'vehicleSimilarModels',
+  'pickupDate', 'pickupTime', 'returnDate', 'returnTime', 'pickupLocation', 'returnLocation',
+  'pickupAccommodationName', 'pickupAccommodationAddress', 'returnAccommodationName', 'returnAccommodationAddress',
+  'returnAccommodationSameAsPickup', 'returnAccommodationNotKnown',
+  'customerName', 'customerFirstName', 'customerLastName', 'customerEmail', 'customerWhatsapp', 'customerPhone', 'driverAge',
+  'flightArrivalDate', 'flightArrivalTime', 'flightNumber', 'airline', 'passengerCount', 'luggageCount',
+  'paymentMethod', 'preferredLanguage', 'notes', 'cancellationPolicyAccepted', 'analyticsClientId', 'attribution',
+]
 
 export function createNomoraBackend({
   config,
@@ -798,6 +812,9 @@ export function createNomoraBackend({
   // POST /api/bookings
   async function createBooking(payload, { clientIp = '' } = {}) {
     const { input, flightNotBooked } = validateBookingRequestInput(payload, now())
+    // The same rules as the form, for a request that did not come from it.
+    if (!nomoraPickupLocationSlug(input.pickupLocation) || !nomoraReturnLocationSlug(input.returnLocation)) throw fail(NOMORA_MESSAGES.locationRequired, 400)
+    if (input.cancellationPolicyAccepted !== true) throw fail(NOMORA_MESSAGES.policyRequired, 400)
     const metaTracking = normalizeMetaTracking(payload?.tracking)
     if (input.referralCode !== undefined && typeof input.referralCode !== 'string') throw fail('Enter a valid promo or referral code.', 400)
     // The price is always recomputed here, from fresh reads of every input:
@@ -894,10 +911,8 @@ export function createNomoraBackend({
     const requestKind = answer.kind === 'inquiry' ? 'inquiry' : answer.kind === 'booking' ? 'booking' : 'request'
     const createdAt = now().toISOString()
     const cruisePickup = input.pickupLocation === CRUISE_TERMINAL
-    const {
-      // Whatever the browser computed is dropped; the lines below replace it.
-      id: _requestId, quotedVehicleDiscount: _quoted, events: _events, emailState: _emailState, ...entered
-    } = input
+    // Whatever the browser computed is dropped; the lines below replace it.
+    const entered = Object.fromEntries(FORM_FIELDS.filter((key) => input[key] !== undefined).map((key) => [key, input[key]]))
     const booking = {
       ...entered,
       ...accommodationDetails(input),

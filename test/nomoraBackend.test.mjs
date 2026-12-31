@@ -153,6 +153,7 @@ const bookingInput = {
   paymentMethod: 'Cash',
   preferredLanguage: 'English',
   notes: 'We travel with a toddler.',
+  cancellationPolicyAccepted: true,
   // The total the customer approved at review. The Worker checks it against
   // its own price; every other figure the browser computed is ignored.
   totalPrice: 197.95,
@@ -689,6 +690,7 @@ test('booking: the request goes to class-booking with the mapped body and both h
       phone: '+1 555 123 4567',
       notes: [
         'Airline: American Airlines',
+        'Cancellation policy agreed online: booked within 7 days, no free cancellation (one day’s rental fee)',
         'We travel with a toddler.',
       ].join('\n'),
     },
@@ -787,7 +789,7 @@ test('booking: site rules, add-ons, promo, card fee, hotel addresses and Spanish
   assert.equal(body.language, 'es')
   assert.equal(body.customer.phone, '+297 555 0000')
   assert.equal('flightNumber' in body, false)
-  assert.equal(body.customer.notes, 'Contact: phone, no WhatsApp')
+  assert.equal(body.customer.notes, 'Cancellation policy agreed online: booked within 7 days, no free cancellation (one day’s rental fee)\nContact: phone, no WhatsApp')
   assert.equal(body.customFields[NOMORA_BOOKING_FIELDS.driverAge], 22)
   assert.equal(body.customFields[NOMORA_BOOKING_FIELDS.paymentMethod], 'Credit')
 
@@ -1553,4 +1555,25 @@ test('booking: an early booking that ticks the box gets its free-until date and 
   await backend.createBooking({ booking: { ...bookingInput, pickupDate: '2026-12-20', returnDate: '2026-12-23', flightArrivalDate: '2026-12-20', cancellationPolicyAccepted: true } })
   const body = nomora.calls.find((entry) => entry.path === 'class-booking').body
   assert.match(body.customer.notes, /Cancellation policy agreed online: free cancellation until 2026-12-13 10:00 Aruba time, then high season US\$150 fee/)
+})
+
+test('a booking needs a listed pickup and return place and the agreed cancellation policy', async () => {
+  for (const [change, message] of [
+    [{ pickupLocation: 'airport' }, NOMORA_MESSAGES.locationRequired],
+    [{ returnLocation: 'airport' }, NOMORA_MESSAGES.locationRequired],
+    [{ cancellationPolicyAccepted: undefined }, NOMORA_MESSAGES.policyRequired],
+    [{ cancellationPolicyAccepted: 'true' }, NOMORA_MESSAGES.policyRequired],
+  ]) {
+    const { backend, nomora } = backendWith()
+    await assert.rejects(backend.createBooking({ booking: { ...bookingInput, ...change } }), (error) => error.statusCode === 400 && error.message === message)
+    assert.equal(nomora.calls.length, 0)
+  }
+})
+
+test('fields only the staff fill in are not taken from a request', async () => {
+  const { backend } = backendWith()
+  const booking = await backend.createBooking({ booking: { ...bookingInput, internalNote: 'x', acceptanceNote: 'x', nomoraUrl: 'https://example.com', made: 'up' } })
+  for (const key of ['internalNote', 'acceptanceNote', 'nomoraUrl', 'made']) assert.equal(key in booking, false, key)
+  assert.equal(booking.customerEmail, bookingInput.customerEmail)
+  assert.equal(booking.attribution.last_touch.source, 'google')
 })

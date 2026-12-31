@@ -92,6 +92,7 @@ const bookingPayload = {
     passengerCount: 2,
     paymentMethod: 'Cash',
     preferredLanguage: 'English',
+    cancellationPolicyAccepted: true,
     // The total the form showed at review.
     totalPrice: 197.95,
   },
